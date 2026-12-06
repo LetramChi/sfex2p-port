@@ -15,3 +15,9 @@ Por ahora no hay parches.
 Agrega `psx_mod_set_window_aspect(num, den)`: el mod pide que la ventana del
 juego se cree con ese aspecto (16:9) manteniendo la altura, mientras el juego
 conserva su 4:3 con pillarbox. Asi la ventana nace 16:9, sin pasar por 4:3.
+
+## 0002-hud-under-osd.patch
+La capa HUD del titulo (paneles del overlay 16:9 y dialogo de salida) se dibuja
+antes que los avisos del host (mensajes OSD arriba a la izquierda, barra de
+volumen, tira de rewind, menu de savestates). Asi los paneles opacos de los
+margenes no tapan esos mensajes.
