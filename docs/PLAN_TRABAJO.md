@@ -138,6 +138,44 @@ El adaptador `src/net/sfex_gekko.c` ya esta probado con un juego falso
 
 ---
 
+## Bloque 4 - Version arcade (ZN-2) en el mismo ejecutable (mas adelante)
+
+Idea (6 dic 2026): igual que gibletto/mvc2-naomi-dc y cvs2-naomi-dc, un solo
+ejecutable que juega la version de consola o la arcade segun los archivos
+que tenga el jugador. Si estan los dos, pregunta al primer inicio y recuerda
+la eleccion (asi lo hace mvc2: `roms/` para arcade, `disc/` para consola).
+
+**Hardware arcade** (MAME `sfex2p`, driver `sony/zn.cpp`, placa COH-3002C):
+
+| Parte | Detalle | Diferencia con PS1 |
+|---|---|---|
+| CPU | CXD8661R (R3000A, PS1 mejorada) a 100 MHz | Mas rapida: menos slowdown |
+| Programa | `m534002c-59.ic353` (512 KB) + 6 ROMs de 8 MB en bancos | Sin CD: datos en ROM, sin cargas |
+| Sonido | Z80 8 MHz + QSound (4 MB de samples) + SPU | Musica y voces QSound del arcade |
+| Region | ROM de pais 512 KB (sets sfex2p / pu / pj / pa / ph) | |
+| Proteccion | 2 x CAT702 + uPD78081 | Hay que emular la respuesta |
+| Video | 640x480 60 Hz | |
+
+**Lo que haria falta:**
+1. Recompilar el programa de la ROM arcade con psxrecomp (mismo tipo de CPU).
+2. Modulo de hardware ZN-2 en el runtime: ROMs en bancos, CAT702, QSound
+   (Z80 + mezclador), entradas arcade (monedas, test/service) y EEPROM/ajustes.
+3. Menu TEST del arcade (dificultad, timer, free play) con F2, como en KOF XI
+   y mvc2-naomi-dc.
+4. Selector al inicio (consola/arcade) y rutas `roms/sfex2p/` y `disc/`.
+5. Netplay: misma capa GekkoNet; los dos jugadores deben usar la misma version.
+
+**Referencia:** ArcadeDuck (StillJC, GPL-3) ya emula `sfex2p` como
+"working", con la CPU al 148 %. Su codigo GPL-3 no se puede mezclar con
+psxrecomp (PolyForm Noncommercial): solo se usa como guia de comportamiento,
+igual que MAME.
+
+**Dificultad:** alta. Es como un segundo port: el runtime de psxrecomp no
+conoce el hardware ZN-2. Va despues de que la version PSX tenga netplay y la
+capa de KOF XI.
+
+---
+
 ## Orden de ejecucion
 
 1. Bloque 0 completo
@@ -145,6 +183,7 @@ El adaptador `src/net/sfex_gekko.c` ya esta probado con un juego falso
 3. 1B (START en Mode Select) cuando lleguen los savestates 08-11 + 1C (cargas rapidas) -> version de prueba
 4. Bloque 2 -> prueba en el mismo PC -> prueba en LAN
 5. Bloque 3
+6. Bloque 4 (version arcade)
 
 ## Lo que necesito de Pablo
 
