@@ -35,3 +35,8 @@ margenes no tapan esos mensajes.
 Corrige 0003: `glViewport` usa origen abajo, asi que al achicar la imagen hay
 que subir su base (`ly += cut`). Sin esto la imagen quedaba en su lugar y se
 veia una franja de fondo extra arriba.
+
+## 0005-osd-in-bottom-band.patch
+`psx_mod_set_osd_in_band(1)`: los avisos OSD de una linea se dibujan dentro de
+la franja negra inferior que deja `psx_mod_set_present_shift_y`, escalados
+para caber (con varias lineas siguen en la esquina superior del juego).

@@ -139,6 +139,25 @@ label = "Arcade"
 value = "console"
 label = "Console"
 
+[[option]]
+feature = "wide-overlay"
+id = "bottom-band"
+label = "Bottom band"
+type = "choice"
+default = "info"
+
+[[option.choice]]
+value = "info"
+label = "Info line"
+
+[[option.choice]]
+value = "meter"
+label = "Frame meter"
+
+[[option.choice]]
+value = "empty"
+label = "Empty"
+
 [[resource]]
 feature = "wide-overlay"
 id = "artwork"
@@ -156,7 +175,7 @@ id = "sfex.wide-overlay"
 [[feature]]
 id = "image-position"
 name = "Picture position"
-description = "The game draws its picture a little low, leaving a 12-line black band. Choose where the band goes: Top puts the picture at the top (band below), Centered splits it (6 lines above and below), Bottom keeps it as on the console (band above). Same size, nothing cropped."
+description = "The game draws its picture a little low, leaving a 12-line black band. Choose where the band goes: Auto uses Top when the 16:9 bottom band shows something (frame meter or info line) and Centered otherwise; Top puts the picture at the top (band below), Centered splits it (6 lines above and below), Bottom keeps it as on the console (band above). Same size, nothing cropped."
 group = "Port"
 default_enabled = true
 
@@ -165,7 +184,11 @@ feature = "image-position"
 id = "position"
 label = "Vertical position"
 type = "choice"
-default = "centered"
+default = "auto"
+
+[[option.choice]]
+value = "auto"
+label = "Auto"
 
 [[option.choice]]
 value = "top"
