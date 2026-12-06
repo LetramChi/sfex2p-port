@@ -1,0 +1,32 @@
+# Hoja de ruta
+
+## Fase 1 - Base jugable
+- [x] Proyecto sobre psxrecomp upstream (`1a7366d`, 5 dic 2026)
+- [x] game.toml para SLUS-01105 (BIOS retail, control digital, vsync off)
+- [x] Scripts de build (build.ps1 / build.sh) e identidad del disco
+- [ ] Primera generacion y compilacion con el disco (en el PC de Pablo)
+- [ ] Probar: arranque, peleas, Reset -> Mode Select, cargas entre peleas
+- [ ] Crecer seeds/overlays segun lo que reporte el runtime
+
+## Fase 2 - Netplay GekkoNet
+- [x] Adaptador GekkoNet + prueba con juego falso (dos procesos, rollback)
+- [ ] Backend GekkoNet de la fachada psx_netplay_* (puente real)
+- [ ] Prueba en LAN entre los dos PCs
+- [ ] Codigos de partida (worker de Cloudflare de KOF XI), anfitrion = P1
+- [ ] Modo arcade estilo Fightcade, delay ajustable, aviso de desconexion (12 s)
+- [ ] Espectadores y repeticiones
+
+## Fase 3 - Capa de KOF XI
+- [ ] Menu F2 (SYSTEM / ON-SCREEN INFO / TRAINING / CHEATS / NETPLAY / REPLAYS)
+- [ ] Ventana 16:9 con overlay y paneles laterales
+- [ ] Historial de botones, medidor de cuadros, dano del combo
+- [ ] Visor de hitboxes (requiere mapa de RAM del motor de pelea)
+
+## Fase 4 - Imagen
+- [ ] Resolucion interna alta, PGXP, shaders
+- [ ] Widescreen en la pelea (camara 3D, HUD en 4:3)
+
+## Mas adelante
+- [ ] Decompilacion matching por partes (splat + maspsx), reemplazando
+      funciones con GUEST_IMPLEMENTATIONS
+- [ ] Version arcade ZN-2 (referencia: ArcadeDuck, GPL-3, solo como guia)

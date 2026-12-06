@@ -1,0 +1,78 @@
+# Netplay con GekkoNet sobre psxrecomp
+
+## Por que GekkoNet y no recomp-net
+
+psxrecomp trae su propio netplay (recomp-net + lobby). Este port usa
+GekkoNet para reutilizar lo hecho en el port de KOF XI: codigos de partida
+con el worker de Cloudflare, conexion directa sin VPN, modo arcade estilo
+Fightcade, delay ajustable en partida, espectadores y repeticiones.
+`PSX_NETPLAY` queda apagado; GekkoNet se activa con `SFEX_GEKKONET=ON`.
+
+## Como encaja
+
+GekkoNet entrega por cada update una lista de eventos:
+
+```
+[Load f] [Advance f] [Save f+1] [Advance f+1] ... [Advance live]
+```
+
+En psxrecomp el juego es codigo nativo que corre solo hasta el siguiente
+vblank. Por eso `sfex_net_frame()` (src/net/sfex_gekko.c):
+
+1. Si la cola esta vacia: atiende la red, lee el control local, se lo da a
+   GekkoNet y encola los eventos del update.
+2. Consume eventos en orden: `Save` serializa el estado, `Load` pide
+   restaurarlo, y al llegar a un `Advance` fija los botones de ambos
+   jugadores y devuelve 1 para que corra ese cuadro.
+3. En el siguiente vblank sigue con la misma cola.
+
+Un `Load` se aplica en el siguiente borde seguro y el runtime vuelve a
+despachar desde el PC guardado; los botones fijados viven en el host, asi
+que sobreviven a la restauracion.
+
+## Prueba del adaptador (ya pasa)
+
+`tests/net/fake_bridge_test.c` reemplaza el runtime por un juego
+determinista diminuto con el mismo contrato. Dos procesos por UDP local, con
+botones distintos y ritmo distinto:
+
+```bash
+G=third_party/GekkoNet/GekkoLib
+cmake -S $G -B /tmp/gk -G Ninja && cmake --build /tmp/gk
+gcc -O2 -DGEKKONET_STATIC -I$G/include tests/net/fake_bridge_test.c \
+    src/net/sfex_gekko.c /tmp/gk/libGekkoNet_STATIC.a -lstdc++ -lpthread -o /tmp/fbt
+/tmp/fbt host 7001 127.0.0.1:7002 1200 & /tmp/fbt guest 7002 127.0.0.1:7001 1200
+```
+
+Resultado (5 dic 2026, 3 corridas): el hash del estado en un cuadro
+confirmado coincide en los dos procesos, con unos 400 rollbacks por corrida
+en el anfitrion y sin desync.
+
+## Puente con el runtime (pendiente)
+
+`src/net/sfex_psx_bridge.c` debe implementarse sobre estos puntos del
+runtime (psxrecomp `1a7366d`):
+
+| Necesidad | Punto del runtime |
+|---|---|
+| Borde de cuadro y control local | `runtime/src/main.cpp`, loop de admision por vblank: `capture_local_human_pad()` -> `psx_netplay_stage_local()` -> `psx_netplay_poll_admit()` |
+| Botones que lee el juego | `psx_netplay_sim_pad(seat, out)` en `runtime/src/psx_netplay.c` |
+| Guardar / cargar estado | `netplay_snap_ring_save/_load` (boot_state completo); la carga se aplica en `psx_netplay_rb_poll()` y vuelve al scheduler con `psx_netplay_rb_flush_resume()` |
+| Re-simular sin audio ni imagen | `psx_netplay_is_resimulating()` |
+
+Plan: implementar una variante GekkoNet de la fachada `psx_netplay_*`
+(mismo encabezado, otro backend) y dejar `main.cpp` sin tocar, para que el
+parche al framework sea chico y facil de mantener al actualizar psxrecomp.
+
+## Riesgos conocidos
+
+- **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
+  avanza la simulacion debe ser igual en ambas maquinas. psxrecomp resuelve
+  esto con el renderer software a 1x como fuente de verdad y OpenGL solo
+  para mostrar en pantalla; hay que usar lo mismo.
+- **Tamano del estado:** unos 3,6 MB por cuadro (RAM 2 MB, VRAM 1 MB,
+  SPU 512 KB). Hay que medir el costo de guardar en el Acer (Iris Xe).
+- **Cargas de CD:** el estado del lector de CD va en el snapshot; los dos
+  jugadores deben tener el mismo dump (`[netplay]` en game.toml).
+- **Personajes desbloqueables:** el contenido de la memory card debe ser
+  igual en ambos lados (o forzar todo desbloqueado en red).

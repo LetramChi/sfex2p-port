@@ -1,0 +1,52 @@
+# Street Fighter EX2 Plus (PS1, USA, SLUS-01105) - configuracion del port.
+# Los valores de [game] salen de la cabecera PS-X EXE de SLUS_011.05.
+# [prepare_disc] y [netplay] los completa tools/apply_probe.py con TU disco
+# (build.ps1 lo corre solo). Ver psxrecomp/docs/config_schema.md.
+
+[game]
+name = "Street Fighter EX2 Plus"
+id = "SLUS-01105"
+players = 2
+exe = "disc/SLUS_011.05"
+load_address = "0x80130000"
+entry_pc = "0x801CA7D8"
+text_size = "0x000B5000"
+stack_base = "0x801FFFF0"
+
+[prepare_disc]
+out_dir = "disc"
+boot_exe = "SLUS_011.05"
+# known_sizes / known_md5 / known_sha1: los escribe tools/apply_probe.py
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "Street Fighter EX2 Plus"
+memcard_dir = "saves"
+# BIOS retail SCPH-1001 (LLE). Con OpenBIOS el "CD timeout" al volver a
+# Mode Select tras un Reset no se recupera (hueco psxdummy de OpenBIOS).
+bios_hle = false
+openbios = false
+overlay_cache = false
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+# En monitores de 120 Hz o mas, dejar que el vsync marque el ritmo hace que el
+# juego corra al doble. Con vsync off manda el reloj interno a 59.94 Hz.
+vsync = "off"
+
+[controller]
+# SF EX2 Plus es un juego de control digital: en modo analog/DualShock el
+# juego ignora todos los botones. Multitap apagado para 1v1.
+default_mode = "digital"
+multitap_analog = false
+
+[netplay]
+# Puerta de identidad del disco para jugar en red (GekkoNet): los dos
+# jugadores deben tener el mismo dump. Preferir dump Redump completo (.cue
+# con todas sus pistas). Valores escritos por tools/apply_probe.py.
+require_cue = true
