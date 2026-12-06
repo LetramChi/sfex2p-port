@@ -53,9 +53,14 @@ aspect_ratio = "4:3"
 internal_resolution = "4x"
 resolution_reference_lines = 240
 # PGXP: texturas con perspectiva correcta (sin deformacion del suelo).
-# La correccion de geometria va aparte (fase 2, puede agrietar mallas).
+# Correccion de geometria (vertices sin temblor), color y proyeccion con
+# perspectiva: probadas en capturas F/G y peleas, sin grietas ni costo.
+# Quedan fuera precise culling (puede cambiar la logica; nunca en netplay),
+# CPU propagation (caro, sin beneficio aqui) y depth buffer.
 perspective_texturing = true
-geometry_correction = false
+geometry_correction = true
+pgxp_color_correction = true
+pgxp_preserve_projection = true
 # Filtro solo en el mundo 3D probado; HUD, retratos y sprites quedan nitidos.
 texture_filtering = "stable"
 # Sin centelleo de texturas lejanas a alta resolucion.
