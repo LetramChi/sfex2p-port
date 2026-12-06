@@ -52,6 +52,16 @@ static uint32_t s_latch_mask[2];
 static uint32_t s_prev_pressed[2];
 static int s_axis_dir;          /* stick izquierdo: -1/0/+1 para detectar flanco */
 
+/* START en MODE SELECT: toque corto = lo original (volver al titulo);
+ * mantener HOLD_FRAMES = dialogo de salida. */
+#define HOLD_FRAMES      60  /* ~1 s */
+#define HOLD_SHOW_FRAMES 12  /* el indicador aparece tras ~0,2 s */
+#define INJECT_FRAMES     6  /* cuadros que se le entrega START al juego */
+enum { START_IDLE = 0, START_HOLDING, START_INJECT };
+static int s_start_state;
+static int s_start_frames;
+static int s_start_released;    /* el transform vio soltar START */
+
 static int menu_is_open(void);
 static int other_menu_open(void)
 {
@@ -267,9 +277,20 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
     }
     s_latch_mask[p] &= pressed;          /* se libera al soltar */
 
-    if (p == 0 && (newly & PAD_START) && !sfex_dlg_is_open() && in_mode_select()) {
-        s_open_request = 1;
-        s_latch_mask[p] |= PAD_START;
+    if (p == 0 && s_start_state == START_IDLE && (newly & PAD_START) &&
+        !sfex_dlg_is_open() && in_mode_select()) {
+        s_start_state = START_HOLDING;   /* aun no sabemos si es toque o mantener */
+        s_start_frames = 0;
+        s_start_released = 0;
+    }
+    if (p == 0 && s_start_state == START_HOLDING) {
+        if (!(pressed & PAD_START)) s_start_released = 1;
+        out->buttons |= PAD_START;       /* el juego no ve START mientras se decide */
+        changed = 1;
+    }
+    if (p == 0 && s_start_state == START_INJECT) {
+        out->buttons &= ~PAD_START;      /* toque corto: START para el juego */
+        changed = 1;
     }
     /* SF EX2 Plus es un juego de control digital: si el control se presenta
      * como DualShock (analog) el juego ignora todos los botones. Al haber un
@@ -314,6 +335,28 @@ static void exit_vblank(void)
         psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
         s_hooks_bound = 1;
     }
+    if (s_start_state == START_HOLDING) {
+        s_start_frames++;
+        if (s_start_released || !in_mode_select()) {
+            /* toque corto: dejar pasar START para volver al titulo */
+            s_start_state = in_mode_select() ? START_INJECT : START_IDLE;
+            s_start_frames = 0;
+            sfex_hud_publish(0);
+        } else if (s_start_frames >= HOLD_FRAMES) {
+            s_start_state = START_IDLE;
+            s_latch_mask[0] |= PAD_START;  /* que no le llegue al soltar */
+            s_open_request = 1;
+        } else if (s_start_frames >= HOLD_SHOW_FRAMES) {
+            sfex_dlg_render_hold((s_start_frames - HOLD_SHOW_FRAMES) * 100 /
+                                 (HOLD_FRAMES - HOLD_SHOW_FRAMES));
+            sfex_hud_publish(1);
+        }
+    } else if (s_start_state == START_INJECT) {
+        if (++s_start_frames >= INJECT_FRAMES) {
+            s_start_state = START_IDLE;
+            s_start_frames = 0;
+        }
+    }
     if (s_open_request) {
         s_open_request = 0;
         dlg_open();
@@ -327,6 +370,8 @@ static void exit_activate(void)
     memset(s_latch_mask, 0, sizeof(s_latch_mask));
     s_latch_pending[0] = s_latch_pending[1] = 0;
     s_open_request = 0;
+    s_start_state = START_IDLE;
+    s_start_frames = 0;
     s_hooks_bound = 0;
     s_diag_on = getenv("SFEX_DEBUG_INPUT") != NULL;
     int t0 = psx_mod_set_pad_transform(0, &s_transform);

@@ -9,7 +9,7 @@ Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
 |---|---|
 | 0 Infraestructura (paquete sfex.port, HUD GL, RAM) | Hecho, compila; falta probar en Windows |
 | 1A Esc con confirmacion | Hecho; falta probar |
-| 1B START en MODE SELECT | Hecho (regla 0x801DDEBD==4 && 0x800D0553==0); falta probar |
+| 1B START en MODE SELECT | Toque corto = titulo (original); mantener 1 s = dialogo. Falta probar |
 | 1C Cargas rapidas | Hecho (x8 por defecto; CD rapido opcional); falta medir |
 | 2 Netplay GekkoNet | Pendiente |
 

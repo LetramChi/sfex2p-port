@@ -96,3 +96,25 @@ SfexDlgResult sfex_dlg_input(SfexDlgAction a)
 
 const uint8_t* sfex_dlg_image(void) { return s_img; }
 uint32_t sfex_dlg_image_version(void) { return s_version; }
+
+void sfex_dlg_render_hold(int percent)
+{
+    if (percent < 0) percent = 0;
+    if (percent > 100) percent = 100;
+    /* fondo transparente fuera del recuadro */
+    memset(s_img, 0, sizeof(s_img));
+    const int bx = 4, by = 18, bw = SFEX_DLG_W - 8, bh = 28;
+    for (int y = by; y < by + bh; y++)
+        for (int x = bx; x < bx + bw; x++) {
+            int edge = (x == bx || y == by || x == bx + bw - 1 || y == by + bh - 1);
+            px(x, y, edge ? C_BORDER : C_BG);
+        }
+    const char* t = "HOLD START TO EXIT";
+    text((SFEX_DLG_W - text_w(t)) / 2, by + 5, t, C_TITLE);
+    const int barx = bx + 8, bary = by + 18, barw = bw - 16, barh = 4;
+    int fill = barw * percent / 100;
+    for (int y = bary; y < bary + barh; y++)
+        for (int x = barx; x < barx + barw; x++)
+            px(x, y, x < barx + fill ? C_SEL : C_HINT);
+    s_version++;
+}

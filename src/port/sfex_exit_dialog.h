@@ -37,6 +37,10 @@ int  sfex_dlg_is_open(void);
 int  sfex_dlg_selected_yes(void);
 SfexDlgResult sfex_dlg_input(SfexDlgAction a);
 
+/* Indicador "mantener START": dibuja en la misma imagen un recuadro con
+ * HOLD START TO EXIT y una barra de progreso (0..100). No abre el dialogo. */
+void sfex_dlg_render_hold(int percent);
+
 /* Imagen RGBA8 (SFEX_DLG_W x SFEX_DLG_H, filas de arriba hacia abajo). */
 const uint8_t* sfex_dlg_image(void);
 /* Cambia cada vez que la imagen cambia (para subir la textura solo entonces). */
