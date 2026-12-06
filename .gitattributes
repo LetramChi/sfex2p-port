@@ -1,0 +1,5 @@
+# Scripts de shell siempre con LF: con CRLF bash falla en MSYS2/Linux/macOS
+*.sh   text eol=lf
+*.py   text eol=lf
+*.toml text eol=lf
+*.ps1  text eol=crlf
