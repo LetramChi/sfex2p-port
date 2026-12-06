@@ -12,11 +12,17 @@ load_address = "0x80130000"
 entry_pc = "0x801CA7D8"
 text_size = "0x000B5000"
 stack_base = "0x801FFFF0"
+disc = "disc/Street Fighter EX2 Plus (USA).cue"
 
 [prepare_disc]
 out_dir = "disc"
 boot_exe = "SLUS_011.05"
 # known_sizes / known_md5 / known_sha1: los escribe tools/apply_probe.py
+bin_name = "Street Fighter EX2 Plus (USA).bin"
+cue_name = "Street Fighter EX2 Plus (USA).cue"
+known_sizes = [447124608]
+known_md5 = ["6058af65fa68f2fbe0b49f41106c0c71"]
+known_sha1 = ["11fec42e8f588cac0f51461ea8a67969488f8f0b"]
 
 [recompiler]
 seeds = "seeds/ghidra_funcs.txt"
@@ -50,3 +56,5 @@ multitap_analog = false
 # jugadores deben tener el mismo dump. Preferir dump Redump completo (.cue
 # con todas sus pistas). Valores escritos por tools/apply_probe.py.
 require_cue = true
+required_tracks = 1
+required_disc_fp = "d43954de7382dc08eb10433b25c8a3d9d8622af8c4f15f456e4cdc721db476d5"
