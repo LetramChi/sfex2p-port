@@ -30,10 +30,10 @@ echo "== 2/5 parches propios sobre psxrecomp"
 shopt -s nullglob
 for sub in psxrecomp recomp-ui; do
     for p in patches/$sub/*.patch; do
-        if git -C "$sub" apply --reverse --check "../$p" 2>/dev/null; then
-            echo "   ya aplicado: $p"
-        else
+        if git -C "$sub" apply --check "../$p" 2>/dev/null; then
             git -C "$sub" apply "../$p" && echo "   aplicado: $p"
+        else
+            echo "   ya aplicado: $p"
         fi
     done
 done
