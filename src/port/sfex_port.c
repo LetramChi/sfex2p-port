@@ -227,9 +227,17 @@ static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
     return changed;
 }
 
+/* Se aceptan todos los tipos de control y nunca se cambia el tipo: solo se
+ * tocan los botones. Si allowed_types no incluye el tipo actual del control
+ * (p. ej. DualShock), el runtime descarta la salida y entrega un control
+ * neutro en cada cuadro: el juego se queda sin entrada. */
+#define SFEX_ALL_PAD_TYPES (PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_DIGITAL) |   \
+                            PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_DUALSHOCK) | \
+                            PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_JOGCON) |    \
+                            PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_NEGCON))
 static const PSXModPadTransform s_transform = {
     sizeof(PSXModPadTransform),
-    PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_DIGITAL),
+    SFEX_ALL_PAD_TYPES,
     PSX_MOD_PAD_DIGITAL,
     transform_common
 };
