@@ -13,7 +13,7 @@ game_id = "SLUS-01105"
 [[feature]]
 id = "exit-dialog"
 name = "Exit confirmation"
-description = "Esc, or START on MODE SELECT, pauses the game and asks EXIT GAME? NO / YES. NO is selected by default."
+description = "Esc pauses the game and asks EXIT GAME? NO / YES (NO by default). On MODE SELECT a short START press returns to the title as usual; holding START for about 1 second opens the same dialog."
 group = "Port"
 default_enabled = true
 
