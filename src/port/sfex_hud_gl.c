@@ -34,6 +34,7 @@ static atomic_int s_lock;
 static HudLayer s_pub[SFEX_HUD_LAYERS];
 static atomic_int s_draw_w, s_draw_h;
 static void* _Atomic s_window;
+static atomic_uint s_presents;   /* cuadros presentados (hilo GL) */
 
 static void lock(void)   { int z = 0; while (!atomic_compare_exchange_weak(&s_lock, &z, 1)) z = 0; }
 static void unlock(void) { atomic_store(&s_lock, 0); }
@@ -80,6 +81,8 @@ void sfex_hud_drawable(int* w, int* h)
 }
 
 void* sfex_hud_window(void) { return atomic_load(&s_window); }
+
+unsigned sfex_hud_present_count(void) { return atomic_load(&s_presents); }
 
 /* --- GL ------------------------------------------------------------------ */
 #define GLF(type, name) static type p_##name
@@ -175,6 +178,7 @@ static void layer_rect(const HudLayer* L, int width, int height, int* x, int* y,
 void sfex_hud_draw(int width, int height, void* ctx)
 {
     (void)ctx;
+    atomic_fetch_add(&s_presents, 1u);
     atomic_store(&s_draw_w, width);
     atomic_store(&s_draw_h, height);
     if (!atomic_load(&s_window)) atomic_store(&s_window, (void*)SDL_GL_GetCurrentWindow());
