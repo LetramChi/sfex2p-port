@@ -61,6 +61,35 @@ Prueba: el juego arranca igual que antes y el log muestra `sfex.port activo`.
 
 ---
 
+## Bloque 1C - Cargas rapidas (pedido 6 dic 2026)
+
+Las pantallas NOW LOADING / PLEASE WAIT vienen del lector de CD emulado a
+velocidad real (2x). psxrecomp ofrece dos palancas que el port activa desde
+su paquete (las genericas del catalogo estan ocultas y deprecadas):
+
+| Opcion | API | Efecto | Riesgo |
+|---|---|---|---|
+| Carga acelerada (por defecto ON) | `psx_mod_set_load_acceleration(mult, 0)` | Mientras el juego lee del CD corre mas rapido que el tiempo real; el juego no nota diferencia | Bajo: no cambia el tiempo interno del juego |
+| Lector de CD rapido (opcional) | `psx_mod_set_disc_speed(div, n)` | El CD entrega datos antes (x2..x8) | Medio: puede destapar bugs de tiempo; subir de a poco |
+
+Lo que NO se elimina con esto: esperas fijas del propio juego (tiempo
+minimo de la pantalla VS, fundidos). Quitarlas exige parchear el contador de
+cada pantalla (mapa de RAM), queda para despues.
+
+En red: ambas quedan OFF en partidas GekkoNet hasta verificar que no rompen
+la sincronizacion (la acelerada adelanta cuadros; los dos lados deben ir igual).
+
+Opciones en el launcher (Mods > Street Fighter EX2 Plus): Carga acelerada
+(x2..x32 / sin limite) y Lector de CD rapido (x1..x8).
+
+### Pruebas bloque 1C
+1. Medir con cronometro: titulo -> Mode Select, Mode Select -> pelea, pelea -> siguiente pelea (antes y despues).
+2. 10 peleas seguidas en arcade con carga acelerada: sin cuelgues.
+3. Lector de CD x2, x4, x8: anotar desde que valor algo falla (si falla).
+4. Musica y voces correctas al salir de cada carga.
+
+---
+
 ## Bloque 2 - Netplay GekkoNet (puente real)
 
 El adaptador `src/net/sfex_gekko.c` ya esta probado con un juego falso
@@ -103,7 +132,7 @@ El adaptador `src/net/sfex_gekko.c` ya esta probado con un juego falso
 
 1. Bloque 0 completo
 2. 1A (Esc) -> version de prueba
-3. 1B (START en Mode Select) cuando lleguen los savestates 08-11 -> version de prueba
+3. 1B (START en Mode Select) cuando lleguen los savestates 08-11 + 1C (cargas rapidas) -> version de prueba
 4. Bloque 2 -> prueba en el mismo PC -> prueba en LAN
 5. Bloque 3
 
