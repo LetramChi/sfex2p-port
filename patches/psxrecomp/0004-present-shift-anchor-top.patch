@@ -1,0 +1,13 @@
+sfex2p-port: corrige 0003, la imagen centrada se ancla arriba (glViewport con origen abajo)
+
+diff -ru a/runtime/src/gpu_gl_renderer.c p4b/runtime/src/gpu_gl_renderer.c
+--- a/runtime/src/gpu_gl_renderer.c	2026-12-06 19:44:43.023636003 -0300
++++ b/runtime/src/gpu_gl_renderer.c	2026-12-06 19:44:43.078087269 -0300
+@@ -10085,6 +10085,7 @@
+         src_y += shift_rows;
+         h -= shift_rows;
+         lh -= cut;
++        ly += cut;   /* glViewport tiene el origen abajo: la imagen sube */
+     }
+     {
+         /* The hr surface may be allocated above the level it renders at
