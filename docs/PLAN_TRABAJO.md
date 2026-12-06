@@ -281,3 +281,11 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
   Fuente del historial en 3a: transform de pad (botones fisicos PS1; no funciona en red).
 - 3b (pendiente savestates): leer de la RAM los 6 botones del juego ya traducidos (atajos L2...),
   personaje de cada jugador y el inicio de cada pelea para limpiar el historial. Valido en red.
+
+### Bloque 5 — Franja inferior (acordado 6 dic)
+- Opcion "Bottom band" del overlay 16:9: Info line (defecto) / Frame meter / Empty.
+- Picture position: Auto (defecto; Top si la franja tiene contenido, si no Centered) / Top /
+  Centered / Bottom (original). Avisos de una linea dentro de la franja (parche psxrecomp 0005).
+- Info line: ultimo combo de P1 (izq) y P2 (der), avisos al centro; en red ping/delay/rollback.
+- Frame meter estilo SF6 (opcional). Ambos requieren RAM (fase 3b, savestates A-F).
+- Esquinas superiores de los paneles: nombre de personaje (y jugador en red), victorias de la sesion.

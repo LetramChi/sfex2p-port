@@ -14,6 +14,10 @@ void sfex_wide_vblank(void);
 void sfex_wide_reset(void);
 int  sfex_wide_enabled(void);
 
+/* Contenido de la franja inferior bajo el juego (opcion "bottom-band"). */
+enum { SFEX_BAND_EMPTY = 0, SFEX_BAND_INFO = 1, SFEX_BAND_METER = 2 };
+int  sfex_wide_band_mode(void);
+
 /* Estado del control de un jugador (botones PS1, 1 = presionado), llamado
  * desde el transform de pad antes de que el port lo modifique. */
 void sfex_wide_feed(uint32_t player, uint32_t pressed);

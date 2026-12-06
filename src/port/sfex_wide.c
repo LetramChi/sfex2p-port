@@ -39,6 +39,7 @@ void stbi_image_free(void* retval_from_stbi_load);
 static int s_enabled;           /* feature activa y modo 16:9 */
 static int s_history_on = 1;
 static int s_style = SFEX_STYLE_ARCADE;
+static int s_band = SFEX_BAND_INFO;
 static int s_resized;           /* ya se ensancho la ventana esta sesion */
 /* Se ensancha recien cuando el juego presenta cuadros seguido: si se hace en
  * el arranque (pantalla apagada, sin presents) Windows pinta de blanco la
@@ -57,6 +58,7 @@ static uint32_t s_img_ver[2], s_drawn_hist_ver[2];
 static uint32_t s_ver_counter;
 
 int sfex_wide_enabled(void) { return s_enabled; }
+int sfex_wide_band_mode(void) { return s_enabled ? s_band : SFEX_BAND_EMPTY; }
 
 void sfex_wide_feed(uint32_t player, uint32_t pressed)
 {
@@ -214,6 +216,11 @@ void sfex_wide_activate(void)
     s_style = SFEX_STYLE_ARCADE;
     if (psx_mod_current_option_value("buttons", v, sizeof(v)) && strcmp(v, "console") == 0)
         s_style = SFEX_STYLE_CONSOLE;
+    s_band = SFEX_BAND_INFO;
+    if (psx_mod_current_option_value("bottom-band", v, sizeof(v))) {
+        if (strcmp(v, "meter") == 0) s_band = SFEX_BAND_METER;
+        if (strcmp(v, "empty") == 0) s_band = SFEX_BAND_EMPTY;
+    }
     s_resized = 0;
     s_steady = 0;
     s_last_presents = 0;
@@ -233,9 +240,13 @@ void sfex_wide_activate(void)
     /* Los avisos del runtime (FPS, savestates...) van en la esquina del juego,
      * no encima del panel P1 (patches/psxrecomp/0003). */
     psx_mod_set_osd_in_game(1);
+    /* Avisos de una linea dentro de la franja inferior, si la hay
+     * (patches/psxrecomp/0005). */
+    psx_mod_set_osd_in_band(1);
     sfex_pad_transform_ensure(2);
-    fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s, botones %s)\n",
-            s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola");
+    fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
+            s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola",
+            s_band == SFEX_BAND_METER ? "medidor" : s_band == SFEX_BAND_INFO ? "info" : "vacia");
 }
 
 void sfex_wide_reset(void)

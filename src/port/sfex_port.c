@@ -562,17 +562,36 @@ static void unlock_activate(void)
  * ========================================================================== */
 #define IMAGE_BAND_ROWS 12   /* filas negras que deja el juego arriba */
 
+/* "auto": arriba (franja completa abajo) si la franja inferior tiene
+ * contenido (medidor o linea de info), centrada si no. Se decide en el primer
+ * vblank, cuando ya corrio la activacion de wide-overlay. */
+enum { POS_AUTO = -1 };
+static int s_pos_rows = POS_AUTO;
+static int s_pos_applied;
+
 static void image_position_activate(void)
 {
     char v[16];
-    int rows = IMAGE_BAND_ROWS / 2;                  /* centrada (por defecto) */
-    const char* name = "centrada";
+    s_pos_rows = POS_AUTO;
     if (psx_mod_current_option_value("position", v, sizeof(v))) {
-        if (strcmp(v, "top") == 0)      { rows = IMAGE_BAND_ROWS; name = "arriba"; }
-        if (strcmp(v, "original") == 0) { rows = 0; name = "abajo (original)"; }
+        if (strcmp(v, "top") == 0)      s_pos_rows = IMAGE_BAND_ROWS;
+        if (strcmp(v, "centered") == 0) s_pos_rows = IMAGE_BAND_ROWS / 2;
+        if (strcmp(v, "original") == 0) s_pos_rows = 0;
     }
+    s_pos_applied = 0;
+}
+
+static void image_position_vblank(void)
+{
+    if (s_pos_applied) return;
+    s_pos_applied = 1;
+    int rows = s_pos_rows;
+    if (rows == POS_AUTO)
+        rows = sfex_wide_band_mode() != SFEX_BAND_EMPTY ? IMAGE_BAND_ROWS : IMAGE_BAND_ROWS / 2;
     psx_mod_set_present_shift_y(rows);
-    fprintf(stderr, "sfex: imagen %s (%d filas)\n", name, rows);
+    fprintf(stderr, "sfex: imagen %s (%d filas)%s\n",
+            rows == IMAGE_BAND_ROWS ? "arriba" : rows == 0 ? "abajo (original)" : "centrada",
+            rows, s_pos_rows == POS_AUTO ? " [auto]" : "");
 }
 
 /* ========================================================================== *
@@ -595,6 +614,7 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
     psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
     psx_mod_register_activation_plugin("sfex.image-position", image_position_activate);
+    psx_mod_register_vblank_plugin("sfex.image-position", image_position_vblank);
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);
