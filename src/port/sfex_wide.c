@@ -229,6 +229,9 @@ void sfex_wide_activate(void)
     /* La ventana nace 16:9 (patches/psxrecomp/0001); widen_window() queda de
      * respaldo si el runtime la abriera igual en 4:3. */
     psx_mod_set_window_aspect(16, 9);
+    /* Los avisos del runtime (FPS, savestates...) van en la esquina del juego,
+     * no encima del panel P1 (patches/psxrecomp/0003). */
+    psx_mod_set_osd_in_game(1);
     sfex_pad_transform_ensure(2);
     fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s, botones %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola");
