@@ -35,6 +35,19 @@ tras salir con START.
 Se cumple en los slots 01, 02 y 06 (incluye llegar desde una pelea) y falla en
 los otros 9. Se verificara en vivo con un indicador de depuracion.
 
+## Progreso y desbloqueos (6 dic 2026)
+
+| Direccion | Tam | Significado |
+|---|---|---|
+| 0x801F4ED0..0x801F4F07 | 2 bytes x personaje | Combo sets completados (Expert Mode); 0 = nada |
+| 0x801F4F08..0x801F4F0B | bits | Desbloqueos (personajes/modos). Partida nueva: 7E F7 E3 03; tras la secuencia de Select en MODE SELECT: FF FF E3 43 |
+
+Memory card con todo desbloqueado (SLUS-01105, bloque `BASLUS-01105SYSTEM`):
+en el bloque de datos, offset 0x270 = `0F 0F` + 48 bytes `FF` (24 personajes x
+2 = todos los combo sets completos). El codigo CodeBreaker "Unlock Everything"
+(0x801F4F0E..) no corresponde a estas variables en esta version.
+`tools/gme_to_mcd.py` convierte una tarjeta .gme a la .mcd cruda del port.
+
 ## Descartados
 
 - `0x801E4818` (u32): 15 en todos los menus, no distingue MODE SELECT.
