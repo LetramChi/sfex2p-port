@@ -1,0 +1,26 @@
+# Copia del paquete del framework con default_enabled = false para este port:
+# evita el aviso "Recording replay from power-on" al arrancar. Se puede activar
+# en Mods. El framework permite que el juego reemplace un builtin con el mismo id.
+format_version = 11
+id = "psx.integration.playable-replays"
+version = "1.0.0"
+name = "Playable Replays"
+author = "psxrecomp"
+description = "Save single-player gameplay as playable .psxrpl files. Separate from Input Recording support-session diagnostics."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "*"
+
+[[feature]]
+id = "playable-replays"
+name = "Playable Replays (Single Player)"
+description = "Disabled by default in this port (the port will have its own fighting-game replays). Saves a playable .psxrpl file in saves/replays when you quit normally. Applies on the next launch. Recording stops with a message if Player 2 becomes active or the controller configuration changes; normal controls and native saves are unaffected. Netplay and special peripherals are not supported. Input Recording, when available, separately collects support-session diagnostics."
+group = "Diagnostics"
+default_enabled = false
+
+[[plugin]]
+feature = "playable-replays"
+id = "psx.playable-replays"
+netplay = "host_only"
