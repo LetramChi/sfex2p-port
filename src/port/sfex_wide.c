@@ -26,6 +26,7 @@
 
 static int s_enabled;           /* feature activa y modo 16:9 */
 static int s_history_on = 1;
+static int s_style = SFEX_STYLE_ARCADE;
 static int s_resized;           /* ya se ensancho la ventana esta sesion */
 static uint32_t s_pressed[2];   /* ultimo estado visto por el transform */
 static SfexHistory s_hist[2];
@@ -101,7 +102,7 @@ static void update_panels(void)
             s_img_cap[side] = need;
         }
         if (resized || s_drawn_hist_ver[side] != s_hist[side].version) {
-            if (!sfex_panel_render(s_img[side], margin, H, side, &s_hist[side])) {
+            if (!sfex_panel_render(s_img[side], margin, H, side, s_style, &s_hist[side])) {
                 hide_panels();
                 return;
             }
@@ -136,6 +137,9 @@ void sfex_wide_activate(void)
     s_history_on = 1;
     if (psx_mod_current_option_value("input-history", v, sizeof(v)) && strcmp(v, "off") == 0)
         s_history_on = 0;
+    s_style = SFEX_STYLE_ARCADE;
+    if (psx_mod_current_option_value("buttons", v, sizeof(v)) && strcmp(v, "console") == 0)
+        s_style = SFEX_STYLE_CONSOLE;
     s_resized = 0;
     sfex_hooks_session_start();
     memset(s_pressed, 0, sizeof(s_pressed));
@@ -148,8 +152,8 @@ void sfex_wide_activate(void)
     }
     psx_mod_set_bezel_artwork(BEZEL_PATH);
     sfex_pad_transform_ensure(2);
-    fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s)\n",
-            s_history_on ? "si" : "no");
+    fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s, botones %s)\n",
+            s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola");
 }
 
 void sfex_wide_reset(void)

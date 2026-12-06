@@ -12,9 +12,12 @@
 extern "C" {
 #endif
 
-/* Botones que muestra el historial (mascara propia, no la del PS1). Fase 3a:
- * botones fisicos del control PS1. En la fase 3b se agregan los 6 botones del
- * juego, ya traducidos desde la RAM. */
+/* Botones que guarda el historial: los fisicos del control PS1 (mascara
+ * propia). Al dibujar se muestran como consola (simbolos PS1) o como arcade
+ * (LP MP HP LK MK HK, con la configuracion de fabrica del juego:
+ * cuadrado LP, triangulo MP, R1 HP, X LK, circulo MK, R2 HK). En la fase 3b
+ * la traduccion saldra de la RAM (respeta la configuracion del jugador y
+ * expande los atajos L1/L2). */
 enum {
     SFEX_BTN_SQUARE   = 1u << 0,
     SFEX_BTN_TRIANGLE = 1u << 1,
@@ -54,7 +57,11 @@ uint16_t sfex_pad_buttons(uint32_t pressed);
 
 /* Dibuja un panel en rgba (w x h, filas de arriba abajo). side 0 = P1
  * (izquierda), 1 = P2 (derecha). Devuelve 0 si el margen es muy angosto. */
-int sfex_panel_render(uint8_t* rgba, int w, int h, int side, const SfexHistory* hist);
+/* Estilo de los botones en el historial. */
+enum { SFEX_STYLE_ARCADE = 0, SFEX_STYLE_CONSOLE = 1 };
+
+int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
+                      const SfexHistory* hist);
 
 #ifdef __cplusplus
 }
