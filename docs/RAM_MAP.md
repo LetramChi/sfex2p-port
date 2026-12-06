@@ -49,7 +49,10 @@ en el bloque de datos, offset 0x270 = `0F 0F` + 48 bytes `FF` (24 personajes x
 `tools/gme_to_mcd.py` convierte una tarjeta .gme a la .mcd cruda del port.
 
 **Unlock all (verificado con la tarjeta completa, 6 dic 2026):** escribir FF en
-0x801F4ED0..0x801F4EFF y FF FF E3 43 en 0x801F4F08..0x801F4F0B.
+0x801F4ED0..0x801F4EFF, FF FF E3 43 en 0x801F4F08..0x801F4F0B y 01 01 01 01 en
+0x801EEB20..0x801EEB23 (modos extra: MANIAC MODE en EB20, SAMPLE DATA en EB23;
+EB21/EB22 probablemente los juegos bonus extra). Con la tarjeta completa ademas
+0x801EEB2B = 2 (sin identificar, no se escribe).
 
 "PRESS L2 BUTTON TO SECRET SELECT." existe en el modulo de menus, pero con todo
 desbloqueado L2 no hace nada especial en PLAYER SELECT: texto sin uso o de
