@@ -11,7 +11,8 @@ Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
 | 1A Esc con confirmacion | Probado OK |
 | 1B START en MODE SELECT | Probado OK: toque corto = titulo (original), mantener 1 s = dialogo; solo en MODE SELECT |
 | 1C Cargas rapidas | Activo (x8); falta medir con cronometro |
-| 2 Netplay GekkoNet | Siguiente |
+| Arranque directo (fast_boot, sin logos BIOS; replays del framework off) | Probado OK: Reset a MODE SELECT sigue bien |
+| 2 Netplay GekkoNet | En pausa (Pablo quiere revisar otras cosas antes) |
 
 Leccion: al registrar un transform de pad el runtime deja de gestionar el
 modo del control; el port fuerza DIGITAL (el juego ignora botones en DualShock).
