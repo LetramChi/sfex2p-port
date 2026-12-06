@@ -1,5 +1,7 @@
 # Hoja de ruta
 
+Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.md).
+
 ## Fase 1 - Base jugable
 - [x] Proyecto sobre psxrecomp upstream (`1a7366d`, 5 dic 2026)
 - [x] game.toml para SLUS-01105 (BIOS retail, control digital, vsync off)

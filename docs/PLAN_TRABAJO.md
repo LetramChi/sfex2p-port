@@ -1,0 +1,114 @@
+# Plan de trabajo: salida con confirmacion + netplay GekkoNet
+
+Base verificada el 5 dic 2026: arranca, menus, peleas, cargas, sonido y
+Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
+
+Regla general: todo se hace con APIs publicas de psxrecomp desde codigo del
+port (`src/`), sin parchear el framework. Cada bloque termina con una version
+para probar y su lista de pruebas.
+
+---
+
+## Bloque 0 - Infraestructura del port (base de todo lo demas)
+
+psxrecomp solo llama codigo propio del juego (vblank, activacion) si un
+paquete de mods lo declara. Se arma una vez y lo usan los bloques 1 y 2.
+
+| # | Tarea | Archivos |
+|---|---|---|
+| 0.1 | Paquete precargado `sfex.port` (manifest con plugin de activacion y de vblank), activo por defecto | `mods/preloaded/packages/sfex.port/1.0.0/manifest.toml`, catalogo |
+| 0.2 | Registro de plugins por constructor estatico (`psx_mod_register_activation_plugin`, `psx_mod_register_vblank_plugin`) | `src/port/sfex_port.c` |
+| 0.3 | Compilar `src/` siempre via `EXTRAS_SOURCES` | `CMakeLists.txt` |
+| 0.4 | Mini renderer de texto para la capa HUD (OpenGL: fuente bitmap propia, recuadro semitransparente) | `src/port/sfex_hud_gl.c`, `src/port/font8x8.h` |
+| 0.5 | Lectura de RAM del juego (helper `sfex_ram_u8/u16/u32`) | `src/port/sfex_ram.h` |
+
+Prueba: el juego arranca igual que antes y el log muestra `sfex.port activo`.
+
+---
+
+## Bloque 1 - Salir del juego con confirmacion
+
+### 1A. Tecla Esc (no depende de la RAM)
+
+| # | Tarea |
+|---|---|
+| 1A.1 | Capturar Esc con el input sink (`psx_host_set_input_sink`) y consumir el evento |
+| 1A.2 | Al abrir: `psx_host_pause_push("sfex_exit")` + `psx_host_set_ui_capture(1)` (el juego se congela y no recibe botones) |
+| 1A.3 | Dialogo centrado `SALIR DEL JUEGO` / `NO  SI`, NO marcado por defecto, dibujado en la capa HUD (`psx_host_set_hud_draw_cb`) |
+| 1A.4 | Navegacion: izquierda/derecha (teclado y control), X/Enter confirma, O/Esc cancela |
+| 1A.5 | SI: enviar `SDL_QUIT` (mismo camino que la X de la ventana: guarda memory card y sale) |
+| 1A.6 | NO/cancelar: cerrar dialogo, `ui_capture(0)`, `pause_pop` |
+| 1A.7 | No abrir si esta abierto el menu F10, el de savestates (F7) o el rewind |
+
+### 1B. START en MODE SELECT (depende de la RAM)
+
+| # | Tarea |
+|---|---|
+| 1B.1 | Confirmar la variable de pantalla con los savestates 08-11 (OPTION, seleccion de personaje, PRACTICE/DIRECTOR, titulo despues de salir). Candidato principal: `0x801DDEBD` = 4 en Mode Select |
+| 1B.2 | Si el boton START del control se presiona con pantalla = Mode Select: consumir el evento y abrir el mismo dialogo |
+| 1B.3 | En cualquier otra pantalla START funciona normal |
+| 1B.4 | Documentar la variable en `docs/RAM_MAP.md` |
+
+### Pruebas bloque 1
+
+1. Esc en el titulo, en Mode Select, en pelea y en pausa: aparece el dialogo y el juego queda congelado (la musica se pausa).
+2. NO con teclado y con control: vuelve al juego sin que el juego reciba el boton.
+3. Esc de nuevo con el dialogo abierto: cancela.
+4. SI: el juego se cierra; al volver a abrir, la memory card conserva lo guardado.
+5. START en Mode Select: dialogo. START en titulo, seleccion de personaje, OPTION y pelea: comportamiento normal del juego.
+6. START mantenido presionado: no abre y cierra el dialogo en bucle.
+7. F10, F7 y la X de la ventana siguen funcionando igual.
+
+---
+
+## Bloque 2 - Netplay GekkoNet (puente real)
+
+El adaptador `src/net/sfex_gekko.c` ya esta probado con un juego falso
+(dos procesos, ~400 rollbacks, mismo estado). Falta conectarlo al runtime.
+
+| # | Tarea | API de psxrecomp |
+|---|---|---|
+| 2.1 | Guardar estado diferido: pedir checkpoint y serializar en memoria al llegar al borde seguro | `savestate_request_checkpoint`, `boot_state_save_buffer_raw` |
+| 2.2 | Cargar estado en memoria | `savestate_request_load_blob_quiet` |
+| 2.3 | Adaptar `sfex_gekko.c`: el Save se completa en el callback del checkpoint (antes del siguiente update de GekkoNet) | - |
+| 2.4 | Botones de ambos jugadores: transform de pad por jugador; el control fisico del puerto 1 se toma como entrada local, la salida es el pad de GekkoNet | `psx_mod_set_pad_transform` |
+| 2.5 | Borde de cuadro: plugin de vblank llama `sfex_net_frame()`; si hay que esperar al rival, esperar atendiendo la red | `psx_mod_register_vblank_plugin` |
+| 2.6 | Durante re-simulacion: no presentar cuadros ni audio | por definir (revisar `psx_netplay_is_resimulating` / host pause) |
+| 2.7 | Determinismo: forzar renderer software 1x como fuente del estado en red | `[video]` / opciones del runtime |
+| 2.8 | Arranque de prueba por linea de comandos o variables: `--host <puerto>` / `--join <ip:puerto>` | `src/net/sfex_net_cli.c` |
+| 2.9 | Medir tamano y costo del guardado por cuadro (objetivo: que el Acer mantenga 60 fps) | log de tiempos |
+
+### Pruebas bloque 2
+
+1. Dos instancias en el mismo PC (puertos distintos): sincronizan y se juega.
+2. LAN entre tus dos PCs: P1 = anfitrion, P2 = invitado, botones correctos para cada lado.
+3. Delay 0-2 y rollback 4-8: sin desync en 10 peleas (el log avisa si hay desync).
+4. Desconectar un lado: el otro avisa a los 12 s y no se cuelga.
+5. Rendimiento en el Acer (Iris Xe): 60 fps estables con rollback activo.
+6. Cargas entre peleas en modo arcade: siguen sincronizados.
+
+---
+
+## Bloque 3 - Despues de que el netplay funcione en LAN
+
+- Codigos de partida con el worker de Cloudflare de KOF XI (sin VPN)
+- Modo arcade estilo Fightcade (ganador sigue contra la CPU, perdedor vuelve con moneda + START)
+- Delay ajustable en partida, aviso de inicio y de desconexion
+- Espectadores y repeticiones
+- Capa de KOF XI: menu F2, ventana 16:9, historial de botones, medidor de cuadros
+
+---
+
+## Orden de ejecucion
+
+1. Bloque 0 completo
+2. 1A (Esc) -> version de prueba
+3. 1B (START en Mode Select) cuando lleguen los savestates 08-11 -> version de prueba
+4. Bloque 2 -> prueba en el mismo PC -> prueba en LAN
+5. Bloque 3
+
+## Lo que necesito de Pablo
+
+- Savestates 08-11 (para 1B)
+- Probar cada version con su lista de pruebas y mandar capturas o el log si algo falla
+- Para el bloque 2: los dos PCs en la misma red
