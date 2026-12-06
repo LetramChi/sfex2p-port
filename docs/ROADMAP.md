@@ -31,4 +31,4 @@ Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.m
 ## Mas adelante
 - [ ] Decompilacion matching por partes (splat + maspsx), reemplazando
       funciones con GUEST_IMPLEMENTATIONS
-- [ ] Version arcade ZN-2 (referencia: ArcadeDuck, GPL-3, solo como guia)
+- [ ] Version arcade ZN-2 en el mismo exe, con selector consola/arcade como mvc2-naomi-dc (ver PLAN_TRABAJO.md, Bloque 4)
