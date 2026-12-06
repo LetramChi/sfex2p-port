@@ -139,6 +139,16 @@ label = "Arcade"
 value = "console"
 label = "Console"
 
+[[resource]]
+feature = "wide-overlay"
+id = "artwork"
+label = "Side artwork"
+description = "Optional: your own 16:9 image (PNG or JPEG, ideally 1920x1080) for the sides. Only the side margins are visible; the game covers the centre. Leave empty for the built-in artwork."
+format = "file"
+file_patterns = "*.png,*.jpg,*.jpeg"
+file_description = "Image files"
+required = false
+
 [[plugin]]
 feature = "wide-overlay"
 id = "sfex.wide-overlay"

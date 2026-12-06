@@ -59,6 +59,11 @@ uint16_t sfex_pad_buttons(uint32_t pressed);
  * (izquierda), 1 = P2 (derecha). Siempre pinta el arte de fondo del margen;
  * con hist != NULL agrega la tarjeta con el historial (si el margen alcanza).
  * Devuelve 1 si dibujo algo. */
+/* Arte de fondo de los margenes: imagen RGBA completa (pensada 16:9) que se
+ * estira a la ventana, como el bezel del runtime. NULL = arte propio
+ * procedural. El puntero debe seguir valido mientras se use. */
+void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
+
 /* Estilo de los botones en el historial. */
 enum { SFEX_STYLE_ARCADE = 0, SFEX_STYLE_CONSOLE = 1 };
 
