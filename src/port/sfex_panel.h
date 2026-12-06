@@ -55,8 +55,10 @@ void sfex_hist_push(SfexHistory* h, uint8_t dir, uint16_t buttons);
 uint8_t sfex_pad_dir(uint32_t pressed);
 uint16_t sfex_pad_buttons(uint32_t pressed);
 
-/* Dibuja un panel en rgba (w x h, filas de arriba abajo). side 0 = P1
- * (izquierda), 1 = P2 (derecha). Devuelve 0 si el margen es muy angosto. */
+/* Dibuja un panel en rgba (w x h, filas de arriba abajo, opaco). side 0 = P1
+ * (izquierda), 1 = P2 (derecha). Siempre pinta el arte de fondo del margen;
+ * con hist != NULL agrega la tarjeta con el historial (si el margen alcanza).
+ * Devuelve 1 si dibujo algo. */
 /* Estilo de los botones en el historial. */
 enum { SFEX_STYLE_ARCADE = 0, SFEX_STYLE_CONSOLE = 1 };
 

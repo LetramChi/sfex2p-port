@@ -96,7 +96,7 @@ static void update_panels(void)
     if (W <= 0 || H <= 0) return;
     int gw = H * 4 / 3;
     int margin = (W - gw) / 2;
-    if (!s_history_on || margin < MIN_MARGIN) { hide_panels(); return; }
+    if (margin < MIN_MARGIN) { hide_panels(); return; }
 
     int resized = margin != s_img_w || H != s_img_h;
     for (int side = 0; side < 2; side++) {
@@ -107,8 +107,9 @@ static void update_panels(void)
             s_img[side] = n;
             s_img_cap[side] = need;
         }
-        if (resized || s_drawn_hist_ver[side] != s_hist[side].version) {
-            if (!sfex_panel_render(s_img[side], margin, H, side, s_style, &s_hist[side])) {
+        if (resized || (s_history_on && s_drawn_hist_ver[side] != s_hist[side].version)) {
+            if (!sfex_panel_render(s_img[side], margin, H, side, s_style,
+                                   s_history_on ? &s_hist[side] : NULL)) {
                 hide_panels();
                 return;
             }
