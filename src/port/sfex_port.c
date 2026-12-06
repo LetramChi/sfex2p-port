@@ -15,6 +15,7 @@
 #include "psx_rewind.h"
 #include "psx_runtime_menu.h"
 #include "psx_savestate_menu.h"
+#include "psx_menu_host.h"
 #include "psx_sdl.h"
 
 #include <stdio.h>
@@ -51,11 +52,12 @@ static uint32_t s_latch_mask[2];
 static uint32_t s_prev_pressed[2];
 static int s_axis_dir;          /* stick izquierdo: -1/0/+1 para detectar flanco */
 
+static int menu_is_open(void);
 static int other_menu_open(void)
 {
     int ss_open = 0, sel = 0, unavail = 0;
     psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
-    return ss_open || psx_runtime_menu_is_open() || psx_rewind_is_open() ||
+    return ss_open || psx_runtime_menu_is_open() || menu_is_open() || psx_rewind_is_open() ||
            psx_host_pause_depth() > 0;
 }
 
@@ -97,11 +99,43 @@ static void dlg_action(SfexDlgAction a)
     else dlg_close(r);
 }
 
-/* Captura de eventos del host: ve todo antes que el runtime (hilo principal),
- * tambien dentro del bucle de pausa. Devolver 1 consume el evento. */
+/* El runtime tiene UNA sola captura de eventos y el menu en pantalla (F10,
+ * recomp-ui) usa la misma. Nuestra captura se registra despues que la suya
+ * (primer vblank) y le reenvia todo lo que no usa, para no romper F10. */
+#if defined(__GNUC__)
+extern const PsxMenuProvider* recomp_ui_psx_menu_provider(void) __attribute__((weak));
+#endif
+static const PsxMenuProvider* menu_provider(void)
+{
+    const PsxMenuProvider* p = psx_menu_provider();
+#if defined(__GNUC__)
+    if (!p && recomp_ui_psx_menu_provider) p = recomp_ui_psx_menu_provider();
+#endif
+    return p;
+}
+static int forward_to_menu(const void* event)
+{
+    const PsxMenuProvider* p = menu_provider();
+    return (p && p->event) ? p->event(p->ctx, event) : 0;
+}
+static int menu_is_open(void)
+{
+    const PsxMenuProvider* p = menu_provider();
+    return p && p->is_open && p->is_open(p->ctx);
+}
+static int sink_inner(const void* event);
 static int sink(const void* event, void* ctx)
 {
     (void)ctx;
+    if (!sfex_dlg_is_open() && menu_is_open()) return forward_to_menu(event);
+    if (sink_inner(event)) return 1;
+    return sfex_dlg_is_open() ? 0 : forward_to_menu(event);
+}
+
+/* Captura de eventos del host: ve todo antes que el runtime (hilo principal),
+ * tambien dentro del bucle de pausa. Devolver 1 consume el evento. */
+static int sink_inner(const void* event)
+{
     const SDL_Event* e = (const SDL_Event*)event;
 #if defined(PSX_SDL3)
     const Uint32 KEYDOWN = SDL_EVENT_KEY_DOWN, KEYUP = SDL_EVENT_KEY_UP;
@@ -199,6 +233,7 @@ static int sink(const void* event, void* ctx)
  *  - Al cerrar el dialogo: lo que siga presionado (START, X...) se oculta
  *    hasta soltarlo, para que no le llegue al juego. */
 static unsigned s_diag_calls;
+static int s_diag_on; /* SFEX_DEBUG_INPUT=1 para ver el log de botones */
 static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out);
 static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
 {
@@ -208,7 +243,7 @@ static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
     static uint32_t s_diag_last_in = 0xFFFFFFFFu;
     int in_changed = in_buttons != s_diag_last_in;
     s_diag_last_in = in_buttons;
-    if (n <= 4 || n % 600 == 0 || in_changed)
+    if (s_diag_on && (n <= 4 || n % 600 == 0 || in_changed))
         fprintf(stderr, "sfex: pad[%u] #%u in=0x%04x type=%u stock=0x%04x -> %s out=0x%04x type=%u"
                 " (dlg=%d req=%d latch=0x%04x escena=%u sub=%u)\n",
                 (unsigned)f->player, n, (unsigned)in_buttons, (unsigned)in_type,
@@ -270,8 +305,15 @@ static const PSXModPadTransform s_transform = {
     transform_common
 };
 
+static int s_hooks_bound;
 static void exit_vblank(void)
 {
+    if (!s_hooks_bound) {
+        /* Despues de que el runtime monto la ventana, GL y el menu F10. */
+        psx_host_set_input_sink(sink, NULL);
+        psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
+        s_hooks_bound = 1;
+    }
     if (s_open_request) {
         s_open_request = 0;
         dlg_open();
@@ -285,8 +327,8 @@ static void exit_activate(void)
     memset(s_latch_mask, 0, sizeof(s_latch_mask));
     s_latch_pending[0] = s_latch_pending[1] = 0;
     s_open_request = 0;
-    psx_host_set_input_sink(sink, NULL);
-    psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
+    s_hooks_bound = 0;
+    s_diag_on = getenv("SFEX_DEBUG_INPUT") != NULL;
     int t0 = psx_mod_set_pad_transform(0, &s_transform);
     s_diag_calls = 0;
     fprintf(stderr, "sfex: exit-dialog activo (Esc / START en MODE SELECT), transform P1=%d\n", t0);
@@ -297,8 +339,11 @@ static void exit_reset(void)
     if (sfex_dlg_is_open()) { sfex_dlg_input(SFEX_DLG_CANCEL); }
     sfex_hud_publish(0);
     if (s_paused) { psx_host_pause_pop(); s_paused = 0; }
-    psx_host_set_input_sink(NULL, NULL);
-    psx_host_set_hud_draw_cb(NULL, NULL);
+    if (s_hooks_bound) {
+        psx_host_set_input_sink(NULL, NULL);
+        psx_host_set_hud_draw_cb(NULL, NULL);
+        s_hooks_bound = 0;
+    }
 }
 
 /* ========================================================================== *
