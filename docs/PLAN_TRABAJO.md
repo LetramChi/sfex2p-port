@@ -267,4 +267,5 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
 - Pendiente opcional: medir input lag con camara lenta 240 fps vs DuckStation.
 - Log PSX_RUNTIME_PERF_DIAG: ~45 % de margen libre por cuadro (RTX 3070 Ti, panel 165 Hz).
 - Audio: buffer por defecto 180 ms = sonido ~170 ms atrasado. Fijado [audio] buffer_ms = 60
-  (cola ~50-60 ms, sin underruns en pelea). Opcional probar 40.
+  (cola ~50-60 ms, sin underruns en pelea). Probado 40 ms en RTX 3070 Ti: cola ~32-40 ms,
+  sin underruns en pelea. Se deja 60 por defecto como margen para PCs mas modestos.

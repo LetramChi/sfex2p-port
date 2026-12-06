@@ -78,6 +78,7 @@ vsync = "off"
 # Cola de audio. El valor por defecto del runtime (180 ms) hacia que el sonido
 # llegara ~10 cuadros despues de la imagen. Con 60 ms el log muestra cola de
 # ~50-60 ms y underruns=+0 en peleas (solo +1/+2 al saltar cargas aceleradas).
+# En PCs potentes 40 tambien funciona limpio (cambiar en launcher > General).
 buffer_ms = 60
 
 [controller]
