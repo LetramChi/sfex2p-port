@@ -74,6 +74,12 @@ antialiasing_mode = "fxaa"
 # juego corra al doble. Con vsync off manda el reloj interno a 59.94 Hz.
 vsync = "off"
 
+[audio]
+# Cola de audio. El valor por defecto del runtime (180 ms) hacia que el sonido
+# llegara ~10 cuadros despues de la imagen. Con 60 ms el log muestra cola de
+# ~50-60 ms y underruns=+0 en peleas (solo +1/+2 al saltar cargas aceleradas).
+buffer_ms = 60
+
 [controller]
 # SF EX2 Plus es un juego de control digital: en modo analog/DualShock el
 # juego ignora todos los botones. Multitap apagado para 1v1.
