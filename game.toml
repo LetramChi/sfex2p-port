@@ -45,6 +45,26 @@ overlay_cache = false
 [video]
 renderer = "opengl"
 aspect_ratio = "4:3"
+
+# --- Preset "Moderno" (base del juego; cada jugador puede cambiarlo en el
+# launcher, pagina Display, y eso tiene prioridad). Todo es solo visual.
+# Resolucion interna 4x (960 lineas): nitido y liviano para graficos
+# integrados (Iris Xe). "display" iguala la pantalla, mas pesado.
+internal_resolution = "4x"
+resolution_reference_lines = 240
+# PGXP: texturas con perspectiva correcta (sin deformacion del suelo).
+# La correccion de geometria va aparte (fase 2, puede agrietar mallas).
+perspective_texturing = true
+geometry_correction = false
+# Filtro solo en el mundo 3D probado; HUD, retratos y sprites quedan nitidos.
+texture_filtering = "stable"
+# Sin centelleo de texturas lejanas a alta resolucion.
+texture_lod = "mipmap"
+anisotropic_filtering = 4
+# Sin la trama de puntos de PS1 (en red se fija igual en ambos lados).
+dithering = "off"
+# Bordes suaves sin costo de supersampling.
+antialiasing_mode = "fxaa"
 # En monitores de 120 Hz o mas, dejar que el vsync marque el ritmo hace que el
 # juego corra al doble. Con vsync off manda el reloj interno a 59.94 Hz.
 vsync = "off"

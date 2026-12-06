@@ -183,6 +183,37 @@ capa de KOF XI.
 
 ---
 
+## Bloque 5 - Imagen moderna (6 dic 2026)
+
+Orden acordado con Pablo:
+
+1. **Preset "Moderno"** como base en game.toml [video]: 4x, perspective_texturing,
+   texture_filtering = stable, mipmap + anisotropico 4, dithering off, FXAA.
+   Elegir filtro y dithering definitivos con capturas comparativas.
+2. **PGXP de geometria** (geometry_correction) a prueba en escenarios y personajes;
+   revisar grietas en mallas. Si funciona, habilita tambien bloom.
+3. **Ventana 16:9 con overlay estilo KOF XI**: paneles laterales con info de cada
+   jugador, sin tocar la imagen del juego.
+
+Despues: widescreen real en la pelea, interpolacion de cuadros (solo offline),
+texturas HD.
+
+Nota red: todo es visual y local, salvo dithering "fine" (la VRAM depende de la
+escala); en netplay la simulacion usa el renderer software 1x.
+
+### Comparacion de capturas (misma escena)
+Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
+
+| Captura | Resolucion | Perspectiva | Filtro | Dithering |
+|---|---|---|---|---|
+| A Nativo | 1x | off | nearest | on |
+| B Moderno | 4x | on | stable | off |
+| C | 4x | on | bilinear | off |
+| D | 4x | on | xbr | off |
+| E | 4x | on | stable | fine |
+
+---
+
 ## Orden de ejecucion
 
 1. Bloque 0 completo
