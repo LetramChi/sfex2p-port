@@ -28,6 +28,12 @@ static int s_enabled;           /* feature activa y modo 16:9 */
 static int s_history_on = 1;
 static int s_style = SFEX_STYLE_ARCADE;
 static int s_resized;           /* ya se ensancho la ventana esta sesion */
+/* Se ensancha recien cuando el juego presenta cuadros seguido: si se hace en
+ * el arranque (pantalla apagada, sin presents) Windows pinta de blanco la
+ * parte nueva de la ventana hasta el siguiente cuadro. */
+#define STEADY_PRESENTS 30
+static unsigned s_last_presents;
+static int s_steady;
 static uint32_t s_pressed[2];   /* ultimo estado visto por el transform */
 static SfexHistory s_hist[2];
 
@@ -122,7 +128,12 @@ void sfex_wide_vblank(void)
 {
     if (!s_enabled) return;
     sfex_hooks_ensure();
-    if (!s_resized) widen_window();
+    if (!s_resized) {
+        unsigned n = sfex_hud_present_count();
+        s_steady = (n != s_last_presents) ? s_steady + 1 : 0;
+        s_last_presents = n;
+        if (s_steady >= STEADY_PRESENTS) widen_window();
+    }
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
     update_panels();
@@ -141,6 +152,8 @@ void sfex_wide_activate(void)
     if (psx_mod_current_option_value("buttons", v, sizeof(v)) && strcmp(v, "console") == 0)
         s_style = SFEX_STYLE_CONSOLE;
     s_resized = 0;
+    s_steady = 0;
+    s_last_presents = 0;
     sfex_hooks_session_start();
     memset(s_pressed, 0, sizeof(s_pressed));
     sfex_hist_clear(&s_hist[0]);

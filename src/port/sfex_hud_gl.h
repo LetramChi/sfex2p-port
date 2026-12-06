@@ -31,6 +31,9 @@ void sfex_hud_drawable(int* w, int* h);
 /* Ventana SDL del juego (SDL_Window*), o NULL si aun no se conoce. */
 void* sfex_hud_window(void);
 
+/* Cuantos cuadros se han presentado (sube en cada present del hilo GL). */
+unsigned sfex_hud_present_count(void);
+
 /* Callback para psx_host_set_hud_draw_cb (hilo GL). */
 void sfex_hud_draw(int width, int height, void* ctx);
 
