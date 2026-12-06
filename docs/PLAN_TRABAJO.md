@@ -199,6 +199,11 @@ Orden acordado con Pablo:
    avatar, FT5 y juego), y a cada lado del juego un panel por jugador con
    palanca + 6 botones en vivo e historial de entradas (cuadros, direccion y
    boton), como el que ya tiene KOF XI.
+   Botones de SF EX2 Plus: 6 (LP MP HP / LK MK HK). L1/L2/R1/R2 son atajos del
+   BUTTON CONFIG. que equivalen a varios botones (p. ej. Excel = 2 botones,
+   algunos supers = 3). El panel debe mostrar los botones del juego que el
+   atajo activa, no "L2": leer la entrada ya traducida por el juego (variable
+   de RAM a encontrar) o aplicar la tabla de BUTTON CONFIG. del jugador.
 
 Despues: widescreen real en la pelea, interpolacion de cuadros (solo offline),
 texturas HD.
