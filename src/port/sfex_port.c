@@ -140,11 +140,15 @@ static int menu_is_open(void)
 }
 static int sink_inner(const void* event);
 /* Alt+Enter (pantalla completa del runtime): Enter tambien es START en el
- * teclado. Mientras Enter siga presionado despues de un Alt+Enter, START se
- * oculta al juego. Se mira el estado real de la tecla (no una ventana de
- * cuadros): al cambiar a pantalla completa la ventana puede perder y recuperar
- * el foco, y el START "reaparece" unos cuadros despues. */
+ * teclado. Al cambiar de ventana a pantalla completa Windows quita y devuelve
+ * el foco: SDL suelta las teclas y, si Enter sigue abajo, la vuelve a
+ * presionar unos cuadros despues (sin Alt). Por eso, tras un Alt+Enter, START
+ * queda oculto al juego al menos ALT_ENTER_GUARD_MS y, despues, mientras Enter
+ * siga presionado; si START esta presionado al terminar, se suelta recien
+ * cuando el jugador lo suelta. */
+#define ALT_ENTER_GUARD_MS 1000
 static int s_alt_enter_hold;
+static Uint64 s_alt_enter_until;
 static void note_alt_enter(const void* event)
 {
     const SDL_Event* e = (const SDL_Event*)event;
@@ -157,8 +161,10 @@ static void note_alt_enter(const void* event)
     SDL_Keycode key = e->key.keysym.sym;
     int alt = (e->key.keysym.mod & KMOD_ALT) != 0;
 #endif
-    if (alt && (key == SDLK_RETURN || key == SDLK_KP_ENTER))
+    if (alt && (key == SDLK_RETURN || key == SDLK_KP_ENTER)) {
         s_alt_enter_hold = 1;
+        s_alt_enter_until = (Uint64)SDL_GetTicks() + ALT_ENTER_GUARD_MS;
+    }
 }
 
 static int enter_key_down(void)
@@ -313,11 +319,9 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
     }
     s_latch_mask[p] &= pressed;          /* se libera al soltar */
     if (p == 0 && s_alt_enter_hold) {
-        if (enter_key_down()) {
-            s_latch_mask[0] |= PAD_START & pressed;   /* START del Enter de Alt+Enter */
-        } else {
-            s_alt_enter_hold = 0;        /* Enter suelto: el latch cae al soltar START */
-        }
+        s_latch_mask[0] |= PAD_START & pressed;       /* START del Enter de Alt+Enter */
+        if ((Uint64)SDL_GetTicks() >= s_alt_enter_until && !enter_key_down())
+            s_alt_enter_hold = 0;        /* el latch cae cuando se suelte START */
     }
     newly &= ~s_latch_mask[p];
 
@@ -552,19 +556,23 @@ static void unlock_activate(void)
  *
  *  El juego dibuja su imagen en las filas 12..227 de un campo que se muestra
  *  desde la fila 0 (medido en VRAM de los savestates): queda una franja negra
- *  de 12 filas arriba y nada abajo. "Centrada" corre la imagen 6 filas hacia
- *  arriba: 6 negras arriba y 6 abajo, misma escala, sin recortar contenido.
+ *  de 12 filas arriba y nada abajo. Arriba / centrada / abajo corren la
+ *  imagen 12 / 6 / 0 filas hacia arriba, misma escala, sin recortar contenido
+ *  (la franja negra queda abajo, repartida o arriba).
  * ========================================================================== */
-#define IMAGE_CENTER_ROWS 6
+#define IMAGE_BAND_ROWS 12   /* filas negras que deja el juego arriba */
 
 static void image_position_activate(void)
 {
     char v[16];
-    int centered = 1;
-    if (psx_mod_current_option_value("position", v, sizeof(v)) && strcmp(v, "original") == 0)
-        centered = 0;
-    psx_mod_set_present_shift_y(centered ? IMAGE_CENTER_ROWS : 0);
-    fprintf(stderr, "sfex: imagen %s\n", centered ? "centrada" : "en su posicion original");
+    int rows = IMAGE_BAND_ROWS / 2;                  /* centrada (por defecto) */
+    const char* name = "centrada";
+    if (psx_mod_current_option_value("position", v, sizeof(v))) {
+        if (strcmp(v, "top") == 0)      { rows = IMAGE_BAND_ROWS; name = "arriba"; }
+        if (strcmp(v, "original") == 0) { rows = 0; name = "abajo (original)"; }
+    }
+    psx_mod_set_present_shift_y(rows);
+    fprintf(stderr, "sfex: imagen %s (%d filas)\n", name, rows);
 }
 
 /* ========================================================================== *
