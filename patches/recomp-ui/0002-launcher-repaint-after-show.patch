@@ -1,0 +1,87 @@
+diff -ru a/src/common/launcher_platform_sdl2.c b/src/common/launcher_platform_sdl2.c
+--- a/src/common/launcher_platform_sdl2.c	2026-12-06 16:14:57.225424400 -0300
++++ b/src/common/launcher_platform_sdl2.c	2026-12-06 16:14:57.226974662 -0300
+@@ -505,13 +505,35 @@
+         p->input_scale = (float)win_w / (float)p->logical_w;
+ }
+ 
++/* Muestra la ventana creada oculta. Si el launcher pidio maximizarla, Windows
++ * recien la maximiza al mostrarla: se leen las medidas nuevas y se pinta un
++ * cuadro del color de fondo a tamano completo, para que no se vea el ultimo
++ * cuadro (dibujado al tamano anterior) sobre el fondo blanco de la ventana. */
++static void show_deferred_window(LauncherPlatform* p)
++{
++    SDL_ShowWindow(p->window);
++    SDL_PumpEvents();
++    launcher_platform_refresh_metrics(p);
++    typedef void (*ViewportFn)(int, int, int, int);
++    typedef void (*ClearColorFn)(float, float, float, float);
++    typedef void (*ClearFn)(unsigned int);
++    ViewportFn vp = (ViewportFn)SDL_GL_GetProcAddress("glViewport");
++    ClearColorFn cc = (ClearColorFn)SDL_GL_GetProcAddress("glClearColor");
++    ClearFn cl = (ClearFn)SDL_GL_GetProcAddress("glClear");
++    if (vp && cc && cl && p->pixel_w > 0 && p->pixel_h > 0) {
++        vp(0, 0, p->pixel_w, p->pixel_h);
++        cc(0.035f, 0.043f, 0.07f, 1.0f);
++        cl(0x00004000u); /* GL_COLOR_BUFFER_BIT */
++        SDL_GL_SwapWindow(p->window);
++    }
++    SDL_RaiseWindow(p->window);   /* foco para teclado/control */
++}
++
+ void launcher_platform_present(LauncherPlatform* p) {
+     if (p && p->window) {
+         SDL_GL_SwapWindow(p->window);
+-        if (s_defer_show_frames > 0 && --s_defer_show_frames == 0) {
+-            SDL_ShowWindow(p->window);
+-            SDL_RaiseWindow(p->window);   /* foco para teclado/control */
+-        }
++        if (s_defer_show_frames > 0 && --s_defer_show_frames == 0)
++            show_deferred_window(p);
+     }
+ }
+ 
+diff -ru a/src/common/launcher_platform_sdl3.c b/src/common/launcher_platform_sdl3.c
+--- a/src/common/launcher_platform_sdl3.c	2026-12-06 16:14:57.225453500 -0300
++++ b/src/common/launcher_platform_sdl3.c	2026-12-06 16:14:57.227000926 -0300
+@@ -329,13 +329,36 @@
+         p->input_scale = (float)win_w / (float)p->logical_w;
+ }
+ 
++/* Muestra la ventana creada oculta. Si el launcher pidio maximizarla, Windows
++ * recien la maximiza al mostrarla: se leen las medidas nuevas y se pinta un
++ * cuadro del color de fondo a tamano completo, para que no se vea el ultimo
++ * cuadro (dibujado al tamano anterior) sobre el fondo blanco de la ventana. */
++static void show_deferred_window(LauncherPlatform* p)
++{
++    SDL_ShowWindow(p->window);
++    SDL_SyncWindow(p->window);
++    SDL_PumpEvents();
++    launcher_platform_refresh_metrics(p);
++    typedef void (*ViewportFn)(int, int, int, int);
++    typedef void (*ClearColorFn)(float, float, float, float);
++    typedef void (*ClearFn)(unsigned int);
++    ViewportFn vp = (ViewportFn)SDL_GL_GetProcAddress("glViewport");
++    ClearColorFn cc = (ClearColorFn)SDL_GL_GetProcAddress("glClearColor");
++    ClearFn cl = (ClearFn)SDL_GL_GetProcAddress("glClear");
++    if (vp && cc && cl && p->pixel_w > 0 && p->pixel_h > 0) {
++        vp(0, 0, p->pixel_w, p->pixel_h);
++        cc(0.035f, 0.043f, 0.07f, 1.0f);
++        cl(0x00004000u); /* GL_COLOR_BUFFER_BIT */
++        SDL_GL_SwapWindow(p->window);
++    }
++    SDL_RaiseWindow(p->window);   /* foco para teclado/control */
++}
++
+ void launcher_platform_present(LauncherPlatform* p) {
+     if (p && p->window) {
+         SDL_GL_SwapWindow(p->window);
+-        if (s_defer_show_frames > 0 && --s_defer_show_frames == 0) {
+-            SDL_ShowWindow(p->window);
+-            SDL_RaiseWindow(p->window);   /* foco para teclado/control */
+-        }
++        if (s_defer_show_frames > 0 && --s_defer_show_frames == 0)
++            show_deferred_window(p);
+     }
+ }
+ 

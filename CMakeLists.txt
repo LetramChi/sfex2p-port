@@ -19,14 +19,25 @@ if(GIT_FOUND)
     foreach(_sub psxrecomp recomp-ui)
         file(GLOB _patches "${CMAKE_CURRENT_SOURCE_DIR}/patches/${_sub}/*.patch")
         list(SORT _patches)
+        list(LENGTH _patches _n)
+        if(_n EQUAL 0)
+            continue()
+        endif()
+        # Si el ultimo parche ya esta aplicado, la serie completa lo esta.
+        list(GET _patches -1 _last)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
+                                apply --reverse --check "${_last}"
+                        RESULT_VARIABLE _done OUTPUT_QUIET ERROR_QUIET)
+        if(_done EQUAL 0)
+            continue()
+        endif()
         foreach(_p IN LISTS _patches)
             execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                    apply --reverse --check "${_p}"
-                            RESULT_VARIABLE _applied OUTPUT_QUIET ERROR_QUIET)
-            if(NOT _applied EQUAL 0)
+                                    apply --check "${_p}"
+                            RESULT_VARIABLE _can OUTPUT_QUIET ERROR_QUIET)
+            if(_can EQUAL 0)
                 execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                        apply "${_p}"
-                                RESULT_VARIABLE _ok)
+                                        apply "${_p}" RESULT_VARIABLE _ok)
                 if(_ok EQUAL 0)
                     message(STATUS "Parche aplicado: ${_sub}/${_p}")
                 else()
