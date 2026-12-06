@@ -271,7 +271,9 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
   sin underruns en pelea. Se deja 60 por defecto como margen para PCs mas modestos.
 
 ### Bloque 5 — Paso 3: ventana 16:9 con overlay (estilo KOF XI)
-- 3a (hecho, por probar): feature `wide-overlay` (16:9 por defecto / 4:3 clasica, historial on/off).
+- 3a (HECHO y probado 6 dic): ventana nace 16:9 (parche psxrecomp 0001), launcher sin destello
+  (parches recomp-ui 0001/0002), paneles opacos tambien en cargas, arte reemplazable (recurso
+  "artwork"), botones arcade/consola. Detalle original: feature `wide-overlay` (16:9 por defecto / 4:3 clasica, historial on/off).
   Ensancha la ventana a 16:9 manteniendo la altura (el juego queda 4:3 centrado), arte propio en
   los margenes (assets/overlay/bezel_16x9.png, generado por tools/make_bezel.py) y paneles P1/P2
   con historial: cuadros, direccion numerica, flecha y botones. Capa HUD multicapa
