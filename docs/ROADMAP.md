@@ -4,7 +4,7 @@
 - [x] Proyecto sobre psxrecomp upstream (`1a7366d`, 5 dic 2026)
 - [x] game.toml para SLUS-01105 (BIOS retail, control digital, vsync off)
 - [x] Scripts de build (build.ps1 / build.sh) e identidad del disco
-- [ ] Primera generacion y compilacion con el disco (en el PC de Pablo)
+- [x] Primera generacion y compilacion con el disco (Windows, MSYS2, 5 dic 2026)
 - [ ] Probar: arranque, peleas, Reset -> Mode Select, cargas entre peleas
 - [ ] Crecer seeds/overlays segun lo que reporte el runtime
 
