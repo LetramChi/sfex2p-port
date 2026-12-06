@@ -17,11 +17,23 @@
 #include "mod_plugins.h"
 #include "psx_sdl.h"
 
+/* stb_image ya esta compilado dentro del runtime (psx_window_icon.cpp, PNG y
+ * JPEG); aca solo se declara lo que se usa. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+unsigned char* stbi_load_from_memory(const unsigned char* buffer, int len, int* x,
+                                     int* y, int* comp, int req_comp);
+void stbi_image_free(void* retval_from_stbi_load);
+#ifdef __cplusplus
+}
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define BEZEL_PATH "overlay/bezel_16x9.png"
+#define BEZEL_PATH "overlay/bezel_16x9.png"   /* relativo a la carpeta del exe */
 #define MIN_MARGIN 64   /* px: con menos no hay paneles */
 
 static int s_enabled;           /* feature activa y modo 16:9 */
@@ -49,6 +61,55 @@ int sfex_wide_enabled(void) { return s_enabled; }
 void sfex_wide_feed(uint32_t player, uint32_t pressed)
 {
     if (player < 2) s_pressed[player] = pressed;
+}
+
+/* --- arte lateral ------------------------------------------------------------
+ * El jugador puede elegir su propia imagen en el launcher (recurso "artwork"
+ * de la feature); si no, se usa la de fabrica. La misma imagen va al bezel del
+ * runtime y a los paneles (que la dibujan opaca, tambien en las cargas). */
+static unsigned char* s_art_px;
+static char s_art_path[1024];
+
+static void free_art(void)
+{
+    sfex_panel_set_art(NULL, 0, 0);
+    if (s_art_px) { stbi_image_free(s_art_px); s_art_px = NULL; }
+}
+
+static void load_art(const char* path)
+{
+    size_t len = 0;
+    void* file = SDL_LoadFile(path, &len);
+    if (!file) {
+        fprintf(stderr, "sfex: no se pudo abrir el arte lateral %s\n", path);
+        return;
+    }
+    int w = 0, h = 0, comp = 0;
+    s_art_px = stbi_load_from_memory((const unsigned char*)file, (int)len, &w, &h, &comp, 4);
+    SDL_free(file);
+    if (!s_art_px) {
+        fprintf(stderr, "sfex: el arte lateral %s no es PNG/JPEG valido\n", path);
+        return;
+    }
+    sfex_panel_set_art(s_art_px, w, h);
+    fprintf(stderr, "sfex: arte lateral %s (%dx%d)\n", path, w, h);
+}
+
+static void choose_art(void)
+{
+    free_art();
+    char chosen[1024] = "";
+    if (psx_mod_current_resource_path("artwork", chosen, sizeof(chosen)) && chosen[0]) {
+        snprintf(s_art_path, sizeof(s_art_path), "%s", chosen);
+    } else {
+        const char* base = SDL_GetBasePath();
+        snprintf(s_art_path, sizeof(s_art_path), "%s%s", base ? base : "", BEZEL_PATH);
+#if !defined(PSX_SDL3)
+        if (base) SDL_free((void*)base);
+#endif
+    }
+    psx_mod_set_bezel_artwork(s_art_path);
+    load_art(s_art_path);
 }
 
 /* --- ventana ---------------------------------------------------------------- */
@@ -164,7 +225,7 @@ void sfex_wide_activate(void)
         fprintf(stderr, "sfex: ventana 4:3 clasica\n");
         return;
     }
-    psx_mod_set_bezel_artwork(BEZEL_PATH);
+    choose_art();
     /* La ventana nace 16:9 (patches/psxrecomp/0001); widen_window() queda de
      * respaldo si el runtime la abriera igual en 4:3. */
     psx_mod_set_window_aspect(16, 9);

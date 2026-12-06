@@ -239,6 +239,54 @@ static const BtnShow ARCADE_ORDER[] = {
  * limpia a negro sin bezel. Se guarda en cache por tamano y lado. */
 static uint8_t* s_bg[2];
 static int s_bg_w[2], s_bg_h[2];
+static uint32_t s_bg_art_ver[2];
+
+/* Arte elegido (imagen 16:9 completa); si no hay, se dibuja el procedural. */
+static const uint8_t* s_art;
+static int s_art_w, s_art_h;
+static uint32_t s_art_ver = 1;
+
+void sfex_panel_set_art(const uint8_t* rgba, int w, int h)
+{
+    s_art = (rgba && w > 0 && h > 0) ? rgba : 0;
+    s_art_w = w;
+    s_art_h = h;
+    s_art_ver++;
+}
+
+/* Muestra bilineal del arte estirado a la ventana completa (como el bezel del
+ * runtime): (fx, fy) en 0..1. */
+static void art_sample(float fx, float fy, uint8_t* o)
+{
+    float x = fx * s_art_w - 0.5f, y = fy * s_art_h - 0.5f;
+    int x0 = (int)x, y0 = (int)y;
+    if (x < 0) { x0 = 0; x = 0; }
+    if (y < 0) { y0 = 0; y = 0; }
+    int x1 = x0 + 1 < s_art_w ? x0 + 1 : s_art_w - 1;
+    int y1 = y0 + 1 < s_art_h ? y0 + 1 : s_art_h - 1;
+    if (x0 >= s_art_w) x0 = s_art_w - 1;
+    if (y0 >= s_art_h) y0 = s_art_h - 1;
+    float tx = x - x0, ty = y - y0;
+    const uint8_t* a = s_art + ((size_t)y0 * s_art_w + x0) * 4;
+    const uint8_t* b = s_art + ((size_t)y0 * s_art_w + x1) * 4;
+    const uint8_t* c = s_art + ((size_t)y1 * s_art_w + x0) * 4;
+    const uint8_t* d = s_art + ((size_t)y1 * s_art_w + x1) * 4;
+    for (int k = 0; k < 3; k++) {
+        float top = a[k] + (b[k] - a[k]) * tx, bot = c[k] + (d[k] - c[k]) * tx;
+        o[k] = (uint8_t)(top + (bot - top) * ty + 0.5f);
+    }
+    o[3] = 255;
+}
+
+static void build_from_art(uint8_t* p, int w, int h, int side)
+{
+    int full_w = 2 * w + h * 4 / 3;                       /* ancho de la ventana */
+    int x_off = side ? full_w - w : 0;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            art_sample((x_off + x + 0.5f) / full_w, (y + 0.5f) / h,
+                       p + ((size_t)y * w + x) * 4);
+}
 
 static void build_background(uint8_t* p, int w, int h, int side)
 {
@@ -281,13 +329,16 @@ static void build_background(uint8_t* p, int w, int h, int side)
 
 static void draw_background(uint8_t* rgba, int w, int h, int side)
 {
-    if (!s_bg[side] || s_bg_w[side] != w || s_bg_h[side] != h) {
+    if (!s_bg[side] || s_bg_w[side] != w || s_bg_h[side] != h ||
+        s_bg_art_ver[side] != s_art_ver) {
         uint8_t* n = (uint8_t*)realloc(s_bg[side], (size_t)w * h * 4);
         if (!n) { memset(rgba, 0, (size_t)w * h * 4); return; }
         s_bg[side] = n;
         s_bg_w[side] = w;
         s_bg_h[side] = h;
-        build_background(n, w, h, side);
+        s_bg_art_ver[side] = s_art_ver;
+        if (s_art) build_from_art(n, w, h, side);
+        else build_background(n, w, h, side);
     }
     memcpy(rgba, s_bg[side], (size_t)w * h * 4);
 }
