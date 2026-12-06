@@ -30,3 +30,8 @@ margenes no tapan esos mensajes.
 - `psx_mod_set_osd_in_game(1)`: los mensajes OSD del host se anclan a la
   esquina de la imagen del juego en vez de la esquina de la ventana (con el
   overlay 16:9 no quedan sobre el panel P1).
+
+## 0004-present-shift-anchor-top.patch
+Corrige 0003: `glViewport` usa origen abajo, asi que al achicar la imagen hay
+que subir su base (`ly += cut`). Sin esto la imagen quedaba en su lugar y se
+veia una franja de fondo extra arriba.
