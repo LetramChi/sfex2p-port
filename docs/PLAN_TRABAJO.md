@@ -12,7 +12,7 @@ Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
 | 1B START en MODE SELECT | Probado OK: toque corto = titulo (original), mantener 1 s = dialogo; solo en MODE SELECT |
 | 1C Cargas rapidas | Activo (x8); falta medir con cronometro |
 | Arranque directo (fast_boot, sin logos BIOS; replays del framework off) | Probado OK: Reset a MODE SELECT sigue bien |
-| Todo desbloqueado (sfex.unlock-all, activo por defecto, sin depender de la memory card) | Hecho; falta probar |
+| Todo desbloqueado (sfex.unlock-all, activo por defecto, sin depender de la memory card) | Probado OK: personajes, Hayate, MANIAC MODE completo, modos extra; textos del juego en amarillo (indicador de 100%) |
 | 2 Netplay GekkoNet | En pausa (Pablo quiere revisar otras cosas antes) |
 
 Leccion: al registrar un transform de pad el runtime deja de gestionar el

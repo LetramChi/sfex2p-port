@@ -72,7 +72,8 @@ bloque) y el juego copia cada campo a su lugar:
 | 0x34C.. | 0x801F5298.. | tablas de ranking (iniciales + puntaje) |
 
 El port marca MANIAC completo con 0x801F53D0 y los bits 0; los tiempos (records)
-no se inventan.
+no se inventan. Verificado: con todo completo el juego muestra sus textos en
+amarillo (PRESS START BUTTON, nombres en MANIAC MODE) en vez de blanco.
 
 ## Descartados
 
