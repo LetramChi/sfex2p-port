@@ -59,7 +59,17 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_port.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_exit_dialog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_hud_gl.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_panel.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_wide.c"
 )
+
+# Arte del overlay 16:9 (assets/overlay) junto al exe, en overlay/.
+add_custom_command(TARGET psx-runtime POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/overlay"
+        "$<TARGET_FILE_DIR:psx-runtime>/overlay"
+    COMMENT "Staging overlay art"
+    VERBATIM)
 
 # Stage runtime configs next to the exe for direct build/ launches. Only copy
 # files that exist — never fail POST_BUILD when game_options.toml is absent.

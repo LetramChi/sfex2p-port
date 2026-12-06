@@ -269,3 +269,13 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
 - Audio: buffer por defecto 180 ms = sonido ~170 ms atrasado. Fijado [audio] buffer_ms = 60
   (cola ~50-60 ms, sin underruns en pelea). Probado 40 ms en RTX 3070 Ti: cola ~32-40 ms,
   sin underruns en pelea. Se deja 60 por defecto como margen para PCs mas modestos.
+
+### Bloque 5 — Paso 3: ventana 16:9 con overlay (estilo KOF XI)
+- 3a (hecho, por probar): feature `wide-overlay` (16:9 por defecto / 4:3 clasica, historial on/off).
+  Ensancha la ventana a 16:9 manteniendo la altura (el juego queda 4:3 centrado), arte propio en
+  los margenes (assets/overlay/bezel_16x9.png, generado por tools/make_bezel.py) y paneles P1/P2
+  con historial: cuadros, direccion numerica, flecha y botones. Capa HUD multicapa
+  (sfex_hud_gl.c), panel sin SDL/GL (sfex_panel.c, tests/port/panel_test.c).
+  Fuente del historial en 3a: transform de pad (botones fisicos PS1; no funciona en red).
+- 3b (pendiente savestates): leer de la RAM los 6 botones del juego ya traducidos (atajos L2...),
+  personaje de cada jugador y el inicio de cada pelea para limpiar el historial. Valido en red.

@@ -1,0 +1,32 @@
+/* sfex_wide.h - ventana 16:9 con overlay y paneles laterales. */
+#ifndef SFEX_WIDE_H
+#define SFEX_WIDE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Plugin wide-overlay (registrado desde sfex_port.c). */
+void sfex_wide_activate(void);
+void sfex_wide_vblank(void);
+void sfex_wide_reset(void);
+int  sfex_wide_enabled(void);
+
+/* Estado del control de un jugador (botones PS1, 1 = presionado), llamado
+ * desde el transform de pad antes de que el port lo modifique. */
+void sfex_wide_feed(uint32_t player, uint32_t pressed);
+
+/* --- servicios compartidos de sfex_port.c --------------------------------- */
+/* Registra (una vez por sesion) la captura de eventos y la capa HUD. */
+void sfex_hooks_ensure(void);
+void sfex_hooks_session_start(void);
+/* Registra el transform de pad para los primeros `players` jugadores (1 o 2). */
+void sfex_pad_transform_ensure(int players);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SFEX_WIDE_H */

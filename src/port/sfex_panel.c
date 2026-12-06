@@ -1,0 +1,272 @@
+/* sfex_panel.c - historial de botones y dibujo de los paneles laterales. */
+#include "sfex_panel.h"
+#include "sfex_glyphs.h"
+#include "font8x8_basic.h"
+
+#include <string.h>
+
+/* --- botones PS1 (bit = 1 presionado, ya invertidos) ---------------------- */
+#define PS_SELECT   0x0001u
+#define PS_START    0x0008u
+#define PS_UP       0x0010u
+#define PS_RIGHT    0x0020u
+#define PS_DOWN     0x0040u
+#define PS_LEFT     0x0080u
+#define PS_L2       0x0100u
+#define PS_R2       0x0200u
+#define PS_L1       0x0400u
+#define PS_R1       0x0800u
+#define PS_TRIANGLE 0x1000u
+#define PS_CIRCLE   0x2000u
+#define PS_CROSS    0x4000u
+#define PS_SQUARE   0x8000u
+
+uint8_t sfex_pad_dir(uint32_t p)
+{
+    int x = ((p & PS_RIGHT) ? 1 : 0) - ((p & PS_LEFT) ? 1 : 0);
+    int y = ((p & PS_UP) ? 1 : 0) - ((p & PS_DOWN) ? 1 : 0);
+    /* notacion numerica: 7 8 9 / 4 5 6 / 1 2 3 */
+    return (uint8_t)(5 + x + 3 * y);
+}
+
+uint16_t sfex_pad_buttons(uint32_t p)
+{
+    uint16_t b = 0;
+    if (p & PS_SQUARE)   b |= SFEX_BTN_SQUARE;
+    if (p & PS_TRIANGLE) b |= SFEX_BTN_TRIANGLE;
+    if (p & PS_CIRCLE)   b |= SFEX_BTN_CIRCLE;
+    if (p & PS_CROSS)    b |= SFEX_BTN_CROSS;
+    if (p & PS_L1)       b |= SFEX_BTN_L1;
+    if (p & PS_L2)       b |= SFEX_BTN_L2;
+    if (p & PS_R1)       b |= SFEX_BTN_R1;
+    if (p & PS_R2)       b |= SFEX_BTN_R2;
+    if (p & PS_START)    b |= SFEX_BTN_START;
+    if (p & PS_SELECT)   b |= SFEX_BTN_SELECT;
+    return b;
+}
+
+/* --- historial ------------------------------------------------------------- */
+#define FRAMES_CAP 999
+#define FRAMES_SHOWN 99   /* mas alla de esto la imagen no cambia */
+
+void sfex_hist_clear(SfexHistory* h)
+{
+    uint32_t v = h->version;
+    memset(h, 0, sizeof(*h));
+    h->version = v + 1;
+}
+
+void sfex_hist_push(SfexHistory* h, uint8_t dir, uint16_t buttons)
+{
+    if (h->count > 0 && h->e[0].dir == dir && h->e[0].buttons == buttons) {
+        if (h->e[0].frames < FRAMES_CAP) {
+            h->e[0].frames++;
+            if (h->e[0].frames <= FRAMES_SHOWN + 1) h->version++;
+        }
+        return;
+    }
+    int n = h->count < SFEX_HIST_MAX ? h->count : SFEX_HIST_MAX - 1;
+    memmove(&h->e[1], &h->e[0], (size_t)n * sizeof(h->e[0]));
+    h->e[0].dir = dir;
+    h->e[0].buttons = buttons;
+    h->e[0].frames = 1;
+    h->count = n + 1;
+    h->version++;
+}
+
+/* --- dibujo ---------------------------------------------------------------- */
+typedef struct Canvas { uint8_t* p; int w, h; } Canvas;
+typedef struct Rgba { uint8_t r, g, b, a; } Rgba;
+
+static const Rgba C_CARD  = { 8, 10, 18, 150 };
+static const Rgba C_TEXT  = { 236, 238, 244, 255 };
+static const Rgba C_DIM   = { 128, 134, 150, 255 };
+static const Rgba C_P1    = { 255, 122, 26, 255 };
+static const Rgba C_P2    = { 40, 150, 255, 255 };
+static const Rgba C_SQ    = { 255, 111, 181, 255 };
+static const Rgba C_TRI   = { 61, 220, 132, 255 };
+static const Rgba C_CIR   = { 255, 77, 77, 255 };
+static const Rgba C_CRS   = { 90, 160, 255, 255 };
+static const Rgba C_SHLD  = { 200, 204, 214, 255 };
+
+static void put(Canvas* c, int x, int y, Rgba col)
+{
+    if (x < 0 || y < 0 || x >= c->w || y >= c->h) return;
+    uint8_t* d = c->p + ((size_t)y * c->w + x) * 4;
+    if (col.a == 255 || d[3] == 0) {
+        d[0] = col.r; d[1] = col.g; d[2] = col.b; d[3] = col.a;
+        return;
+    }
+    /* mezcla sobre lo que ya hay (fondo semitransparente) */
+    int a = col.a, ia = 255 - a;
+    d[0] = (uint8_t)((col.r * a + d[0] * ia) / 255);
+    d[1] = (uint8_t)((col.g * a + d[1] * ia) / 255);
+    d[2] = (uint8_t)((col.b * a + d[2] * ia) / 255);
+    d[3] = (uint8_t)(a + d[3] * ia / 255);
+}
+
+static void fill(Canvas* c, int x, int y, int w, int h, Rgba col)
+{
+    for (int j = y; j < y + h; j++)
+        for (int i = x; i < x + w; i++) put(c, i, j, col);
+}
+
+/* celda logica de 8x8 escalada por s */
+static void cell_px(Canvas* c, int cx, int cy, int s, int px, int py, Rgba col)
+{
+    fill(c, cx + px * s, cy + py * s, s, s, col);
+}
+
+static void draw_char(Canvas* c, int x, int y, int s, char ch, Rgba col)
+{
+    unsigned u = (unsigned char)ch;
+    if (u >= 128) return;
+    for (int r = 0; r < 8; r++) {
+        uint8_t bits = (uint8_t)font8x8_basic[u][r];
+        for (int b = 0; b < 8; b++)
+            if (bits & (1u << b)) cell_px(c, x, y, s, b, r, col);
+    }
+}
+
+static void draw_text(Canvas* c, int x, int y, int s, const char* t, Rgba col)
+{
+    for (; *t; t++, x += 8 * s) draw_char(c, x, y, s, *t, col);
+}
+
+/* dos letras de la fuente mini en una celda 8x8 (columnas 0-2 y 4-6, filas 1-5) */
+static void draw_mini2(Canvas* c, int x, int y, int s, const char* two, Rgba col)
+{
+    for (int k = 0; k < 2 && two[k]; k++) {
+        const uint8_t* rows = sfex_mini_rows(two[k]);
+        if (!rows) continue;
+        for (int r = 0; r < 5; r++)
+            for (int b = 0; b < 3; b++)
+                if (rows[r] & (4u >> b)) cell_px(c, x, y, s, k * 4 + b, r + 2, col);
+    }
+}
+
+static void draw_arrow(Canvas* c, int x, int y, int s, uint8_t dir, Rgba col)
+{
+    if (dir == 5) { /* neutro: punto */
+        fill(c, x + 3 * s, y + 3 * s, 2 * s, 2 * s, C_DIM);
+        return;
+    }
+    int diag = (dir == 7 || dir == 9 || dir == 1 || dir == 3);
+    const char* const* g = diag ? SFEX_ARROW_UR : SFEX_ARROW_UP;
+    for (int r = 0; r < 8; r++)
+        for (int b = 0; b < 8; b++) {
+            int sr = r, sb = b;
+            if (diag) {
+                if (dir == 7 || dir == 1) sb = 7 - b;     /* espejo horizontal */
+                if (dir == 1 || dir == 3) sr = 7 - r;     /* espejo vertical */
+            } else if (dir == 2) {
+                sr = 7 - r;
+            } else if (dir == 4) {
+                sr = b; sb = r;                           /* trasponer: izquierda */
+            } else if (dir == 6) {
+                sr = 7 - b; sb = r;                       /* derecha */
+            }
+            if (g[sr][sb] == '#') cell_px(c, x, y, s, b, r, col);
+        }
+}
+
+static void draw_button(Canvas* c, int x, int y, int s, int bit)
+{
+    switch (bit) {
+    case SFEX_BTN_SQUARE:
+        for (int i = 1; i < 7; i++) {
+            cell_px(c, x, y, s, i, 1, C_SQ); cell_px(c, x, y, s, i, 6, C_SQ);
+            cell_px(c, x, y, s, 1, i, C_SQ); cell_px(c, x, y, s, 6, i, C_SQ);
+        }
+        break;
+    case SFEX_BTN_TRIANGLE: {
+        static const char* t[6] = { "...##...", "..#..#..", "..#..#..",
+                                    ".#....#.", ".#....#.", "########" };
+        for (int r = 0; r < 6; r++)
+            for (int b = 0; b < 8; b++)
+                if (t[r][b] == '#') cell_px(c, x, y, s, b, r + 1, C_TRI);
+        break;
+    }
+    case SFEX_BTN_CIRCLE: {
+        static const char* o[6] = { "..####..", ".#....#.", ".#....#.",
+                                    ".#....#.", ".#....#.", "..####.." };
+        for (int r = 0; r < 6; r++)
+            for (int b = 0; b < 8; b++)
+                if (o[r][b] == '#') cell_px(c, x, y, s, b, r + 1, C_CIR);
+        break;
+    }
+    case SFEX_BTN_CROSS:
+        for (int i = 1; i < 7; i++) {
+            cell_px(c, x, y, s, i, i, C_CRS);
+            cell_px(c, x, y, s, 7 - i, i, C_CRS);
+        }
+        break;
+    case SFEX_BTN_L1: draw_mini2(c, x, y, s, "L1", C_SHLD); break;
+    case SFEX_BTN_L2: draw_mini2(c, x, y, s, "L2", C_SHLD); break;
+    case SFEX_BTN_R1: draw_mini2(c, x, y, s, "R1", C_SHLD); break;
+    case SFEX_BTN_R2: draw_mini2(c, x, y, s, "R2", C_SHLD); break;
+    case SFEX_BTN_START:  draw_mini2(c, x, y, s, "ST", C_TEXT); break;
+    case SFEX_BTN_SELECT: draw_mini2(c, x, y, s, "SE", C_TEXT); break;
+    default: break;
+    }
+}
+
+/* Fila: [cuadros 2][esp][dir 1][flecha 1][esp][botones hasta 4] = 10 celdas */
+#define ROW_CELLS 10
+
+int sfex_panel_render(uint8_t* rgba, int w, int h, int side, const SfexHistory* hist)
+{
+    memset(rgba, 0, (size_t)w * h * 4);
+    int pad = w / 32;
+    int s = (w - 2 * pad) / (ROW_CELLS * 8);
+    if (s < 1 || h < 120) return 0;
+    Canvas c = { rgba, w, h };
+    Rgba acc = side ? C_P2 : C_P1;
+
+    int card_x = pad, card_w = w - 2 * pad;
+    int top = h / 14;
+    int card_y = top, card_h = h - 2 * top;
+    fill(&c, card_x, card_y, card_w, card_h, C_CARD);
+    fill(&c, card_x, card_y, card_w, s * 2, acc);              /* franja superior */
+
+    /* encabezado: P1 / P2 grande */
+    int hs = s * 2;
+    int hx = side ? card_x + card_w - pad / 2 - 2 * 8 * hs : card_x + pad / 2;
+    int hy = card_y + s * 4;
+    draw_text(&c, hx, hy, hs, side ? "P2" : "P1", acc);
+
+    /* titulo de la lista */
+    int ly = hy + 8 * hs + s * 4;
+    int content_w = ROW_CELLS * 8 * s;
+    int cx = card_x + (card_w - content_w) / 2;
+    draw_text(&c, cx, ly, s, "INPUTS", C_DIM);
+    ly += 8 * s + s * 3;
+    fill(&c, cx, ly, content_w, s > 1 ? s / 2 : 1, C_DIM);
+    ly += s * 3;
+
+    int row_h = 10 * s;
+    int rows = (card_y + card_h - ly - s * 2) / row_h;
+    if (rows > hist->count) rows = hist->count;
+    for (int i = 0; i < rows; i++) {
+        const SfexHistEntry* e = &hist->e[i];
+        int y = ly + i * row_h;
+        Rgba fcol = i == 0 ? C_TEXT : C_DIM;
+        char num[4];
+        int f = e->frames > FRAMES_SHOWN ? FRAMES_SHOWN : e->frames;
+        num[0] = f >= 10 ? (char)('0' + f / 10) : ' ';
+        num[1] = (char)('0' + f % 10);
+        num[2] = 0;
+        draw_text(&c, cx, y, s, num, fcol);
+        char d[2] = { (char)('0' + e->dir), 0 };
+        draw_text(&c, cx + 3 * 8 * s, y, s, d, e->dir == 5 ? C_DIM : C_TEXT);
+        draw_arrow(&c, cx + 4 * 8 * s, y, s, e->dir, C_TEXT);
+        int bx = cx + 6 * 8 * s, shown = 0;
+        for (int b = 0; b < SFEX_BTN_COUNT && shown < ROW_CELLS - 6; b++) {
+            if (!(e->buttons & (1u << b))) continue;
+            draw_button(&c, bx, y, s, 1 << b);
+            bx += 8 * s;
+            shown++;
+        }
+    }
+    return 1;
+}

@@ -4,11 +4,14 @@
  *                     EXIT GAME? NO / YES (NO por defecto).
  *  sfex.fast-loading  acelera el ritmo de pared mientras el juego lee del CD.
  *  sfex.cd-speed      lector de CD emulado mas rapido (experimental).
+ *  sfex.unlock-all    todo desbloqueado.
+ *  sfex.wide-overlay  ventana 16:9 con paneles laterales (sfex_wide.c).
  *
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
  */
 #include "sfex_exit_dialog.h"
 #include "sfex_hud_gl.h"
+#include "sfex_wide.h"
 
 #include "host_overlay.h"
 #include "mod_plugins.h"
@@ -45,6 +48,7 @@ static int in_mode_select(void)
 /* ========================================================================== *
  *  Dialogo de salida
  * ========================================================================== */
+static int s_exit_enabled;      /* feature exit-dialog activa esta sesion */
 static int s_paused;            /* empujamos una pausa del host */
 static int s_open_request;      /* START detectado: abrir en el proximo vblank */
 static int s_latch_pending[2];  /* al cerrar: soltar lo que siga presionado */
@@ -147,6 +151,7 @@ static int sink(const void* event, void* ctx)
 static int sink_inner(const void* event)
 {
     const SDL_Event* e = (const SDL_Event*)event;
+    if (!s_exit_enabled) return 0;
 #if defined(PSX_SDL3)
     const Uint32 KEYDOWN = SDL_EVENT_KEY_DOWN, KEYUP = SDL_EVENT_KEY_UP;
     const Uint32 PADDOWN = SDL_EVENT_GAMEPAD_BUTTON_DOWN, PADUP = SDL_EVENT_GAMEPAD_BUTTON_UP;
@@ -267,6 +272,7 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
 {
     uint32_t p = f->player & 1u;
     uint32_t pressed = ~f->buttons & PAD_ALL;
+    sfex_wide_feed(p, pressed);
     uint32_t newly = pressed & ~s_prev_pressed[p];
     s_prev_pressed[p] = pressed;
     int changed = 0;
@@ -277,7 +283,7 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
     }
     s_latch_mask[p] &= pressed;          /* se libera al soltar */
 
-    if (p == 0 && s_start_state == START_IDLE && (newly & PAD_START) &&
+    if (s_exit_enabled && p == 0 && s_start_state == START_IDLE && (newly & PAD_START) &&
         !sfex_dlg_is_open() && in_mode_select()) {
         s_start_state = START_HOLDING;   /* aun no sabemos si es toque o mantener */
         s_start_frames = 0;
@@ -327,14 +333,30 @@ static const PSXModPadTransform s_transform = {
 };
 
 static int s_hooks_bound;
+/* Compartido por exit-dialog y wide-overlay: se llama desde el vblank, despues
+ * de que el runtime monto la ventana, GL y el menu F10. */
+void sfex_hooks_ensure(void)
+{
+    if (s_hooks_bound) return;
+    psx_host_set_input_sink(sink, NULL);
+    psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
+    s_hooks_bound = 1;
+}
+
+/* La sesion nueva parte sin registros (el runtime los limpia al reiniciar). */
+void sfex_hooks_session_start(void) { s_hooks_bound = 0; }
+
+void sfex_pad_transform_ensure(int players)
+{
+    for (int p = 0; p < players && p < 2; p++) {
+        int ok = psx_mod_set_pad_transform((uint32_t)p, &s_transform);
+        if (!ok) fprintf(stderr, "sfex: no se pudo registrar el transform P%d\n", p + 1);
+    }
+}
+
 static void exit_vblank(void)
 {
-    if (!s_hooks_bound) {
-        /* Despues de que el runtime monto la ventana, GL y el menu F10. */
-        psx_host_set_input_sink(sink, NULL);
-        psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
-        s_hooks_bound = 1;
-    }
+    sfex_hooks_ensure();
     if (s_start_state == START_HOLDING) {
         s_start_frames++;
         if (s_start_released || !in_mode_select()) {
@@ -374,13 +396,15 @@ static void exit_activate(void)
     s_start_frames = 0;
     s_hooks_bound = 0;
     s_diag_on = getenv("SFEX_DEBUG_INPUT") != NULL;
-    int t0 = psx_mod_set_pad_transform(0, &s_transform);
+    s_exit_enabled = 1;
+    sfex_pad_transform_ensure(1);
     s_diag_calls = 0;
-    fprintf(stderr, "sfex: exit-dialog activo (Esc / START en MODE SELECT), transform P1=%d\n", t0);
+    fprintf(stderr, "sfex: exit-dialog activo (Esc / START en MODE SELECT)\n");
 }
 
 static void exit_reset(void)
 {
+    s_exit_enabled = 0;
     if (sfex_dlg_is_open()) { sfex_dlg_input(SFEX_DLG_CANCEL); }
     sfex_hud_publish(0);
     if (s_paused) { psx_host_pause_pop(); s_paused = 0; }
@@ -504,4 +528,7 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
     psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
     psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
+    psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
+    psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
+    psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);
 }

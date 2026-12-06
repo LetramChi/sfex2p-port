@@ -1,0 +1,158 @@
+/* sfex_wide.c - ventana 16:9 con overlay (paquete sfex.port, feature
+ * wide-overlay).
+ *
+ *  - Ensancha la ventana de 4:3 a 16:9 manteniendo la altura; el juego sigue
+ *    centrado en 4:3 (el runtime hace pillarbox).
+ *  - Arte propio en los margenes (psx_mod_set_bezel_artwork).
+ *  - Paneles P1 / P2 con el historial de botones, dibujados en la capa HUD.
+ *
+ * El historial de la fase 3a se alimenta del transform de pad (botones
+ * fisicos). La fase 3b lo leera de la RAM del juego (botones del juego ya
+ * traducidos, valido tambien en red).
+ */
+#include "sfex_wide.h"
+#include "sfex_hud_gl.h"
+#include "sfex_panel.h"
+
+#include "mod_plugins.h"
+#include "psx_sdl.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define BEZEL_PATH "overlay/bezel_16x9.png"
+#define MIN_MARGIN 64   /* px: con menos no hay paneles */
+
+static int s_enabled;           /* feature activa y modo 16:9 */
+static int s_history_on = 1;
+static int s_resized;           /* ya se ensancho la ventana esta sesion */
+static uint32_t s_pressed[2];   /* ultimo estado visto por el transform */
+static SfexHistory s_hist[2];
+
+/* imagen de cada panel (tamano del margen) */
+static uint8_t* s_img[2];
+static size_t s_img_cap[2];
+static int s_img_w, s_img_h;
+static uint32_t s_img_ver[2], s_drawn_hist_ver[2];
+static uint32_t s_ver_counter;
+
+int sfex_wide_enabled(void) { return s_enabled; }
+
+void sfex_wide_feed(uint32_t player, uint32_t pressed)
+{
+    if (player < 2) s_pressed[player] = pressed;
+}
+
+/* --- ventana ---------------------------------------------------------------- */
+static void widen_window(void)
+{
+    SDL_Window* win = (SDL_Window*)sfex_hud_window();
+    if (!win) return;
+    s_resized = 1;                      /* un solo intento por sesion */
+    Uint64 flags = (Uint64)SDL_GetWindowFlags(win);
+    if (flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) return;
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win, &w, &h);
+    if (w <= 0 || h <= 0) return;
+    /* solo si sigue en 4:3 (el jugador no la cambio a mano) */
+    if (w * 3 < h * 4 - 8 || w * 3 > h * 4 + 8) return;
+
+    int nh = h, nw = (h * 16 + 8) / 9;
+    SDL_Rect r;
+    int have = 0;
+#if defined(PSX_SDL3)
+    have = SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(win), &r);
+#else
+    have = SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(win), &r) == 0;
+#endif
+    if (have && nw > r.w * 95 / 100) {
+        nw = r.w * 95 / 100;
+        nh = nw * 9 / 16;
+    }
+    SDL_SetWindowSize(win, nw, nh);
+    SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    fprintf(stderr, "sfex: ventana 16:9 %dx%d -> %dx%d\n", w, h, nw, nh);
+}
+
+/* --- paneles ---------------------------------------------------------------- */
+static void hide_panels(void)
+{
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_LEFT, 0, NULL, 0, 0, 0, 0, 0, 0, 0);
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_RIGHT, 0, NULL, 0, 0, 0, 0, 0, 0, 0);
+}
+
+static void update_panels(void)
+{
+    int W = 0, H = 0;
+    sfex_hud_drawable(&W, &H);
+    if (W <= 0 || H <= 0) return;
+    int gw = H * 4 / 3;
+    int margin = (W - gw) / 2;
+    if (!s_history_on || margin < MIN_MARGIN) { hide_panels(); return; }
+
+    int resized = margin != s_img_w || H != s_img_h;
+    for (int side = 0; side < 2; side++) {
+        size_t need = (size_t)margin * H * 4;
+        if (s_img_cap[side] < need) {
+            uint8_t* n = (uint8_t*)realloc(s_img[side], need);
+            if (!n) { hide_panels(); return; }
+            s_img[side] = n;
+            s_img_cap[side] = need;
+        }
+        if (resized || s_drawn_hist_ver[side] != s_hist[side].version) {
+            if (!sfex_panel_render(s_img[side], margin, H, side, &s_hist[side])) {
+                hide_panels();
+                return;
+            }
+            s_drawn_hist_ver[side] = s_hist[side].version;
+            s_img_ver[side] = ++s_ver_counter;
+        }
+        int x = side ? W - margin : 0;
+        sfex_hud_layer_publish(side ? SFEX_HUD_LAYER_RIGHT : SFEX_HUD_LAYER_LEFT, 1,
+                               s_img[side], margin, H, s_img_ver[side], x, 0, margin, H);
+    }
+    s_img_w = margin;
+    s_img_h = H;
+}
+
+/* --- plugin ----------------------------------------------------------------- */
+void sfex_wide_vblank(void)
+{
+    if (!s_enabled) return;
+    sfex_hooks_ensure();
+    if (!s_resized) widen_window();
+    for (int p = 0; p < 2; p++)
+        sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
+    update_panels();
+}
+
+void sfex_wide_activate(void)
+{
+    char v[16];
+    s_enabled = 1;
+    if (psx_mod_current_option_value("layout", v, sizeof(v)) && strcmp(v, "4:3") == 0)
+        s_enabled = 0;
+    s_history_on = 1;
+    if (psx_mod_current_option_value("input-history", v, sizeof(v)) && strcmp(v, "off") == 0)
+        s_history_on = 0;
+    s_resized = 0;
+    sfex_hooks_session_start();
+    memset(s_pressed, 0, sizeof(s_pressed));
+    sfex_hist_clear(&s_hist[0]);
+    sfex_hist_clear(&s_hist[1]);
+    s_img_w = s_img_h = 0;
+    if (!s_enabled) {
+        fprintf(stderr, "sfex: ventana 4:3 clasica\n");
+        return;
+    }
+    psx_mod_set_bezel_artwork(BEZEL_PATH);
+    sfex_pad_transform_ensure(2);
+    fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s)\n",
+            s_history_on ? "si" : "no");
+}
+
+void sfex_wide_reset(void)
+{
+    hide_panels();
+}
