@@ -198,7 +198,24 @@ static int sink(const void* event, void* ctx)
  *    abrir el dialogo en el proximo vblank (ahi se pausa).
  *  - Al cerrar el dialogo: lo que siga presionado (START, X...) se oculta
  *    hasta soltarlo, para que no le llegue al juego. */
+static unsigned s_diag_calls;
+static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out);
 static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
+{
+    uint32_t in_buttons = f->buttons, in_type = f->type, stock = out->buttons;
+    int r = transform_inner(f, out);
+    unsigned n = ++s_diag_calls;
+    if (n <= 8 || n % 600 == 0)
+        fprintf(stderr, "sfex: pad[%u] #%u in=0x%04x type=%u stock=0x%04x -> %s out=0x%04x type=%u"
+                " (dlg=%d req=%d latch=0x%04x escena=%u sub=%u)\n",
+                (unsigned)f->player, n, (unsigned)in_buttons, (unsigned)in_type,
+                (unsigned)stock, r ? "aplica" : "stock", (unsigned)out->buttons,
+                (unsigned)out->type, sfex_dlg_is_open(), s_open_request,
+                (unsigned)s_latch_mask[f->player & 1u],
+                (unsigned)psx_mod_read_byte(RAM_SCENE), (unsigned)psx_mod_read_byte(RAM_MENU_SUB));
+    return r;
+}
+static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
 {
     uint32_t p = f->player & 1u;
     uint32_t pressed = ~f->buttons & PAD_ALL;
@@ -259,9 +276,9 @@ static void exit_activate(void)
     s_open_request = 0;
     psx_host_set_input_sink(sink, NULL);
     psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
-    psx_mod_set_pad_transform(0, &s_transform);
-    psx_mod_set_pad_transform(1, &s_transform);
-    fprintf(stderr, "sfex: exit-dialog activo (Esc / START en MODE SELECT)\n");
+    int t0 = psx_mod_set_pad_transform(0, &s_transform);
+    s_diag_calls = 0;
+    fprintf(stderr, "sfex: exit-dialog activo (Esc / START en MODE SELECT), transform P1=%d\n", t0);
 }
 
 static void exit_reset(void)
