@@ -255,3 +255,13 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
 - Savestates 08-11 (para 1B)
 - Probar cada version con su lista de pruebas y mandar capturas o el log si algo falla
 - Para el bloque 2: los dos PCs en la misma red
+
+### Bloque 5 — Resultado paso 2 (PGXP geometria) — 2026-12-06
+- Pruebas F y G: sin grietas, huecos ni efectos desplazados en varios escenarios.
+- Preset final = G: geometry_correction + pgxp_color_correction + pgxp_preserve_projection
+  (commit fa9012a). Fuera: precise culling (cambia logica, nunca en netplay),
+  CPU propagation y depth buffer.
+- Rendimiento medido con la tecla F en peleas reales (Excel, superes, KO, combos de 12 hits):
+  Game 60 fps 1.00x, Present 59.9-60 fps, 0 hitch, max 17 ms. Sin tirones.
+- Textos 2D (HUD, READY, KO): se dejan en nearest, fieles al original.
+- Pendiente opcional: medir input lag con camara lenta 240 fps vs DuckStation.
