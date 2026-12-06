@@ -418,6 +418,45 @@ static void cd_speed_activate(void)
 }
 
 /* ========================================================================== *
+ *  Todo desbloqueado (docs/RAM_MAP.md, verificado con una tarjeta completa)
+ *
+ *  0x801F4ED0..0x801F4EFF  combo sets completados, 2 bytes x 24 personajes
+ *                          (FFFF = completo): habilita Hayate y MANIAC MODE
+ *  0x801F4F08..0x801F4F0B  bits de desbloqueo: FF FF E3 43
+ *
+ *  El juego inicializa y vuelve a cargar estos datos (arranque, LOAD de la
+ *  memory card), asi que se revisan en cada vblank y se reescriben solo si
+ *  cambiaron. Es determinista: en red ambos lados quedan iguales.
+ * ========================================================================== */
+#define UNLOCK_COMBO_ADDR 0x801F4ED0u
+#define UNLOCK_COMBO_LEN  48u
+#define UNLOCK_MASK_ADDR  0x801F4F08u
+static const uint8_t UNLOCK_MASK[4] = { 0xFF, 0xFF, 0xE3, 0x43 };
+
+static void unlock_vblank(void)
+{
+    for (uint32_t i = 0; i < UNLOCK_COMBO_LEN; i++) {
+        if (psx_mod_read_byte(UNLOCK_COMBO_ADDR + i) != 0xFF) {
+            uint8_t ff[UNLOCK_COMBO_LEN];
+            memset(ff, 0xFF, sizeof(ff));
+            psx_mod_host_write_ram(UNLOCK_COMBO_ADDR, ff, sizeof(ff));
+            break;
+        }
+    }
+    for (uint32_t i = 0; i < 4; i++) {
+        if (psx_mod_read_byte(UNLOCK_MASK_ADDR + i) != UNLOCK_MASK[i]) {
+            psx_mod_host_write_ram(UNLOCK_MASK_ADDR, UNLOCK_MASK, sizeof(UNLOCK_MASK));
+            break;
+        }
+    }
+}
+
+static void unlock_activate(void)
+{
+    fprintf(stderr, "sfex: todo desbloqueado\n");
+}
+
+/* ========================================================================== *
  *  Registro (constructor estatico: el paquete elige que se activa)
  * ========================================================================== */
 #if defined(_MSC_VER)
@@ -434,4 +473,6 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_vblank_plugin("sfex.exit-dialog", exit_vblank);
     psx_mod_register_activation_plugin("sfex.fast-loading", fast_loading_activate);
     psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
+    psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
+    psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
 }

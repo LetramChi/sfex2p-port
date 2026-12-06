@@ -12,6 +12,7 @@ Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
 | 1B START en MODE SELECT | Probado OK: toque corto = titulo (original), mantener 1 s = dialogo; solo en MODE SELECT |
 | 1C Cargas rapidas | Activo (x8); falta medir con cronometro |
 | Arranque directo (fast_boot, sin logos BIOS; replays del framework off) | Probado OK: Reset a MODE SELECT sigue bien |
+| Todo desbloqueado (sfex.unlock-all, activo por defecto, sin depender de la memory card) | Hecho; falta probar |
 | 2 Netplay GekkoNet | En pausa (Pablo quiere revisar otras cosas antes) |
 
 Leccion: al registrar un transform de pad el runtime deja de gestionar el
@@ -120,6 +121,8 @@ El adaptador `src/net/sfex_gekko.c` ya esta probado con un juego falso
 | 2.7 | Determinismo: forzar renderer software 1x como fuente del estado en red | `[video]` / opciones del runtime |
 | 2.8 | Arranque de prueba por linea de comandos o variables: `--host <puerto>` / `--join <ip:puerto>` | `src/net/sfex_net_cli.c` |
 | 2.9 | Medir tamano y costo del guardado por cuadro (objetivo: que el Acer mantenga 60 fps) | log de tiempos |
+
+Requisito: ambos jugadores con 'Everything unlocked' activo (plantel identico).
 
 ### Pruebas bloque 2
 

@@ -75,3 +75,14 @@ default = 2
 [[plugin]]
 feature = "cd-speed"
 id = "sfex.cd-speed"
+
+[[feature]]
+id = "unlock-all"
+name = "Everything unlocked"
+description = "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever the memory card holds. Needed for online play, where both players must have the same roster."
+group = "Port"
+default_enabled = true
+
+[[plugin]]
+feature = "unlock-all"
+id = "sfex.unlock-all"
