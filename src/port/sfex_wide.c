@@ -129,8 +129,9 @@ static void widen_window(void)
     int nh = h, nw = (h * 16 + 8) / 9;
     SDL_Rect r;
     int have = 0;
+    /* psx_sdl.h unifica la firma: devuelve 0 si funciono (estilo SDL2). */
 #if defined(PSX_SDL3)
-    have = SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(win), &r);
+    have = SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(win), &r) == 0;
 #else
     have = SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(win), &r) == 0;
 #endif
