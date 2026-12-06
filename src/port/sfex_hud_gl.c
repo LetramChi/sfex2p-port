@@ -15,29 +15,71 @@
 #endif
 
 #include <stdatomic.h>
+#include <stdlib.h>
 #include <string.h>
 
-/* --- imagen compartida entre hilos ----------------------------------------
- * El hilo principal publica (visible, version, pixeles); el hilo GL copia
- * cuando cambia la version. Protegido por un spinlock minimo. */
+/* --- capas compartidas entre hilos ------------------------------------------
+ * El hilo principal publica cada capa (visible, version, pixeles, rect); el
+ * hilo GL copia cuando cambia la version. Protegido por un spinlock minimo.
+ * Capas: 0 = panel izquierdo, 1 = panel derecho, 2 = dialogo (encima). */
+typedef struct HudLayer {
+    int visible, w, h;          /* tamano de la imagen */
+    int x, y, dw, dh;           /* rect destino en pixeles; x < 0 = centrado */
+    uint32_t version;
+    uint8_t* pix;               /* copia publicada */
+    size_t cap;
+} HudLayer;
+
 static atomic_int s_lock;
-static int s_visible;
-static uint32_t s_pub_version;
-static uint8_t s_pub[SFEX_DLG_W * SFEX_DLG_H * 4];
+static HudLayer s_pub[SFEX_HUD_LAYERS];
+static atomic_int s_draw_w, s_draw_h;
+static void* _Atomic s_window;
 
 static void lock(void)   { int z = 0; while (!atomic_compare_exchange_weak(&s_lock, &z, 1)) z = 0; }
 static void unlock(void) { atomic_store(&s_lock, 0); }
 
-void sfex_hud_publish(int visible)
+static int ensure_cap(uint8_t** p, size_t* cap, size_t need)
 {
+    if (*cap >= need) return 1;
+    uint8_t* n = (uint8_t*)realloc(*p, need);
+    if (!n) return 0;
+    *p = n; *cap = need;
+    return 1;
+}
+
+void sfex_hud_layer_publish(int layer, int visible, const uint8_t* rgba, int w, int h,
+                            uint32_t version, int x, int y, int dw, int dh)
+{
+    if (layer < 0 || layer >= SFEX_HUD_LAYERS) return;
     lock();
-    s_visible = visible;
-    if (visible && s_pub_version != sfex_dlg_image_version()) {
-        memcpy(s_pub, sfex_dlg_image(), sizeof(s_pub));
-        s_pub_version = sfex_dlg_image_version();
+    HudLayer* L = &s_pub[layer];
+    L->visible = visible;
+    if (visible && rgba && w > 0 && h > 0 &&
+        (version != L->version || w != L->w || h != L->h)) {
+        if (ensure_cap(&L->pix, &L->cap, (size_t)w * h * 4)) {
+            memcpy(L->pix, rgba, (size_t)w * h * 4);
+            L->w = w; L->h = h; L->version = version;
+        } else {
+            L->visible = 0;
+        }
     }
+    L->x = x; L->y = y; L->dw = dw; L->dh = dh;
     unlock();
 }
+
+void sfex_hud_publish(int visible)
+{
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_DIALOG, visible, sfex_dlg_image(),
+                           SFEX_DLG_W, SFEX_DLG_H, sfex_dlg_image_version(), -1, -1, 0, 0);
+}
+
+void sfex_hud_drawable(int* w, int* h)
+{
+    *w = atomic_load(&s_draw_w);
+    *h = atomic_load(&s_draw_h);
+}
+
+void* sfex_hud_window(void) { return atomic_load(&s_window); }
 
 /* --- GL ------------------------------------------------------------------ */
 #define GLF(type, name) static type p_##name
@@ -58,9 +100,10 @@ GLF(PFNGLACTIVETEXTUREPROC, glActiveTexture);
 GLF(PFNGLGETPROGRAMIVPROC, glGetProgramiv);
 
 static int s_gl_ready, s_gl_failed;
-static GLuint s_prog, s_vao, s_tex;
+static GLuint s_prog, s_vao, s_tex[SFEX_HUD_LAYERS];
 static GLint s_u_rect, s_u_tex;
-static uint32_t s_tex_version = 0xFFFFFFFFu;
+static uint32_t s_tex_version[SFEX_HUD_LAYERS];
+static int s_tex_w[SFEX_HUD_LAYERS], s_tex_h[SFEX_HUD_LAYERS];
 
 static const char* VS =
     "#version 330 core\n"
@@ -112,23 +155,54 @@ static int init_gl(void)
     s_u_rect = p_glGetUniformLocation(s_prog, "u_rect");
     s_u_tex = p_glGetUniformLocation(s_prog, "u_tex");
     p_glGenVertexArrays(1, &s_vao);
-    glGenTextures(1, &s_tex);
+    glGenTextures(SFEX_HUD_LAYERS, s_tex);
+    for (int i = 0; i < SFEX_HUD_LAYERS; i++) s_tex_version[i] = 0xFFFFFFFFu;
     return 1;
+}
+
+/* Rect destino de una capa: el dialogo va centrado con escala entera. */
+static void layer_rect(const HudLayer* L, int width, int height, int* x, int* y, int* w, int* h)
+{
+    if (L->x >= 0) { *x = L->x; *y = L->y; *w = L->dw; *h = L->dh; return; }
+    int scale = (width * 2 / 5) / L->w;
+    if (scale < 1) scale = 1;
+    if (L->h * scale > height * 3 / 5) scale = (height * 3 / 5) / L->h;
+    if (scale < 1) scale = 1;
+    *w = L->w * scale; *h = L->h * scale;
+    *x = (width - *w) / 2; *y = (height - *h) / 2;
 }
 
 void sfex_hud_draw(int width, int height, void* ctx)
 {
     (void)ctx;
+    atomic_store(&s_draw_w, width);
+    atomic_store(&s_draw_h, height);
+    if (!atomic_load(&s_window)) atomic_store(&s_window, (void*)SDL_GL_GetCurrentWindow());
     if (s_gl_failed || width <= 0 || height <= 0) return;
 
+    /* Copia local de lo publicado (solo pixeles de capas que cambiaron). */
+    static HudLayer local[SFEX_HUD_LAYERS];
+    int any = 0, changed[SFEX_HUD_LAYERS] = {0};
     lock();
-    int visible = s_visible;
-    uint32_t ver = s_pub_version;
-    static uint8_t local[SFEX_DLG_W * SFEX_DLG_H * 4];
-    int changed = visible && ver != s_tex_version;
-    if (changed) memcpy(local, s_pub, sizeof(local));
+    for (int i = 0; i < SFEX_HUD_LAYERS; i++) {
+        HudLayer* P = &s_pub[i];
+        HudLayer* L = &local[i];
+        L->visible = P->visible && P->w > 0;
+        L->x = P->x; L->y = P->y; L->dw = P->dw; L->dh = P->dh;
+        if (!L->visible) continue;
+        any = 1;
+        if (P->version != s_tex_version[i] || P->w != s_tex_w[i] || P->h != s_tex_h[i]) {
+            if (ensure_cap(&L->pix, &L->cap, (size_t)P->w * P->h * 4)) {
+                memcpy(L->pix, P->pix, (size_t)P->w * P->h * 4);
+                L->w = P->w; L->h = P->h; L->version = P->version;
+                changed[i] = 1;
+            } else {
+                L->visible = 0;
+            }
+        }
+    }
     unlock();
-    if (!visible) return;
+    if (!any) return;
 
     if (!s_gl_ready) {
         if (!init_gl()) { s_gl_failed = 1; return; }
@@ -152,39 +226,39 @@ void sfex_hud_draw(int width, int height, void* ctx)
     glGetIntegerv(GL_BLEND_SRC_ALPHA, &prev_src_a);
     glGetIntegerv(GL_BLEND_DST_ALPHA, &prev_dst_a);
 
-    glBindTexture(GL_TEXTURE_2D, s_tex);
-    if (changed) {
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, SFEX_DLG_W, SFEX_DLG_H, 0,
-                     GL_RGBA, GL_UNSIGNED_BYTE, local);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        s_tex_version = ver;
-    }
-
-    /* Escala entera: el dialogo ocupa ~40% del ancho, minimo x1. */
-    int scale = (width * 2 / 5) / SFEX_DLG_W;
-    if (scale < 1) scale = 1;
-    if (SFEX_DLG_H * scale > height * 3 / 5) scale = (height * 3 / 5) / SFEX_DLG_H;
-    if (scale < 1) scale = 1;
-    int w = SFEX_DLG_W * scale, h = SFEX_DLG_H * scale;
-    int x = (width - w) / 2, y = (height - h) / 2;
-    float x0 = (float)x / width * 2.f - 1.f, x1 = (float)(x + w) / width * 2.f - 1.f;
-    float y0 = 1.f - (float)(y + h) / height * 2.f, y1 = 1.f - (float)y / height * 2.f;
-
     glViewport(0, 0, width, height);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     p_glUseProgram(s_prog);
-    p_glUniform4f(s_u_rect, x0, y0, x1, y1);
     p_glUniform1i(s_u_tex, 0);
     p_glBindVertexArray(s_vao);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    for (int i = 0; i < SFEX_HUD_LAYERS; i++) {
+        HudLayer* L = &local[i];
+        if (!L->visible) continue;
+        glBindTexture(GL_TEXTURE_2D, s_tex[i]);
+        if (changed[i]) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, L->w, L->h, 0,
+                         GL_RGBA, GL_UNSIGNED_BYTE, L->pix);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            s_tex_version[i] = L->version;
+            s_tex_w[i] = L->w; s_tex_h[i] = L->h;
+        }
+        int x, y, w, h;
+        layer_rect(L, width, height, &x, &y, &w, &h);
+        if (w <= 0 || h <= 0) continue;
+        float x0 = (float)x / width * 2.f - 1.f, x1 = (float)(x + w) / width * 2.f - 1.f;
+        float y0 = 1.f - (float)(y + h) / height * 2.f, y1 = 1.f - (float)y / height * 2.f;
+        p_glUniform4f(s_u_rect, x0, y0, x1, y1);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
 
     /* Restaurar estado */
     p_glBindVertexArray((GLuint)prev_vao);
