@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# build.sh - genera y compila Street Fighter EX2 Plus desde TU disco.
+#
+# Uso:  ./build.sh "/ruta/Street Fighter EX2 Plus (USA).cue" "/ruta/SCPH1001.BIN"
+# En Windows usa build.ps1 (llama a este script dentro de MSYS2 MinGW64).
+#
+# Pasos: submodulos -> parches -> identidad del disco -> generar C -> compilar.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+DISC="${1:-}"
+BIOS="${2:-}"
+BUILD_DIR="${BUILD_DIR:-build-release}"
+GEKKONET="${SFEX_GEKKONET:-OFF}"
+
+die() { echo "error: $*" >&2; exit 1; }
+[ -n "$DISC" ] && [ -f "$DISC" ] || die "falta el .cue del disco (argumento 1)"
+[ -n "$BIOS" ] && [ -f "$BIOS" ] || die "falta la BIOS SCPH1001.BIN (argumento 2)"
+case "$DISC" in *.cue|*.CUE) ;; *) die "el disco debe ser un .cue con sus .bin al lado";; esac
+
+PY="${PYTHON:-python3}"
+command -v "$PY" >/dev/null || PY=python
+command -v cmake >/dev/null || die "falta cmake"
+command -v ninja >/dev/null || die "falta ninja"
+
+echo "== 1/5 submodulos"
+git submodule update --init --recursive
+
+echo "== 2/5 parches propios sobre psxrecomp"
+shopt -s nullglob
+for p in patches/psxrecomp/*.patch; do
+    if git -C psxrecomp apply --reverse --check "../$p" 2>/dev/null; then
+        echo "   ya aplicado: $p"
+    else
+        git -C psxrecomp apply "../$p" && echo "   aplicado: $p"
+    fi
+done
+shopt -u nullglob
+
+echo "== 3/5 identidad del disco"
+mkdir -p disc seeds
+"$PY" psxrecomp/tools/new_project_layout/probe_disc.py "$DISC" \
+    --json-out disc/probe.json --out-dir disc --players 2 \
+    $( [ -s seeds/ghidra_funcs.txt ] || echo "--write-seeds seeds/ghidra_funcs.txt" )
+"$PY" tools/apply_probe.py disc/probe.json game.toml
+
+echo "== 4/5 generar el C del juego (tarda varios minutos la primera vez)"
+"$PY" psxrecomp/psxrecomp_cli.py generate \
+    --config game.toml --project-root . --disc "$DISC" --bios "$BIOS"
+
+echo "== 5/5 compilar"
+cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DSFEX_GEKKONET="$GEKKONET"
+cmake --build "$BUILD_DIR" --target psx-runtime
+
+echo
+echo "Listo. El ejecutable quedo en $BUILD_DIR/ (Street_Fighter_EX2_Plus)."
+echo "Primer arranque: control en modo DIGITAL y multitap apagado."
