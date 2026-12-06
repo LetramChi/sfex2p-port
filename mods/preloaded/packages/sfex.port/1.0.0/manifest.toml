@@ -156,7 +156,7 @@ id = "sfex.wide-overlay"
 [[feature]]
 id = "image-position"
 name = "Picture position"
-description = "The game draws its picture a little low, leaving a black band at the top. Centered moves it up so the band is split evenly top and bottom (same size, nothing cropped). Original keeps it as on the console."
+description = "The game draws its picture a little low, leaving a 12-line black band. Choose where the band goes: Top puts the picture at the top (band below), Centered splits it (6 lines above and below), Bottom keeps it as on the console (band above). Same size, nothing cropped."
 group = "Port"
 default_enabled = true
 
@@ -168,12 +168,16 @@ type = "choice"
 default = "centered"
 
 [[option.choice]]
+value = "top"
+label = "Top"
+
+[[option.choice]]
 value = "centered"
 label = "Centered"
 
 [[option.choice]]
 value = "original"
-label = "Original"
+label = "Bottom (original)"
 
 [[plugin]]
 feature = "image-position"
