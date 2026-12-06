@@ -15,7 +15,9 @@ project(SFEX2P_Port LANGUAGES C CXX)
 # Se aplican al configurar, asi un "cmake --build" despues de git pull los
 # toma sin volver a correr build.sh. Si ya estan aplicados no se tocan.
 find_package(Git QUIET)
-if(GIT_FOUND)
+if(NOT GIT_FOUND)
+    message(WARNING "git no esta disponible: no se aplican los parches de patches/")
+else()
     foreach(_sub psxrecomp recomp-ui)
         file(GLOB _patches "${CMAKE_CURRENT_SOURCE_DIR}/patches/${_sub}/*.patch")
         list(SORT _patches)
@@ -26,22 +28,31 @@ if(GIT_FOUND)
         # Si el ultimo parche ya esta aplicado, la serie completa lo esta.
         list(GET _patches -1 _last)
         execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                apply --reverse --check "${_last}"
+                                apply --reverse --check --ignore-whitespace "${_last}"
                         RESULT_VARIABLE _done OUTPUT_QUIET ERROR_QUIET)
         if(_done EQUAL 0)
             continue()
         endif()
         foreach(_p IN LISTS _patches)
             execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                    apply --check "${_p}"
+                                    apply --check --ignore-whitespace "${_p}"
                             RESULT_VARIABLE _can OUTPUT_QUIET ERROR_QUIET)
             if(_can EQUAL 0)
                 execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                        apply "${_p}" RESULT_VARIABLE _ok)
+                                        apply --ignore-whitespace "${_p}" RESULT_VARIABLE _ok)
                 if(_ok EQUAL 0)
                     message(STATUS "Parche aplicado: ${_sub}/${_p}")
                 else()
                     message(WARNING "No se pudo aplicar el parche ${_p}")
+                endif()
+            else()
+                execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
+                                        apply --reverse --check --ignore-whitespace "${_p}"
+                                RESULT_VARIABLE _was OUTPUT_QUIET ERROR_QUIET)
+                if(_was EQUAL 0)
+                    message(STATUS "Parche ya aplicado: ${_sub}/${_p}")
+                else()
+                    message(WARNING "El parche ${_p} no calza con ${_sub}")
                 endif()
             endif()
         endforeach()

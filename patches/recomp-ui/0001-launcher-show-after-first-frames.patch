@@ -1,3 +1,5 @@
+sfex2p-port: parche sobre recomp-ui (ver patches/recomp-ui/README.md)
+
 diff --git a/src/common/launcher_platform_sdl2.c b/src/common/launcher_platform_sdl2.c
 index b6a1e54..5de86e6 100644
 --- a/src/common/launcher_platform_sdl2.c

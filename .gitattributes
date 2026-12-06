@@ -3,3 +3,5 @@
 *.py   text eol=lf
 *.toml text eol=lf
 *.ps1  text eol=crlf
+# Parches: siempre LF (git apply falla si GitHub Desktop los pasa a CRLF)
+*.patch text eol=lf
