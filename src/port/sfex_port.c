@@ -233,6 +233,14 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
         s_open_request = 1;
         s_latch_mask[p] |= PAD_START;
     }
+    /* SF EX2 Plus es un juego de control digital: si el control se presenta
+     * como DualShock (analog) el juego ignora todos los botones. Al haber un
+     * transform registrado el runtime deja de cambiar el modo por su cuenta,
+     * asi que el port fija siempre el tipo digital. */
+    if (out->type != PSX_MOD_PAD_DIGITAL) {
+        out->type = PSX_MOD_PAD_DIGITAL;
+        changed = 1;
+    }
     if (sfex_dlg_is_open() || s_open_request) {
         out->buttons = PAD_ALL;          /* nada presionado mientras tanto */
         return 1;
