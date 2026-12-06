@@ -205,7 +205,10 @@ static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
     uint32_t in_buttons = f->buttons, in_type = f->type, stock = out->buttons;
     int r = transform_inner(f, out);
     unsigned n = ++s_diag_calls;
-    if (n <= 8 || n % 600 == 0)
+    static uint32_t s_diag_last_in = 0xFFFFFFFFu;
+    int in_changed = in_buttons != s_diag_last_in;
+    s_diag_last_in = in_buttons;
+    if (n <= 4 || n % 600 == 0 || in_changed)
         fprintf(stderr, "sfex: pad[%u] #%u in=0x%04x type=%u stock=0x%04x -> %s out=0x%04x type=%u"
                 " (dlg=%d req=%d latch=0x%04x escena=%u sub=%u)\n",
                 (unsigned)f->player, n, (unsigned)in_buttons, (unsigned)in_type,
