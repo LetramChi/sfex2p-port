@@ -12,3 +12,4 @@ Se aplican solos al configurar CMake (y en build.sh).
   (junto a Faithful y Best) con los valores elegidos para el port: 4x, filtro
   stable, mipmaps, anisotropico 4, sin dithering, FXAA, PGXP de geometria,
   color y proyeccion. Pensado para jugar competitivo.
+- `0004-launcher-preset-tooltip.patch`: el tooltip dice "All presets use 4:3" (antes "Both").

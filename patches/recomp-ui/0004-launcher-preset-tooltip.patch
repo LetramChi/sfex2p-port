@@ -1,0 +1,14 @@
+sfex2p-port: texto del tooltip de presets (ver patches/recomp-ui/README.md)
+
+diff -ru a/src/common/backends/imgui/launcher_psx_settings.inc b4/src/common/backends/imgui/launcher_psx_settings.inc
+--- a/src/common/backends/imgui/launcher_psx_settings.inc	2026-12-06 16:58:23.350057122 -0300
++++ b/src/common/backends/imgui/launcher_psx_settings.inc	2026-12-06 16:58:23.351276196 -0300
+@@ -209,7 +209,7 @@
+         ImGui::TextUnformatted("Faithful: native resolution, 4:3, original geometry, nearest filtering and PS1 dithering.\n"
+             "Best: high resolution, corrected geometry/textures and higher-quality filtering. More GPU work; hardware may limit resolution.\n"
+             "Modern: 4x, sharp 2D with filtered 3D (stable), corrected geometry, no dithering and light FXAA. Tuned for competitive play.\n"
+-            "Both use 4:3 and keep original game timing and motion. A preset sets only the settings this game offers. "
++            "All presets use 4:3 and keep original game timing and motion. A preset sets only the settings this game offers. "
+             "Audio, bindings, cards and game-specific tuning are retained. "
+             "Applies next launch; explicit command-line and environment overrides still win.");
+         ImGui::PopTextWrapPos(); ImGui::EndTooltip();
