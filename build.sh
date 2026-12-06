@@ -53,6 +53,9 @@ cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DSFEX_GEKKONET="$GEKKONET"
 cmake --build "$BUILD_DIR" --target psx-runtime
 
+# Windows: copiar las DLL de MinGW (zlib, libstdc++, etc.) junto al .exe
+bash tools/copy_dlls.sh "$BUILD_DIR"
+
 echo
 echo "Listo. El ejecutable quedo en $BUILD_DIR/ (Street_Fighter_EX2_Plus)."
 echo "Primer arranque: control en modo DIGITAL y multitap apagado."
