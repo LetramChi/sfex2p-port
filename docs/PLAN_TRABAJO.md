@@ -194,6 +194,11 @@ Orden acordado con Pablo:
    revisar grietas en mallas. Si funciona, habilita tambien bloom.
 3. **Ventana 16:9 con overlay estilo KOF XI**: paneles laterales con info de cada
    jugador, sin tocar la imagen del juego.
+   Referencia visual (Pablo, 6 dic 2026): replay de FightSet en el navegador
+   (fightset.com/sfa2u/1793916469233-6221): marcador arriba (nombres, pais,
+   avatar, FT5 y juego), y a cada lado del juego un panel por jugador con
+   palanca + 6 botones en vivo e historial de entradas (cuadros, direccion y
+   boton), como el que ya tiene KOF XI.
 
 Despues: widescreen real en la pelea, interpolacion de cuadros (solo offline),
 texturas HD.
