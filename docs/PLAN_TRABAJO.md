@@ -211,6 +211,23 @@ texturas HD.
 Nota red: todo es visual y local, salvo dithering "fine" (la VRAM depende de la
 escala); en netplay la simulacion usa el renderer software 1x.
 
+### Resultado capturas (6 dic 2026)
+Elegido B (stable, dithering off). Bilinear deja costuras en el fondo 2D (armado
+por piezas); xBR da efecto "oleo" en el fondo pre-renderizado; dithering fine no
+se nota a 4x. Pendiente: stable no reconoce a los personajes como 3D (sus
+texturas quedan sin filtrar); PGXP CPU propagation no lo cambia.
+
+### Referencias DuckStation (equivalencias)
+| DuckStation | psxrecomp |
+|---|---|
+| Resolucion 4x en 1080p (6x si sobra GPU) | internal_resolution 4x (o display) |
+| PGXP Geometry Correction on | geometry_correction (PGXP vertex correction) |
+| Perspective Correct Textures / Colours, Culling Correction, Preserve Projection Precision | perspective_texturing, pgxp_color_correction, PGXP precise culling, pgxp_preserve_projection |
+| True Color (dithering off) | dithering off |
+| Texture/Sprite filtering JINC2 por separado | no hay JINC2; stable separa mundo 3D de sprites |
+| AA off o bajo (texto/HUD se ablandan) | antialiasing_mode: evaluar off vs fxaa |
+| CRT shader a 1x-2x como look alternativo | post_shader / CRT filter |
+
 ### Comparacion de capturas (misma escena)
 Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
 
