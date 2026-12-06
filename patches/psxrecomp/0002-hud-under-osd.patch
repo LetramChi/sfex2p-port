@@ -1,0 +1,29 @@
+sfex2p-port: la capa HUD del titulo se dibuja antes que el OSD del host (ver patches/psxrecomp/README.md)
+
+diff -ru a/runtime/src/gpu_gl_renderer.c gb/runtime/src/gpu_gl_renderer.c
+--- a/runtime/src/gpu_gl_renderer.c	2026-12-06 17:06:13.178452929 -0300
++++ b/runtime/src/gpu_gl_renderer.c	2026-12-06 17:06:13.180283060 -0300
+@@ -9583,6 +9583,10 @@
+              * volume bar, rewind strip, save-state menu or overlay menu. The
+              * title's HUD layer (psx_host_hud_draw) is part of the image. */
+             const int cap_on = psx_capture_active();
++            /* sfex2p-port: la capa HUD del titulo va ANTES de los avisos del
++             * host (OSD, volumen, rewind, menus), para que sus paneles opacos
++             * en los margenes no los tapen. */
++            psx_host_hud_draw(ww, wh);
+             if (!cap_on && ov_image(0, &px, &ow, &oh) && px)
+                 gl_draw_osd_image(px, ow, oh, ow * ui, oh * ui,
+                                   margin, margin, ww, wh);
+@@ -9603,10 +9607,8 @@
+             }
+             if (!cap_on && ov_image(3, &px, &ow, &oh) && px)
+                 gl_draw_osd_image(px, ow, oh, ww, wh, 0, 0, ww, wh);
+-            /* The title's HUD layer, then the in-game overlay provider
+-             * (host_overlay.h P2) over everything; each a no-op unless one
+-             * registered. */
+-            psx_host_hud_draw(ww, wh);
++            /* The in-game overlay provider (host_overlay.h P2) over
++             * everything; a no-op unless one registered. */
+             if (!cap_on) psx_host_overlay_draw(ww, wh);
+         }
+     }
