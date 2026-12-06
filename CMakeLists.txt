@@ -53,6 +53,12 @@ psxrecomp_add_game_runtime(psx-runtime
     GEN_MARKER "generated/SLUS_011.05_dispatch.c"
     GEN_FULL_GLOB "generated/SLUS_011.05_full_*.c"
     CODEGEN_SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/codegen_setup.c"
+    # Codigo propio del port (paquete mods/preloaded/packages/sfex.port):
+    # salida con confirmacion, cargas rapidas.
+    EXTRAS_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_port.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_exit_dialog.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_hud_gl.c"
 )
 
 # Stage runtime configs next to the exe for direct build/ launches. Only copy

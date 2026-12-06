@@ -1,0 +1,77 @@
+format_version = 11
+id = "sfex.port"
+version = "1.0.0"
+name = "Street Fighter EX2 Plus - Port"
+author = "LetramChi"
+description = "Funciones propias del port nativo: salir del juego con confirmacion y cargas rapidas."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLUS-01105"
+
+[[feature]]
+id = "exit-dialog"
+name = "Exit confirmation"
+description = "Esc, or START on MODE SELECT, pauses the game and asks EXIT GAME? NO / YES. NO is selected by default."
+group = "Port"
+default_enabled = true
+
+[[plugin]]
+feature = "exit-dialog"
+id = "sfex.exit-dialog"
+
+[[feature]]
+id = "fast-loading"
+name = "Fast loading"
+description = "Runs faster than real time while the game reads from the CD. The game itself keeps its normal timing."
+group = "Port"
+default_enabled = true
+
+[[option]]
+feature = "fast-loading"
+id = "speed"
+label = "Loading speed"
+type = "choice"
+default = "8"
+
+[[option.choice]]
+value = "4"
+label = "x4"
+
+[[option.choice]]
+value = "8"
+label = "x8"
+
+[[option.choice]]
+value = "16"
+label = "x16"
+
+[[option.choice]]
+value = "0"
+label = "As fast as possible"
+
+[[plugin]]
+feature = "fast-loading"
+id = "sfex.fast-loading"
+
+[[feature]]
+id = "cd-speed"
+name = "Fast CD drive (experimental)"
+description = "The emulated CD delivers data sooner. Shortens loads further but can expose timing bugs: raise it gradually."
+group = "Port"
+default_enabled = false
+
+[[option]]
+feature = "cd-speed"
+id = "multiplier"
+label = "CD speed"
+type = "integer"
+min = 2
+max = 8
+step = 1
+default = 2
+
+[[plugin]]
+feature = "cd-speed"
+id = "sfex.cd-speed"
