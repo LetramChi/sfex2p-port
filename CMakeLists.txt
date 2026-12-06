@@ -11,6 +11,32 @@ endif()
 
 project(SFEX2P_Port LANGUAGES C CXX)
 
+# --- Parches propios sobre los submodulos (patches/<submodulo>/*.patch) -----
+# Se aplican al configurar, asi un "cmake --build" despues de git pull los
+# toma sin volver a correr build.sh. Si ya estan aplicados no se tocan.
+find_package(Git QUIET)
+if(GIT_FOUND)
+    foreach(_sub psxrecomp recomp-ui)
+        file(GLOB _patches "${CMAKE_CURRENT_SOURCE_DIR}/patches/${_sub}/*.patch")
+        list(SORT _patches)
+        foreach(_p IN LISTS _patches)
+            execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
+                                    apply --reverse --check "${_p}"
+                            RESULT_VARIABLE _applied OUTPUT_QUIET ERROR_QUIET)
+            if(NOT _applied EQUAL 0)
+                execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
+                                        apply "${_p}"
+                                RESULT_VARIABLE _ok)
+                if(_ok EQUAL 0)
+                    message(STATUS "Parche aplicado: ${_sub}/${_p}")
+                else()
+                    message(WARNING "No se pudo aplicar el parche ${_p}")
+                endif()
+            endif()
+        endforeach()
+    endforeach()
+endif()
+
 # --- Opt-in product surfaces (OFF by default in the framework) -------------
 # Scaffold prompts / flags fill these. Without recomp-ui, PSX_RECOMP_UI is OFF.
 # The wizard (WIZARD_CMAKE_BLOCK / ENABLE_SETUP_WIZARD) is the first-run disc
