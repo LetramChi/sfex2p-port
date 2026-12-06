@@ -173,6 +173,19 @@ static int enter_key_down(void)
     return k && (k[SDL_SCANCODE_RETURN] || k[SDL_SCANCODE_KP_ENTER]);
 }
 
+/* El estado del teclado puede actualizarse antes de que el evento KEYDOWN
+ * llegue a nuestro sink (SDL bombea eventos tambien al presentar): por eso el
+ * transform tambien mira en vivo si Alt y Enter estan abajo. */
+static int alt_enter_live(void)
+{
+#if defined(PSX_SDL3)
+    int alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
+#else
+    int alt = (SDL_GetModState() & KMOD_ALT) != 0;
+#endif
+    return alt && enter_key_down();
+}
+
 static int sink(const void* event, void* ctx)
 {
     (void)ctx;
@@ -318,6 +331,10 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
         s_latch_pending[p] = 0;
     }
     s_latch_mask[p] &= pressed;          /* se libera al soltar */
+    if (p == 0 && !s_alt_enter_hold && alt_enter_live()) {
+        s_alt_enter_hold = 1;            /* llego antes que el evento */
+        s_alt_enter_until = (Uint64)SDL_GetTicks() + ALT_ENTER_GUARD_MS;
+    }
     if (p == 0 && s_alt_enter_hold) {
         s_latch_mask[0] |= PAD_START & pressed;       /* START del Enter de Alt+Enter */
         if ((Uint64)SDL_GetTicks() >= s_alt_enter_until && !enter_key_down())
