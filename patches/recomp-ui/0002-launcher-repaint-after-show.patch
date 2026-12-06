@@ -1,3 +1,5 @@
+sfex2p-port: parche sobre recomp-ui (ver patches/recomp-ui/README.md)
+
 diff -ru a/src/common/launcher_platform_sdl2.c b/src/common/launcher_platform_sdl2.c
 --- a/src/common/launcher_platform_sdl2.c	2026-12-06 16:14:57.225424400 -0300
 +++ b/src/common/launcher_platform_sdl2.c	2026-12-06 16:14:57.226974662 -0300
