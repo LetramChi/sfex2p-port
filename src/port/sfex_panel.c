@@ -3,6 +3,7 @@
 #include "sfex_glyphs.h"
 #include "font8x8_basic.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 /* --- botones PS1 (bit = 1 presionado, ya invertidos) ---------------------- */
@@ -232,16 +233,77 @@ static const BtnShow ARCADE_ORDER[] = {
     { SFEX_BTN_START, 0, 0 }, { SFEX_BTN_SELECT, 0, 0 },
 };
 
+/* Fondo opaco del margen, igual al arte de tools/make_bezel.py (degradado,
+ * rejilla diagonal y lineas de acento junto al juego). Se dibuja aca y no solo
+ * como bezel del runtime porque en las cargas (pantalla apagada) el runtime
+ * limpia a negro sin bezel. Se guarda en cache por tamano y lado. */
+static uint8_t* s_bg[2];
+static int s_bg_w[2], s_bg_h[2];
+
+static void build_background(uint8_t* p, int w, int h, int side)
+{
+    const Rgba acc = side ? C_P2 : C_P1;
+    const float k = h / 1080.0f;
+    const int step = (int)(36 * k) > 4 ? (int)(36 * k) : 4;
+    for (int y = 0; y < h; y++) {
+        float t = (float)y / (float)(h > 1 ? h - 1 : 1);
+        float br = 16 + (6 - 16) * t, bg = 20 + (8 - 20) * t, bb = 34 + (14 - 34) * t;
+        for (int x = 0; x < w; x++) {
+            int from_outer = side ? (w - 1 - x) : x;       /* 0 en el borde de la pantalla */
+            int from_inner = side ? x : (w - 1 - x);       /* 0 junto al juego */
+            float v = 0.75f + 0.25f * (float)from_outer / (float)w;
+            float r = br * v, g = bg * v, b = bb * v;
+            /* rejilla diagonal tenue */
+            int d = side ? (from_inner + y) : (from_outer + y);
+            if (d % step == 0) { r += acc.r / 14.0f; g += acc.g / 14.0f; b += acc.b / 14.0f; }
+            uint8_t* o = p + ((size_t)y * w + x) * 4;
+            o[0] = (uint8_t)(r > 255 ? 255 : r);
+            o[1] = (uint8_t)(g > 255 ? 255 : g);
+            o[2] = (uint8_t)(b > 255 ? 255 : b);
+            o[3] = 255;
+        }
+    }
+    Canvas c = { p, w, h };
+    int lw = (int)(2 * k) > 1 ? (int)(2 * k) : 1;
+    int ex = side ? 1 : w - 1 - lw;                        /* linea de acento junto al juego */
+    fill(&c, ex, 0, lw, h, acc);
+    Rgba half = { (uint8_t)(acc.r / 2), (uint8_t)(acc.g / 2), (uint8_t)(acc.b / 2), 255 };
+    int ox = side ? (int)(11 * k) : w - 1 - (int)(12 * k);
+    int y0 = (int)(h * 0.08f), y1 = (int)(h * 0.92f);
+    fill(&c, ox, y0, 1, y1 - y0, half);
+    int m = (int)(40 * k);
+    for (int i = 0; i < m; i++) {                          /* marcas angulares */
+        int dx = side ? i : -i;
+        put(&c, ox + dx, y0 - i, half);
+        put(&c, ox + dx, y1 + i, half);
+    }
+}
+
+static void draw_background(uint8_t* rgba, int w, int h, int side)
+{
+    if (!s_bg[side] || s_bg_w[side] != w || s_bg_h[side] != h) {
+        uint8_t* n = (uint8_t*)realloc(s_bg[side], (size_t)w * h * 4);
+        if (!n) { memset(rgba, 0, (size_t)w * h * 4); return; }
+        s_bg[side] = n;
+        s_bg_w[side] = w;
+        s_bg_h[side] = h;
+        build_background(n, w, h, side);
+    }
+    memcpy(rgba, s_bg[side], (size_t)w * h * 4);
+}
+
 /* Fila: [cuadros 2][esp][dir 1][flecha 1][esp][botones hasta 4] = 10 celdas */
 #define ROW_CELLS 10
 
 int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
                       const SfexHistory* hist)
 {
-    memset(rgba, 0, (size_t)w * h * 4);
+    side = side ? 1 : 0;
+    draw_background(rgba, w, h, side);
+    if (!hist) return 1;                                   /* solo el arte */
     int pad = w / 32;
     int s = (w - 2 * pad) / (ROW_CELLS * 8);
-    if (s < 1 || h < 120) return 0;
+    if (s < 1 || h < 120) return 1;
     Canvas c = { rgba, w, h };
     Rgba acc = side ? C_P2 : C_P1;
 
