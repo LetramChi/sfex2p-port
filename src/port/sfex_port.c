@@ -1,0 +1,311 @@
+/* sfex_port.c - plugins propios del port (paquete mods/preloaded sfex.port).
+ *
+ *  sfex.exit-dialog   Esc, o START en MODE SELECT, pausa y pregunta
+ *                     EXIT GAME? NO / YES (NO por defecto).
+ *  sfex.fast-loading  acelera el ritmo de pared mientras el juego lee del CD.
+ *  sfex.cd-speed      lector de CD emulado mas rapido (experimental).
+ *
+ * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
+ */
+#include "sfex_exit_dialog.h"
+#include "sfex_hud_gl.h"
+
+#include "host_overlay.h"
+#include "mod_plugins.h"
+#include "psx_rewind.h"
+#include "psx_runtime_menu.h"
+#include "psx_savestate_menu.h"
+#include "psx_sdl.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define SFEX_PKG "sfex.port"
+
+#ifndef SDLK_A
+#define SDLK_A SDLK_a
+#define SDLK_D SDLK_d
+#endif
+
+/* --- RAM del juego (docs/RAM_MAP.md) -------------------------------------- */
+#define RAM_SCENE      0x801DDEBDu /* 4 = modulo de menus */
+#define RAM_MENU_SUB   0x800D0553u /* 0 = grilla principal de MODE SELECT */
+
+static int in_mode_select(void)
+{
+    return psx_mod_read_byte(RAM_SCENE) == 4 && psx_mod_read_byte(RAM_MENU_SUB) == 0;
+}
+
+/* --- botones PS1 (activos en bajo) ---------------------------------------- */
+#define PAD_START 0x0008u
+#define PAD_ALL   0xFFFFu
+
+/* ========================================================================== *
+ *  Dialogo de salida
+ * ========================================================================== */
+static int s_paused;            /* empujamos una pausa del host */
+static int s_open_request;      /* START detectado: abrir en el proximo vblank */
+static int s_latch_pending[2];  /* al cerrar: soltar lo que siga presionado */
+static uint32_t s_latch_mask[2];
+static uint32_t s_prev_pressed[2];
+static int s_axis_dir;          /* stick izquierdo: -1/0/+1 para detectar flanco */
+
+static int other_menu_open(void)
+{
+    int ss_open = 0, sel = 0, unavail = 0;
+    psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
+    return ss_open || psx_runtime_menu_is_open() || psx_rewind_is_open() ||
+           psx_host_pause_depth() > 0;
+}
+
+static void dlg_open(void)
+{
+    if (sfex_dlg_is_open() || other_menu_open()) return;
+    if (!psx_host_pause_push("sfex_exit")) return; /* rechazado (p. ej. en red) */
+    s_paused = 1;
+    psx_host_set_ui_capture(1);
+    sfex_dlg_open();
+    sfex_hud_publish(1);
+}
+
+static void quit_game(void)
+{
+    SDL_Event e;
+    memset(&e, 0, sizeof(e));
+#if defined(PSX_SDL3)
+    e.type = SDL_EVENT_QUIT;
+#else
+    e.type = SDL_QUIT;
+#endif
+    SDL_PushEvent(&e);
+}
+
+static void dlg_close(SfexDlgResult r)
+{
+    sfex_hud_publish(0);
+    psx_host_set_ui_capture(0);
+    if (s_paused) { psx_host_pause_pop(); s_paused = 0; }
+    s_latch_pending[0] = s_latch_pending[1] = 1;
+    if (r == SFEX_DLG_CLOSED_YES) quit_game();
+}
+
+static void dlg_action(SfexDlgAction a)
+{
+    SfexDlgResult r = sfex_dlg_input(a);
+    if (r == SFEX_DLG_OPEN) sfex_hud_publish(1);
+    else dlg_close(r);
+}
+
+/* Captura de eventos del host: ve todo antes que el runtime (hilo principal),
+ * tambien dentro del bucle de pausa. Devolver 1 consume el evento. */
+static int sink(const void* event, void* ctx)
+{
+    (void)ctx;
+    const SDL_Event* e = (const SDL_Event*)event;
+#if defined(PSX_SDL3)
+    const Uint32 KEYDOWN = SDL_EVENT_KEY_DOWN, KEYUP = SDL_EVENT_KEY_UP;
+    const Uint32 PADDOWN = SDL_EVENT_GAMEPAD_BUTTON_DOWN, PADUP = SDL_EVENT_GAMEPAD_BUTTON_UP;
+    const Uint32 AXIS = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+#else
+    const Uint32 KEYDOWN = SDL_KEYDOWN, KEYUP = SDL_KEYUP;
+    const Uint32 PADDOWN = SDL_CONTROLLERBUTTONDOWN, PADUP = SDL_CONTROLLERBUTTONUP;
+    const Uint32 AXIS = SDL_CONTROLLERAXISMOTION;
+#endif
+
+    if (e->type == KEYDOWN || e->type == KEYUP) {
+#if defined(PSX_SDL3)
+        SDL_Keycode key = e->key.key;
+        int repeat = e->key.repeat;
+#else
+        SDL_Keycode key = e->key.keysym.sym;
+        int repeat = e->key.repeat;
+#endif
+        if (!sfex_dlg_is_open()) {
+            if (e->type == KEYDOWN && !repeat && key == SDLK_ESCAPE && !other_menu_open()) {
+                dlg_open();
+                return sfex_dlg_is_open();
+            }
+            return 0;
+        }
+        if (e->type == KEYDOWN && !repeat) {
+            switch (key) {
+            case SDLK_LEFT:  case SDLK_A: dlg_action(SFEX_DLG_LEFT); break;
+            case SDLK_RIGHT: case SDLK_D: dlg_action(SFEX_DLG_RIGHT); break;
+            case SDLK_UP: case SDLK_DOWN: case SDLK_TAB: dlg_action(SFEX_DLG_TOGGLE); break;
+            case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE: dlg_action(SFEX_DLG_ACCEPT); break;
+            case SDLK_ESCAPE: case SDLK_BACKSPACE: dlg_action(SFEX_DLG_CANCEL); break;
+            default: break;
+            }
+        }
+        return 1; /* con el dialogo abierto el teclado es del dialogo */
+    }
+
+    if (!sfex_dlg_is_open()) return 0;
+
+    if (e->type == PADDOWN) {
+#if defined(PSX_SDL3)
+        int b = e->gbutton.button;
+        switch (b) {
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT:  dlg_action(SFEX_DLG_LEFT); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: dlg_action(SFEX_DLG_RIGHT); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
+            dlg_action(SFEX_DLG_TOGGLE); break;
+        case SDL_GAMEPAD_BUTTON_SOUTH: case SDL_GAMEPAD_BUTTON_START:
+            dlg_action(SFEX_DLG_ACCEPT); break;
+        case SDL_GAMEPAD_BUTTON_EAST: case SDL_GAMEPAD_BUTTON_BACK:
+            dlg_action(SFEX_DLG_CANCEL); break;
+        default: break;
+        }
+#else
+        int b = e->cbutton.button;
+        switch (b) {
+        case SDL_CONTROLLER_BUTTON_DPAD_LEFT:  dlg_action(SFEX_DLG_LEFT); break;
+        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: dlg_action(SFEX_DLG_RIGHT); break;
+        case SDL_CONTROLLER_BUTTON_DPAD_UP: case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+            dlg_action(SFEX_DLG_TOGGLE); break;
+        case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START:
+            dlg_action(SFEX_DLG_ACCEPT); break;
+        case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_BACK:
+            dlg_action(SFEX_DLG_CANCEL); break;
+        default: break;
+        }
+#endif
+        return 1;
+    }
+    if (e->type == PADUP) return 1;
+    if (e->type == AXIS) {
+#if defined(PSX_SDL3)
+        int axis = e->gaxis.axis, v = e->gaxis.value;
+        const int AX_X = SDL_GAMEPAD_AXIS_LEFTX;
+#else
+        int axis = e->caxis.axis, v = e->caxis.value;
+        const int AX_X = SDL_CONTROLLER_AXIS_LEFTX;
+#endif
+        if (axis == AX_X) {
+            int dir = v < -16000 ? -1 : (v > 16000 ? 1 : 0);
+            if (dir != s_axis_dir && dir != 0)
+                dlg_action(dir < 0 ? SFEX_DLG_LEFT : SFEX_DLG_RIGHT);
+            s_axis_dir = dir;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* Transform de pad (hilo principal, antes de que el juego lea el control):
+ *  - START recien presionado en MODE SELECT: se lo oculta al juego y se pide
+ *    abrir el dialogo en el proximo vblank (ahi se pausa).
+ *  - Al cerrar el dialogo: lo que siga presionado (START, X...) se oculta
+ *    hasta soltarlo, para que no le llegue al juego. */
+static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
+{
+    uint32_t p = f->player & 1u;
+    uint32_t pressed = ~f->buttons & PAD_ALL;
+    uint32_t newly = pressed & ~s_prev_pressed[p];
+    s_prev_pressed[p] = pressed;
+    int changed = 0;
+
+    if (s_latch_pending[p]) {
+        s_latch_mask[p] = pressed;
+        s_latch_pending[p] = 0;
+    }
+    s_latch_mask[p] &= pressed;          /* se libera al soltar */
+
+    if (p == 0 && (newly & PAD_START) && !sfex_dlg_is_open() && in_mode_select()) {
+        s_open_request = 1;
+        s_latch_mask[p] |= PAD_START;
+    }
+    if (sfex_dlg_is_open() || s_open_request) {
+        out->buttons = PAD_ALL;          /* nada presionado mientras tanto */
+        return 1;
+    }
+    if (s_latch_mask[p]) {
+        out->buttons |= s_latch_mask[p];
+        changed = 1;
+    }
+    return changed;
+}
+
+static const PSXModPadTransform s_transform = {
+    sizeof(PSXModPadTransform),
+    PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_DIGITAL),
+    PSX_MOD_PAD_DIGITAL,
+    transform_common
+};
+
+static void exit_vblank(void)
+{
+    if (s_open_request) {
+        s_open_request = 0;
+        dlg_open();
+        if (!sfex_dlg_is_open()) s_latch_pending[0] = 1; /* no se pudo: soltar igual */
+    }
+}
+
+static void exit_activate(void)
+{
+    memset(s_prev_pressed, 0, sizeof(s_prev_pressed));
+    memset(s_latch_mask, 0, sizeof(s_latch_mask));
+    s_latch_pending[0] = s_latch_pending[1] = 0;
+    s_open_request = 0;
+    psx_host_set_input_sink(sink, NULL);
+    psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
+    psx_mod_set_pad_transform(0, &s_transform);
+    psx_mod_set_pad_transform(1, &s_transform);
+    fprintf(stderr, "sfex: exit-dialog activo (Esc / START en MODE SELECT)\n");
+}
+
+static void exit_reset(void)
+{
+    if (sfex_dlg_is_open()) { sfex_dlg_input(SFEX_DLG_CANCEL); }
+    sfex_hud_publish(0);
+    if (s_paused) { psx_host_pause_pop(); s_paused = 0; }
+    psx_host_set_input_sink(NULL, NULL);
+    psx_host_set_hud_draw_cb(NULL, NULL);
+}
+
+/* ========================================================================== *
+ *  Cargas rapidas
+ * ========================================================================== */
+static void fast_loading_activate(void)
+{
+    char v[16];
+    uint32_t mult = 8;
+    if (psx_mod_current_option_value("speed", v, sizeof(v)))
+        mult = (uint32_t)strtoul(v, NULL, 10); /* 0 = sin limite */
+    if (mult > PSX_MOD_LOAD_ACCEL_MAX) mult = PSX_MOD_LOAD_ACCEL_MAX;
+    psx_mod_set_load_acceleration(mult, 0);
+    fprintf(stderr, "sfex: carga acelerada %s%u\n", mult ? "x" : "sin limite ", mult);
+}
+
+static void cd_speed_activate(void)
+{
+    char v[16];
+    uint32_t div = 2;
+    if (psx_mod_current_option_value("multiplier", v, sizeof(v)))
+        div = (uint32_t)strtoul(v, NULL, 10);
+    if (div < 1) div = 1;
+    if (div > 8) div = 8;
+    psx_mod_set_disc_speed(div, 0);
+    fprintf(stderr, "sfex: lector de CD x%u\n", div);
+}
+
+/* ========================================================================== *
+ *  Registro (constructor estatico: el paquete elige que se activa)
+ * ========================================================================== */
+#if defined(_MSC_VER)
+#pragma section(".CRT$XCU", read)
+static void sfex_register(void);
+__declspec(allocate(".CRT$XCU")) static void (*sfex_register_ptr)(void) = sfex_register;
+static void sfex_register(void)
+#else
+__attribute__((constructor)) static void sfex_register(void)
+#endif
+{
+    psx_mod_register_activation_plugin("sfex.exit-dialog", exit_activate);
+    psx_mod_register_session_reset_plugin("sfex.exit-dialog", exit_reset);
+    psx_mod_register_vblank_plugin("sfex.exit-dialog", exit_vblank);
+    psx_mod_register_activation_plugin("sfex.fast-loading", fast_loading_activate);
+    psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
+}

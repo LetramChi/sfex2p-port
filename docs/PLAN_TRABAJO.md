@@ -3,6 +3,16 @@
 Base verificada el 5 dic 2026: arranca, menus, peleas, cargas, sonido y
 Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
 
+## Estado (6 dic 2026)
+
+| Bloque | Estado |
+|---|---|
+| 0 Infraestructura (paquete sfex.port, HUD GL, RAM) | Hecho, compila; falta probar en Windows |
+| 1A Esc con confirmacion | Hecho; falta probar |
+| 1B START en MODE SELECT | Hecho (regla 0x801DDEBD==4 && 0x800D0553==0); falta probar |
+| 1C Cargas rapidas | Hecho (x8 por defecto; CD rapido opcional); falta medir |
+| 2 Netplay GekkoNet | Pendiente |
+
 Regla general: todo se hace con APIs publicas de psxrecomp desde codigo del
 port (`src/`), sin parchear el framework. Cada bloque termina con una version
 para probar y su lista de pruebas.

@@ -60,6 +60,8 @@ Para compilar con el netplay en desarrollo: `-GekkoNet` (Windows) o
 ```text
 game.toml              configuracion del juego (identidad, BIOS, video, control)
 build.ps1 / build.sh   generar + compilar desde tu disco
+src/port/              funciones del port: salida con confirmacion, cargas rapidas
+mods/preloaded/        paquete sfex.port (opciones en el launcher, grupo Port)
 src/net/               netplay GekkoNet (adaptador + puente con el runtime)
 tests/net/             prueba del adaptador con dos procesos por UDP
 tools/apply_probe.py   escribe la identidad del disco en game.toml
