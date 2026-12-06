@@ -36,6 +36,10 @@ memcard_dir = "saves"
 # Mode Select tras un Reset no se recupera (hueco psxdummy de OpenBIOS).
 bios_hle = false
 openbios = false
+# Saltar la animacion de arranque de la BIOS (logos SONY y PlayStation).
+# Solo se salta el "shell" de la BIOS: el kernel y la carga del juego siguen
+# corriendo con la BIOS real, asi que no cambia el comportamiento del juego.
+fast_boot = true
 overlay_cache = false
 
 [video]
