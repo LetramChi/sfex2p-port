@@ -13,7 +13,7 @@ igual que el port de KOF XI.
 | Parte | Estado |
 |---|---|
 | Base del proyecto (psxrecomp, launcher, configuracion) | Lista |
-| Generar y compilar desde tu disco | Script listo, falta la primera prueba con disco |
+| Generar y compilar desde tu disco | Funciona en Windows (MSYS2): arranca, menus y peleas OK |
 | Adaptador GekkoNet (rollback) | Probado con un juego de prueba (`tests/net`) |
 | Puente GekkoNet con el runtime | En desarrollo (`src/net/sfex_psx_bridge.c`) |
 
