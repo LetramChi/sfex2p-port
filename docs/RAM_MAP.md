@@ -58,6 +58,22 @@ EB21/EB22 probablemente los juegos bonus extra). Con la tarjeta completa ademas
 desbloqueado L2 no hace nada especial en PLAYER SELECT: texto sin uso o de
 otro modo; no se sigue investigando por ahora.
 
+### MANIAC MODE y datos de la memory card
+
+El bloque de la tarjeta se lee a un buffer temporal en 0x8012752C (offset 0 del
+bloque) y el juego copia cada campo a su lugar:
+
+| Tarjeta (bloque) | RAM de trabajo | Contenido |
+|---|---|---|
+| 0x272..0x2A1 | 0x801F4ED0..0x801F4EFF | combo sets (Expert) |
+| 0x2A2 | 0x801F53D0 | 01 con MANIAC completo |
+| 0x2A4..0x2D3 | 0x801F53D2..0x801F5401 | 24 entradas de 2 bytes; bit 0 del primer byte = MANIAC completado con ese personaje (el resto parece ofuscado) |
+| 0x2D4..0x333 | 0x801E6010..0x801E606F | 24 tiempos de MANIAC (u32, cuadros); FFFFFFFF = sin record |
+| 0x34C.. | 0x801F5298.. | tablas de ranking (iniciales + puntaje) |
+
+El port marca MANIAC completo con 0x801F53D0 y los bits 0; los tiempos (records)
+no se inventan.
+
 ## Descartados
 
 - `0x801E4818` (u32): 15 en todos los menus, no distingue MODE SELECT.
