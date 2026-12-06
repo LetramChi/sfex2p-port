@@ -1,8 +1,8 @@
 /* sfex_wide.c - ventana 16:9 con overlay (paquete sfex.port, feature
  * wide-overlay).
  *
- *  - Ensancha la ventana de 4:3 a 16:9 manteniendo la altura; el juego sigue
- *    centrado en 4:3 (el runtime hace pillarbox).
+ *  - La ventana nace 16:9 (misma altura que la 4:3); el juego sigue centrado
+ *    en 4:3 (el runtime hace pillarbox).
  *  - Arte propio en los margenes (psx_mod_set_bezel_artwork).
  *  - Paneles P1 / P2 con el historial de botones, dibujados en la capa HUD.
  *
@@ -164,6 +164,9 @@ void sfex_wide_activate(void)
         return;
     }
     psx_mod_set_bezel_artwork(BEZEL_PATH);
+    /* La ventana nace 16:9 (patches/psxrecomp/0001); widen_window() queda de
+     * respaldo si el runtime la abriera igual en 4:3. */
+    psx_mod_set_window_aspect(16, 9);
     sfex_pad_transform_ensure(2);
     fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s, botones %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola");
