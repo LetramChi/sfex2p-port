@@ -39,14 +39,21 @@ los otros 9. Se verificara en vivo con un indicador de depuracion.
 
 | Direccion | Tam | Significado |
 |---|---|---|
-| 0x801F4ED0..0x801F4F07 | 2 bytes x personaje | Combo sets completados (Expert Mode); 0 = nada |
-| 0x801F4F08..0x801F4F0B | bits | Desbloqueos (personajes/modos). Partida nueva: 7E F7 E3 03; tras la secuencia de Select en MODE SELECT: FF FF E3 43 |
+| 0x801F4ED0..0x801F4EFF | 2 bytes x 24 personajes | Combo sets completados (Expert Mode); 0 = nada, FFFF = completo. Con todo en FF se habilitan Hayate (grilla extendida) y MANIAC MODE |
+| 0x801F4F08..0x801F4F0B | bits | Desbloqueos (personajes/modos). Partida nueva: 7E F7 E3 03; tras la secuencia de Select en MODE SELECT: FF FF E3 43 (igual que con todo desbloqueado) |
 
 Memory card con todo desbloqueado (SLUS-01105, bloque `BASLUS-01105SYSTEM`):
 en el bloque de datos, offset 0x270 = `0F 0F` + 48 bytes `FF` (24 personajes x
 2 = todos los combo sets completos). El codigo CodeBreaker "Unlock Everything"
 (0x801F4F0E..) no corresponde a estas variables en esta version.
 `tools/gme_to_mcd.py` convierte una tarjeta .gme a la .mcd cruda del port.
+
+**Unlock all (verificado con la tarjeta completa, 6 dic 2026):** escribir FF en
+0x801F4ED0..0x801F4EFF y FF FF E3 43 en 0x801F4F08..0x801F4F0B.
+
+"PRESS L2 BUTTON TO SECRET SELECT." existe en el modulo de menus, pero con todo
+desbloqueado L2 no hace nada especial en PLAYER SELECT: texto sin uso o de
+otro modo; no se sigue investigando por ahora.
 
 ## Descartados
 
