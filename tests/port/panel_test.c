@@ -37,10 +37,10 @@ int main(int argc, char** argv)
     int W = 240, H = 1080;
     uint8_t* a = malloc((size_t)W * H * 4);
     uint8_t* b = malloc((size_t)W * H * 4);
-    assert(sfex_panel_render(a, W, H, 0, &h));
-    assert(sfex_panel_render(b, W, H, 1, &h));
-    assert(!sfex_panel_render(a, 40, H, 0, &h) || 1);
-    sfex_panel_render(a, W, H, 0, &h);
+    assert(sfex_panel_render(a, W, H, 0, SFEX_STYLE_ARCADE, &h));
+    assert(sfex_panel_render(b, W, H, 1, SFEX_STYLE_CONSOLE, &h));
+    assert(!sfex_panel_render(a, 40, H, 0, SFEX_STYLE_CONSOLE, &h) || 1);
+    sfex_panel_render(a, W, H, 0, SFEX_STYLE_ARCADE, &h);
     if (argc > 1) {
         FILE* f = fopen(argv[1], "wb");
         fprintf(f, "P6 %d %d 255\n", W * 2 + 16, H);

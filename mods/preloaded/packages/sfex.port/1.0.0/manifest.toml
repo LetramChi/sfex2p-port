@@ -124,6 +124,21 @@ label = "On"
 value = "off"
 label = "Off"
 
+[[option]]
+feature = "wide-overlay"
+id = "buttons"
+label = "Button style"
+type = "choice"
+default = "arcade"
+
+[[option.choice]]
+value = "arcade"
+label = "Arcade (LP MP HP LK MK HK)"
+
+[[option.choice]]
+value = "console"
+label = "Console (PS1 symbols)"
+
 [[plugin]]
 feature = "wide-overlay"
 id = "sfex.wide-overlay"

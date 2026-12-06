@@ -88,6 +88,10 @@ static const Rgba C_TRI   = { 61, 220, 132, 255 };
 static const Rgba C_CIR   = { 255, 77, 77, 255 };
 static const Rgba C_CRS   = { 90, 160, 255, 255 };
 static const Rgba C_SHLD  = { 200, 204, 214, 255 };
+/* arcade: debil azul, medio amarillo, fuerte rojo (P y K se distinguen por la letra) */
+static const Rgba C_LIGHT = { 70, 150, 255, 255 };
+static const Rgba C_MED   = { 255, 200, 40, 255 };
+static const Rgba C_HEAVY = { 240, 60, 60, 255 };
 
 static void put(Canvas* c, int x, int y, Rgba col)
 {
@@ -211,10 +215,28 @@ static void draw_button(Canvas* c, int x, int y, int s, int bit)
     }
 }
 
+/* boton arcade: dos letras en el color de su fuerza, con una barra debajo */
+static void draw_arcade(Canvas* c, int x, int y, int s, const char* two, Rgba col)
+{
+    draw_mini2(c, x, y, s, two, col);
+    for (int b = 0; b < 7; b++) cell_px(c, x, y, s, b, 0, col);
+}
+
+/* Orden y aspecto de cada boton segun el estilo. */
+typedef struct BtnShow { int bit; const char* label; const Rgba* col; } BtnShow;
+static const BtnShow ARCADE_ORDER[] = {
+    { SFEX_BTN_SQUARE, "LP", &C_LIGHT }, { SFEX_BTN_TRIANGLE, "MP", &C_MED },
+    { SFEX_BTN_R1, "HP", &C_HEAVY },     { SFEX_BTN_CROSS, "LK", &C_LIGHT },
+    { SFEX_BTN_CIRCLE, "MK", &C_MED },   { SFEX_BTN_R2, "HK", &C_HEAVY },
+    { SFEX_BTN_L1, 0, 0 }, { SFEX_BTN_L2, 0, 0 },
+    { SFEX_BTN_START, 0, 0 }, { SFEX_BTN_SELECT, 0, 0 },
+};
+
 /* Fila: [cuadros 2][esp][dir 1][flecha 1][esp][botones hasta 4] = 10 celdas */
 #define ROW_CELLS 10
 
-int sfex_panel_render(uint8_t* rgba, int w, int h, int side, const SfexHistory* hist)
+int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
+                      const SfexHistory* hist)
 {
     memset(rgba, 0, (size_t)w * h * 4);
     int pad = w / 32;
@@ -261,9 +283,14 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, const SfexHistory* 
         draw_text(&c, cx + 3 * 8 * s, y, s, d, e->dir == 5 ? C_DIM : C_TEXT);
         draw_arrow(&c, cx + 4 * 8 * s, y, s, e->dir, C_TEXT);
         int bx = cx + 6 * 8 * s, shown = 0;
-        for (int b = 0; b < SFEX_BTN_COUNT && shown < ROW_CELLS - 6; b++) {
-            if (!(e->buttons & (1u << b))) continue;
-            draw_button(&c, bx, y, s, 1 << b);
+        int nb = (int)(sizeof(ARCADE_ORDER) / sizeof(ARCADE_ORDER[0]));
+        for (int k = 0; k < nb && shown < ROW_CELLS - 6; k++) {
+            int bit = style == SFEX_STYLE_ARCADE ? ARCADE_ORDER[k].bit : (1 << k);
+            if (!(e->buttons & bit)) continue;
+            if (style == SFEX_STYLE_ARCADE && ARCADE_ORDER[k].label)
+                draw_arcade(&c, bx, y, s, ARCADE_ORDER[k].label, *ARCADE_ORDER[k].col);
+            else
+                draw_button(&c, bx, y, s, bit);
             bx += 8 * s;
             shown++;
         }
