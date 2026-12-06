@@ -140,9 +140,11 @@ static int menu_is_open(void)
 }
 static int sink_inner(const void* event);
 /* Alt+Enter (pantalla completa del runtime): Enter tambien es START en el
- * teclado. Se marca aca y el transform oculta START hasta que se suelte. */
-#define ALT_ENTER_WINDOW 10   /* cuadros en que se espera ver START */
-static int s_alt_enter_frames;
+ * teclado. Mientras Enter siga presionado despues de un Alt+Enter, START se
+ * oculta al juego. Se mira el estado real de la tecla (no una ventana de
+ * cuadros): al cambiar a pantalla completa la ventana puede perder y recuperar
+ * el foco, y el START "reaparece" unos cuadros despues. */
+static int s_alt_enter_hold;
 static void note_alt_enter(const void* event)
 {
     const SDL_Event* e = (const SDL_Event*)event;
@@ -156,7 +158,13 @@ static void note_alt_enter(const void* event)
     int alt = (e->key.keysym.mod & KMOD_ALT) != 0;
 #endif
     if (alt && (key == SDLK_RETURN || key == SDLK_KP_ENTER))
-        s_alt_enter_frames = ALT_ENTER_WINDOW;
+        s_alt_enter_hold = 1;
+}
+
+static int enter_key_down(void)
+{
+    const Uint8* k = SDL_GetKeyboardState(NULL);   /* psx_sdl.h lo unifica */
+    return k && (k[SDL_SCANCODE_RETURN] || k[SDL_SCANCODE_KP_ENTER]);
 }
 
 static int sink(const void* event, void* ctx)
@@ -304,11 +312,11 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
         s_latch_pending[p] = 0;
     }
     s_latch_mask[p] &= pressed;          /* se libera al soltar */
-    if (p == 0 && s_alt_enter_frames > 0) {
-        s_alt_enter_frames--;
-        if (pressed & PAD_START) {       /* START que vino del Enter de Alt+Enter */
-            s_latch_mask[0] |= PAD_START;
-            s_alt_enter_frames = 0;
+    if (p == 0 && s_alt_enter_hold) {
+        if (enter_key_down()) {
+            s_latch_mask[0] |= PAD_START & pressed;   /* START del Enter de Alt+Enter */
+        } else {
+            s_alt_enter_hold = 0;        /* Enter suelto: el latch cae al soltar START */
         }
     }
     newly &= ~s_latch_mask[p];
