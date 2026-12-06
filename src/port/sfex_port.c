@@ -425,6 +425,10 @@ static void cd_speed_activate(void)
  *  0x801F4F08..0x801F4F0B  bits de desbloqueo: FF FF E3 43
  *  0x801EEB20..0x801EEB23  modos extra: 01 01 01 01 (MANIAC MODE en
  *                          0x801EEB20, SAMPLE DATA en 0x801EEB23)
+ *  0x801F53D0              01 con MANIAC MODE completo
+ *  0x801F53D2 + 2*i        MANIAC MODE completado por personaje (24): bit 0
+ *                          del primer byte de cada entrada (el resto del valor
+ *                          no se toca)
  *
  *  El juego inicializa y vuelve a cargar estos datos (arranque, LOAD de la
  *  memory card), asi que se revisan en cada vblank y se reescriben solo si
@@ -436,6 +440,9 @@ static void cd_speed_activate(void)
 static const uint8_t UNLOCK_MASK[4] = { 0xFF, 0xFF, 0xE3, 0x43 };
 #define UNLOCK_MODES_ADDR 0x801EEB20u
 static const uint8_t UNLOCK_MODES[4] = { 0x01, 0x01, 0x01, 0x01 };
+#define MANIAC_ALL_ADDR   0x801F53D0u
+#define MANIAC_CHARS_ADDR 0x801F53D2u
+#define MANIAC_CHARS      24u
 
 static void unlock_vblank(void)
 {
@@ -457,6 +464,18 @@ static void unlock_vblank(void)
         if (psx_mod_read_byte(UNLOCK_MODES_ADDR + i) != UNLOCK_MODES[i]) {
             psx_mod_host_write_ram(UNLOCK_MODES_ADDR, UNLOCK_MODES, sizeof(UNLOCK_MODES));
             break;
+        }
+    }
+    if (psx_mod_read_byte(MANIAC_ALL_ADDR) != 0x01) {
+        const uint8_t one = 0x01;
+        psx_mod_host_write_ram(MANIAC_ALL_ADDR, &one, 1);
+    }
+    for (uint32_t i = 0; i < MANIAC_CHARS; i++) {
+        uint32_t a = MANIAC_CHARS_ADDR + 2u * i;
+        uint8_t v = psx_mod_read_byte(a);
+        if (!(v & 1u)) {
+            v |= 1u;
+            psx_mod_host_write_ram(a, &v, 1);
         }
     }
 }
