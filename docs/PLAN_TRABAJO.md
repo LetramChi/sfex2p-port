@@ -7,11 +7,14 @@ Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
 
 | Bloque | Estado |
 |---|---|
-| 0 Infraestructura (paquete sfex.port, HUD GL, RAM) | Hecho, compila; falta probar en Windows |
-| 1A Esc con confirmacion | Hecho; falta probar |
-| 1B START en MODE SELECT | Toque corto = titulo (original); mantener 1 s = dialogo. Falta probar |
-| 1C Cargas rapidas | Hecho (x8 por defecto; CD rapido opcional); falta medir |
-| 2 Netplay GekkoNet | Pendiente |
+| 0 Infraestructura (paquete sfex.port, HUD GL, RAM) | Probado en Windows (6 dic 2026) |
+| 1A Esc con confirmacion | Probado OK |
+| 1B START en MODE SELECT | Probado OK: toque corto = titulo (original), mantener 1 s = dialogo; solo en MODE SELECT |
+| 1C Cargas rapidas | Activo (x8); falta medir con cronometro |
+| 2 Netplay GekkoNet | Siguiente |
+
+Leccion: al registrar un transform de pad el runtime deja de gestionar el
+modo del control; el port fuerza DIGITAL (el juego ignora botones en DualShock).
 
 Regla general: todo se hace con APIs publicas de psxrecomp desde codigo del
 port (`src/`), sin parchear el framework. Cada bloque termina con una version
