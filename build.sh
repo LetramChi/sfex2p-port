@@ -28,12 +28,14 @@ git submodule update --init --recursive
 
 echo "== 2/5 parches propios sobre psxrecomp"
 shopt -s nullglob
-for p in patches/psxrecomp/*.patch; do
-    if git -C psxrecomp apply --reverse --check "../$p" 2>/dev/null; then
-        echo "   ya aplicado: $p"
-    else
-        git -C psxrecomp apply "../$p" && echo "   aplicado: $p"
-    fi
+for sub in psxrecomp recomp-ui; do
+    for p in patches/$sub/*.patch; do
+        if git -C "$sub" apply --reverse --check "../$p" 2>/dev/null; then
+            echo "   ya aplicado: $p"
+        else
+            git -C "$sub" apply "../$p" && echo "   aplicado: $p"
+        fi
+    done
 done
 shopt -u nullglob
 
