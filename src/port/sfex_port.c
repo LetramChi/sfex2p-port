@@ -6,6 +6,7 @@
  *  sfex.cd-speed      lector de CD emulado mas rapido (experimental).
  *  sfex.unlock-all    todo desbloqueado.
  *  sfex.wide-overlay  ventana 16:9 con paneles laterales (sfex_wide.c).
+ *  sfex.image-position imagen del juego centrada en vertical (opcional).
  *
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
  */
@@ -539,6 +540,26 @@ static void unlock_activate(void)
 }
 
 /* ========================================================================== *
+ *  Posicion vertical de la imagen
+ *
+ *  El juego dibuja su imagen en las filas 12..227 de un campo que se muestra
+ *  desde la fila 0 (medido en VRAM de los savestates): queda una franja negra
+ *  de 12 filas arriba y nada abajo. "Centrada" corre la imagen 6 filas hacia
+ *  arriba: 6 negras arriba y 6 abajo, misma escala, sin recortar contenido.
+ * ========================================================================== */
+#define IMAGE_CENTER_ROWS 6
+
+static void image_position_activate(void)
+{
+    char v[16];
+    int centered = 1;
+    if (psx_mod_current_option_value("position", v, sizeof(v)) && strcmp(v, "original") == 0)
+        centered = 0;
+    psx_mod_set_present_shift_y(centered ? IMAGE_CENTER_ROWS : 0);
+    fprintf(stderr, "sfex: imagen %s\n", centered ? "centrada" : "en su posicion original");
+}
+
+/* ========================================================================== *
  *  Registro (constructor estatico: el paquete elige que se activa)
  * ========================================================================== */
 #if defined(_MSC_VER)
@@ -557,6 +578,7 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
     psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
     psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
+    psx_mod_register_activation_plugin("sfex.image-position", image_position_activate);
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);

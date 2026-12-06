@@ -21,3 +21,12 @@ La capa HUD del titulo (paneles del overlay 16:9 y dialogo de salida) se dibuja
 antes que los avisos del host (mensajes OSD arriba a la izquierda, barra de
 volumen, tira de rewind, menu de savestates). Asi los paneles opacos de los
 margenes no tapan esos mensajes.
+
+## 0003-present-shift-and-osd-anchor.patch
+- `psx_mod_set_present_shift_y(rows)`: corre la imagen del juego hacia arriba
+  `rows` filas (camino 15-bit), dejando la misma cantidad de filas negras abajo,
+  sin cambiar la escala. SF EX2 Plus dibuja en las filas 12..227: con 6 queda
+  centrada (opcion "Picture position" del port).
+- `psx_mod_set_osd_in_game(1)`: los mensajes OSD del host se anclan a la
+  esquina de la imagen del juego en vez de la esquina de la ventana (con el
+  overlay 16:9 no quedan sobre el panel P1).

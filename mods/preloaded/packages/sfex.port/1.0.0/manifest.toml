@@ -152,3 +152,29 @@ required = false
 [[plugin]]
 feature = "wide-overlay"
 id = "sfex.wide-overlay"
+
+[[feature]]
+id = "image-position"
+name = "Picture position"
+description = "The game draws its picture a little low, leaving a black band at the top. Centered moves it up so the band is split evenly top and bottom (same size, nothing cropped). Original keeps it as on the console."
+group = "Port"
+default_enabled = true
+
+[[option]]
+feature = "image-position"
+id = "position"
+label = "Vertical position"
+type = "choice"
+default = "centered"
+
+[[option.choice]]
+value = "centered"
+label = "Centered"
+
+[[option.choice]]
+value = "original"
+label = "Original"
+
+[[plugin]]
+feature = "image-position"
+id = "sfex.image-position"
