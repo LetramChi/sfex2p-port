@@ -245,9 +245,14 @@ Estructura del arcade en 0x801E6670 (`gs`), en la RAM de las peleas:
 | 0x801EEB0C+lado | Contador "5C" (sube con un bonus de 1500 puntos) |
 | 0x801EEB0E+lado | Contador "5E" |
 
-Personajes de la CPU que solo aparecen en arcade: **0x12 Kairi** (confirmado
-en la savestate K), 0x13 Shadowgeist y 0x1B Bison II (por el codigo: vencer a
-cada uno pone el bit 0x10 / 0x08 / 0x20).
+Personajes de la CPU que solo aparecen en arcade: **0x12 Kairi** (savestate
+K) y **0x13 Shadowgeist** (savestates shadow/shadow2; el juego lo nombra
+SHADOW), los dos tras la 2a victoria; 0x1B Bison II por el codigo. Vencer a
+cada uno pone el bit 0x10 / 0x08 / 0x20.
+
+Contador 5E = activaciones de Excel (en shadow2: 5 tras dos peleas sin
+perder rounds, umbral 2T = 4 en dificultad 0); con 0x400 ausente (sin el
+remate que lo da) no se cumplio Kairi y salio Shadowgeist.
 
 ### Decision de retadores (0x80108F40, al ganar una pelea)
 
