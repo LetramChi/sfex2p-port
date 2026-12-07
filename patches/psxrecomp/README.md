@@ -66,3 +66,10 @@ Las filas del menu F10 que vienen de las paginas de Settings del launcher
 (paquete `psx.runtime.settings`: General, Display, PGXP) se guardan en
 settings.toml con el mismo codigo del launcher (`player_settings_set`), en
 vez de mandarse al catalogo de mods. Se aplican al iniciar el juego otra vez.
+
+## 0010-fps-title-no-repeat.patch
+Con la lectura de FPS activa, al reiniciar la sesion de presentacion (carga
+de savestate o vuelta al juego) se olvidaba el titulo base sin devolverlo a la
+ventana: el siguiente segundo tomaba el titulo ya decorado y quedaba
+"[Game 60 fps] [Present ...] [Game 60 fps] [Present ...]". Ahora se restaura
+el titulo base antes de olvidarlo.
