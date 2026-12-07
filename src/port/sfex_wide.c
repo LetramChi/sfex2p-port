@@ -247,8 +247,8 @@ static void update_config(void)
 static int s_char_ok[2];          /* hay personaje (aunque no sepamos el nombre) */
 static uint8_t s_char_raw[2] = { 0xFF, 0xFF }, s_char_alt[2] = { 0xFF, 0xFF };
 
-/* Objeto del bonus del satelite (ORK-99 en el marcador): no es una pelea. */
-#define CHAR_BONUS_SATELLITE 0x1Du
+/* Rival de los bonus (satelite ORK-99 y Cycloid del bonus Excel): no es una pelea. */
+#define CHAR_BONUS 0x1Du
 
 static int chars_valid(void) { return s_char_ok[0] && s_char_ok[1]; }
 
@@ -266,7 +266,7 @@ static void update_characters(void)
         if (raw[p] < CHAR_IDS) id = raw[p];
         else if (alt[p] < CHAR_IDS && raw[p ^ 1] < CHAR_IDS) id = alt[p];
         if (id < CHAR_IDS && !char_name(id) && char_name(alt[p])) id = alt[p];
-        int ok = id < CHAR_IDS && id != CHAR_BONUS_SATELLITE;
+        int ok = id < CHAR_IDS && id != CHAR_BONUS;
         if (raw[p] != s_char_raw[p] || alt[p] != s_char_alt[p]) {
             if (ok && (!char_name(raw[p]) || raw[p] != alt[p]))
                 fprintf(stderr, "sfex: personaje P%d id 0x%02x struct 0x%02x eeb1d 0x%02x -> %s\n",
