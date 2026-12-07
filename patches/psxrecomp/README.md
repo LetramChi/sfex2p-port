@@ -40,3 +40,8 @@ veia una franja de fondo extra arriba.
 `psx_mod_set_osd_in_band(1)`: los avisos OSD de una linea se dibujan dentro de
 la franja negra inferior que deja `psx_mod_set_present_shift_y`, escalados
 para caber (con varias lineas siguen en la esquina superior del juego).
+
+## 0006-osd-band-centered.patch
+Los avisos de una linea en la franja inferior van centrados (y achicados si no
+caben en el ancho del juego): los lados de la franja son para la linea de
+informacion de P1 y P2.

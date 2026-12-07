@@ -163,10 +163,14 @@ static void update_panels(void)
     int gw = H * 4 / 3;
     int margin = (W - gw) / 2;
     if (margin < MIN_MARGIN) { hide_panels(); return; }
+    /* Pantallas mas anchas que 16:9 (21:9, 32:9): el panel no pasa del ancho
+     * que tendria en 16:9 y queda pegado al juego; lo de afuera es el arte. */
+    int pw = margin, cap = H * 2 / 9;
+    if (pw > cap) pw = cap;
 
-    int resized = margin != s_img_w || H != s_img_h;
+    int resized = pw != s_img_w || H != s_img_h;
     for (int side = 0; side < 2; side++) {
-        size_t need = (size_t)margin * H * 4;
+        size_t need = (size_t)pw * H * 4;
         if (s_img_cap[side] < need) {
             uint8_t* n = (uint8_t*)realloc(s_img[side], need);
             if (!n) { hide_panels(); return; }
@@ -174,7 +178,7 @@ static void update_panels(void)
             s_img_cap[side] = need;
         }
         if (resized || (s_history_on && s_drawn_hist_ver[side] != s_hist[side].version)) {
-            if (!sfex_panel_render(s_img[side], margin, H, side, s_style,
+            if (!sfex_panel_render(s_img[side], pw, H, side, s_style,
                                    s_history_on ? &s_hist[side] : NULL)) {
                 hide_panels();
                 return;
@@ -182,11 +186,11 @@ static void update_panels(void)
             s_drawn_hist_ver[side] = s_hist[side].version;
             s_img_ver[side] = ++s_ver_counter;
         }
-        int x = side ? W - margin : 0;
+        int x = side ? W - margin : margin - pw;
         sfex_hud_layer_publish(side ? SFEX_HUD_LAYER_RIGHT : SFEX_HUD_LAYER_LEFT, 1,
-                               s_img[side], margin, H, s_img_ver[side], x, 0, margin, H);
+                               s_img[side], pw, H, s_img_ver[side], x, 0, pw, H);
     }
-    s_img_w = margin;
+    s_img_w = pw;
     s_img_h = H;
 }
 
