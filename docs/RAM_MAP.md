@@ -152,3 +152,19 @@ recupera sola, asi que estas no sirven para ubicar la vida.
 | 0x801F5451 | u8 | HIT maximo |
 | 0x801E66E9 | u8 | DAMAGE maximo |
 | 0x801F5460 | u32 | SCORE maximo |
+
+## Estado de cada jugador (E1..E3 + V/C, Practice)
+
+Estructura por jugador, base P1 `0x801E9768`, P2 `0x801EAFE4`
+(separacion 0x187C). Offsets confirmados hasta ahora:
+
+| Offset | Tipo | Contenido |
+|---|---|---|
+| +0x0C | u16 | contador que avanza cada cuadro (no se reinicia en las capturas) |
+| +0x12 | u8 | accion: 00 parado, 01 agachado, 12 H.PUNCH (Ryu), 13 golpe del combo C2, 1C recibiendo golpe |
+| +0x13 | u8 | postura: 00 de pie, 01 agachado, 03 en el aire (P2 en el combo C2) |
+| +0x17 | u8 | cuadro dentro de la animacion actual |
+| +0x21 | u8 | 01 en V4 (intercambio de golpes) |
+
+V4 es un intercambio: los dos quedan con accion 1C. Falta: vida (Practice la
+recupera sola), bloqueo y rounds ganados.
