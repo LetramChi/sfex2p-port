@@ -89,3 +89,21 @@ amarillo (PRESS START BUTTON, nombres en MANIAC MODE) en vez de blanco.
 - `0x801E4D58`: nombre del ultimo archivo leido del CD (TITLE.PAC,
   SELECT2.PAC, PL18_2.OVL, CAPDEMO.PAC). Util para depurar; no sirve como
   estado porque queda el ultimo cargado.
+
+## Entradas y personajes (savestates A-F de Training, 6 dic)
+| Direccion | Contenido |
+|---|---|
+| 0x801EEB38 | Buffer del control P1 (BIOS): `00 41` + botones PS1 activos en bajo (16 bits) |
+| 0x801F5270 | Entrada P1 del juego, botones PS1 activos en alto con bytes invertidos (cuadrado=0x0080, R2=0x0002, L2=0x0001, derecha=0x2000); se repite en +8, +0x10, +0x18 |
+| 0x801E589C | Personaje P1 en pelea (fuera de pelea queda basura 0x3f/0xff) |
+| 0x801E589E | Personaje P2 en pelea |
+
+El juego guarda los botones fisicos (sin traducir): los atajos (L1/L2) se
+interpretan mas tarde con la configuracion de botones. Pendiente: ubicar esa
+configuracion en RAM.
+
+IDs de personaje = indice/2 de la tabla de nombres del juego (0x80100468):
+0 Kairi, 1 Hokuto, 2 Nanase, 3 Doctrine Dark, 4 Pullum, 5 Sharon, 6 Skullomania,
+7 Shadow, 8 Cracker Jack, 9 Guile, 10 Dhalsim, 11 Garuda, 12 Ryu, 13 Ken,
+14 Chun-Li, 15 Zangief, 16 Blanka, 17 Vega, 18-20 ?, 21 M.Bison, 22 Sagat,
+23 Darun, 24 Vulcano Rosso, 25 Area, 26-29 ?, 30 Hayate.

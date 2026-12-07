@@ -343,6 +343,9 @@ static void draw_background(uint8_t* rgba, int w, int h, int side)
     memcpy(rgba, s_bg[side], (size_t)w * h * 4);
 }
 
+static const char* s_name[2];
+void sfex_panel_set_name(int side, const char* name) { s_name[side ? 1 : 0] = name; }
+
 /* Fila: [cuadros 2][esp][dir 1][flecha 1][esp][botones hasta 4] = 10 celdas */
 #define ROW_CELLS 10
 
@@ -360,6 +363,17 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
 
     int card_x = pad, card_w = w - 2 * pad;
     int top = h / 14;
+    /* nombre del personaje en el espacio sobre la tarjeta */
+    if (s_name[side] && s_name[side][0]) {
+        int n = (int)strlen(s_name[side]);
+        int ns = s;
+        while (ns > 1 && n * 8 * ns > w - 2 * pad) ns--;
+        int nw = n * 8 * ns;
+        int nx = side ? w - pad - nw : pad;
+        int ny = (top - 8 * ns) / 2;
+        if (ny < 0) ny = 0;
+        draw_text(&c, nx, ny, ns, s_name[side], C_TEXT);
+    }
     int card_y = top, card_h = h - 2 * top;
     fill(&c, card_x, card_y, card_w, card_h, C_CARD);
     fill(&c, card_x, card_y, card_w, s * 2, acc);              /* franja superior */

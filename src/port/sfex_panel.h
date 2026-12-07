@@ -64,6 +64,9 @@ uint16_t sfex_pad_buttons(uint32_t pressed);
  * procedural. El puntero debe seguir valido mientras se use. */
 void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
 
+/* Nombre a mostrar sobre el panel de cada jugador (NULL = nada). */
+void sfex_panel_set_name(int side, const char* name);
+
 /* Estilo de los botones en el historial. */
 enum { SFEX_STYLE_ARCADE = 0, SFEX_STYLE_CONSOLE = 1 };
 
