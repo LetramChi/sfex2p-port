@@ -113,6 +113,7 @@ amarillo (PRESS START BUTTON, nombres en MANIAC MODE) en vez de blanco.
 | 0x801F5270 | Entrada P1 del juego, botones PS1 activos en alto con bytes invertidos (cuadrado=0x0080, R2=0x0002, L2=0x0001, derecha=0x2000); se repite en +8, +0x10, +0x18 |
 | 0x801E589C | Personaje P1 en pelea (fuera de pelea queda basura 0x3f/0xff) |
 | 0x801E589E | Personaje P2 en pelea |
+| struct jugador + 2 (0x801E7FD2 / 0x801E984E) | Copia del personaje (tambien 0x801EEB1D para P2); el port la usa si la principal no da un nombre conocido (tras el bonus del arcade la CPU dejo de mostrarse) |
 
 El juego guarda los botones fisicos (sin traducir): los atajos (L1/L2) se
 interpretan mas tarde con la configuracion de botones. Pendiente: ubicar esa
@@ -203,15 +204,19 @@ Savestates F1-F6 (arcade), W/R (versus), V/C/E (practice):
 | 0x801EEAB0 (modo) | 0 arcade (tambien la demostracion y el desafio de P2), 1 versus, 5 practice, 7 opciones |
 | 0x801DDEBD (escena) | 4 menus y pantalla del ganador, 2 continue/ranking, 16 titulo; en pelea 5 o 10 en las savestates, pero no siempre (la pelea se reconoce por personajes validos fuera de esas tres) |
 
-Una pelea termina al pasar de pelea a la escena 4 con el perdedor en KO
-(vida 0xFF) o tiempo 0; la gana quien tiene mas rounds (0x801E667E/F).
+La escena no cambia durante la pelea (tampoco entre rounds) y cambia al
+terminar; el valor depende de la pelea (log del modo EXTRA: 10->5, 8->4,
+6->5, 8->3, 7->2 al perder con la CPU, directo al continue). Una pelea
+termina en ese cambio con el perdedor en KO (vida 0xFF) o tiempo 0; la gana
+quien tiene mas rounds (0x801E667E/F).
 El port cuenta las peleas ("N WINS" junto a P1/P2):
 - Versus: suman los dos; se reinicia al salir de versus (las opciones no).
 - Arcade: suman el humano y la CPU; si gana la CPU (el lado que nadie toca)
-  se reinicia en continue o al empezar la pelea siguiente; tambien en el
-  titulo. El desafio de P2 tambien es modo 0.
-- Respaldo: si una pelea no paso por la pantalla del ganador (modo EXTRA, que
-  cambia de personaje entre peleas), se cuenta cuando los rounds vuelven a 0-0.
+  su victoria se ve durante el continue y todo se reinicia al salir de el
+  (continuar o game over); tambien en el titulo. El desafio de P2 tambien es
+  modo 0.
+- Respaldo: si no se conto en el cambio de escena, se cuenta cuando los
+  rounds vuelven a 0-0.
 - Practice y peleas sin nadie tocando el control (demostracion): no suman y
   el contador no se muestra.
 
