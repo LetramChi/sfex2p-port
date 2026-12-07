@@ -355,6 +355,17 @@ static int s_counted;         /* esta pelea ya se conto */
 static int s_cpu_won;         /* arcade: la CPU gano la ultima; se reinicia luego */
 static uint8_t s_last_rounds[2];
 
+/* Fin del arcade: tras vencer a Bison sin Bison II pendiente, a Bison II, o
+ * perder contra Bison II no hay continue: vienen el final y los creditos (con
+ * un minijuego). Las victorias se borran al salir de la pantalla del ganador
+ * y no vuelven hasta el titulo. Personajes de jefe: docs/RAM_MAP.md. */
+#define CHAR_BISON_BOSS 0x1Au
+#define CHAR_BISON_II   0x1Bu
+#define RAM_CHALLENGE   0x801E6694u      /* banderas de retadores, u16 por lado */
+static uint8_t s_cur_scene = 0xFF;
+static int s_end_pending, s_arcade_over;
+static uint8_t s_end_scene;
+
 static void count_match(int w, const char* how)
 {
     s_wins[w]++;
@@ -362,6 +373,17 @@ static void count_match(int w, const char* how)
     s_counted = 1;
     /* arcade: si gano el lado que nadie jugaba (CPU), la racha termina */
     s_cpu_won = s_touch[w ^ 1] && !s_touch[w];
+    if (psx_mod_read_byte(RAM_MODE) == MODE_ARCADE) {
+        uint8_t cw = psx_mod_read_byte(w ? RAM_CHAR_P2 : RAM_CHAR_P1);
+        uint8_t cl = psx_mod_read_byte(w ? RAM_CHAR_P1 : RAM_CHAR_P2);
+        int end = 0;
+        if (s_cpu_won) end = cw == CHAR_BISON_II;
+        else if (s_touch[w] && !s_touch[w ^ 1]) {
+            uint8_t f = psx_mod_read_byte(RAM_CHALLENGE + 2u * (uint32_t)w);
+            end = cl == CHAR_BISON_II || (cl == CHAR_BISON_BOSS && !(f & 0x04u));
+        }
+        if (end) { s_end_pending = 1; s_end_scene = s_cur_scene; }
+    }
     publish_wins();
     fprintf(stderr, "sfex: pelea para P%d%s (%d-%d) [%s]\n", w + 1,
             s_cpu_won ? " (CPU)" : "", s_wins[0], s_wins[1], how);
@@ -389,10 +411,18 @@ static void update_wins(void)
         if (s_touch[0] || s_touch[1]) s_match_played = 1;
     }
 
+    s_cur_scene = scene;
     /* reinicios */
-    if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE)
+    if ((scene == SCENE_TITLE || mode != MODE_ARCADE) && s_arcade_over) s_arcade_over = 0;
+    if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE) {
         clear_wins("titulo");
-    else if (mode == MODE_ARCADE && s_cpu_won && s_prev_scene == SCENE_CONT && scene != SCENE_CONT) {
+        s_end_pending = 0;
+    } else if (s_end_pending && scene != s_end_scene) {
+        clear_wins("fin del arcade (final y creditos)");
+        s_end_pending = 0;
+        s_cpu_won = 0;
+        s_arcade_over = 1;
+    } else if (mode == MODE_ARCADE && s_cpu_won && s_prev_scene == SCENE_CONT && scene != SCENE_CONT) {
         clear_wins("fin del continue tras perder con la CPU");   /* continua o game over */
         s_cpu_won = 0;
     } else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS)
@@ -402,10 +432,11 @@ static void update_wins(void)
     int session = s_session;
     if (mode == MODE_VERSUS) session = 1;
     if (mode == MODE_ARCADE && fight && s_match_played) session = 1;
-    if (mode == MODE_PRACTICE) session = 0;
+    if (mode == MODE_PRACTICE || s_arcade_over) session = 0;
     if (session != s_session) { s_session = session; publish_wins(); }
 
-    int counting = s_match_played && (mode == MODE_ARCADE || mode == MODE_VERSUS);
+    int counting = s_match_played && !s_arcade_over &&
+                   (mode == MODE_ARCADE || mode == MODE_VERSUS);
     /* fin de pelea: la escena del juego no cambia durante la pelea (entre
      * rounds tampoco) y cambia al terminar (pose de victoria, continue...);
      * su valor varia segun la pelea (log del modo EXTRA: 10->5, 8->4, 7->2).
@@ -444,6 +475,7 @@ static void reset_wins(void)
     s_match_played = 0;
     s_touch[0] = s_touch[1] = 0;
     s_counted = s_cpu_won = 0;
+    s_end_pending = s_arcade_over = 0;
     s_last_rounds[0] = s_last_rounds[1] = 0;
     s_prev_scene = s_prev_mode = 0xFF;
     s_prev_fight = 0;
@@ -500,7 +532,7 @@ static void update_band(void)
     sfex_combo_step(&s_combo[1], psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE),
                     psx_mod_read_byte(RAM_STATE_P1 + STATE_COUNT));
 
-    if (!s_match_played) { hide_band(); return; }   /* demostracion */
+    if (!s_match_played || s_arcade_over) { hide_band(); return; }  /* demo / creditos */
     int rows = sfex_image_shift_rows();
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
