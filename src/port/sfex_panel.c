@@ -561,51 +561,101 @@ int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* 
     return 1;
 }
 
-/* --- medidor de cuadros (sfex_frames.h) -------------------------------------- */
+/* --- medidor de cuadros (sfex_frames.h), estilo KOF XI ----------------------- */
+#define FM_FROZEN 0x80
 static Rgba meter_color(uint8_t k)
 {
     static const Rgba col[] = {
-        { 26, 29, 38, 200 },     /* vacio */
-        { 70, 76, 92, 255 },     /* libre */
-        { 56, 200, 96, 255 },    /* arranque */
-        { 236, 60, 60, 255 },    /* activo */
-        { 56, 130, 240, 255 },   /* recuperacion */
-        { 245, 200, 40, 255 },   /* aturdido / bloqueando */
+        { 0, 0, 0, 0 },          /* vacio */
+        { 52, 52, 60, 255 },     /* libre */
+        { 96, 116, 146, 255 },   /* salto */
+        { 36, 196, 156, 255 },   /* arranque */
+        { 232, 56, 88, 255 },    /* activo */
+        { 48, 108, 228, 255 },   /* recuperacion */
+        { 244, 208, 40, 255 },   /* golpeado */
+        { 228, 146, 36, 255 },   /* bloqueando */
     };
-    return k < sizeof(col) / sizeof(col[0]) ? col[k] : col[0];
+    uint8_t base = (uint8_t)(k & ~FM_FROZEN);
+    Rgba c = base < sizeof(col) / sizeof(col[0]) ? col[base] : col[0];
+    if (k & FM_FROZEN) { c.r /= 2; c.g /= 2; c.b /= 2; }   /* pausa del impacto */
+    return c;
 }
 
-int sfex_meter_render(uint8_t* rgba, int w, int h, const uint8_t* cells0,
-                      const uint8_t* cells1, int len, int cols,
-                      const char* text, int attacker)
+int sfex_meter_box_height(int s)
 {
-    if (!rgba || w < 32 || h < 12 || cols <= 0) return 0;
+    if (s < 1) s = 1;
+    int info_h = 8 * s + 4 * s;
+    return 2 * s + info_h + 12 * s + 3 * s + 12 * s + 4 * s + info_h;
+}
+
+static Rgba adv_color(int sign)
+{
+    if (sign > 0) return (Rgba){ 96, 224, 96, 255 };
+    if (sign < 0) return (Rgba){ 240, 90, 90, 255 };
+    return (Rgba){ 255, 255, 255, 255 };
+}
+
+int sfex_meter_render(uint8_t* rgba, int w, int h, int s, const uint8_t* cells0,
+                      const uint8_t* cells1, int len, int cols,
+                      const char* text0, const char* adv0, int sign0,
+                      const char* text1, const char* adv1, int sign1)
+{
+    if (!rgba || s < 1 || cols <= 0 || w < 64 || h < sfex_meter_box_height(s)) return 0;
     memset(rgba, 0, (size_t)w * h * 4);
     Canvas c = { rgba, w, h };
-    /* arriba el texto (fuente 8 px + sombra), abajo dos filas de celdas */
-    int s = (h * 2 / 5 - 1) / 9;
-    if (s < 1) s = 1;
-    int text_h = 9 * s + s;
-    int pad = w / 64 + s;
-    if (text && text[0]) {
-        int tw = (int)strlen(text) * 8 * s;
-        int tx = attacker == 1 ? w - pad - tw : pad;
-        draw_text_outlined(&c, tx, 0, s, text, attacker == 1 ? C_P2 : C_P1);
-    }
-    int gap = s > 1 ? s : 1;
-    int rows_h = h - text_h;
-    int row_h = (rows_h - gap * 2) / 2;
-    if (row_h < 2) return 1;
-    int area_w = w - 2 * pad;
-    int cw = area_w / cols;
-    if (cw < 2) return 1;
-    int x0 = pad + (area_w - cw * cols) / 2;
+    fill(&c, 0, 0, w, h, (Rgba){ 0, 0, 0, 140 });               /* 55 % */
+    int pad = 3 * s;
+    int info_h = 8 * s + 4 * s;
+    int row_h = 12 * s, gap = 3 * s;
+    int label_w = 2 * 8 * s + 3 * s;
+    int cells_x = pad + label_w;
+    int cw = (w - cells_x - pad) / cols;
+    if (cw < 2) return 0;
+    int right = cells_x + cw * cols;
+    int top = 2 * s;
+    int row_y[2] = { top + info_h, top + info_h + row_h + gap };
     const uint8_t* rows[2] = { cells0, cells1 };
-    for (int r = 0; r < 2; r++) {
-        int y = text_h + r * (row_h + gap);
+    for (int side = 0; side < 2; side++) {
+        draw_text(&c, pad, row_y[side] + (row_h - 8 * s) / 2, s, side ? "P2" : "P1",
+                  side ? C_P2 : C_P1);
+        const uint8_t* r = rows[side];
         for (int i = 0; i < cols; i++) {
-            uint8_t k = (i < len && rows[r]) ? rows[r][i] : 0;
-            fill(&c, x0 + i * cw, y, cw - (cw > 3 ? 1 : 0), row_h, meter_color(k));
+            uint8_t k = (r && i < len) ? r[i] : 0;
+            Rgba col = meter_color(k);
+            if (col.a) fill(&c, cells_x + i * cw, row_y[side], cw - (cw > 3 ? 1 : 0), row_h, col);
+        }
+        /* largo de cada tramo dentro del tramo si cabe (no en libre ni en pausa) */
+        for (int i = 0; r && i < len;) {
+            int j = i;
+            while (j < len && r[j] == r[i]) j++;
+            int n = j - i;
+            uint8_t k = r[i];
+            if (!(k & FM_FROZEN) && k != 1 && k != 0 && n >= 2) {
+                char t[12];
+                snprintf(t, sizeof(t), "%d", n > 999 ? 999 : n);
+                int tw = (int)strlen(t) * 8 * s;
+                if (tw + 2 * s <= n * cw)
+                    draw_text(&c, cells_x + i * cw + (n * cw - tw) / 2,
+                              row_y[side] + (row_h - 8 * s) / 2, s, t, (Rgba){ 16, 16, 16, 255 });
+            }
+            i = j;
+        }
+    }
+    /* regla cada 10 cuadros, entre las dos filas */
+    for (int i = 10; i < cols; i += 10)
+        fill(&c, cells_x + i * cw - (cw > 3 ? 1 : 0), row_y[0] + row_h, s, gap,
+             (Rgba){ 128, 128, 128, 255 });
+    /* ultimo golpe de cada lado: P1 arriba de su fila, P2 debajo de la suya */
+    const char* tx[2] = { text0, text1 };
+    const char* ad[2] = { adv0, adv1 };
+    int sg[2] = { sign0, sign1 };
+    for (int side = 0; side < 2; side++) {
+        int y = side == 0 ? top + s : row_y[1] + row_h + 3 * s;
+        if (tx[side] && tx[side][0])
+            draw_text(&c, cells_x, y, s, tx[side], (Rgba){ 224, 224, 224, 255 });
+        if (ad[side] && ad[side][0]) {
+            int aw = (int)strlen(ad[side]) * 8 * s;
+            draw_text(&c, right - aw, y, s, ad[side], adv_color(sg[side]));
         }
     }
     return 1;

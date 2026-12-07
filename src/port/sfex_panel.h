@@ -92,13 +92,16 @@ void sfex_panel_set_wins(int side, int wins);
  * left/right pueden ser NULL o "". Devuelve 0 si w/h no sirven. */
 int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* right);
 
-/* Franja inferior (medidor de cuadros): una fila de celdas por jugador (P1
- * arriba, P2 abajo; cells[p][i] = SFEX_FM_*, len columnas desde la izquierda,
- * total columnas = cols) y arriba el resumen del ultimo golpe (text), a la
- * izquierda si lo dio P1 y a la derecha si lo dio P2 (attacker 0 / 1). */
-int sfex_meter_render(uint8_t* rgba, int w, int h, const uint8_t* cells0,
+/* Medidor de cuadros (recuadro semitransparente, estilo KOF XI): fila de
+ * celdas de P1 y de P2 (cells[i] = SFEX_FM_*, bit 0x80 = pausa del impacto),
+ * "P1"/"P2" a la izquierda, largo de cada tramo, regla cada 10 cuadros, y el
+ * ultimo golpe de cada lado (P1 arriba, P2 abajo) con la ventaja a la derecha
+ * (sign: verde > 0, rojo < 0). s = escala de la fuente (8 px). */
+int sfex_meter_box_height(int s);
+int sfex_meter_render(uint8_t* rgba, int w, int h, int s, const uint8_t* cells0,
                       const uint8_t* cells1, int len, int cols,
-                      const char* text, int attacker);
+                      const char* text0, const char* adv0, int sign0,
+                      const char* text1, const char* adv1, int sign1);
 
 #ifdef __cplusplus
 }

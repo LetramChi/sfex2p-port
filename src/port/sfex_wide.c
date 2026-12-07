@@ -44,6 +44,7 @@ static int s_enabled;           /* feature activa y modo 16:9 */
 static int s_history_on = 1;
 static int s_style = SFEX_STYLE_ARCADE;
 static int s_band = SFEX_BAND_INFO;
+static int s_meter_on;      /* medidor de cuadros (recuadro sobre la imagen) */
 static int s_resized;           /* ya se ensancho la ventana esta sesion */
 /* Se ensancha recien cuando el juego presenta cuadros seguido: si se hace en
  * el arranque (pantalla apagada, sin presents) Windows pinta de blanco la
@@ -525,34 +526,29 @@ static void reset_combos(void)
 static SfexFrameMeter s_meter;
 static uint32_t s_meter_drawn = 0xFFFFFFFFu;
 
-static int band_geometry(int* gw, int* bh, int* W, int* H)
-{
-    int rows = sfex_image_shift_rows();
-    sfex_hud_drawable(W, H);
-    if (rows <= 0 || *W <= 0 || *H <= 0) return 0;
-    *gw = *H * 4 / 3;
-    if (*gw > *W) *gw = *W;
-    *bh = *H * rows / FIELD_ROWS;
-    return *bh >= 6;
-}
+static uint8_t* s_meter_img;
+static size_t s_meter_cap;
+static int s_meter_w, s_meter_h, s_meter_shown;
+static uint32_t s_meter_ver;
+static uint8_t s_meter_round = 0xFF;
 
-static int band_buffer(int gw, int bh)
+static void hide_meter(void)
 {
-    size_t need = (size_t)gw * bh * 4;
-    if (s_band_cap < need) {
-        uint8_t* n = (uint8_t*)realloc(s_band_img, need);
-        if (!n) return 0;
-        s_band_img = n;
-        s_band_cap = need;
-    }
-    return 1;
+    if (!s_meter_shown) return;
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_METER, 0, NULL, 0, 0, 0, 0, 0, 0, 0);
+    s_meter_shown = 0;
 }
 
 static void update_meter(void)
 {
-    if (!chars_valid()) { sfex_fm_reset(&s_meter); s_round = 0xFF; hide_band(); return; }
+    if (!s_meter_on || !chars_valid()) {
+        sfex_fm_reset(&s_meter);
+        s_meter_round = 0xFF;
+        hide_meter();
+        return;
+    }
     uint8_t round = psx_mod_read_byte(RAM_ROUND);
-    if (round != s_round) { s_round = round; sfex_fm_reset(&s_meter); }
+    if (round != s_meter_round) { s_meter_round = round; sfex_fm_reset(&s_meter); }
     SfexFmIn in[2];
     for (int p = 0; p < 2; p++) {
         uint32_t base = p ? RAM_PLAYER_P2 : RAM_PLAYER_P1;
@@ -563,32 +559,50 @@ static void update_meter(void)
     }
     sfex_fm_step(&s_meter, in);
 
-    if (!s_match_played || s_arcade_over) { hide_band(); return; }  /* demo / creditos */
-    int gw, bh, W, H;
-    if (!band_geometry(&gw, &bh, &W, &H)) { hide_band(); return; }
-    int resized = gw != s_band_w || bh != s_band_h;
-    if (resized || s_meter_drawn != s_meter.version) {
-        if (!band_buffer(gw, bh)) { hide_band(); return; }
-        char t[64];
-        sfex_fm_text(&s_meter, t, sizeof(t));
-        if (!sfex_meter_render(s_band_img, gw, bh, s_meter.cells[0], s_meter.cells[1],
-                               s_meter.len, SFEX_FM_CELLS, t, s_meter.show_attacker)) {
-            hide_band();
+    if (!s_match_played || s_arcade_over) { hide_meter(); return; }  /* demo / creditos */
+    int W = 0, H = 0;
+    sfex_hud_drawable(&W, &H);
+    if (W <= 0 || H <= 0) { hide_meter(); return; }
+    int gw = H * 4 / 3;
+    if (gw > W) gw = W;
+    int s = H / 480 > 0 ? H / 480 : 1;
+    int bw = gw * 96 / 100;
+    int bh = sfex_meter_box_height(s);
+    int band = H * sfex_image_shift_rows() / FIELD_ROWS;     /* franja negra de abajo */
+    int x = (W - bw) / 2;
+    int y = H - band - bh - 4 * s;                            /* a la altura de los pies */
+    if (y < 0) { hide_meter(); return; }
+    if (bw != s_meter_w || bh != s_meter_h || s_meter_drawn != s_meter.version) {
+        size_t need = (size_t)bw * bh * 4;
+        if (s_meter_cap < need) {
+            uint8_t* n = (uint8_t*)realloc(s_meter_img, need);
+            if (!n) { hide_meter(); return; }
+            s_meter_img = n;
+            s_meter_cap = need;
+        }
+        char t0[64], t1[64], a0[24], a1[24];
+        int g0, g1;
+        sfex_fm_text(&s_meter, 0, t0, sizeof(t0));
+        sfex_fm_text(&s_meter, 1, t1, sizeof(t1));
+        sfex_fm_adv_text(&s_meter, 0, a0, sizeof(a0), &g0);
+        sfex_fm_adv_text(&s_meter, 1, a1, sizeof(a1), &g1);
+        if (!sfex_meter_render(s_meter_img, bw, bh, s, s_meter.cells[0], s_meter.cells[1],
+                               s_meter.len, SFEX_FM_CELLS, t0, a0, g0, t1, a1, g1)) {
+            hide_meter();
             return;
         }
-        s_band_w = gw;
-        s_band_h = bh;
+        s_meter_w = bw;
+        s_meter_h = bh;
         s_meter_drawn = s_meter.version;
-        s_band_ver++;
+        s_meter_ver++;
     }
-    sfex_hud_layer_publish(SFEX_HUD_LAYER_BAND, 1, s_band_img, gw, bh, s_band_ver,
-                           (W - gw) / 2, H - bh, gw, bh);
-    s_band_shown = 1;
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_METER, 1, s_meter_img, bw, bh, s_meter_ver,
+                           x, y, bw, bh);
+    s_meter_shown = 1;
 }
 
 static void update_band(void)
 {
-    if (s_band == SFEX_BAND_METER) { update_meter(); return; }
     if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
     int in_fight = chars_valid();
     if (!in_fight) { reset_combos(); s_round = 0xFF; hide_band(); return; }
@@ -656,6 +670,7 @@ void sfex_wide_vblank(void)
     update_wins();
     update_panels();
     update_band();
+    update_meter();
     sfex_statelog_frame(chars_valid(),
                         (uint16_t)s_pressed[0], (uint16_t)s_pressed[1]);
 }
@@ -668,9 +683,13 @@ int sfex_wide_option_changed(const char* option_id, const char* value)
     if (!strcmp(option_id, "input-history")) s_history_on = strcmp(value, "off") != 0;
     else if (!strcmp(option_id, "buttons"))
         s_style = !strcmp(value, "console") ? SFEX_STYLE_CONSOLE : SFEX_STYLE_ARCADE;
-    else if (!strcmp(option_id, "bottom-band")) {
-        s_band = !strcmp(value, "meter") ? SFEX_BAND_METER
-               : !strcmp(value, "empty") ? SFEX_BAND_EMPTY : SFEX_BAND_INFO;
+    else if (!strcmp(option_id, "frame-meter")) {
+        s_meter_on = strcmp(value, "on") == 0;
+        s_meter_w = s_meter_h = 0;
+    } else if (!strcmp(option_id, "bottom-band")) {
+        /* "meter" era la franja con el medidor: ahora franja de info + medidor */
+        if (!strcmp(value, "meter")) s_meter_on = 1;
+        s_band = !strcmp(value, "empty") ? SFEX_BAND_EMPTY : SFEX_BAND_INFO;
         sfex_image_position_refresh();   /* la posicion Auto depende de la franja */
     } else return 0;
     s_img_w = s_img_h = 0;               /* redibujar paneles y franja */
@@ -694,10 +713,13 @@ void sfex_wide_activate(void)
     if (psx_mod_current_option_value("buttons", v, sizeof(v)) && strcmp(v, "console") == 0)
         s_style = SFEX_STYLE_CONSOLE;
     s_band = SFEX_BAND_INFO;
+    s_meter_on = 0;
     if (psx_mod_current_option_value("bottom-band", v, sizeof(v))) {
-        if (strcmp(v, "meter") == 0) s_band = SFEX_BAND_METER;
+        if (strcmp(v, "meter") == 0) s_meter_on = 1;   /* valor antiguo */
         if (strcmp(v, "empty") == 0) s_band = SFEX_BAND_EMPTY;
     }
+    if (psx_mod_current_option_value("frame-meter", v, sizeof(v)) && strcmp(v, "on") == 0)
+        s_meter_on = 1;
     s_resized = 0;
     s_steady = 0;
     s_last_presents = 0;
@@ -731,7 +753,7 @@ void sfex_wide_activate(void)
     sfex_pad_transform_ensure(2);
     sfex_logf("sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola",
-            s_band == SFEX_BAND_METER ? "medidor" : s_band == SFEX_BAND_INFO ? "info" : "vacia");
+            s_band == SFEX_BAND_INFO ? "info" : "vacia");
 }
 
 void sfex_wide_reset(void)
