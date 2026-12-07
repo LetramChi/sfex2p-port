@@ -14,6 +14,7 @@
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
 #include "sfex_combo.h"
+#include "sfex_statelog.h"
 
 #include "mod_plugins.h"
 #include "psx_sdl.h"
@@ -387,6 +388,8 @@ void sfex_wide_vblank(void)
     update_wins();
     update_panels();
     update_band();
+    sfex_statelog_frame(char_name(s_char[0]) && char_name(s_char[1]),
+                        (uint16_t)s_pressed[0], (uint16_t)s_pressed[1]);
 }
 
 void sfex_wide_activate(void)
