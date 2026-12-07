@@ -194,12 +194,23 @@ menos la vida actual (0xFF cuenta como 0). El dano en bloqueo no mueve el
 contador. Se limpia al cambiar el round (0x801E6679). Funciona en cualquier
 modo y es igual en ambos lados en red.
 
-## Peleas ganadas (paneles)
+## Modo, escena y peleas ganadas (paneles)
 
-El port cuenta las peleas de la sesion con los rounds ganados
-(0x801E667E/F): cuando los dos vuelven a 0 empezo una pelea nueva y la
-anterior es de quien tenia mas rounds. Se muestra como "N WINS" junto al
-P1/P2 de cada panel.
+Savestates F1-F6 (arcade), W/R (versus), V/C/E (practice):
+
+| Direccion | Valores |
+|---|---|
+| 0x801EEAB0 (modo) | 0 arcade (tambien la demostracion y el desafio de P2), 1 versus, 5 practice, 7 opciones |
+| 0x801DDEBD (escena) | 5 pelea versus/practice, 10 pelea arcade, 4 menus y pantalla del ganador, 2 continue/ranking, 16 titulo |
+
+Una pelea termina al pasar de pelea a la escena 4 con el perdedor en KO
+(vida 0xFF) o tiempo 0; la gana quien tiene mas rounds (0x801E667E/F).
+El port cuenta las peleas ("N WINS" junto a P1/P2):
+- Versus: suman los dos; se reinicia al salir de versus (las opciones no).
+- Arcade: suman el humano y la CPU; en continue/ranking o en el titulo se
+  reinicia. El desafio de P2 tambien es modo 0.
+- Practice y peleas sin nadie tocando el control (demostracion): no suman y
+  el contador no se muestra.
 
 ## Registro cuadro a cuadro (medidor de cuadros)
 
