@@ -231,11 +231,45 @@ static void update_config(void)
     }
 }
 
-/* Lee los personajes; si cambia alguno (pelea nueva) limpia el historial. */
+/* Lee los personajes; si cambia alguno (pelea nueva) limpia el historial.
+ * Fuente principal 0x801E589C/E; copia en el struct de cada jugador (+2) y
+ * otras (0x801EEB1D...) iguales en todas las savestates de pelea. Tras el
+ * bonus del arcade la principal dejo de dar un nombre conocido para la CPU
+ * (sin savestate de eso): se usa la copia del struct y se registra el valor
+ * para identificarlo. Garbage fuera de pelea: 0x2b, 0x3f, 0x4a, 0xff. */
+#define RAM_PLAYER_P1 0x801E7FD0u
+#define RAM_PLAYER_P2 0x801E984Cu
+#define PLAYER_CHAR   0x02u
+#define CHAR_IDS      ((uint8_t)(sizeof(k_char_names) / sizeof(k_char_names[0])))
+static int s_char_ok[2];          /* hay personaje (aunque no sepamos el nombre) */
+static uint8_t s_char_raw[2] = { 0xFF, 0xFF }, s_char_alt[2] = { 0xFF, 0xFF };
+
+static int chars_valid(void) { return s_char_ok[0] && s_char_ok[1]; }
+
 static void update_characters(void)
 {
+    uint8_t raw[2], alt[2];
     for (int p = 0; p < 2; p++) {
-        uint8_t id = psx_mod_read_byte(p ? RAM_CHAR_P2 : RAM_CHAR_P1);
+        raw[p] = psx_mod_read_byte(p ? RAM_CHAR_P2 : RAM_CHAR_P1);
+        alt[p] = psx_mod_read_byte((p ? RAM_PLAYER_P2 : RAM_PLAYER_P1) + PLAYER_CHAR);
+    }
+    for (int p = 0; p < 2; p++) {
+        /* id usable: la principal si esta en rango; si no, la del struct
+         * mientras el otro lado si este en pelea */
+        uint8_t id = 0xFF;
+        if (raw[p] < CHAR_IDS) id = raw[p];
+        else if (alt[p] < CHAR_IDS && raw[p ^ 1] < CHAR_IDS) id = alt[p];
+        if (id < CHAR_IDS && !char_name(id) && char_name(alt[p])) id = alt[p];
+        int ok = id < CHAR_IDS;
+        if (raw[p] != s_char_raw[p] || alt[p] != s_char_alt[p]) {
+            if (ok && (!char_name(raw[p]) || raw[p] != alt[p]))
+                fprintf(stderr, "sfex: personaje P%d id 0x%02x struct 0x%02x eeb1d 0x%02x -> %s\n",
+                        p + 1, raw[p], alt[p], psx_mod_read_byte(0x801EEB1Du),
+                        char_name(id) ? char_name(id) : "?");
+            s_char_raw[p] = raw[p];
+            s_char_alt[p] = alt[p];
+        }
+        s_char_ok[p] = ok;
         if (id == s_char[p]) continue;
         const char* old = char_name(s_char[p]);
         const char* now = char_name(id);
@@ -254,11 +288,13 @@ static void update_characters(void)
  *                      16 titulo; en pelea 5 o 10 en las savestates, pero no
  *                      siempre: la pelea se reconoce por personajes validos
  *                      fuera de esas tres escenas
- * Una pelea termina al pasar de pelea a la escena 4 con KO (vida 0xFF) o
- * tiempo 0: la gana quien tiene mas rounds (0x801E667E/F).
+ * Una pelea termina cuando cambia la escena (no cambia entre rounds) con KO
+ * (vida 0xFF) o tiempo 0: la gana quien tiene mas rounds (0x801E667E/F).
+ * Respaldo: los rounds vuelven a 0-0 sin haberla contado.
  * - Versus: suman los dos; se reinicia al salir de versus (no por opciones).
- * - Arcade: suman humano y CPU; al llegar a continue/ranking o al titulo se
- *   reinicia (la racha termino). Lado humano = el que toca el control.
+ * - Arcade: suman humano y CPU. Si gana la CPU su victoria se ve en el
+ *   continue y al salir de el (continuar o game over) se reinicia todo, igual
+ *   que en el titulo. Lado humano = el que toca el control.
  * - Practice y peleas que nadie juega (demostracion): no suman ni se muestran. */
 #define RAM_STATE_P1 0x801E9768u   /* bloque de estado de cada jugador */
 #define RAM_STATE_P2 0x801EAFE4u
@@ -286,7 +322,7 @@ static int s_prev_fight;
  * 5 y 10 en las savestates, otro en otras peleas de arcade). */
 static int in_fight_now(uint8_t sc)
 {
-    return char_name(s_char[0]) && char_name(s_char[1]) &&
+    return chars_valid() &&
            sc != SCENE_MENUS && sc != SCENE_CONT && sc != SCENE_TITLE;
 }
 
@@ -350,9 +386,10 @@ static void update_wins(void)
     /* reinicios */
     if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE)
         clear_wins("titulo");
-    else if (mode == MODE_ARCADE && s_cpu_won && scene == SCENE_CONT && s_prev_scene != SCENE_CONT)
-        clear_wins("continue tras perder con la CPU");
-    else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS)
+    else if (mode == MODE_ARCADE && s_cpu_won && s_prev_scene == SCENE_CONT && scene != SCENE_CONT) {
+        clear_wins("fin del continue tras perder con la CPU");   /* continua o game over */
+        s_cpu_won = 0;
+    } else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS)
         clear_wins("fin de versus");
 
     /* sesion: versus siempre; arcade cuando alguien juega */
@@ -363,14 +400,19 @@ static void update_wins(void)
     if (session != s_session) { s_session = session; publish_wins(); }
 
     int counting = s_match_played && (mode == MODE_ARCADE || mode == MODE_VERSUS);
-    /* fin de pelea: de la pelea a la pantalla del ganador, con KO o tiempo 0 */
-    if (s_prev_fight && scene == SCENE_MENUS && counting && !s_counted) {
+    /* fin de pelea: la escena del juego no cambia durante la pelea (entre
+     * rounds tampoco) y cambia al terminar (pose de victoria, continue...);
+     * su valor varia segun la pelea (log del modo EXTRA: 10->5, 8->4, 7->2).
+     * Se cuenta en ese cambio si hay rounds ganados y el perdedor quedo KO
+     * (vida 0xFF) o se acabo el tiempo: la gana quien tiene mas rounds. */
+    if (scene != s_prev_scene && s_prev_scene != 0xFF && counting && !s_counted &&
+        ra <= 9 && rb <= 9) {
         int w = ra > rb ? 0 : rb > ra ? 1 : -1;
-        if (w >= 0 && ra <= 9 && rb <= 9) {
+        if (w >= 0) {
             uint8_t loser_hp = psx_mod_read_byte(w ? RAM_STATE_P1 + STATE_LIFE
                                                    : RAM_STATE_P2 + STATE_LIFE);
             if (loser_hp > SFEX_LIFE_MAX || psx_mod_read_byte(RAM_TIMER) == 0)
-                count_match(w, "ganador");
+                count_match(w, "fin de pelea");
         }
     }
     /* respaldo: los rounds vuelven a 0-0 (pelea nueva) sin haber contado la
@@ -438,7 +480,7 @@ static void reset_combos(void)
 static void update_band(void)
 {
     if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
-    int in_fight = char_name(s_char[0]) && char_name(s_char[1]);
+    int in_fight = chars_valid();
     if (!in_fight) { reset_combos(); s_round = 0xFF; hide_band(); return; }
 
     uint8_t round = psx_mod_read_byte(RAM_ROUND);
@@ -504,7 +546,7 @@ void sfex_wide_vblank(void)
     update_wins();
     update_panels();
     update_band();
-    sfex_statelog_frame(char_name(s_char[0]) && char_name(s_char[1]),
+    sfex_statelog_frame(chars_valid(),
                         (uint16_t)s_pressed[0], (uint16_t)s_pressed[1]);
 }
 
@@ -554,6 +596,8 @@ void sfex_wide_activate(void)
     sfex_hist_clear(&s_hist[0]);
     sfex_hist_clear(&s_hist[1]);
     s_char[0] = s_char[1] = 0xFF;
+    s_char_ok[0] = s_char_ok[1] = 0;
+    s_char_raw[0] = s_char_raw[1] = s_char_alt[0] = s_char_alt[1] = 0xFF;
     sfex_panel_set_name(0, NULL);
     sfex_panel_set_name(1, NULL);
     s_img_w = s_img_h = 0;
