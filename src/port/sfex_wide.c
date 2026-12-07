@@ -242,6 +242,49 @@ static void update_characters(void)
     }
 }
 
+/* --- peleas ganadas -------------------------------------------------------------
+ * Rounds ganados de cada jugador en 0x801E667E/F (docs/RAM_MAP.md). Cuando los
+ * dos vuelven a 0 empezo una pelea nueva: la anterior la gano quien tenia mas
+ * rounds. Se cuenta durante la sesion (se reinicia con el juego). */
+#define RAM_ROUNDS_P1 0x801E667Eu
+#define RAM_ROUNDS_P2 0x801E667Fu
+static uint8_t s_rounds[2];
+static int s_rounds_valid;
+static int s_wins[2];
+
+static void publish_wins(void)
+{
+    for (int p = 0; p < 2; p++) {
+        sfex_panel_set_wins(p, s_wins[p]);
+        s_hist[p].version++;            /* redibujar el panel */
+    }
+}
+
+static void update_wins(void)
+{
+    uint8_t a = psx_mod_read_byte(RAM_ROUNDS_P1);
+    uint8_t b = psx_mod_read_byte(RAM_ROUNDS_P2);
+    if (a > 9 || b > 9) return;                     /* aun sin iniciar */
+    if (s_rounds_valid && a == 0 && b == 0 && (s_rounds[0] || s_rounds[1])) {
+        int w = s_rounds[0] > s_rounds[1] ? 0 : s_rounds[1] > s_rounds[0] ? 1 : -1;
+        if (w >= 0) {
+            s_wins[w]++;
+            publish_wins();
+            fprintf(stderr, "sfex: pelea para P%d (%d-%d)\n", w + 1, s_wins[0], s_wins[1]);
+        }
+    }
+    s_rounds[0] = a;
+    s_rounds[1] = b;
+    s_rounds_valid = 1;
+}
+
+static void reset_wins(void)
+{
+    s_rounds_valid = 0;
+    s_wins[0] = s_wins[1] = 0;
+    publish_wins();
+}
+
 /* --- franja inferior: linea de informacion -----------------------------------
  * Golpes y dano del ultimo combo de cada jugador (P1 a la izquierda, P2 a la
  * derecha); los avisos del runtime van al centro (patches/psxrecomp/0005).
@@ -341,6 +384,7 @@ void sfex_wide_vblank(void)
     update_config();
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
+    update_wins();
     update_panels();
     update_band();
 }
@@ -374,6 +418,7 @@ void sfex_wide_activate(void)
     sfex_panel_set_name(1, NULL);
     s_img_w = s_img_h = 0;
     reset_combos();
+    reset_wins();
     s_band_w = s_band_h = 0;
     if (!s_enabled) {
         fprintf(stderr, "sfex: ventana 4:3 clasica\n");
@@ -401,4 +446,5 @@ void sfex_wide_reset(void)
     s_band_shown = 1;
     hide_band();
     reset_combos();
+    reset_wins();
 }

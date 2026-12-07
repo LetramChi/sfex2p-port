@@ -193,3 +193,10 @@ vida y la accion 1C), bloqueo y rounds ganados.
 menos la vida actual (0xFF cuenta como 0). El dano en bloqueo no mueve el
 contador. Se limpia al cambiar el round (0x801E6679). Funciona en cualquier
 modo y es igual en ambos lados en red.
+
+## Peleas ganadas (paneles)
+
+El port cuenta las peleas de la sesion con los rounds ganados
+(0x801E667E/F): cuando los dos vuelven a 0 empezo una pelea nueva y la
+anterior es de quien tenia mas rounds. Se muestra como "N WINS" junto al
+P1/P2 de cada panel.
