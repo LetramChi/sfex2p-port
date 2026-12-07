@@ -247,54 +247,112 @@ static void update_characters(void)
 }
 
 /* --- peleas ganadas -------------------------------------------------------------
- * Rounds ganados de cada jugador en 0x801E667E/F (docs/RAM_MAP.md). Cuando los
- * dos vuelven a 0 empezo una pelea nueva: la anterior la gano quien tenia mas
- * rounds. Se cuenta durante la sesion (se reinicia con el juego). Las peleas
- * de demostracion (nadie toca el control) no cuentan. */
+ * Modo y escena del juego (docs/RAM_MAP.md, savestates F1-F6):
+ *   modo   0x801EEAB0: 0 arcade (tambien la demostracion), 1 versus,
+ *                      5 practice, 7 opciones
+ *   escena 0x801DDEBD: 5 pelea (versus/practice), 10 pelea (arcade),
+ *                      4 menus y pantalla del ganador, 2 continue/ranking,
+ *                      16 titulo
+ * Una pelea termina al pasar de pelea a la escena 4 con KO (vida 0xFF) o
+ * tiempo 0: la gana quien tiene mas rounds (0x801E667E/F).
+ * - Versus: suman los dos; se reinicia al salir de versus (no por opciones).
+ * - Arcade: suman humano y CPU; al llegar a continue/ranking o al titulo se
+ *   reinicia (la racha termino). Lado humano = el que toca el control.
+ * - Practice y peleas que nadie juega (demostracion): no suman ni se muestran. */
+#define RAM_STATE_P1 0x801E9768u   /* bloque de estado de cada jugador */
+#define RAM_STATE_P2 0x801EAFE4u
+#define STATE_LIFE   0x14u
 #define RAM_ROUNDS_P1 0x801E667Eu
 #define RAM_ROUNDS_P2 0x801E667Fu
-static uint8_t s_rounds[2];
-static int s_rounds_valid;
+#define RAM_TIMER     0x801E667Cu
+#define RAM_MODE      0x801EEAB0u
+#define RAM_SCENE_ID  0x801DDEBDu
+#define MODE_ARCADE   0
+#define MODE_VERSUS   1
+#define MODE_PRACTICE 5
+#define MODE_OPTIONS  7
+#define SCENE_MENUS   4
+#define SCENE_CONT    2
+#define SCENE_TITLE   16
 static int s_wins[2];
 static int s_match_played;  /* algun jugador toco el control en esta pelea */
+static int s_session;       /* hay una sesion (versus o arcade jugado) */
+static uint8_t s_prev_scene = 0xFF, s_prev_mode = 0xFF;
+
+static int scene_is_fight(uint8_t sc) { return sc == 5 || sc == 10; }
 
 static void publish_wins(void)
 {
+    int shown = s_session ? 1 : 0;
     for (int p = 0; p < 2; p++) {
-        sfex_panel_set_wins(p, s_wins[p]);
+        sfex_panel_set_wins(p, shown ? s_wins[p] : -1);
         s_hist[p].version++;            /* redibujar el panel */
     }
 }
 
+static void clear_wins(const char* why)
+{
+    if (s_wins[0] || s_wins[1] || s_session)
+        fprintf(stderr, "sfex: victorias a 0 (%s)\n", why);
+    s_wins[0] = s_wins[1] = 0;
+    s_session = 0;
+    publish_wins();
+}
+
 static void update_wins(void)
 {
-    uint8_t a = psx_mod_read_byte(RAM_ROUNDS_P1);
-    uint8_t b = psx_mod_read_byte(RAM_ROUNDS_P2);
-    if (a > 9 || b > 9) return;                     /* aun sin iniciar */
-    /* solo en pelea y sin contar START/SELECT (START sale de la demostracion) */
-    if (char_name(s_char[0]) && char_name(s_char[1]) &&
-        ((s_pressed[0] | s_pressed[1]) & ~(uint32_t)(0x0008u | 0x0001u)))
+    uint8_t mode = psx_mod_read_byte(RAM_MODE);
+    uint8_t scene = psx_mod_read_byte(RAM_SCENE_ID);
+    int fight = scene_is_fight(scene);
+
+    if (fight && !scene_is_fight(s_prev_scene))
+        s_match_played = 0;                         /* pelea nueva */
+    /* en pelea y sin contar START/SELECT (START sale de la demostracion) */
+    if (fight && ((s_pressed[0] | s_pressed[1]) & ~(uint32_t)(0x0008u | 0x0001u)))
         s_match_played = 1;
-    if (s_rounds_valid && a == 0 && b == 0 && (s_rounds[0] || s_rounds[1])) {
-        int w = s_rounds[0] > s_rounds[1] ? 0 : s_rounds[1] > s_rounds[0] ? 1 : -1;
-        int played = s_match_played;
-        s_match_played = 0;
-        if (w >= 0 && played) {
-            s_wins[w]++;
-            publish_wins();
-            fprintf(stderr, "sfex: pelea para P%d (%d-%d)\n", w + 1, s_wins[0], s_wins[1]);
+
+    /* reinicios */
+    if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE)
+        clear_wins("titulo");
+    else if (mode == MODE_ARCADE && scene == SCENE_CONT && s_prev_scene != SCENE_CONT)
+        clear_wins("continue/ranking");
+    else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS)
+        clear_wins("fin de versus");
+
+    /* sesion: versus siempre; arcade cuando alguien juega */
+    int session = s_session;
+    if (mode == MODE_VERSUS) session = 1;
+    if (mode == MODE_ARCADE && fight && s_match_played) session = 1;
+    if (mode == MODE_PRACTICE) session = 0;
+    if (session != s_session) { s_session = session; publish_wins(); }
+
+    /* fin de pelea */
+    if (scene_is_fight(s_prev_scene) && scene == SCENE_MENUS && s_match_played &&
+        (mode == MODE_ARCADE || mode == MODE_VERSUS)) {
+        uint8_t a = psx_mod_read_byte(RAM_ROUNDS_P1), b = psx_mod_read_byte(RAM_ROUNDS_P2);
+        int w = a > b ? 0 : b > a ? 1 : -1;
+        if (w >= 0 && a <= 9 && b <= 9) {
+            uint8_t loser_hp = psx_mod_read_byte(w ? RAM_STATE_P1 + STATE_LIFE
+                                                   : RAM_STATE_P2 + STATE_LIFE);
+            int finished = loser_hp > SFEX_LIFE_MAX || psx_mod_read_byte(RAM_TIMER) == 0;
+            if (finished) {
+                s_wins[w]++;
+                s_session = 1;
+                publish_wins();
+                fprintf(stderr, "sfex: pelea para P%d (%d-%d)\n", w + 1, s_wins[0], s_wins[1]);
+            }
         }
     }
-    s_rounds[0] = a;
-    s_rounds[1] = b;
-    s_rounds_valid = 1;
+    s_prev_scene = scene;
+    s_prev_mode = mode;
 }
 
 static void reset_wins(void)
 {
-    s_rounds_valid = 0;
     s_match_played = 0;
+    s_prev_scene = s_prev_mode = 0xFF;
     s_wins[0] = s_wins[1] = 0;
+    s_session = 0;
     publish_wins();
 }
 
@@ -303,9 +361,6 @@ static void reset_wins(void)
  * derecha); los avisos del runtime van al centro (patches/psxrecomp/0005).
  * Contador de golpes del juego y vida por jugador: docs/RAM_MAP.md (bloque de
  * estado, base + 0x1798). Se limpia al empezar cada round. */
-#define RAM_STATE_P1 0x801E9768u
-#define RAM_STATE_P2 0x801EAFE4u
-#define STATE_LIFE   0x14u
 #define STATE_COUNT  0x20u   /* golpes recibidos en el combo en curso */
 #define RAM_ROUND    0x801E6679u
 #define FIELD_ROWS   240
