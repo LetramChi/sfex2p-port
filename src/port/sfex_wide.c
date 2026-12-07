@@ -246,12 +246,14 @@ static void update_characters(void)
 /* --- peleas ganadas -------------------------------------------------------------
  * Rounds ganados de cada jugador en 0x801E667E/F (docs/RAM_MAP.md). Cuando los
  * dos vuelven a 0 empezo una pelea nueva: la anterior la gano quien tenia mas
- * rounds. Se cuenta durante la sesion (se reinicia con el juego). */
+ * rounds. Se cuenta durante la sesion (se reinicia con el juego). Las peleas
+ * de demostracion (nadie toca el control) no cuentan. */
 #define RAM_ROUNDS_P1 0x801E667Eu
 #define RAM_ROUNDS_P2 0x801E667Fu
 static uint8_t s_rounds[2];
 static int s_rounds_valid;
 static int s_wins[2];
+static int s_match_played;  /* algun jugador toco el control en esta pelea */
 
 static void publish_wins(void)
 {
@@ -266,9 +268,15 @@ static void update_wins(void)
     uint8_t a = psx_mod_read_byte(RAM_ROUNDS_P1);
     uint8_t b = psx_mod_read_byte(RAM_ROUNDS_P2);
     if (a > 9 || b > 9) return;                     /* aun sin iniciar */
+    /* solo en pelea y sin contar START/SELECT (START sale de la demostracion) */
+    if (char_name(s_char[0]) && char_name(s_char[1]) &&
+        ((s_pressed[0] | s_pressed[1]) & ~(uint32_t)(0x0008u | 0x0001u)))
+        s_match_played = 1;
     if (s_rounds_valid && a == 0 && b == 0 && (s_rounds[0] || s_rounds[1])) {
         int w = s_rounds[0] > s_rounds[1] ? 0 : s_rounds[1] > s_rounds[0] ? 1 : -1;
-        if (w >= 0) {
+        int played = s_match_played;
+        s_match_played = 0;
+        if (w >= 0 && played) {
             s_wins[w]++;
             publish_wins();
             fprintf(stderr, "sfex: pelea para P%d (%d-%d)\n", w + 1, s_wins[0], s_wins[1]);
@@ -282,6 +290,7 @@ static void update_wins(void)
 static void reset_wins(void)
 {
     s_rounds_valid = 0;
+    s_match_played = 0;
     s_wins[0] = s_wins[1] = 0;
     publish_wins();
 }
@@ -337,6 +346,7 @@ static void update_band(void)
     sfex_combo_step(&s_combo[1], psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE),
                     psx_mod_read_byte(RAM_STATE_P1 + STATE_COUNT));
 
+    if (!s_match_played) { hide_band(); return; }   /* demostracion */
     int rows = sfex_image_shift_rows();
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
