@@ -164,9 +164,9 @@ Estructura grande por jugador: P1 `0x801E7FD0`, P2 `0x801E984C` (separacion
 | +0x0C | u16 | contador que avanza cada cuadro (no se reinicia en las capturas) |
 | +0x12 | u8 | accion: 00 parado, 01 agachado, 12 H.PUNCH (Ryu), 13 golpe del combo C2, 16 bloqueando (E5, Darun), 1C recibiendo golpe |
 | +0x13 | u8 | postura: 00 de pie, 01 agachado, 03 en el aire (P2 en el combo C2) |
-| +0x14 | u8 | **vida** (200 = llena; C2: 200 - 64 = 136) |
+| +0x14 | u8 | **vida** (200 = llena; C2: 200 - 64 = 136; 0xFF tras el KO y antes de iniciar el round) |
 | +0x17 | u8 | cuadro dentro de la animacion actual |
-| +0x21 | u8 | 01 en V4 (intercambio de golpes) |
+| +0x20 | u8 | **golpes recibidos** en el combo en curso (contador del juego: C2 = 9, W5 = 6, V4 = 1); vuelve a 0 al recuperarse y sigue subiendo despues del KO |
 
 V4 es un intercambio: los dos quedan con accion 1C.
 
@@ -188,7 +188,8 @@ vida y la accion 1C), bloqueo y rounds ganados.
 
 ## Linea de informacion (franja inferior)
 
-`src/port/sfex_combo.c` calcula golpes y dano del ultimo combo con la vida
-(+0x14) y la accion (+0x12) de quien recibe: cada baja de vida mientras sigue
-en 1C (con 3 cuadros de tolerancia) suma un golpe; el dano en bloqueo (16) no
-cuenta. Funciona en cualquier modo y es igual en ambos lados en red.
+`src/port/sfex_combo.c` usa el contador de golpes del juego (+0x20) y la vida
+(+0x14) de quien recibe: golpes = contador; dano = vida antes del primer golpe
+menos la vida actual (0xFF cuenta como 0). El dano en bloqueo no mueve el
+contador. Se limpia al cambiar el round (0x801E6679). Funciona en cualquier
+modo y es igual en ambos lados en red.

@@ -9,46 +9,34 @@ void sfex_combo_reset(SfexCombo* c)
     memset(c, 0, sizeof(*c));
 }
 
-void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t action)
+void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count)
 {
-    if (!c->valid) {
-        c->valid = 1;
-        c->prev_life = life;
-        return;
-    }
-    uint8_t prev = c->prev_life;
-    c->prev_life = life;
-
-    if (life > prev) {          /* round nuevo o vida recuperada (Practice) */
+    if (count == 0) {
         c->active = 0;
-        c->idle = 0;
+        c->last_count = 0;
+        /* 0xFF al iniciar el round o tras el KO: no sirve de referencia */
+        c->base_valid = life <= SFEX_LIFE_MAX;
+        if (c->base_valid) c->base_life = life;
+        c->prev_life = c->base_valid ? life : 0;
         return;
     }
 
-    if (life < prev) {
-        int d = prev - life;
-        if (action == SFEX_ACT_BLOCK) {     /* dano por bloqueo: no es un golpe */
-            c->active = 0;
-            return;
-        }
-        if (c->active) {
-            c->hits++;
-            c->dmg += d;
-        } else {
-            c->active = 1;
-            c->hits = 1;
-            c->dmg = d;
-        }
-        c->idle = 0;
+    /* contador > 0: combo en curso. Si baja sin pasar por 0 es un combo nuevo. */
+    int now = life <= SFEX_LIFE_MAX ? life : 0;          /* 0xFF = KO */
+    if (!c->active) {
+        c->active = 1;
+        c->start_life = c->base_valid ? c->base_life : (uint8_t)SFEX_LIFE_MAX;
+    } else if (count < c->last_count) {
+        c->start_life = c->prev_life;
+    }
+    c->last_count = count;
+    c->prev_life = (uint8_t)now;
+    int dmg = c->start_life - now;
+    if (dmg < 0) dmg = 0;
+    if (count != c->hits || dmg != c->dmg) {
+        c->hits = count;
+        c->dmg = dmg;
         c->version++;
-        return;
-    }
-
-    if (!c->active) return;
-    if (action == SFEX_ACT_HURT) {
-        c->idle = 0;
-    } else if (++c->idle >= SFEX_COMBO_GRACE) {
-        c->active = 0;
     }
 }
 
