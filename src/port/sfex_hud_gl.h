@@ -12,8 +12,9 @@ enum {
     SFEX_HUD_LAYER_LEFT = 0,    /* panel P1 */
     SFEX_HUD_LAYER_RIGHT = 1,   /* panel P2 */
     SFEX_HUD_LAYER_BAND = 2,    /* franja inferior (linea de informacion) */
-    SFEX_HUD_LAYER_DIALOG = 3,  /* dialogo de salida, encima de todo */
-    SFEX_HUD_LAYERS = 4
+    SFEX_HUD_LAYER_METER = 3,   /* medidor de cuadros, sobre la imagen */
+    SFEX_HUD_LAYER_DIALOG = 4,  /* dialogo de salida, encima de todo */
+    SFEX_HUD_LAYERS = 5
 };
 
 /* Hilo principal: publica una capa RGBA. Si x < 0 la capa va centrada con

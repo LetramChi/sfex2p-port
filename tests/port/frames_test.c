@@ -17,18 +17,21 @@ int main(void)
 {
     SfexFrameMeter m;
     char t[64];
+    int sg;
     sfex_fm_reset(&m);
     /* L.PUNCH al aire: 13 cuadros, activo en el contador 2..5 */
     for (int i = 0; i < 40; i++) step(&m, 0, 0x0d, 4, 0);
     for (int c = 0; c <= 12; c++) step(&m, 0x12, c, (c >= 2 && c <= 5) ? 0x0c : 4, 0);
     step(&m, 0, 0x0d, 4, 0);
-    sfex_fm_text(&m, t, sizeof t);
+    sfex_fm_text(&m, 0, t, sizeof t);
     assert(!strcmp(t, "STARTUP 3  ACTIVE 4  RECOVERY 7"));
+    sfex_fm_adv_text(&m, 0, t, sizeof t, &sg);
+    assert(t[0] == 0);
     assert(m.cells[0][0] == SFEX_FM_STARTUP && m.cells[0][2] == SFEX_FM_ACTIVE &&
            m.cells[0][6] == SFEX_FM_RECOVERY);
 
-    /* L.PUNCH que pega: pausa de 8 cuadros en el contador 2, el rival en 0x1C
-     * 20 cuadros; el atacante libre 2 cuadros antes -> +2 */
+    /* L.PUNCH que pega: pausa de 8 cuadros en el contador 2, el rival en 0x1C;
+     * el atacante libre 2 cuadros antes -> ON HIT +2; la pausa queda oscura */
     for (int i = 0; i < 40; i++) step(&m, 0, 0x0d, 4, 0);
     step(&m, 0x12, 0, 4, 0);
     step(&m, 0x12, 1, 4, 0);
@@ -39,8 +42,14 @@ int main(void)
     step(&m, 0, 0x0c, 4, 0x1c);
     step(&m, 0, 0x0c, 4, 0x1c);
     step(&m, 0, 0x0c, 4, 0);
-    sfex_fm_text(&m, t, sizeof t);
-    assert(!strcmp(t, "STARTUP 3  ACTIVE 3  RECOVERY 7  +2"));
+    sfex_fm_text(&m, 0, t, sizeof t);
+    assert(!strcmp(t, "STARTUP 3  ACTIVE 3  RECOVERY 7"));
+    sfex_fm_adv_text(&m, 0, t, sizeof t, &sg);
+    assert(!strcmp(t, "ON HIT +2") && sg == 1);
+    assert(m.cells[0][3] == (SFEX_FM_ACTIVE | SFEX_FM_FROZEN));
+    assert(m.cells[1][2] == SFEX_FM_HIT && m.cells[1][3] == (SFEX_FM_HIT | SFEX_FM_FROZEN));
+    sfex_fm_text(&m, 1, t, sizeof t);
+    assert(t[0] == 0);
     puts("frames_test OK");
     return 0;
 }
