@@ -620,6 +620,9 @@ static void unlock_activate(void)
 enum { POS_AUTO = -1 };
 static int s_pos_rows = POS_AUTO;
 static int s_pos_applied;
+static int s_shift_rows;     /* filas aplicadas (franja negra de abajo) */
+
+int sfex_image_shift_rows(void) { return s_shift_rows; }
 
 static void image_position_activate(void)
 {
@@ -641,6 +644,7 @@ static void image_position_vblank(void)
     if (rows == POS_AUTO)
         rows = sfex_wide_band_mode() != SFEX_BAND_EMPTY ? IMAGE_BAND_ROWS : IMAGE_BAND_ROWS / 2;
     psx_mod_set_present_shift_y(rows);
+    s_shift_rows = rows;
     fprintf(stderr, "sfex: imagen %s (%d filas)%s\n",
             rows == IMAGE_BAND_ROWS ? "arriba" : rows == 0 ? "abajo (original)" : "centrada",
             rows, s_pos_rows == POS_AUTO ? " [auto]" : "");

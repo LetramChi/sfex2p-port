@@ -162,7 +162,7 @@ Estructura grande por jugador: P1 `0x801E7FD0`, P2 `0x801E984C` (separacion
 | Offset | Tipo | Contenido |
 |---|---|---|
 | +0x0C | u16 | contador que avanza cada cuadro (no se reinicia en las capturas) |
-| +0x12 | u8 | accion: 00 parado, 01 agachado, 12 H.PUNCH (Ryu), 13 golpe del combo C2, 1C recibiendo golpe |
+| +0x12 | u8 | accion: 00 parado, 01 agachado, 12 H.PUNCH (Ryu), 13 golpe del combo C2, 16 bloqueando (E5, Darun), 1C recibiendo golpe |
 | +0x13 | u8 | postura: 00 de pie, 01 agachado, 03 en el aire (P2 en el combo C2) |
 | +0x14 | u8 | **vida** (200 = llena; C2: 200 - 64 = 136) |
 | +0x17 | u8 | cuadro dentro de la animacion actual |
@@ -174,3 +174,21 @@ Copia para la barra de vida (W1..W5, Versus): `0x801F43A0` vida P1,
 `0x801F43A1` vida P2, `0x801F43A2` / `0x801F43A3` parte roja que baja con
 retraso. Falta: contador de hits fuera de Practice (se puede calcular con la
 vida y la accion 1C), bloqueo y rounds ganados.
+
+## Round y tiempo (W1..W5, R1, R2)
+
+| Direccion | Tipo | Contenido |
+|---|---|---|
+| 0x801E6679 | u8 | round actual (1, 2, ...) |
+| 0x801E667C | u8 | tiempo (99..0) |
+| 0x801E667D | u8 | fraccion del segundo |
+| 0x801E667E | u8 | rounds ganados P1 |
+| 0x801E667F | u8 | rounds ganados P2 |
+| 0x801F43AC / AD | u8 | copia de los rounds ganados para el marcador |
+
+## Linea de informacion (franja inferior)
+
+`src/port/sfex_combo.c` calcula golpes y dano del ultimo combo con la vida
+(+0x14) y la accion (+0x12) de quien recibe: cada baja de vida mientras sigue
+en 1C (con 3 cuadros de tolerancia) suma un golpe; el dano en bloqueo (16) no
+cuenta. Funciona en cualquier modo y es igual en ambos lados en red.
