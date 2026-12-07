@@ -79,9 +79,24 @@ id = "sfex.cd-speed"
 [[feature]]
 id = "unlock-all"
 name = "Everything unlocked"
-description = "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever the memory card holds. Needed for online play, where both players must have the same roster."
+description = "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever the memory card holds. Gold menus marks Maniac Mode as completed (all menu text turns gold, as with a real 100% save); turn it off for white menus, which also keeps the highlighted row visible in BUTTON CONFIG. Needed for online play, where both players must have the same roster."
 group = "Port"
 default_enabled = true
+
+[[option]]
+feature = "unlock-all"
+id = "gold-menus"
+label = "Gold menus (100%)"
+type = "choice"
+default = "on"
+
+[[option.choice]]
+value = "on"
+label = "On"
+
+[[option.choice]]
+value = "off"
+label = "Off"
 
 [[plugin]]
 feature = "unlock-all"

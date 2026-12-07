@@ -527,6 +527,12 @@ static const uint8_t UNLOCK_MODES[4] = { 0x01, 0x01, 0x01, 0x01 };
 #define MANIAC_CHARS_ADDR 0x801F53D2u
 #define MANIAC_CHARS      24u
 
+/* "Gold menus": marcar Maniac Mode como completado (todos los textos pasan a
+ * amarillo, como con el 100% real). Con Off todo sigue desbloqueado (modos y
+ * personajes) pero los menus quedan blancos y BUTTON CONFIG muestra la fila
+ * seleccionada (alli el juego la marca con el mismo amarillo). */
+static int s_gold_menus = 1;
+
 static void unlock_vblank(void)
 {
     for (uint32_t i = 0; i < UNLOCK_COMBO_LEN; i++) {
@@ -549,6 +555,7 @@ static void unlock_vblank(void)
             break;
         }
     }
+    if (!s_gold_menus) return;   /* sin "Maniac completado": menus blancos */
     if (psx_mod_read_byte(MANIAC_ALL_ADDR) != 0x01) {
         const uint8_t one = 0x01;
         psx_mod_host_write_ram(MANIAC_ALL_ADDR, &one, 1);
@@ -565,7 +572,11 @@ static void unlock_vblank(void)
 
 static void unlock_activate(void)
 {
-    fprintf(stderr, "sfex: todo desbloqueado\n");
+    char v[8];
+    s_gold_menus = 1;
+    if (psx_mod_current_option_value("gold-menus", v, sizeof(v)) && strcmp(v, "off") == 0)
+        s_gold_menus = 0;
+    fprintf(stderr, "sfex: todo desbloqueado (menus dorados %s)\n", s_gold_menus ? "si" : "no");
 }
 
 /* ========================================================================== *
