@@ -155,16 +155,22 @@ recupera sola, asi que estas no sirven para ubicar la vida.
 
 ## Estado de cada jugador (E1..E3 + V/C, Practice)
 
-Estructura por jugador, base P1 `0x801E9768`, P2 `0x801EAFE4`
-(separacion 0x187C). Offsets confirmados hasta ahora:
+Estructura grande por jugador: P1 `0x801E7FD0`, P2 `0x801E984C` (separacion
+0x187C; el juego la indexa asi en 0x801055FC). Los offsets de abajo son desde
+`base + 0x1798` (P1 `0x801E9768`, P2 `0x801EAFE4`):
 
 | Offset | Tipo | Contenido |
 |---|---|---|
 | +0x0C | u16 | contador que avanza cada cuadro (no se reinicia en las capturas) |
 | +0x12 | u8 | accion: 00 parado, 01 agachado, 12 H.PUNCH (Ryu), 13 golpe del combo C2, 1C recibiendo golpe |
 | +0x13 | u8 | postura: 00 de pie, 01 agachado, 03 en el aire (P2 en el combo C2) |
+| +0x14 | u8 | **vida** (200 = llena; C2: 200 - 64 = 136) |
 | +0x17 | u8 | cuadro dentro de la animacion actual |
 | +0x21 | u8 | 01 en V4 (intercambio de golpes) |
 
-V4 es un intercambio: los dos quedan con accion 1C. Falta: vida (Practice la
-recupera sola), bloqueo y rounds ganados.
+V4 es un intercambio: los dos quedan con accion 1C.
+
+Copia para la barra de vida (W1..W5, Versus): `0x801F43A0` vida P1,
+`0x801F43A1` vida P2, `0x801F43A2` / `0x801F43A3` parte roja que baja con
+retraso. Falta: contador de hits fuera de Practice (se puede calcular con la
+vida y la accion 1C), bloqueo y rounds ganados.
