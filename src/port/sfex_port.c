@@ -691,6 +691,7 @@ static void image_position_vblank(void)
 #define RAM_GAME_MODE    0x801EEAB0u
 #define RAM_FIGHT_CHAR1  0x801E589Cu
 #define RAM_FIGHT_CHAR2  0x801E589Eu
+#define CHAR_BISON_BOSS  0x1Au               /* Bison como jefe (0x15 jugable) */
 
 static void challengers_activate(void)
 {
@@ -706,6 +707,18 @@ static void challengers_vblank(void)
     uint32_t fa = GS_CHALLENGE + 2u * side;
     uint16_t f = read_u16(fa);
     if ((f & CHALLENGE_BITS) != CHALLENGE_BITS) write_u16(fa, (uint16_t)(f | CHALLENGE_BITS));
+    /* Bison II: al ganar un round contra Bison jefe (0x1A) sin remate Super
+     * (0x801F4399 & 2) el juego quita 0x800 en el mismo cuadro en que decide,
+     * asi que mantener el bit no alcanza. Si la decision fallo (gano a Bison:
+     * victorias >= 7, bit 0x2000 = final, sin 4 ni 0x20) se corrige: pendiente
+     * Bison II en vez del final, antes de que la pantalla siguiente lo lea. */
+    uint8_t cpu = psx_mod_read_byte(side ? RAM_FIGHT_CHAR1 : RAM_FIGHT_CHAR2);
+    f = read_u16(fa);
+    if (cpu == CHAR_BISON_BOSS && psx_mod_read_byte(GS_BASE + 0x16u + side) >= 7 &&
+        (f & 0x2000u) && !(f & 0x0024u)) {
+        write_u16(fa, (uint16_t)((f | 0x0004u) & ~0x2000u));
+        fprintf(stderr, "sfex: Bison II activado (banderas %04x)\n", f);
+    }
     for (uint32_t off = 0x5C; off <= 0x5E; off += 2) {
         uint32_t a = ARCADE_COUNTERS + off + side;
         if (psx_mod_read_byte(a) < COUNTER_MAX) {
