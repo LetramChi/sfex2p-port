@@ -204,7 +204,7 @@ static const char* const k_char_names[] = {
     "KAIRI", "HOKUTO", "NANASE", "DOCTRINE DARK", "PULLUM", "SHARON",
     "SKULLOMANIA", "SHADOW", "CRACKER JACK", "GUILE", "DHALSIM", "GARUDA",
     "RYU", "KEN", "CHUN-LI", "ZANGIEF", "BLANKA", "VEGA",
-    "KAIRI", "SHADOWGEIST", NULL,          /* 0x12 / 0x13: retadores del arcade */
+    "KAIRI", "SHADOW", NULL,               /* 0x12 / 0x13: retadores del arcade */
     "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA", NULL,
     "BISON II", NULL, NULL, "HAYATE",      /* 0x1B: jefe final secreto */
 };
