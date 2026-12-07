@@ -99,6 +99,17 @@ feature = "secret-challengers"
 id = "sfex.secret-challengers"
 
 [[feature]]
+id = "port-log"
+name = "Save log"
+description = "Writes the port's messages (scenes, fights counted, unknown characters, options changed) to sfex_port.log next to the game; the previous session stays in sfex_port.old.log. Useful to report problems."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "port-log"
+id = "sfex.port-log"
+
+[[feature]]
 id = "wide-overlay"
 name = "16:9 window with overlay"
 description = "Widens the window to 16:9 keeping the game in its original 4:3 shape, with original side artwork and P1 / P2 panels (input history). Choose 4:3 for the classic window. Button style: Arcade shows LP MP HP LK MK HK (factory button layout), Console shows the PS1 symbols."
