@@ -15,6 +15,7 @@
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
 #include "sfex_combo.h"
+#include "sfex_frames.h"
 #include "sfex_statelog.h"
 
 #include "mod_plugins.h"
@@ -515,8 +516,77 @@ static void reset_combos(void)
     s_band_drawn[0] = s_band_drawn[1] = 0xFFFFFFFFu;
 }
 
+/* Medidor de cuadros (opcion Frame meter): accion, cuadro del golpe y golpe
+ * activo de cada jugador, docs/RAM_MAP.md y sfex_frames.h. */
+#define PLAYER_ACTION  0x17AAu
+#define PLAYER_COUNTER 0x17B9u
+#define PLAYER_FLAGS   0x0073u
+static SfexFrameMeter s_meter;
+static uint32_t s_meter_drawn = 0xFFFFFFFFu;
+
+static int band_geometry(int* gw, int* bh, int* W, int* H)
+{
+    int rows = sfex_image_shift_rows();
+    sfex_hud_drawable(W, H);
+    if (rows <= 0 || *W <= 0 || *H <= 0) return 0;
+    *gw = *H * 4 / 3;
+    if (*gw > *W) *gw = *W;
+    *bh = *H * rows / FIELD_ROWS;
+    return *bh >= 6;
+}
+
+static int band_buffer(int gw, int bh)
+{
+    size_t need = (size_t)gw * bh * 4;
+    if (s_band_cap < need) {
+        uint8_t* n = (uint8_t*)realloc(s_band_img, need);
+        if (!n) return 0;
+        s_band_img = n;
+        s_band_cap = need;
+    }
+    return 1;
+}
+
+static void update_meter(void)
+{
+    if (!chars_valid()) { sfex_fm_reset(&s_meter); s_round = 0xFF; hide_band(); return; }
+    uint8_t round = psx_mod_read_byte(RAM_ROUND);
+    if (round != s_round) { s_round = round; sfex_fm_reset(&s_meter); }
+    SfexFmIn in[2];
+    for (int p = 0; p < 2; p++) {
+        uint32_t base = p ? RAM_PLAYER_P2 : RAM_PLAYER_P1;
+        in[p].action = psx_mod_read_byte(base + PLAYER_ACTION);
+        in[p].counter = psx_mod_read_byte(base + PLAYER_COUNTER);
+        in[p].flags = psx_mod_read_byte(base + PLAYER_FLAGS);
+    }
+    sfex_fm_step(&s_meter, in);
+
+    if (!s_match_played || s_arcade_over) { hide_band(); return; }  /* demo / creditos */
+    int gw, bh, W, H;
+    if (!band_geometry(&gw, &bh, &W, &H)) { hide_band(); return; }
+    int resized = gw != s_band_w || bh != s_band_h;
+    if (resized || s_meter_drawn != s_meter.version) {
+        if (!band_buffer(gw, bh)) { hide_band(); return; }
+        char t[64];
+        sfex_fm_text(&s_meter, t, sizeof(t));
+        if (!sfex_meter_render(s_band_img, gw, bh, s_meter.cells[0], s_meter.cells[1],
+                               s_meter.len, SFEX_FM_CELLS, t, s_meter.show_attacker)) {
+            hide_band();
+            return;
+        }
+        s_band_w = gw;
+        s_band_h = bh;
+        s_meter_drawn = s_meter.version;
+        s_band_ver++;
+    }
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_BAND, 1, s_band_img, gw, bh, s_band_ver,
+                           (W - gw) / 2, H - bh, gw, bh);
+    s_band_shown = 1;
+}
+
 static void update_band(void)
 {
+    if (s_band == SFEX_BAND_METER) { update_meter(); return; }
     if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
     int in_fight = chars_valid();
     if (!in_fight) { reset_combos(); s_round = 0xFF; hide_band(); return; }

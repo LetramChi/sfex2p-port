@@ -1,0 +1,46 @@
+/* frames_test.c - medidor de cuadros con secuencias del registro real */
+#include "sfex_frames.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static SfexFmIn in2[2];
+static void step(SfexFrameMeter* m, int a0, int c0, int f0, int a1)
+{
+    in2[0].action = (uint8_t)a0; in2[0].counter = (uint8_t)c0; in2[0].flags = (uint8_t)f0;
+    in2[1].action = (uint8_t)a1; in2[1].counter = 0; in2[1].flags = 4;
+    sfex_fm_step(m, in2);
+}
+
+int main(void)
+{
+    SfexFrameMeter m;
+    char t[64];
+    sfex_fm_reset(&m);
+    /* L.PUNCH al aire: 13 cuadros, activo en el contador 2..5 */
+    for (int i = 0; i < 40; i++) step(&m, 0, 0x0d, 4, 0);
+    for (int c = 0; c <= 12; c++) step(&m, 0x12, c, (c >= 2 && c <= 5) ? 0x0c : 4, 0);
+    step(&m, 0, 0x0d, 4, 0);
+    sfex_fm_text(&m, t, sizeof t);
+    assert(!strcmp(t, "STARTUP 3  ACTIVE 4  RECOVERY 7"));
+    assert(m.cells[0][0] == SFEX_FM_STARTUP && m.cells[0][2] == SFEX_FM_ACTIVE &&
+           m.cells[0][6] == SFEX_FM_RECOVERY);
+
+    /* L.PUNCH que pega: pausa de 8 cuadros en el contador 2, el rival en 0x1C
+     * 20 cuadros; el atacante libre 2 cuadros antes -> +2 */
+    for (int i = 0; i < 40; i++) step(&m, 0, 0x0d, 4, 0);
+    step(&m, 0x12, 0, 4, 0);
+    step(&m, 0x12, 1, 4, 0);
+    for (int i = 0; i < 9; i++) step(&m, 0x12, 2, 0x0c, 0x1c);          /* impacto + pausa */
+    step(&m, 0x12, 3, 0x0c, 0x1c);
+    step(&m, 0x12, 4, 0x0c, 0x1c);
+    for (int c = 5; c <= 11; c++) step(&m, 0x12, c, 4, 0x1c);
+    step(&m, 0, 0x0c, 4, 0x1c);
+    step(&m, 0, 0x0c, 4, 0x1c);
+    step(&m, 0, 0x0c, 4, 0);
+    sfex_fm_text(&m, t, sizeof t);
+    assert(!strcmp(t, "STARTUP 3  ACTIVE 3  RECOVERY 7  +2"));
+    puts("frames_test OK");
+    return 0;
+}

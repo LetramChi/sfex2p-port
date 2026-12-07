@@ -560,3 +560,53 @@ int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* 
     }
     return 1;
 }
+
+/* --- medidor de cuadros (sfex_frames.h) -------------------------------------- */
+static Rgba meter_color(uint8_t k)
+{
+    static const Rgba col[] = {
+        { 26, 29, 38, 200 },     /* vacio */
+        { 70, 76, 92, 255 },     /* libre */
+        { 56, 200, 96, 255 },    /* arranque */
+        { 236, 60, 60, 255 },    /* activo */
+        { 56, 130, 240, 255 },   /* recuperacion */
+        { 245, 200, 40, 255 },   /* aturdido / bloqueando */
+    };
+    return k < sizeof(col) / sizeof(col[0]) ? col[k] : col[0];
+}
+
+int sfex_meter_render(uint8_t* rgba, int w, int h, const uint8_t* cells0,
+                      const uint8_t* cells1, int len, int cols,
+                      const char* text, int attacker)
+{
+    if (!rgba || w < 32 || h < 12 || cols <= 0) return 0;
+    memset(rgba, 0, (size_t)w * h * 4);
+    Canvas c = { rgba, w, h };
+    /* arriba el texto (fuente 8 px + sombra), abajo dos filas de celdas */
+    int s = (h * 2 / 5 - 1) / 9;
+    if (s < 1) s = 1;
+    int text_h = 9 * s + s;
+    int pad = w / 64 + s;
+    if (text && text[0]) {
+        int tw = (int)strlen(text) * 8 * s;
+        int tx = attacker == 1 ? w - pad - tw : pad;
+        draw_text_outlined(&c, tx, 0, s, text, attacker == 1 ? C_P2 : C_P1);
+    }
+    int gap = s > 1 ? s : 1;
+    int rows_h = h - text_h;
+    int row_h = (rows_h - gap * 2) / 2;
+    if (row_h < 2) return 1;
+    int area_w = w - 2 * pad;
+    int cw = area_w / cols;
+    if (cw < 2) return 1;
+    int x0 = pad + (area_w - cw * cols) / 2;
+    const uint8_t* rows[2] = { cells0, cells1 };
+    for (int r = 0; r < 2; r++) {
+        int y = text_h + r * (row_h + gap);
+        for (int i = 0; i < cols; i++) {
+            uint8_t k = (i < len && rows[r]) ? rows[r][i] : 0;
+            fill(&c, x0 + i * cw, y, cw - (cw > 3 ? 1 : 0), row_h, meter_color(k));
+        }
+    }
+    return 1;
+}
