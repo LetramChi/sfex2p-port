@@ -45,3 +45,12 @@ para caber (con varias lineas siguen en la esquina superior del juego).
 Los avisos de una linea en la franja inferior van centrados (y achicados si no
 caben en el ancho del juego): los lados de la franja son para la linea de
 informacion de P1 y P2.
+
+## 0007-osd-status-bottom-left.patch
+Con `psx_mod_set_osd_in_band(1)` la linea de estado (FPS; en red, la conexion)
+sale de la imagen de avisos y se dibuja aparte abajo a la izquierda, fuera del
+juego, en el espacio bajo la tarjeta del panel P1 (alto de la ventana / 14).
+Sin espacio al costado (layout 4:3) va al centro de la franja cuando no hay un
+aviso. Los avisos breves siguen centrados en la franja. La imagen de estado
+viaja con las demas en el hilo de render (5 imagenes en vez de 4). Solo el
+renderer GL la dibuja.
