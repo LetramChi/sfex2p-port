@@ -64,6 +64,14 @@ uint16_t sfex_pad_buttons(uint32_t pressed);
  * procedural. El puntero debe seguir valido mientras se use. */
 void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
 
+/* Configuracion de botones del juego para un jugador (10 bytes de la RAM, en
+ * orden LP MP HP LK MK HK PUNCHx3 KICKx3 EXCEL GUARD-BREAK; cada valor es el
+ * boton PS1 asignado con bytes invertidos: cuadrado 0x80, triangulo 0x10, R1
+ * 0x08, X 0x40, circulo 0x20, R2 0x02, L1 0x04, L2 0x01). NULL = la de
+ * fabrica. En estilo arcade el historial traduce cada boton con esta tabla:
+ * los atajos se muestran como los botones que activan (PUNCHx3 = LP MP HP). */
+void sfex_panel_set_config(int side, const uint8_t cfg[10]);
+
 /* Nombre a mostrar sobre el panel de cada jugador (NULL = nada). */
 void sfex_panel_set_name(int side, const char* name);
 

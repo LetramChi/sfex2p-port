@@ -210,6 +210,22 @@ static const char* char_name(uint8_t id)
     return k_char_names[id];
 }
 
+/* Configuracion de botones de cada jugador (RAM 0x801F54A0 / +10, ver
+ * docs/RAM_MAP.md): el historial arcade traduce los atajos con ella. */
+#define RAM_BTN_CFG 0x801F54A0u
+static void update_config(void)
+{
+    for (int p = 0; p < 2; p++) {
+        uint8_t cfg[10];
+        int valid = 1;
+        for (int i = 0; i < 10; i++) {
+            cfg[i] = psx_mod_read_byte(RAM_BTN_CFG + (uint32_t)(p * 10 + i));
+            if (i < 6 && !cfg[i]) valid = 0;               /* tabla aun sin cargar */
+        }
+        sfex_panel_set_config(p, valid ? cfg : NULL);
+    }
+}
+
 /* Lee los personajes; si cambia alguno (pelea nueva) limpia el historial. */
 static void update_characters(void)
 {
@@ -237,6 +253,7 @@ void sfex_wide_vblank(void)
         if (s_steady >= STEADY_PRESENTS) widen_window();
     }
     update_characters();
+    update_config();
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
     update_panels();

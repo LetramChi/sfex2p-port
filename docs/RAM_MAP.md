@@ -107,3 +107,16 @@ IDs de personaje = indice/2 de la tabla de nombres del juego (0x80100468):
 7 Shadow, 8 Cracker Jack, 9 Guile, 10 Dhalsim, 11 Garuda, 12 Ryu, 13 Ken,
 14 Chun-Li, 15 Zangief, 16 Blanka, 17 Vega, 18-20 ?, 21 M.Bison, 22 Sagat,
 23 Darun, 24 Vulcano Rosso, 25 Area, 26-29 ?, 30 Hayate.
+
+## Configuracion de botones (savestates G-J en BUTTON CONFIG, 6 dic)
+0x801F54A0 = P1, 0x801F54AA = P2 (10 bytes cada uno), orden:
+LP MP HP LK MK HK PUNCHx3 KICKx3 EXCEL GUARD-BREAK. Valor = boton PS1 con bytes
+invertidos (cuadrado 0x80, triangulo 0x10, R1 0x08, X 0x40, circulo 0x20,
+R2 0x02, L1 0x04, L2 0x01). Los 4 atajos siempre tienen un boton: uno sin
+asignar ("--") repite el de otro atajo; solo vale el unico entre los 4.
+| Estado | Atajos | Pantalla |
+|---|---|---|
+| Fabrica / A / G | 04 01 04 01 | -- -- -- -- |
+| I | 01 01 04 01 | -- -- L1 -- |
+| J | 04 04 01 04 | -- -- L2 -- |
+| H | 04 01 01 01 | L1 L2 -- -- (KICKx3=L2 no calza con la regla: a verificar) |

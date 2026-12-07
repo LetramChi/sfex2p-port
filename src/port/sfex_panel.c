@@ -223,15 +223,6 @@ static void draw_arcade(Canvas* c, int x, int y, int s, const char* two, Rgba co
     for (int b = 0; b < 7; b++) cell_px(c, x, y, s, b, 0, col);
 }
 
-/* Orden y aspecto de cada boton segun el estilo. */
-typedef struct BtnShow { int bit; const char* label; const Rgba* col; } BtnShow;
-static const BtnShow ARCADE_ORDER[] = {
-    { SFEX_BTN_SQUARE, "LP", &C_LIGHT }, { SFEX_BTN_TRIANGLE, "MP", &C_MED },
-    { SFEX_BTN_R1, "HP", &C_HEAVY },     { SFEX_BTN_CROSS, "LK", &C_LIGHT },
-    { SFEX_BTN_CIRCLE, "MK", &C_MED },   { SFEX_BTN_R2, "HK", &C_HEAVY },
-    { SFEX_BTN_L1, 0, 0 }, { SFEX_BTN_L2, 0, 0 },
-    { SFEX_BTN_START, 0, 0 }, { SFEX_BTN_SELECT, 0, 0 },
-};
 
 /* Fondo opaco del margen, igual al arte de tools/make_bezel.py (degradado,
  * rejilla diagonal y lineas de acento junto al juego). Se dibuja aca y no solo
@@ -346,6 +337,76 @@ static void draw_background(uint8_t* rgba, int w, int h, int side)
 static const char* s_name[2];
 void sfex_panel_set_name(int side, const char* name) { s_name[side ? 1 : 0] = name; }
 
+/* --- traduccion a botones del juego ----------------------------------------- */
+static const uint8_t k_cfg_factory[10] = { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02,
+                                          0x04, 0x01, 0x04, 0x01 };
+static uint8_t s_cfg[2][10] = {
+    { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02, 0x04, 0x01, 0x04, 0x01 },
+    { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02, 0x04, 0x01, 0x04, 0x01 },
+};
+void sfex_panel_set_config(int side, const uint8_t cfg[10])
+{
+    memcpy(s_cfg[side ? 1 : 0], cfg ? cfg : k_cfg_factory, 10);
+}
+
+/* Boton fisico (SFEX_BTN_*) -> codigo de la tabla de configuracion. */
+static uint8_t cfg_code(int bit)
+{
+    switch (bit) {
+    case SFEX_BTN_SQUARE:   return 0x80;
+    case SFEX_BTN_TRIANGLE: return 0x10;
+    case SFEX_BTN_R1:       return 0x08;
+    case SFEX_BTN_CROSS:    return 0x40;
+    case SFEX_BTN_CIRCLE:   return 0x20;
+    case SFEX_BTN_R2:       return 0x02;
+    case SFEX_BTN_L1:       return 0x04;
+    case SFEX_BTN_L2:       return 0x01;
+    default:                return 0;
+    }
+}
+
+/* Salida de la traduccion: botones del juego (bits 0-5 = LP MP HP LK MK HK),
+ * EXCEL (bit 6), GUARD BREAK (bit 7) y botones fisicos sin asignar. */
+#define G_EXCEL 0x40u
+#define G_GB    0x80u
+static void translate(const uint8_t* cfg, uint16_t phys, unsigned* game, uint16_t* raw_left)
+{
+    static const uint8_t k_action_mask[10] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20,
+                                               0x07, 0x38, G_EXCEL, G_GB };
+    *game = 0;
+    *raw_left = phys & (SFEX_BTN_START | SFEX_BTN_SELECT);
+    for (int b = 0; b < SFEX_BTN_COUNT; b++) {
+        int bit = 1 << b;
+        if (!(phys & bit)) continue;
+        uint8_t code = cfg_code(bit);
+        if (!code) continue;
+        int found = 0;
+        for (int a = 0; a < 10; a++) {
+            if (cfg[a] != code) continue;
+            if (a >= 6) {
+                /* Los 4 atajos siempre guardan un boton; uno sin asignar ("--")
+                 * repite el de otro atajo. Solo cuenta el que es unico entre
+                 * los 4 (medido en savestates G-J de BUTTON CONFIG). */
+                int dup = 0;
+                for (int o = 6; o < 10; o++)
+                    if (o != a && cfg[o] == code) dup = 1;
+                if (dup) continue;
+            }
+            *game |= k_action_mask[a];
+            found = 1;
+            break;
+        }
+        if (!found) *raw_left |= (uint16_t)bit;
+    }
+}
+
+typedef struct GameShow { unsigned bit; const char* label; const Rgba* col; } GameShow;
+static const GameShow GAME_ORDER[] = {
+    { 0x01, "LP", &C_LIGHT }, { 0x02, "MP", &C_MED }, { 0x04, "HP", &C_HEAVY },
+    { 0x08, "LK", &C_LIGHT }, { 0x10, "MK", &C_MED }, { 0x20, "HK", &C_HEAVY },
+    { G_EXCEL, "EX", &C_TEXT }, { G_GB, "GB", &C_TEXT },
+};
+
 /* Fila: [cuadros 2][esp][dir 1][flecha 1][esp][botones hasta 4] = 10 celdas */
 #define ROW_CELLS 10
 
@@ -410,16 +471,31 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
         draw_text(&c, cx + 3 * 8 * s, y, s, d, e->dir == 5 ? C_DIM : C_TEXT);
         draw_arrow(&c, cx + 4 * 8 * s, y, s, e->dir, C_TEXT);
         int bx = cx + 6 * 8 * s, shown = 0;
-        int nb = (int)(sizeof(ARCADE_ORDER) / sizeof(ARCADE_ORDER[0]));
-        for (int k = 0; k < nb && shown < ROW_CELLS - 6; k++) {
-            int bit = style == SFEX_STYLE_ARCADE ? ARCADE_ORDER[k].bit : (1 << k);
-            if (!(e->buttons & bit)) continue;
-            if (style == SFEX_STYLE_ARCADE && ARCADE_ORDER[k].label)
-                draw_arcade(&c, bx, y, s, ARCADE_ORDER[k].label, *ARCADE_ORDER[k].col);
-            else
-                draw_button(&c, bx, y, s, bit);
-            bx += 8 * s;
-            shown++;
+        const int max_shown = ROW_CELLS - 6;
+        if (style == SFEX_STYLE_ARCADE) {
+            unsigned game;
+            uint16_t raw;
+            translate(s_cfg[side], e->buttons, &game, &raw);
+            for (unsigned k = 0; k < sizeof(GAME_ORDER) / sizeof(GAME_ORDER[0]) &&
+                                 shown < max_shown; k++) {
+                if (!(game & GAME_ORDER[k].bit)) continue;
+                draw_arcade(&c, bx, y, s, GAME_ORDER[k].label, *GAME_ORDER[k].col);
+                bx += 8 * s;
+                shown++;
+            }
+            for (int b = 0; b < SFEX_BTN_COUNT && shown < max_shown; b++) {
+                if (!(raw & (1 << b))) continue;      /* sin asignar / START */
+                draw_button(&c, bx, y, s, 1 << b);
+                bx += 8 * s;
+                shown++;
+            }
+        } else {
+            for (int b = 0; b < SFEX_BTN_COUNT && shown < max_shown; b++) {
+                if (!(e->buttons & (1 << b))) continue;
+                draw_button(&c, bx, y, s, 1 << b);
+                bx += 8 * s;
+                shown++;
+            }
         }
     }
     return 1;
