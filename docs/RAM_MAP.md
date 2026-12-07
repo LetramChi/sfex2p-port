@@ -215,6 +215,11 @@ El port cuenta las peleas ("N WINS" junto a P1/P2):
   su victoria se ve durante el continue y todo se reinicia al salir de el
   (continuar o game over); tambien en el titulo. El desafio de P2 tambien es
   modo 0.
+- Fin del arcade (vencer a Bison sin Bison II pendiente, vencer a Bison II o
+  perder contra Bison II): no hay continue; vienen el final, los creditos (con
+  un minijuego), GAME OVER y el ranking. Las victorias se borran al salir de
+  la pantalla del ganador y no se muestran (ni la franja de golpes) hasta el
+  titulo.
 - Respaldo: si no se conto en el cambio de escena, se cuenta cuando los
   rounds vuelven a 0-0.
 - Practice y peleas sin nadie tocando el control (demostracion): no suman y
