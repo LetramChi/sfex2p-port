@@ -10,6 +10,7 @@
  *
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
  */
+#include "sfex_log.h"
 #include "sfex_exit_dialog.h"
 #include "sfex_hud_gl.h"
 #include "sfex_wide.h"
@@ -308,7 +309,7 @@ static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
     int in_changed = in_buttons != s_diag_last_in;
     s_diag_last_in = in_buttons;
     if (s_diag_on && (n <= 4 || n % 600 == 0 || in_changed))
-        fprintf(stderr, "sfex: pad[%u] #%u in=0x%04x type=%u stock=0x%04x -> %s out=0x%04x type=%u"
+        sfex_logf("sfex: pad[%u] #%u in=0x%04x type=%u stock=0x%04x -> %s out=0x%04x type=%u"
                 " (dlg=%d req=%d latch=0x%04x escena=%u sub=%u)\n",
                 (unsigned)f->player, n, (unsigned)in_buttons, (unsigned)in_type,
                 (unsigned)stock, r ? "aplica" : "stock", (unsigned)out->buttons,
@@ -413,7 +414,7 @@ void sfex_pad_transform_ensure(int players)
 {
     for (int p = 0; p < players && p < 2; p++) {
         int ok = psx_mod_set_pad_transform((uint32_t)p, &s_transform);
-        if (!ok) fprintf(stderr, "sfex: no se pudo registrar el transform P%d\n", p + 1);
+        if (!ok) sfex_logf("sfex: no se pudo registrar el transform P%d\n", p + 1);
     }
 }
 
@@ -462,7 +463,7 @@ static void exit_activate(void)
     s_exit_enabled = 1;
     sfex_pad_transform_ensure(1);
     s_diag_calls = 0;
-    fprintf(stderr, "sfex: exit-dialog activo (Esc / START en MODE SELECT)\n");
+    sfex_logf("sfex: exit-dialog activo (Esc / START en MODE SELECT)\n");
 }
 
 static void exit_reset(void)
@@ -489,7 +490,7 @@ static void fast_loading_activate(void)
         mult = (uint32_t)strtoul(v, NULL, 10); /* 0 = sin limite */
     if (mult > PSX_MOD_LOAD_ACCEL_MAX) mult = PSX_MOD_LOAD_ACCEL_MAX;
     psx_mod_set_load_acceleration(mult, 0);
-    fprintf(stderr, "sfex: carga acelerada %s%u\n", mult ? "x" : "sin limite ", mult);
+    sfex_logf("sfex: carga acelerada %s%u\n", mult ? "x" : "sin limite ", mult);
 }
 
 static void cd_speed_activate(void)
@@ -501,7 +502,7 @@ static void cd_speed_activate(void)
     if (div < 1) div = 1;
     if (div > 8) div = 8;
     psx_mod_set_disc_speed(div, 0);
-    fprintf(stderr, "sfex: lector de CD x%u\n", div);
+    sfex_logf("sfex: lector de CD x%u\n", div);
 }
 
 /* ========================================================================== *
@@ -604,7 +605,7 @@ static void unlock_vblank(void)
 
 static void unlock_activate(void)
 {
-    fprintf(stderr, "sfex: todo desbloqueado\n");
+    sfex_logf("sfex: todo desbloqueado\n");
 }
 
 /* ========================================================================== *
@@ -660,7 +661,7 @@ static void image_position_vblank(void)
         rows = sfex_wide_band_mode() != SFEX_BAND_EMPTY ? IMAGE_BAND_ROWS : IMAGE_BAND_ROWS / 2;
     psx_mod_set_present_shift_y(rows);
     s_shift_rows = rows;
-    fprintf(stderr, "sfex: imagen %s (%d filas)%s\n",
+    sfex_logf("sfex: imagen %s (%d filas)%s\n",
             rows == IMAGE_BAND_ROWS ? "arriba" : rows == 0 ? "abajo (original)" : "centrada",
             rows, s_pos_rows == POS_AUTO ? " [auto]" : "");
 }
@@ -695,7 +696,7 @@ static void image_position_vblank(void)
 
 static void challengers_activate(void)
 {
-    fprintf(stderr, "sfex: retadores secretos siempre (Shadowgeist, Kairi, Bison II)\n");
+    sfex_logf("sfex: retadores secretos siempre (Shadowgeist, Kairi, Bison II)\n");
 }
 
 static void challengers_vblank(void)
@@ -717,7 +718,7 @@ static void challengers_vblank(void)
     if (cpu == CHAR_BISON_BOSS && psx_mod_read_byte(GS_BASE + 0x16u + side) >= 7 &&
         (f & 0x2000u) && !(f & 0x0024u)) {
         write_u16(fa, (uint16_t)((f | 0x0004u) & ~0x2000u));
-        fprintf(stderr, "sfex: Bison II activado (banderas %04x)\n", f);
+        sfex_logf("sfex: Bison II activado (banderas %04x)\n", f);
     }
     for (uint32_t off = 0x5C; off <= 0x5E; off += 2) {
         uint32_t a = ARCADE_COUNTERS + off + side;

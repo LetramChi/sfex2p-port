@@ -9,6 +9,7 @@
  *   cuadro:   u32 cuadro, u16 pad P1, u16 pad P2, u16 n_cambios,
  *             n_cambios x (u16 offset, u8 valor)
  *   El offset recorre las regiones concatenadas; el primer cuadro trae todo. */
+#include "sfex_log.h"
 #include "sfex_statelog.h"
 
 #include "mod_plugins.h"
@@ -47,7 +48,7 @@ static int open_log(void)
 #endif
     s_f = fopen(path, "wb");
     if (!s_f) {
-        fprintf(stderr, "sfex: no se pudo crear %s\n", path);
+        sfex_logf("sfex: no se pudo crear %s\n", path);
         return 0;
     }
     uint8_t h[12 + N_REGIONS * 8];
@@ -59,7 +60,7 @@ static int open_log(void)
         put32(h + 16 + i * 8, k_regions[i].len);
     }
     fwrite(h, 1, sizeof(h), s_f);
-    fprintf(stderr, "sfex: registrando estado en %s\n", path);
+    sfex_logf("sfex: registrando estado en %s\n", path);
     return 1;
 }
 

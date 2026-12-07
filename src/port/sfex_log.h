@@ -1,0 +1,14 @@
+/* sfex_log.h - mensajes del port: a stderr y a sfex_log.txt junto al exe.
+ *
+ * stderr solo llega a un archivo si el juego se abre redirigido; ademas el
+ * runtime puede relanzar el proceso (menu / launcher). El archivo propio se
+ * escribe siempre: la sesion anterior queda en sfex_log.old.txt. */
+#ifndef SFEX_LOG_H
+#define SFEX_LOG_H
+
+#if defined(__GNUC__)
+__attribute__((format(printf, 1, 2)))
+#endif
+void sfex_logf(const char* fmt, ...);
+
+#endif
