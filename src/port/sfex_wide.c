@@ -245,11 +245,13 @@ static void update_characters(void)
 /* --- franja inferior: linea de informacion -----------------------------------
  * Golpes y dano del ultimo combo de cada jugador (P1 a la izquierda, P2 a la
  * derecha); los avisos del runtime van al centro (patches/psxrecomp/0005).
- * Vida y accion por jugador: docs/RAM_MAP.md (bloque de estado, base + 0x1798). */
+ * Contador de golpes del juego y vida por jugador: docs/RAM_MAP.md (bloque de
+ * estado, base + 0x1798). Se limpia al empezar cada round. */
 #define RAM_STATE_P1 0x801E9768u
 #define RAM_STATE_P2 0x801EAFE4u
-#define STATE_ACTION 0x12u
 #define STATE_LIFE   0x14u
+#define STATE_COUNT  0x20u   /* golpes recibidos en el combo en curso */
+#define RAM_ROUND    0x801E6679u
 #define FIELD_ROWS   240
 
 static SfexCombo s_combo[2];          /* [0] = combo de P1 (golpes a P2) */
@@ -258,6 +260,7 @@ static size_t s_band_cap;
 static int s_band_w, s_band_h;
 static uint32_t s_band_drawn[2], s_band_ver;
 static int s_band_shown;
+static uint8_t s_round = 0xFF;
 
 static void hide_band(void)
 {
@@ -277,13 +280,18 @@ static void update_band(void)
 {
     if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
     int in_fight = char_name(s_char[0]) && char_name(s_char[1]);
-    if (!in_fight) { reset_combos(); hide_band(); return; }
+    if (!in_fight) { reset_combos(); s_round = 0xFF; hide_band(); return; }
 
+    uint8_t round = psx_mod_read_byte(RAM_ROUND);
+    if (round != s_round) {             /* round nuevo: sin el combo anterior */
+        s_round = round;
+        reset_combos();
+    }
     /* combo de P1 = golpes que recibe P2, y al reves */
     sfex_combo_step(&s_combo[0], psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE),
-                    psx_mod_read_byte(RAM_STATE_P2 + STATE_ACTION));
+                    psx_mod_read_byte(RAM_STATE_P2 + STATE_COUNT));
     sfex_combo_step(&s_combo[1], psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE),
-                    psx_mod_read_byte(RAM_STATE_P1 + STATE_ACTION));
+                    psx_mod_read_byte(RAM_STATE_P1 + STATE_COUNT));
 
     int rows = sfex_image_shift_rows();
     int W = 0, H = 0;
