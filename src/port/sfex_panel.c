@@ -272,11 +272,17 @@ static void art_sample(float fx, float fy, uint8_t* o)
 
 static void build_from_art(uint8_t* p, int w, int h, int side)
 {
-    int full_w = 2 * w + h * 4 / 3;                       /* ancho de la ventana */
-    int x_off = side ? full_w - w : 0;
+    /* La franja lateral del arte (lo que queda fuera de un 4:3 de su alto)
+     * se estira al ancho del panel. Asi la linea divisoria del arte cae justo
+     * junto al juego aunque la ventana no sea 16:9 (ventana maximizada, con
+     * barra de titulo o barra de tareas). */
+    float side_frac = s_art_h > 0
+        ? (s_art_w - s_art_h * 4.0f / 3.0f) / (2.0f * s_art_w) : 0.0f;
+    if (side_frac <= 0.02f) side_frac = 0.125f;            /* arte sin franja: 16:9 */
+    float u0 = side ? 1.0f - side_frac : 0.0f;
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
-            art_sample((x_off + x + 0.5f) / full_w, (y + 0.5f) / h,
+            art_sample(u0 + side_frac * (x + 0.5f) / w, (y + 0.5f) / h,
                        p + ((size_t)y * w + x) * 4);
 }
 
