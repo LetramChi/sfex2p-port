@@ -247,7 +247,7 @@ Estructura del arcade en 0x801E6670 (`gs`), en la RAM de las peleas:
 
 Personajes de la CPU que solo aparecen en arcade: **0x12 Kairi** (savestate
 K) y **0x13 Shadowgeist** (savestates shadow/shadow2; el juego lo nombra
-SHADOW), los dos tras la 2a victoria; 0x1B Bison II por el codigo. Jefes como CPU: Garuda **0x14**, Sagat **0x1C**, Bison **0x1A** (lista de rivales de la savestate tras vencer a Bison). Bonus del satelite: la CPU es **0x1D** (ORK-99). Vencer a
+SHADOW), los dos tras la 2a victoria; 0x1B Bison II por el codigo. Jefes como CPU: Garuda **0x14**, Sagat **0x1C**, Bison **0x1A** (lista de rivales de la savestate tras vencer a Bison). Bonus (satelite ORK-99 y Cycloid del bonus Excel): la CPU es **0x1D**. Vencer a
 cada uno pone el bit 0x10 / 0x08 / 0x20.
 
 Contador 5E = activaciones de Excel (en shadow2: 5 tras dos peleas sin
