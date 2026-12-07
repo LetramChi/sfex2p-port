@@ -73,3 +73,8 @@ de savestate o vuelta al juego) se olvidaba el titulo base sin devolverlo a la
 ventana: el siguiente segundo tomaba el titulo ya decorado y quedaba
 "[Game 60 fps] [Present ...] [Game 60 fps] [Present ...]". Ahora se restaura
 el titulo base antes de olvidarlo.
+
+## 0011-setting-port-log.patch
+Ajuste "Save log (sfex_port.log)" en la pagina General del launcher y del menu
+F10 (`[runtime] port_log` en settings.toml, activo por defecto). El port lo lee
+de settings.toml al escribir su primer mensaje (src/port/sfex_log.c).
