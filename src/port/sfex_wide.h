@@ -20,6 +20,10 @@ int  sfex_wide_band_mode(void);
 /* Filas de la imagen corridas hacia arriba (= alto de la franja inferior, en
  * filas del juego de 240); 0 si la imagen esta en su lugar original. */
 int  sfex_image_shift_rows(void);
+/* Vuelve a aplicar la posicion de la imagen (Auto depende de la franja). */
+void sfex_image_position_refresh(void);
+/* Callback de opcion en vivo del feature wide-overlay (menu F10). */
+int  sfex_wide_option_changed(const char* option_id, const char* value);
 
 /* Estado del control de un jugador (botones PS1, 1 = presionado), llamado
  * desde el transform de pad antes de que el port lo modifique. */

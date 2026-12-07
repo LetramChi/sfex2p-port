@@ -473,6 +473,27 @@ void sfex_wide_vblank(void)
                         (uint16_t)s_pressed[0], (uint16_t)s_pressed[1]);
 }
 
+/* Cambio de opcion en vivo (menu F10): botones, historial y franja se
+ * aplican al momento; 16:9 / 4:3 necesita reiniciar (devuelve 0). */
+int sfex_wide_option_changed(const char* option_id, const char* value)
+{
+    if (!option_id || !value) return 0;
+    if (!strcmp(option_id, "input-history")) s_history_on = strcmp(value, "off") != 0;
+    else if (!strcmp(option_id, "buttons"))
+        s_style = !strcmp(value, "console") ? SFEX_STYLE_CONSOLE : SFEX_STYLE_ARCADE;
+    else if (!strcmp(option_id, "bottom-band")) {
+        s_band = !strcmp(value, "meter") ? SFEX_BAND_METER
+               : !strcmp(value, "empty") ? SFEX_BAND_EMPTY : SFEX_BAND_INFO;
+        sfex_image_position_refresh();   /* la posicion Auto depende de la franja */
+    } else return 0;
+    s_img_w = s_img_h = 0;               /* redibujar paneles y franja */
+    s_band_w = s_band_h = 0;
+    s_hist[0].version++;
+    s_hist[1].version++;
+    fprintf(stderr, "sfex: opcion %s = %s (en vivo)\n", option_id, value);
+    return 1;
+}
+
 void sfex_wide_activate(void)
 {
     char v[16];

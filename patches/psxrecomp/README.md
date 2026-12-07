@@ -60,3 +60,9 @@ La linea de estado se achica para caber al costado aunque cambie de largo
 ("Game 122 FPS 2.03x" en avance rapido); antes un caracter de mas la mandaba
 grande al centro de la franja. Solo va a la franja si quedaria de menos de
 7 px de alto, y ahi con el mismo tamano que los avisos.
+
+## 0009-menu-player-settings.patch
+Las filas del menu F10 que vienen de las paginas de Settings del launcher
+(paquete `psx.runtime.settings`: General, Display, PGXP) se guardan en
+settings.toml con el mismo codigo del launcher (`player_settings_set`), en
+vez de mandarse al catalogo de mods. Se aplican al iniciar el juego otra vez.
