@@ -1,0 +1,244 @@
+sfex2p-port: menu F10 con las paginas de Settings del launcher y todos los mods
+
+diff -ru a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
+--- a/src/consoles/psx/psx_menu_provider.cpp	2026-12-07 13:11:12.409483612 -0300
++++ b/src/consoles/psx/psx_menu_provider.cpp	2026-12-07 13:11:53.222760863 -0300
+@@ -17,7 +17,11 @@
+ #include "common/recomp_runtime_ui_internal.h"
+ 
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
++#include <deque>
++#include <string>
++#include <vector>
+ 
+ namespace rui_psx {
+ namespace {
+@@ -163,7 +167,186 @@
+     if (g_restart) status("Applies with a quick restart when you close the menu");
+ }
+ 
++
++// ---- sfex2p-port: launcher settings and mods as menu rows ------------------
++// The launcher's Settings pages (General / Display / PGXP: the runtime's
++// "psx.runtime.settings" package) and every mod feature with its options come
++// from the same provider the launcher uses (GameInfo.mods), read once when the
++// menu attaches. A change goes back through PsxMenuHost.mod_set, which saves
++// it on the main thread exactly as the launcher would (settings.toml or
++// mods/state.toml) and hands mod options to a live-capable plugin.
++const char kPlayerPackage[] = "psx.runtime.settings";
++struct DynRow {
++    std::string pkg, feat, opt;      // opt empty: the feature's on/off switch
++    int type = 0;                    // RecompLauncherCModOptionType, -1 = switch
++    std::vector<std::string> values; // CHOICE values, in order
++    std::string value;               // current (posted) value
++    bool player = false;             // a Settings page: applies on next launch
++    bool disabled = false;
++};
++std::vector<DynRow> g_dyn;
++std::deque<std::string> g_dyn_text;                 // stable C strings
++std::deque<std::vector<const char *>> g_dyn_choices;
++std::vector<RecompRuntimeUiItem> g_all_items;
++const char *keep(const std::string &text) {
++    g_dyn_text.push_back(text);
++    return g_dyn_text.back().c_str();
++}
++DynRow *dyn_of(const RecompRuntimeUiItem *item) {
++    if (!item || !item->key || std::strncmp(item->key, "dyn.", 4)) return nullptr;
++    const size_t i = (size_t)std::strtoul(item->key + 4, nullptr, 10);
++    return i < g_dyn.size() ? &g_dyn[i] : nullptr;
++}
++// Settings the menu already shows as live session rows (kept: they apply now).
++bool shown_as_session_row(const char *id) {
++    static const char *const kIds[] = {"video.internal_resolution", "video.antialiasing_mode",
++                                       "video.scanlines", "video.antialiasing",
++                                       "video.texture_filtering", "video.dithering"};
++    for (const char *k : kIds) if (!std::strcmp(id, k)) return true;
++    return false;
++}
++std::string trimmed(const char *text, size_t max) {
++    std::string s = text ? text : "";
++    if (s.size() > max) s = s.substr(0, max - 3) + "...";
++    return s;
++}
++void dyn_add(DynRow row, const std::string &section, const char *label, const char *desc,
++             RecompRuntimeUiItemType type, int mn, int mx, int step,
++             const std::vector<std::string> &labels) {
++    RecompRuntimeUiItem it{};
++    it.key = keep("dyn." + std::to_string(g_dyn.size()));
++    it.section = keep(section);
++    it.label = keep(trimmed(label, 60));
++    it.description = keep(trimmed(desc, 300));
++    it.type = type;
++    it.minimum = mn; it.maximum = mx; it.step = step;
++    if (type == RECOMP_RUNTIME_UI_CHOICE) {
++        g_dyn_choices.emplace_back();
++        for (const auto &l : labels) g_dyn_choices.back().push_back(keep(l));
++        it.choices = g_dyn_choices.back().data();
++        it.choice_count = labels.size();
++        it.minimum = 0; it.maximum = (int)labels.size() - 1; it.step = 1;
++    }
++    g_dyn.push_back(std::move(row));
++    g_all_items.push_back(it);
++}
++void dyn_build(const RecompLauncherCModProvider *mods) {
++    g_dyn.clear();
++    if (!mods || !mods->feature_count || !mods->feature_get || !mods->feature_option_get) return;
++    const int count = mods->feature_count(mods->ctx);
++    // Settings pages first (General, Display, PGXP), then the mods.
++    for (int pass = 0; pass < 2; ++pass)
++    for (int i = 0; i < count; ++i) {
++        RecompLauncherCModFeature f{};
++        if (!mods->feature_get(mods->ctx, i, &f)) continue;
++        const bool player = !std::strcmp(f.package_id, kPlayerPackage);
++        if (player != (pass == 0)) continue;
++        if (!player && f.hidden && !f.enabled) continue;
++        std::string base = player ? std::string(f.group[0] ? f.group : "Settings")
++                                  : std::string("Mods/") + (f.group[0] ? f.group : "Other");
++        if (!player) {
++            DynRow r; r.pkg = f.package_id; r.feat = f.id; r.type = -1;
++            r.value = f.enabled ? "true" : "false";
++            dyn_add(r, base, f.name, f.description, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, {});
++        }
++        for (int k = 0; k < f.option_count; ++k) {
++            RecompLauncherCModOption o{};
++            if (!mods->feature_option_get(mods->ctx, f.package_id, f.id, k, &o)) continue;
++            if (o.type == RECOMP_MOD_OPTION_BINDING) continue;
++            if (player && shown_as_session_row(o.id)) continue;
++            std::string section = base;
++            if (player) {
++                if (o.group[0] && std::strcmp(o.group, f.group)) section += std::string("/") + o.group;
++            } else {
++                section += std::string("/") + f.name;
++            }
++            DynRow r; r.pkg = f.package_id; r.feat = f.id; r.opt = o.id; r.type = o.type;
++            r.value = o.value[0] ? o.value : o.default_value;
++            r.player = player; r.disabled = o.disabled != 0;
++            if (o.type == RECOMP_MOD_OPTION_BOOLEAN) {
++                dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, {});
++            } else if (o.type == RECOMP_MOD_OPTION_CHOICE && mods->feature_choice_get) {
++                std::vector<std::string> labels;
++                for (int c = 0; c < o.choice_count; ++c) {
++                    RecompLauncherCModChoice ch{};
++                    if (!mods->feature_choice_get(mods->ctx, f.package_id, f.id, o.id, c, &ch)) break;
++                    r.values.push_back(ch.value);
++                    labels.push_back(ch.label[0] ? ch.label : ch.value);
++                }
++                if (labels.empty()) continue;
++                dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_CHOICE, 0, 0, 1, labels);
++            } else if (o.type == RECOMP_MOD_OPTION_INTEGER) {
++                const int64_t lo = o.min_value < -1000000000 ? -1000000000 : o.min_value;
++                const int64_t hi = o.max_value > 1000000000 ? 1000000000 : o.max_value;
++                dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_INT,
++                        (int)lo, (int)(hi > lo ? hi : lo), o.step > 0 ? (int)o.step : 1, {});
++            } else if (o.type == RECOMP_MOD_OPTION_TEXT) {
++                dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_TEXT, 0, 0, 0, {});
++            }
++        }
++    }
++}
++// Existing rows, in the launcher's sections.
++const char *launcher_section(const RecompRuntimeUiItem &it) {
++    static const struct { const char *key, *section; } kMap[] = {
++        {"graphics.renderer", "Display"}, {"graphics.render_thread", "Display"},
++        {"graphics.present_thread", "Display"}, {"graphics.vsync", "Display"},
++        {"graphics.internal_resolution", "Display"}, {"graphics.antialiasing", "Display"},
++        {"display.scanlines", "Display/CRT filter"}, {"display.smoothing", "Display/Image filtering"},
++        {"display.texture_filtering", "Display/Image filtering"}, {"display.dithering", "Display"},
++    };
++    for (const auto &m : kMap) if (it.key && !std::strcmp(it.key, m.key)) return m.section;
++    return it.section;
++}
++bool replaced_by_settings_row(const RecompRuntimeUiItem &it) {
++    // The Settings pages show these in full (screen model, every PGXP option).
++    return it.key && (!std::strcmp(it.key, "graphics.crt_filter") || !std::strcmp(it.key, "graphics.pgxp"));
++}
++void dyn_status(const DynRow &r, int live) {
++    if (r.player) status("Saved. Applies the next time the game starts (System > Restart game).");
++    else if (r.type == -1) status("Saved. Applies the next time the game starts.");
++    else if (live) status("Applied.");
++    else status("Saved. Applies the next time the game starts.");
++}
++int dyn_post(DynRow &r, const std::string &value) {
++    if (!g_host || !g_host->mod_set) return 0;
++    if (netplay()) { status("Unavailable online"); return 0; }
++    const int live = g_host->mod_set(r.pkg.c_str(), r.feat.c_str(),
++                                     r.opt.empty() ? nullptr : r.opt.c_str(), value.c_str());
++    r.value = value;
++    dyn_status(r, live);
++    return 1;
++}
++int dyn_get(DynRow &r, int *out) {
++    if (r.type == -1 || r.type == RECOMP_MOD_OPTION_BOOLEAN) *out = r.value == "true" ? 1 : 0;
++    else if (r.type == RECOMP_MOD_OPTION_CHOICE) {
++        *out = 0;
++        for (size_t i = 0; i < r.values.size(); ++i) if (r.values[i] == r.value) *out = (int)i;
++    } else *out = std::atoi(r.value.c_str());
++    return 1;
++}
++int dyn_set(DynRow &r, int v) {
++    std::string value;
++    if (r.type == -1 || r.type == RECOMP_MOD_OPTION_BOOLEAN) value = v ? "true" : "false";
++    else if (r.type == RECOMP_MOD_OPTION_CHOICE) {
++        if (v < 0 || (size_t)v >= r.values.size()) return 0;
++        value = r.values[(size_t)v];
++    } else value = std::to_string(v);
++    return dyn_post(r, value);
++}
++int cb_get_text(void *, const RecompRuntimeUiItem *item, char *buf, size_t size) {
++    DynRow *r = dyn_of(item);
++    if (!r || !buf || !size) return 0;
++    std::snprintf(buf, size, "%s", r->value.c_str());
++    return 1;
++}
++int cb_set_text(void *, const RecompRuntimeUiItem *item, const char *value) {
++    DynRow *r = dyn_of(item);
++    return r && value ? dyn_post(*r, value) : 0;
++}
++
+ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
++    if (DynRow *r = dyn_of(item)) return dyn_get(*r, out);
+ #if defined(PSX_MENU_HOST_HAS_SESSION)
+     if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
+ #endif
+@@ -181,6 +364,7 @@
+ }
+ 
+ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
++    if (DynRow *r = dyn_of(item)) return dyn_set(*r, v);
+ #if defined(PSX_MENU_HOST_HAS_SESSION)
+     if (const int s = session_of(item)) {
+         const int rc = has_session() ? g_host->session_set(s, v) : 0;
+@@ -280,6 +464,7 @@
+ }
+ 
+ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
++    if (const DynRow *r = dyn_of(item)) return !r->disabled && !netplay();
+ #if defined(PSX_MENU_HOST_HAS_SESSION)
+     if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
+ #endif
+@@ -380,8 +565,21 @@
+         for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
+ #endif
+     }
+-    cfg.extra_items = g_items;
+-    cfg.extra_item_count = n;
++    // sfex2p-port: the launcher's sections, then its Settings pages and mods.
++    g_all_items.clear();
++    g_dyn_text.clear();
++    g_dyn_choices.clear();
++    for (size_t i = 0; i < n; ++i) {
++        if (replaced_by_settings_row(g_items[i])) continue;
++        RecompRuntimeUiItem it = g_items[i];
++        it.section = launcher_section(it);
++        g_all_items.push_back(it);
++    }
++    dyn_build(gi.mods);
++    cfg.menu.callbacks.get_text = cb_get_text;
++    cfg.menu.callbacks.set_text = cb_set_text;
++    cfg.extra_items = g_all_items.data();
++    cfg.extra_item_count = g_all_items.size();
+     g_ui = recomp_runtime_ui_create_standard(&cfg);
+     if (!g_ui) { g_host = nullptr; return 0; }
+     return 1;

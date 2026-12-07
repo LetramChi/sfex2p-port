@@ -13,3 +13,14 @@ Se aplican solos al configurar CMake (y en build.sh).
   stable, mipmaps, anisotropico 4, sin dithering, FXAA, PGXP de geometria,
   color y proyeccion. Pensado para jugar competitivo.
 - `0004-launcher-preset-tooltip.patch`: el tooltip dice "All presets use 4:3" (antes "Both").
+
+## 0005-menu-launcher-settings-and-mods.patch
+El menu F10 (proveedor de recomp-ui) agrega, desde el mismo catalogo que usa
+el launcher (`GameInfo.mods`): las paginas de Settings (General, Display,
+PGXP, con sus grupos como carpetas) y cada mod con su interruptor y sus
+opciones (carpeta "Mods/<grupo>/<mod>"). Los cambios van por
+`PsxMenuHost.mod_set` (se guardan como en el launcher; las opciones de mods
+con plugin en vivo se aplican al momento). Las filas existentes se ordenan en
+las secciones del launcher; CRT y PGXP simples se reemplazan por las
+completas. El port registra este proveedor (src/port/sfex_port.c) para que
+aparezca tambien en juegos de un disco.

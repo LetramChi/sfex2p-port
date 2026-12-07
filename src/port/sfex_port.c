@@ -640,6 +640,17 @@ static void image_position_activate(void)
     s_pos_applied = 0;
 }
 
+void sfex_image_position_refresh(void) { s_pos_applied = 0; }
+
+/* Posicion de la imagen cambiada desde el menu F10: se aplica al momento. */
+static int image_position_option_changed(const char* option_id, const char* value)
+{
+    if (!option_id || strcmp(option_id, "position") != 0) return 0;
+    (void)value;
+    image_position_activate();           /* relee la opcion (ya tiene el valor nuevo) */
+    return 1;
+}
+
 static void image_position_vblank(void)
 {
     if (s_pos_applied) return;
@@ -678,4 +689,13 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);
+    /* Opciones que el menu F10 cambia en vivo. */
+    psx_mod_register_option_changed_plugin("sfex.image-position", image_position_option_changed);
+    psx_mod_register_option_changed_plugin("sfex.wide-overlay", sfex_wide_option_changed);
+#if defined(PSX_SDL3) && defined(__GNUC__)
+    /* Menu F10 completo (recomp-ui): registrado por el titulo, se muestra
+     * tambien en juegos de un disco (por defecto recomp-ui solo aparece en
+     * multidisco y queda el menu basico del runtime). */
+    if (recomp_ui_psx_menu_provider) psx_menu_set_provider(recomp_ui_psx_menu_provider());
+#endif
 }
