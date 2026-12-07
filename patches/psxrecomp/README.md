@@ -54,3 +54,9 @@ Sin espacio al costado (layout 4:3) va al centro de la franja cuando no hay un
 aviso. Los avisos breves siguen centrados en la franja. La imagen de estado
 viaja con las demas en el hilo de render (5 imagenes en vez de 4). Solo el
 renderer GL la dibuja.
+
+## 0008-osd-status-fit.patch
+La linea de estado se achica para caber al costado aunque cambie de largo
+("Game 122 FPS 2.03x" en avance rapido); antes un caracter de mas la mandaba
+grande al centro de la franja. Solo va a la franja si quedaria de menos de
+7 px de alto, y ahi con el mismo tamano que los avisos.
