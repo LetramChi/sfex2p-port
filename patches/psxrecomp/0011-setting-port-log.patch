@@ -1,0 +1,25 @@
+sfex2p-port: ajuste General "Save log (sfex_port.log)" ([runtime] port_log, activo por defecto) para el log propio del port
+
+diff -ru a/recompiler/src/player_settings.h b/recompiler/src/player_settings.h
+--- a/recompiler/src/player_settings.h	2026-12-07 18:01:55.654335485 -0300
++++ b/recompiler/src/player_settings.h	2026-12-07 18:01:55.753958812 -0300
+@@ -71,6 +71,8 @@
+     {"controller","experimental_jogcon_force_feedback_invert","Invert JogCon force feedback","General",PlayerSettingKind::Boolean,0,1,""},
+     {"controller","select_shortcuts","Enable fallback Select shortcuts","General",PlayerSettingKind::Boolean,0,1,""},
+     {"audio","spu_hq","Enhanced audio (high-quality mix)","General",PlayerSettingKind::Boolean,0,1,""},
++    /* sfex2p-port: the port's own message log (sfex_port.log next to the exe). */
++    {"runtime","port_log","Save log (sfex_port.log)","General",PlayerSettingKind::Boolean,0,1,""},
+     {"video","rewind","Rewind","General",PlayerSettingKind::Boolean,0,1,"",kRewind},
+     {"video","rewind_depth","Rewind buffer (50, 100, 150 or 200)","General",PlayerSettingKind::Integer,50,200,"",kRewind},
+     {"video","rewind_interval","Rewind capture interval (1, 4, 8, 12 or 15 frames)","General",PlayerSettingKind::Integer,1,15,"",kRewind},
+diff -ru a/runtime/src/player_startup_settings.inc b/runtime/src/player_startup_settings.inc
+--- a/runtime/src/player_startup_settings.inc	2026-12-07 18:01:55.706335487 -0300
++++ b/runtime/src/player_startup_settings.inc	2026-12-07 18:01:55.754110726 -0300
+@@ -57,6 +57,7 @@
+ static std::map<std::string,std::string> player_settings_baseline(bool fast_boot,bool bios_hle,
+         bool keep_intro,int audio_buffer,const std::filesystem::path& memcard_dir) {
+     std::map<std::string,std::string> values;
++    values["runtime.port_log"]="true";   /* sfex2p-port: on unless the player turns it off */
+     values["video.antialiasing_mode"]=g_video_post_aa==0 ? "off" : g_video_post_aa==1 ? "fxaa" : "fxaa_hq";
+     values["video.bloom"]=player_setting_text(g_video_bloom);
+     values["video.post_shader"]=g_video_post_shader;

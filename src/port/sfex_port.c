@@ -741,7 +741,6 @@ static void sfex_register(void)
 __attribute__((constructor)) static void sfex_register(void)
 #endif
 {
-    psx_mod_register_activation_plugin("sfex.port-log", sfex_log_enable);
     psx_mod_register_activation_plugin("sfex.exit-dialog", exit_activate);
     psx_mod_register_session_reset_plugin("sfex.exit-dialog", exit_reset);
     psx_mod_register_vblank_plugin("sfex.exit-dialog", exit_vblank);
