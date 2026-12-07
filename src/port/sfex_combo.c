@@ -21,11 +21,16 @@ void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count)
         return;
     }
 
+    /* contador > 0 sin haberlo visto antes en 0 con una vida valida: no es un
+     * combo (pantallas fuera de pelea, como el ranking del inicio, dejan basura
+     * en estas direcciones). */
+    if (!c->active && !c->base_valid) return;
+
     /* contador > 0: combo en curso. Si baja sin pasar por 0 es un combo nuevo. */
     int now = life <= SFEX_LIFE_MAX ? life : 0;          /* 0xFF = KO */
     if (!c->active) {
         c->active = 1;
-        c->start_life = c->base_valid ? c->base_life : (uint8_t)SFEX_LIFE_MAX;
+        c->start_life = c->base_life;
     } else if (count < c->last_count) {
         c->start_life = c->prev_life;
     }
