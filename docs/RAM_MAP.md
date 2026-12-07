@@ -200,3 +200,12 @@ El port cuenta las peleas de la sesion con los rounds ganados
 (0x801E667E/F): cuando los dos vuelven a 0 empezo una pelea nueva y la
 anterior es de quien tenia mas rounds. Se muestra como "N WINS" junto al
 P1/P2 de cada panel.
+
+## Registro cuadro a cuadro (medidor de cuadros)
+
+Con `SFEX_STATE_LOG=1` en el entorno, el port escribe `sfex_state_log.bin`
+junto al exe durante las peleas: las dos estructuras de jugador completas,
+round/tiempo y barras, guardando solo los bytes que cambian en cada cuadro,
+mas los botones de cada jugador. `tools/statelog.py` lo lee
+(`--off` para columnas extra, `--changed A-B` para ver que cambia entre dos
+cuadros).
