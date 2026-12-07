@@ -201,7 +201,7 @@ Savestates F1-F6 (arcade), W/R (versus), V/C/E (practice):
 | Direccion | Valores |
 |---|---|
 | 0x801EEAB0 (modo) | 0 arcade (tambien la demostracion y el desafio de P2), 1 versus, 5 practice, 7 opciones |
-| 0x801DDEBD (escena) | 5 pelea versus/practice, 10 pelea arcade, 4 menus y pantalla del ganador, 2 continue/ranking, 16 titulo |
+| 0x801DDEBD (escena) | 4 menus y pantalla del ganador, 2 continue/ranking, 16 titulo; en pelea 5 o 10 en las savestates, pero no siempre (la pelea se reconoce por personajes validos fuera de esas tres) |
 
 Una pelea termina al pasar de pelea a la escena 4 con el perdedor en KO
 (vida 0xFF) o tiempo 0; la gana quien tiene mas rounds (0x801E667E/F).

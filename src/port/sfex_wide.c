@@ -250,9 +250,10 @@ static void update_characters(void)
  * Modo y escena del juego (docs/RAM_MAP.md, savestates F1-F6):
  *   modo   0x801EEAB0: 0 arcade (tambien la demostracion), 1 versus,
  *                      5 practice, 7 opciones
- *   escena 0x801DDEBD: 5 pelea (versus/practice), 10 pelea (arcade),
- *                      4 menus y pantalla del ganador, 2 continue/ranking,
- *                      16 titulo
+ *   escena 0x801DDEBD: 4 menus y pantalla del ganador, 2 continue/ranking,
+ *                      16 titulo; en pelea 5 o 10 en las savestates, pero no
+ *                      siempre: la pelea se reconoce por personajes validos
+ *                      fuera de esas tres escenas
  * Una pelea termina al pasar de pelea a la escena 4 con KO (vida 0xFF) o
  * tiempo 0: la gana quien tiene mas rounds (0x801E667E/F).
  * - Versus: suman los dos; se reinicia al salir de versus (no por opciones).
@@ -278,8 +279,16 @@ static int s_wins[2];
 static int s_match_played;  /* algun jugador toco el control en esta pelea */
 static int s_session;       /* hay una sesion (versus o arcade jugado) */
 static uint8_t s_prev_scene = 0xFF, s_prev_mode = 0xFF;
+static int s_prev_fight;
 
-static int scene_is_fight(uint8_t sc) { return sc == 5 || sc == 10; }
+/* En pelea: personajes validos y la escena no es menus/ganador, continue/
+ * ranking ni titulo (el valor de la escena de pelea no es siempre el mismo:
+ * 5 y 10 en las savestates, otro en otras peleas de arcade). */
+static int in_fight_now(uint8_t sc)
+{
+    return char_name(s_char[0]) && char_name(s_char[1]) &&
+           sc != SCENE_MENUS && sc != SCENE_CONT && sc != SCENE_TITLE;
+}
 
 static void publish_wins(void)
 {
@@ -303,9 +312,11 @@ static void update_wins(void)
 {
     uint8_t mode = psx_mod_read_byte(RAM_MODE);
     uint8_t scene = psx_mod_read_byte(RAM_SCENE_ID);
-    int fight = scene_is_fight(scene);
+    int fight = in_fight_now(scene);
+    if (scene != s_prev_scene || mode != s_prev_mode)
+        fprintf(stderr, "sfex: modo %u escena %u%s\n", mode, scene, fight ? " (pelea)" : "");
 
-    if (fight && !scene_is_fight(s_prev_scene))
+    if (fight && !s_prev_fight)
         s_match_played = 0;                         /* pelea nueva */
     /* en pelea y sin contar START/SELECT (START sale de la demostracion) */
     if (fight && ((s_pressed[0] | s_pressed[1]) & ~(uint32_t)(0x0008u | 0x0001u)))
@@ -327,7 +338,7 @@ static void update_wins(void)
     if (session != s_session) { s_session = session; publish_wins(); }
 
     /* fin de pelea */
-    if (scene_is_fight(s_prev_scene) && scene == SCENE_MENUS && s_match_played &&
+    if (s_prev_fight && scene == SCENE_MENUS && s_match_played &&
         (mode == MODE_ARCADE || mode == MODE_VERSUS)) {
         uint8_t a = psx_mod_read_byte(RAM_ROUNDS_P1), b = psx_mod_read_byte(RAM_ROUNDS_P2);
         int w = a > b ? 0 : b > a ? 1 : -1;
@@ -345,12 +356,14 @@ static void update_wins(void)
     }
     s_prev_scene = scene;
     s_prev_mode = mode;
+    s_prev_fight = fight;
 }
 
 static void reset_wins(void)
 {
     s_match_played = 0;
     s_prev_scene = s_prev_mode = 0xFF;
+    s_prev_fight = 0;
     s_wins[0] = s_wins[1] = 0;
     s_session = 0;
     publish_wins();
