@@ -1,8 +1,10 @@
-/* sfex_log.h - mensajes del port: a stderr y a sfex_log.txt junto al exe.
+/* sfex_log.h - mensajes del port: a stderr y a sfex_port.log junto al exe.
  *
- * stderr solo llega a un archivo si el juego se abre redirigido; ademas el
+ * Nombre distinto del que se usa al redirigir stderr (sfex_log.txt): si
+ * coinciden, los dos escriben el mismo archivo y queda vacio. stderr solo
+ * llega a un archivo si el juego se abre redirigido; ademas el
  * runtime puede relanzar el proceso (menu / launcher). El archivo propio se
- * escribe siempre: la sesion anterior queda en sfex_log.old.txt. */
+ * escribe siempre: la sesion anterior queda en sfex_port.old.log. */
 #ifndef SFEX_LOG_H
 #define SFEX_LOG_H
 
