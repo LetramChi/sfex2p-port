@@ -120,3 +120,12 @@ asignar ("--") repite el de otro atajo; solo vale el unico entre los 4.
 | I | 01 01 04 01 | -- -- L1 -- |
 | J | 04 04 01 04 | -- -- L2 -- |
 | H | 04 01 01 01 | L1 L2 -- -- (KICKx3=L2 no calza con la regla: a verificar) |
+
+## Colores de texto de menus (savestates K/L en BUTTON CONFIG, 6 dic)
+Los textos son SPRT (codigo 0x65) con CLUT 0x78dX (fila VRAM 483, x=256+16*X):
+0x78d0 blanco (normal), 0x78d1 amarillo/naranja (seleccion en BUTTON CONFIG y
+texto "100%"), 0x78d4/0x78d5 azul (seleccion en otros menus), 0x78d2 amarillo,
+0x78d3 magenta, 0x78d6 verde. Con Maniac completado el texto normal usa d1, igual
+que la fila elegida de BUTTON CONFIG: la seleccion deja de verse.
+Pendiente (seleccion azul en BUTTON CONFIG con menus dorados): ubicar la rutina
+que elige la CLUT del texto y engancharla.
