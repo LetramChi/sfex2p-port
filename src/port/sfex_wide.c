@@ -10,6 +10,7 @@
  * fisicos). La fase 3b lo leera de la RAM del juego (botones del juego ya
  * traducidos, valido tambien en red).
  */
+#include "sfex_log.h"
 #include "sfex_wide.h"
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
@@ -85,18 +86,18 @@ static void load_art(const char* path)
     size_t len = 0;
     void* file = SDL_LoadFile(path, &len);
     if (!file) {
-        fprintf(stderr, "sfex: no se pudo abrir el arte lateral %s\n", path);
+        sfex_logf("sfex: no se pudo abrir el arte lateral %s\n", path);
         return;
     }
     int w = 0, h = 0, comp = 0;
     s_art_px = stbi_load_from_memory((const unsigned char*)file, (int)len, &w, &h, &comp, 4);
     SDL_free(file);
     if (!s_art_px) {
-        fprintf(stderr, "sfex: el arte lateral %s no es PNG/JPEG valido\n", path);
+        sfex_logf("sfex: el arte lateral %s no es PNG/JPEG valido\n", path);
         return;
     }
     sfex_panel_set_art(s_art_px, w, h);
-    fprintf(stderr, "sfex: arte lateral %s (%dx%d)\n", path, w, h);
+    sfex_logf("sfex: arte lateral %s (%dx%d)\n", path, w, h);
 }
 
 static void choose_art(void)
@@ -145,7 +146,7 @@ static void widen_window(void)
     }
     SDL_SetWindowSize(win, nw, nh);
     SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    fprintf(stderr, "sfex: ventana 16:9 %dx%d -> %dx%d\n", w, h, nw, nh);
+    sfex_logf("sfex: ventana 16:9 %dx%d -> %dx%d\n", w, h, nw, nh);
 }
 
 /* --- paneles ---------------------------------------------------------------- */
@@ -269,7 +270,7 @@ static void update_characters(void)
         int ok = id < CHAR_IDS && id != CHAR_BONUS;
         if (raw[p] != s_char_raw[p] || alt[p] != s_char_alt[p]) {
             if (ok && (!char_name(raw[p]) || raw[p] != alt[p]))
-                fprintf(stderr, "sfex: personaje P%d id 0x%02x struct 0x%02x eeb1d 0x%02x -> %s\n",
+                sfex_logf("sfex: personaje P%d id 0x%02x struct 0x%02x eeb1d 0x%02x -> %s\n",
                         p + 1, raw[p], alt[p], psx_mod_read_byte(0x801EEB1Du),
                         char_name(id) ? char_name(id) : "?");
             s_char_raw[p] = raw[p];
@@ -344,7 +345,7 @@ static void publish_wins(void)
 static void clear_wins(const char* why)
 {
     if (s_wins[0] || s_wins[1] || s_session)
-        fprintf(stderr, "sfex: victorias a 0 (%s)\n", why);
+        sfex_logf("sfex: victorias a 0 (%s)\n", why);
     s_wins[0] = s_wins[1] = 0;
     s_session = 0;
     publish_wins();
@@ -385,7 +386,7 @@ static void count_match(int w, const char* how)
         if (end) { s_end_pending = 1; s_end_scene = s_cur_scene; }
     }
     publish_wins();
-    fprintf(stderr, "sfex: pelea para P%d%s (%d-%d) [%s]\n", w + 1,
+    sfex_logf("sfex: pelea para P%d%s (%d-%d) [%s]\n", w + 1,
             s_cpu_won ? " (CPU)" : "", s_wins[0], s_wins[1], how);
 }
 
@@ -396,7 +397,7 @@ static void update_wins(void)
     uint8_t ra = psx_mod_read_byte(RAM_ROUNDS_P1), rb = psx_mod_read_byte(RAM_ROUNDS_P2);
     int fight = in_fight_now(scene);
     if (scene != s_prev_scene || mode != s_prev_mode)
-        fprintf(stderr, "sfex: modo %u escena %u rounds %u-%u%s\n", mode, scene, ra, rb,
+        sfex_logf("sfex: modo %u escena %u rounds %u-%u%s\n", mode, scene, ra, rb,
                 fight ? " (pelea)" : "");
 
     if (fight && !s_prev_fight) {                   /* pelea nueva */
@@ -605,7 +606,7 @@ int sfex_wide_option_changed(const char* option_id, const char* value)
     s_band_w = s_band_h = 0;
     s_hist[0].version++;
     s_hist[1].version++;
-    fprintf(stderr, "sfex: opcion %s = %s (en vivo)\n", option_id, value);
+    sfex_logf("sfex: opcion %s = %s (en vivo)\n", option_id, value);
     return 1;
 }
 
@@ -643,7 +644,7 @@ void sfex_wide_activate(void)
     reset_wins();
     s_band_w = s_band_h = 0;
     if (!s_enabled) {
-        fprintf(stderr, "sfex: ventana 4:3 clasica\n");
+        sfex_logf("sfex: ventana 4:3 clasica\n");
         return;
     }
     choose_art();
@@ -657,7 +658,7 @@ void sfex_wide_activate(void)
      * (patches/psxrecomp/0005). */
     psx_mod_set_osd_in_band(1);
     sfex_pad_transform_ensure(2);
-    fprintf(stderr, "sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
+    sfex_logf("sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola",
             s_band == SFEX_BAND_METER ? "medidor" : s_band == SFEX_BAND_INFO ? "info" : "vacia");
 }
