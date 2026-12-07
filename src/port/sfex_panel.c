@@ -4,6 +4,7 @@
 #include "font8x8_basic.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 /* --- botones PS1 (bit = 1 presionado, ya invertidos) ---------------------- */
@@ -336,6 +337,8 @@ static void draw_background(uint8_t* rgba, int w, int h, int side)
 
 static const char* s_name[2];
 void sfex_panel_set_name(int side, const char* name) { s_name[side ? 1 : 0] = name; }
+static int s_wins[2] = { -1, -1 };
+void sfex_panel_set_wins(int side, int wins) { s_wins[side ? 1 : 0] = wins; }
 
 /* --- traduccion a botones del juego ----------------------------------------- */
 static const uint8_t k_cfg_factory[10] = { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02,
@@ -444,6 +447,20 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     int hx = side ? card_x + card_w - pad / 2 - 2 * 8 * hs : card_x + pad / 2;
     int hy = card_y + s * 4;
     draw_text(&c, hx, hy, hs, side ? "P2" : "P1", acc);
+
+    /* peleas ganadas, al otro lado del encabezado */
+    if (s_wins[side] >= 0) {
+        char wt[16];
+        snprintf(wt, sizeof(wt), "%d WIN%s", s_wins[side], s_wins[side] == 1 ? "" : "S");
+        int n = (int)strlen(wt);
+        int room = card_w - pad - 2 * 8 * hs - s * 2;      /* lo que deja "P1" */
+        int ws = hs;
+        while (ws > 1 && n * 8 * ws > room) ws--;
+        int ww = n * 8 * ws;
+        int wx = side ? card_x + pad / 2 : card_x + card_w - pad / 2 - ww;
+        int wy = hy + (8 * hs - 8 * ws) / 2;
+        draw_text(&c, wx, wy, ws, wt, C_TEXT);
+    }
 
     /* titulo de la lista */
     int ly = hy + 8 * hs + s * 4;

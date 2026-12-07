@@ -81,6 +81,10 @@ enum { SFEX_STYLE_ARCADE = 0, SFEX_STYLE_CONSOLE = 1 };
 int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
                       const SfexHistory* hist);
 
+/* Peleas ganadas de cada jugador, junto al "P1"/"P2" de la tarjeta; < 0 la
+ * oculta. Llamar antes de sfex_panel_render (y forzar el redibujo). */
+void sfex_panel_set_wins(int side, int wins);
+
 /* Franja inferior (linea de informacion): fondo transparente, texto de P1
  * alineado a la izquierda y de P2 a la derecha, con el color de cada jugador.
  * left/right pueden ser NULL o "". Devuelve 0 si w/h no sirven. */
