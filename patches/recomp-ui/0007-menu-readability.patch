@@ -1,0 +1,170 @@
+sfex2p-port: menu F10 mas legible (letra a su tamano, descripcion chica y sin desborde, ayuda en una linea, flechas en el valor, ruta de carpetas, nombre del juego)
+
+diff -ru a/src/common/backends/imgui/runtime_ui_imgui.cpp b/src/common/backends/imgui/runtime_ui_imgui.cpp
+--- a/src/common/backends/imgui/runtime_ui_imgui.cpp	2026-12-07 14:07:13.480637332 -0300
++++ b/src/common/backends/imgui/runtime_ui_imgui.cpp	2026-12-07 14:07:14.127163445 -0300
+@@ -2,6 +2,8 @@
+ // The host owns the ImGui context/frame/submission. This file only draws.
+ 
+ #include "recomp_runtime_ui_internal.h"
++#include <cfloat>
++#include "imgui_internal.h"
+ #include "launcher_theme.h"
+ #include "launcher_theme_overrides.h"
+ 
+@@ -152,13 +154,16 @@
+         const bool has_desc = selected && item->description && item->description[0];
+         const float desc_wrap_w =
+             std::max(1.0f, ImGui::GetContentRegionAvail().x - theme.spacing_md * 2.0f);
+-        const float desc_extra_h =
+-            has_desc ? std::max(0.0f, ImGui::CalcTextSize(item->description, nullptr, false,
+-                                                          desc_wrap_w).y -
+-                                          ImGui::GetTextLineHeight())
+-                     : 0.0f;
+-        const float row_h = has_desc ? theme.row_height + theme.spacing_sm + desc_extra_h
+-                                     : theme.row_height;
++        /* sfex2p-port: the description is smaller than the label and the row
++         * is exactly as tall as both (it used to overflow into the next row). */
++        const float desc_px = ImGui::GetFontSize() * 0.82f;
++        const float desc_h = has_desc
++            ? ImGui::GetFont()->CalcTextSizeA(desc_px, FLT_MAX, desc_wrap_w, item->description).y
++            : 0.0f;
++        const float row_h = has_desc
++            ? std::max(theme.row_height,
++                       theme.spacing_sm * 2.0f + ImGui::GetTextLineHeight() + 2.0f * desktop_scale + desc_h)
++            : theme.row_height;
+         const float step_button_w =
+             touch_friendly ? std::max(76.0f, row_h * 0.90f) : 38.0f * desktop_scale;
+         const float step_gap = touch_friendly ? 12.0f : 6.0f * desktop_scale;
+@@ -198,6 +203,13 @@
+         const bool editing_this = item->type == RECOMP_RUNTIME_UI_TEXT &&
+                                   ui->editing_text && selected;
+         if (!editing_this) {
++            /* sfex2p-port: arrows on the selected row say "left/right changes". */
++            if (selected && enabled && (item->type == RECOMP_RUNTIME_UI_BOOL ||
++                                        item->type == RECOMP_RUNTIME_UI_CHOICE)) {
++                char arrows[sizeof value];
++                std::snprintf(arrows, sizeof arrows, "<  %s  >", value);
++                std::snprintf(value, sizeof value, "%s", arrows);
++            }
+             const ImVec2 value_size = ImGui::CalcTextSize(value);
+             draw->AddText(ImVec2(end.x - theme.spacing_md - value_size.x -
+                                     step_controls_w,
+@@ -207,7 +219,7 @@
+                           value);
+         }
+         if (has_desc) {
+-            draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(),
++            draw->AddText(ImGui::GetFont(), desc_px,
+                           ImVec2(start.x + theme.spacing_md,
+                                  start.y + theme.spacing_sm +
+                                      ImGui::GetTextLineHeight() + 2.0f * desktop_scale),
+@@ -429,7 +441,10 @@
+             // absolute value every frame so resizing cannot accumulate it.
+             const float host_scale = io.FontGlobalScale > 0.0f
+                 ? io.FontGlobalScale : 1.0f;
+-            ImGui::SetWindowFontScale(std::max(1.0f, desktop_scale / host_scale));
++            // sfex2p-port: an absolute target (15 px per 720 lines), so a font
++            // already rasterized for the window is not scaled a second time.
++            const float base_px = ImGui::GetFont()->FontSize > 0.0f ? ImGui::GetFont()->FontSize : 13.0f;
++            ImGui::SetWindowFontScale(std::max(0.5f, 15.0f * desktop_scale / base_px) / host_scale);
+         }
+         ImGui::PushStyleColor(ImGuiCol_Text, col(theme.accent2));
+         ImGui::TextUnformatted(ui->config.title ? ui->config.title : "Settings");
+@@ -457,14 +472,16 @@
+         if (touch_friendly) {
+             std::snprintf(hint, sizeof hint, "Tap a section or setting");
+         } else {
+-            std::snprintf(hint, sizeof hint, "%s  Select    %s  Back    D-pad / Arrows  Navigate",
++            std::snprintf(hint, sizeof hint, "%s  Select     %s  Back     Arrows  Move / Change",
+                 ui->config.accept_label ? ui->config.accept_label : "Select",
+                 ui->config.back_label ? ui->config.back_label : "Back");
+         }
+-        float text_h = ImGui::CalcTextSize(hint, nullptr, false, text_w).y;
++        /* sfex2p-port: the footer uses a smaller font so the hint fits on one line. */
++        const float foot_k = 0.8f;
++        float text_h = ImGui::CalcTextSize(hint, nullptr, false, text_w / foot_k).y * foot_k;
+         if (ui->status_frames)
+             text_h += ImGui::GetStyle().ItemSpacing.y +
+-                      ImGui::CalcTextSize(ui->status, nullptr, false, text_w).y;
++                      ImGui::CalcTextSize(ui->status, nullptr, false, text_w / foot_k).y * foot_k;
+         const float footer_content_h = std::max(text_h,
+             touch_friendly ? close_h : ImGui::GetFrameHeight());
+         const float footer_h = footer_content_h + theme.spacing_lg + 2.0f;
+@@ -480,6 +497,15 @@
+             ImGui::BeginChild("##items", ImVec2(0.0f, content_h), true);
+             char page_title[256];
+             recomp_runtime_ui_page_title(ui, page_title, sizeof(page_title));
++            {   /* sfex2p-port: "Mods/Street Fighter EX2 Plus" -> "Mods  >  ..." */
++                char crumb[256]; size_t o = 0;
++                for (const char *c = page_title; *c && o + 6 < sizeof crumb; ++c) {
++                    if (*c == '/') { std::memcpy(crumb + o, "  >  ", 5); o += 5; }
++                    else crumb[o++] = *c;
++                }
++                crumb[o] = 0;
++                std::snprintf(page_title, sizeof page_title, "%s", crumb);
++            }
+             if (ui->page[0]) {
+                 if (ImGui::SmallButton("< Back")) recomp_runtime_ui_leave_folder(ui);
+                 ImGui::SameLine();
+@@ -510,8 +536,10 @@
+ 
+         ImGui::Separator();
+         // Text owns its own wrapping region; it cannot run behind Resume.
++        const float parent_font_scale = ImGui::GetCurrentWindow()->FontWindowScale;
+         ImGui::BeginChild("##footer", ImVec2(text_w, footer_content_h), false,
+                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
++        ImGui::SetWindowFontScale(parent_font_scale * foot_k);
+         ImGui::PushTextWrapPos(0.0f);
+         ImGui::TextDisabled("%s", hint);
+         if (ui->status_frames) {
+diff -ru a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
+--- a/src/consoles/psx/psx_menu_provider.cpp	2026-12-07 14:07:13.578540359 -0300
++++ b/src/consoles/psx/psx_menu_provider.cpp	2026-12-07 14:07:24.897228929 -0300
+@@ -266,6 +266,14 @@
+             if (player && shown_as_session_row(o.id)) continue;
+             std::string section = base;
+             if (player) {
++                // "Saved to [video] x. Applies next launch. Explicit ... win." is
++                // for developers: keep what the setting does, say when it applies.
++                std::string d = o.description;
++                const size_t cut = d.find("overrides win.");
++                if (cut != std::string::npos) d = d.substr(cut + 14);
++                while (!d.empty() && d[0] == ' ') d.erase(0, 1);
++                d = d.empty() ? "Applies when the game restarts." : "Applies when the game restarts. " + d;
++                std::snprintf(o.description, sizeof o.description, "%s", d.c_str());
+                 if (o.group[0] && std::strcmp(o.group, f.group)) section += std::string("/") + o.group;
+             } else {
+                 section += std::string("/") + f.name;
+@@ -498,7 +506,7 @@
+         const int mounted = g_host->disc_mounted ? g_host->disc_mounted() : 0;
+         g_disc = mounted > 0 ? mounted : 1;
+         if (disc_count() > 1) std::snprintf(g_subtitle, sizeof g_subtitle, "Mounted: Disc %d", mounted);
+-        else g_subtitle[0] = 0;
++        else std::snprintf(g_subtitle, sizeof g_subtitle, "%s", g_paused || g_pause_in_menu ? "Paused" : "");
+         g_paused = false;
+         if (g_pause_in_menu && g_host->set_paused) {
+             g_paused = g_host->set_paused(1) != 0;
+@@ -546,7 +554,7 @@
+         }
+     }
+     RecompRuntimeUiStandardConfig cfg{};
+-    cfg.menu.title = "Game menu";
++    cfg.menu.title = gi.name && gi.name[0] ? gi.name : "Game menu";
+     cfg.menu.subtitle = g_subtitle;
+     cfg.menu.theme = "psx";
+     cfg.menu.accept_label = "Enter / Cross";
+diff -ru a/src/consoles/psx/psx_menu_provider_imgui.cpp b/src/consoles/psx/psx_menu_provider_imgui.cpp
+--- a/src/consoles/psx/psx_menu_provider_imgui.cpp	2026-12-07 14:07:13.578651373 -0300
++++ b/src/consoles/psx/psx_menu_provider_imgui.cpp	2026-12-07 14:07:14.127555707 -0300
+@@ -125,7 +125,9 @@
+             std::snprintf(path, sizeof path, "%s/fonts/LatoLatin-Regular.ttf", dir);
+             ImFontConfig cfg;
+             cfg.OversampleH = 2; cfg.OversampleV = 2;
+-            const float px = h >= 1400 ? 30.0f : h >= 1000 ? 24.0f : 18.0f;
++            // 15 px per 720 lines, the size the menu draws at (no rescale).
++            const float k = h / 720.0f < 1.0f ? 1.0f : (h / 720.0f > 3.0f ? 3.0f : h / 720.0f);
++            const float px = 15.0f * k;
+             static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x2010, 0x2027, 0};
+             if (FILE *f = std::fopen(path, "rb")) {
+                 std::fclose(f);

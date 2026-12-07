@@ -308,25 +308,50 @@ static void clear_wins(const char* why)
     publish_wins();
 }
 
+static int s_touch[2];        /* cada lado toco el control en esta pelea */
+static int s_counted;         /* esta pelea ya se conto */
+static int s_cpu_won;         /* arcade: la CPU gano la ultima; se reinicia luego */
+static uint8_t s_last_rounds[2];
+
+static void count_match(int w, const char* how)
+{
+    s_wins[w]++;
+    s_session = 1;
+    s_counted = 1;
+    /* arcade: si gano el lado que nadie jugaba (CPU), la racha termina */
+    s_cpu_won = s_touch[w ^ 1] && !s_touch[w];
+    publish_wins();
+    fprintf(stderr, "sfex: pelea para P%d%s (%d-%d) [%s]\n", w + 1,
+            s_cpu_won ? " (CPU)" : "", s_wins[0], s_wins[1], how);
+}
+
 static void update_wins(void)
 {
     uint8_t mode = psx_mod_read_byte(RAM_MODE);
     uint8_t scene = psx_mod_read_byte(RAM_SCENE_ID);
+    uint8_t ra = psx_mod_read_byte(RAM_ROUNDS_P1), rb = psx_mod_read_byte(RAM_ROUNDS_P2);
     int fight = in_fight_now(scene);
     if (scene != s_prev_scene || mode != s_prev_mode)
-        fprintf(stderr, "sfex: modo %u escena %u%s\n", mode, scene, fight ? " (pelea)" : "");
+        fprintf(stderr, "sfex: modo %u escena %u rounds %u-%u%s\n", mode, scene, ra, rb,
+                fight ? " (pelea)" : "");
 
-    if (fight && !s_prev_fight)
-        s_match_played = 0;                         /* pelea nueva */
+    if (fight && !s_prev_fight) {                   /* pelea nueva */
+        s_match_played = 0;
+        if (s_cpu_won && mode == MODE_ARCADE) clear_wins("la CPU gano la anterior");
+        s_cpu_won = 0;
+    }
     /* en pelea y sin contar START/SELECT (START sale de la demostracion) */
-    if (fight && ((s_pressed[0] | s_pressed[1]) & ~(uint32_t)(0x0008u | 0x0001u)))
-        s_match_played = 1;
+    if (fight) {
+        for (int p = 0; p < 2; p++)
+            if (s_pressed[p] & ~(uint32_t)(0x0008u | 0x0001u)) s_touch[p] = 1;
+        if (s_touch[0] || s_touch[1]) s_match_played = 1;
+    }
 
     /* reinicios */
     if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE)
         clear_wins("titulo");
-    else if (mode == MODE_ARCADE && scene == SCENE_CONT && s_prev_scene != SCENE_CONT)
-        clear_wins("continue/ranking");
+    else if (mode == MODE_ARCADE && s_cpu_won && scene == SCENE_CONT && s_prev_scene != SCENE_CONT)
+        clear_wins("continue tras perder con la CPU");
     else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS)
         clear_wins("fin de versus");
 
@@ -337,22 +362,29 @@ static void update_wins(void)
     if (mode == MODE_PRACTICE) session = 0;
     if (session != s_session) { s_session = session; publish_wins(); }
 
-    /* fin de pelea */
-    if (s_prev_fight && scene == SCENE_MENUS && s_match_played &&
-        (mode == MODE_ARCADE || mode == MODE_VERSUS)) {
-        uint8_t a = psx_mod_read_byte(RAM_ROUNDS_P1), b = psx_mod_read_byte(RAM_ROUNDS_P2);
-        int w = a > b ? 0 : b > a ? 1 : -1;
-        if (w >= 0 && a <= 9 && b <= 9) {
+    int counting = s_match_played && (mode == MODE_ARCADE || mode == MODE_VERSUS);
+    /* fin de pelea: de la pelea a la pantalla del ganador, con KO o tiempo 0 */
+    if (s_prev_fight && scene == SCENE_MENUS && counting && !s_counted) {
+        int w = ra > rb ? 0 : rb > ra ? 1 : -1;
+        if (w >= 0 && ra <= 9 && rb <= 9) {
             uint8_t loser_hp = psx_mod_read_byte(w ? RAM_STATE_P1 + STATE_LIFE
                                                    : RAM_STATE_P2 + STATE_LIFE);
-            int finished = loser_hp > SFEX_LIFE_MAX || psx_mod_read_byte(RAM_TIMER) == 0;
-            if (finished) {
-                s_wins[w]++;
-                s_session = 1;
-                publish_wins();
-                fprintf(stderr, "sfex: pelea para P%d (%d-%d)\n", w + 1, s_wins[0], s_wins[1]);
-            }
+            if (loser_hp > SFEX_LIFE_MAX || psx_mod_read_byte(RAM_TIMER) == 0)
+                count_match(w, "ganador");
         }
+    }
+    /* respaldo: los rounds vuelven a 0-0 (pelea nueva) sin haber contado la
+     * anterior (otros caminos entre peleas, como el modo EXTRA) */
+    if (ra <= 9 && rb <= 9) {
+        if (ra == 0 && rb == 0 && (s_last_rounds[0] || s_last_rounds[1])) {
+            int w = s_last_rounds[0] > s_last_rounds[1] ? 0
+                  : s_last_rounds[1] > s_last_rounds[0] ? 1 : -1;
+            if (w >= 0 && !s_counted && counting) count_match(w, "rounds a 0");
+            s_counted = 0;
+            s_touch[0] = s_touch[1] = 0;
+        }
+        s_last_rounds[0] = ra;
+        s_last_rounds[1] = rb;
     }
     s_prev_scene = scene;
     s_prev_mode = mode;
@@ -362,6 +394,9 @@ static void update_wins(void)
 static void reset_wins(void)
 {
     s_match_played = 0;
+    s_touch[0] = s_touch[1] = 0;
+    s_counted = s_cpu_won = 0;
+    s_last_rounds[0] = s_last_rounds[1] = 0;
     s_prev_scene = s_prev_mode = 0xFF;
     s_prev_fight = 0;
     s_wins[0] = s_wins[1] = 0;
