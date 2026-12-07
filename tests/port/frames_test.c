@@ -8,8 +8,8 @@
 static SfexFmIn in2[2];
 static void step(SfexFrameMeter* m, int a0, int c0, int f0, int a1)
 {
-    in2[0].action = (uint8_t)a0; in2[0].counter = (uint8_t)c0; in2[0].flags = (uint8_t)f0;
-    in2[1].action = (uint8_t)a1; in2[1].counter = 0; in2[1].flags = 4;
+    in2[0].action = (uint8_t)a0; in2[0].counter = (uint8_t)c0; in2[0].flags = (uint8_t)f0; in2[0].phase = 1;
+    in2[1].action = (uint8_t)a1; in2[1].counter = 0; in2[1].flags = 4; in2[1].phase = 0;
     sfex_fm_step(m, in2);
 }
 

@@ -234,13 +234,17 @@ Por jugador, en su estructura (P1 0x801E7FD0, P2 0x801E984C):
 | +0x17AA (estado +0x12) | Accion: 0 de pie, 0x02/0x04 caminando adelante, 0x05 atras, 0x07 antes del salto, 0x0A en el aire, 0x0C cayendo, 0x12 golpe normal (de pie o en el aire), 0x13 especial, 0x16 bloqueando, 0x1C recibiendo golpe |
 | +0x17B9 (estado +0x21) | Cuadro dentro del golpe (0, 1, 2...); se detiene durante la pausa del impacto; bit 0x80 cuando el proyectil ya pego |
 | +0x73 | Bit 0x08: golpe activo (bit 0x04 casi siempre puesto) |
-| +0x05 | Fase del golpe (1; en el Hadoken 2 y 3 mas adelante) |
+| +0x05 | Fase del golpe: en los normales 1 todo el golpe; en el Hadoken 1 cuadros 1-6, 2 desde el 7 (sale la bola), 3 desde el 25, 0 al terminar (49) |
 
 Ryu: L.PUNCH 3 / 4 / 7 (13 cuadros, +2 al pegar); H.PUNCH 9 / 5 / 18
 (31 cuadros, +6 al pegar, +4 bloqueado); patada fuerte en salto +3 al pegar.
-Pausa del impacto: 8 cuadros con L.PUNCH, 10-11 con golpes fuertes. El
-Hadoken queda aproximado (activo desde el cuadro 2 segun +0x73): el proyectil
-vive en otra estructura que el registro no guarda.
+Pausa del impacto: 8 cuadros con L.PUNCH, 10-11 con golpes fuertes. En los
+especiales el bit 0x08 de +0x73 se enciende en los cuadros 1-12 siempre
+(Hadoken), asi que el medidor usa la fase: arranque hasta la fase 2 (Hadoken
+7), activo mientras fase 2 y bit coinciden. La bola no esta en las
+estructuras de los jugadores: en las savestates H1-H4 (bola cerca de Ryu, a
+mitad, cerca de Ken, pegando) no aparecio una posicion que avance con ella
+fuera de las listas de dibujo de la GPU (0x801EEDxx / 0x801EF5xx).
 
 ## Registro cuadro a cuadro (medidor de cuadros)
 
