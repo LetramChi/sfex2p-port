@@ -204,9 +204,9 @@ static const char* const k_char_names[] = {
     "KAIRI", "HOKUTO", "NANASE", "DOCTRINE DARK", "PULLUM", "SHARON",
     "SKULLOMANIA", "SHADOW", "CRACKER JACK", "GUILE", "DHALSIM", "GARUDA",
     "RYU", "KEN", "CHUN-LI", "ZANGIEF", "BLANKA", "VEGA",
-    "KAIRI", "SHADOW", NULL,               /* 0x12 / 0x13: retadores del arcade */
+    "KAIRI", "SHADOW", "GARUDA",           /* 0x12 / 0x13 retadores, 0x14 jefe */
     "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA", NULL,
-    "BISON II", NULL, NULL, "HAYATE",      /* 0x1B: jefe final secreto */
+    "BISON II", NULL, NULL, "HAYATE",      /* 0x1B jefe secreto; 0x1D satelite */
 };
 static uint8_t s_char[2] = { 0xFF, 0xFF };
 
@@ -245,6 +245,9 @@ static void update_config(void)
 static int s_char_ok[2];          /* hay personaje (aunque no sepamos el nombre) */
 static uint8_t s_char_raw[2] = { 0xFF, 0xFF }, s_char_alt[2] = { 0xFF, 0xFF };
 
+/* Objeto del bonus del satelite (ORK-99 en el marcador): no es una pelea. */
+#define CHAR_BONUS_SATELLITE 0x1Du
+
 static int chars_valid(void) { return s_char_ok[0] && s_char_ok[1]; }
 
 static void update_characters(void)
@@ -261,7 +264,7 @@ static void update_characters(void)
         if (raw[p] < CHAR_IDS) id = raw[p];
         else if (alt[p] < CHAR_IDS && raw[p ^ 1] < CHAR_IDS) id = alt[p];
         if (id < CHAR_IDS && !char_name(id) && char_name(alt[p])) id = alt[p];
-        int ok = id < CHAR_IDS;
+        int ok = id < CHAR_IDS && id != CHAR_BONUS_SATELLITE;
         if (raw[p] != s_char_raw[p] || alt[p] != s_char_alt[p]) {
             if (ok && (!char_name(raw[p]) || raw[p] != alt[p]))
                 fprintf(stderr, "sfex: personaje P%d id 0x%02x struct 0x%02x eeb1d 0x%02x -> %s\n",
