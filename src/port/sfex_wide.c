@@ -261,11 +261,10 @@ static void update_characters(void)
         alt[p] = psx_mod_read_byte((p ? RAM_PLAYER_P2 : RAM_PLAYER_P1) + PLAYER_CHAR);
     }
     for (int p = 0; p < 2; p++) {
-        /* id usable: la principal si esta en rango; si no, la del struct
-         * mientras el otro lado si este en pelea */
-        uint8_t id = 0xFF;
-        if (raw[p] < CHAR_IDS) id = raw[p];
-        else if (alt[p] < CHAR_IDS && raw[p ^ 1] < CHAR_IDS) id = alt[p];
+        /* id usable: la principal si esta en rango (la copia del struct solo
+         * para poner nombre; en la pantalla del ganador la principal ya es
+         * basura y la copia no, y eso no es una pelea) */
+        uint8_t id = raw[p] < CHAR_IDS ? raw[p] : 0xFF;
         if (id < CHAR_IDS && !char_name(id) && char_name(alt[p])) id = alt[p];
         int ok = id < CHAR_IDS && id != CHAR_BONUS;
         if (raw[p] != s_char_raw[p] || alt[p] != s_char_alt[p]) {
