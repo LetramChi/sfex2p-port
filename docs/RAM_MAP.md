@@ -247,7 +247,7 @@ Estructura del arcade en 0x801E6670 (`gs`), en la RAM de las peleas:
 
 Personajes de la CPU que solo aparecen en arcade: **0x12 Kairi** (savestate
 K) y **0x13 Shadowgeist** (savestates shadow/shadow2; el juego lo nombra
-SHADOW), los dos tras la 2a victoria; 0x1B Bison II por el codigo. Jefe Garuda = **0x14** (no 0x0B; savestate tras el bonus). Bonus del satelite: la CPU es **0x1D** (ORK-99). Vencer a
+SHADOW), los dos tras la 2a victoria; 0x1B Bison II por el codigo. Jefes como CPU: Garuda **0x14**, Sagat **0x1C**, Bison **0x1A** (lista de rivales de la savestate tras vencer a Bison). Bonus del satelite: la CPU es **0x1D** (ORK-99). Vencer a
 cada uno pone el bit 0x10 / 0x08 / 0x20.
 
 Contador 5E = activaciones de Excel (en shadow2: 5 tras dos peleas sin
@@ -273,6 +273,14 @@ en empate doble, 0x80 con gs+0x2c & 0x20, 0x800 contra el personaje 0x1A;
 todo a 0 al continuar. 0x100 se pone al entrar el jugador, 0x200 con 2T
 remates especiales, 0x400 con el remate de bit 0x10 en 0x801F4399.
 
+Ademas, al ganar un round contra Bison jefe (0x1A) sin remate Super
+(0x801F4399 & 2) el juego quita 0x800 en ese mismo cuadro (0x80108D64), justo
+antes de decidir: Bison II pide vencer a Bison rematando con Super. Si no
+sale, la decision pone 0x2000 (final). La copia que sobrevive al cambio de
+modulo es 0x801F53C8 (banderas) y 0x801E7F3C (victorias), guardadas al salir
+de la pelea (0x8019D390) y restauradas al cargar la siguiente (0x801048C4).
+
 La opcion "Secret challengers always" (sfex.secret-challengers) mantiene
 F |= 0xFC0 y los contadores 5C / 5E en 9 durante las peleas de arcade del lado
-humano: el juego decide solo.
+humano: el juego decide solo. Para Bison II, si tras vencer a Bison quedo
+0x2000 sin 4 / 0x20, lo cambia por 4 (Bison II pendiente).

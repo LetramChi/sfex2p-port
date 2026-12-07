@@ -205,8 +205,10 @@ static const char* const k_char_names[] = {
     "SKULLOMANIA", "SHADOW", "CRACKER JACK", "GUILE", "DHALSIM", "GARUDA",
     "RYU", "KEN", "CHUN-LI", "ZANGIEF", "BLANKA", "VEGA",
     "KAIRI", "SHADOW", "GARUDA",           /* 0x12 / 0x13 retadores, 0x14 jefe */
-    "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA", NULL,
-    "BISON II", NULL, NULL, "HAYATE",      /* 0x1B jefe secreto; 0x1D satelite */
+    "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA",
+    "M.BISON", "BISON II", "SAGAT", NULL,  /* jefes: 0x1A Bison, 0x1B Bison II,
+                                              0x1C Sagat; 0x1D satelite */
+    "HAYATE",
 };
 static uint8_t s_char[2] = { 0xFF, 0xFF };
 
