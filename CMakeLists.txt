@@ -25,37 +25,41 @@ else()
         if(_n EQUAL 0)
             continue()
         endif()
-        # Si el ultimo parche ya esta aplicado, la serie completa lo esta.
-        list(GET _patches -1 _last)
-        execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                apply --reverse --check --ignore-whitespace "${_last}"
-                        RESULT_VARIABLE _done OUTPUT_QUIET ERROR_QUIET)
-        if(_done EQUAL 0)
-            continue()
-        endif()
-        foreach(_p IN LISTS _patches)
+        # Los parches van en serie: cada uno puede tocar lo que dejo el anterior,
+        # asi que solo el ultimo aplicado se puede comprobar al reves. Se busca
+        # desde el final el ultimo que ya esta aplicado; los anteriores lo estan
+        # tambien y solo se aplican los que vienen despues.
+        set(_start 0)
+        math(EXPR _i "${_n} - 1")
+        while(_i GREATER_EQUAL 0)
+            list(GET _patches ${_i} _p)
             execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                    apply --check --ignore-whitespace "${_p}"
-                            RESULT_VARIABLE _can OUTPUT_QUIET ERROR_QUIET)
-            if(_can EQUAL 0)
+                                    apply --reverse --check --ignore-whitespace "${_p}"
+                            RESULT_VARIABLE _was OUTPUT_QUIET ERROR_QUIET)
+            if(_was EQUAL 0)
+                math(EXPR _start "${_i} + 1")
+                break()
+            endif()
+            math(EXPR _i "${_i} - 1")
+        endwhile()
+        if(_start GREATER 0)
+            message(STATUS "${_sub}: ${_start} de ${_n} parches ya aplicados")
+        endif()
+        math(EXPR _last "${_n} - 1")
+        if(_start LESS_EQUAL _last)
+            foreach(_i RANGE ${_start} ${_last})
+                list(GET _patches ${_i} _p)
+                get_filename_component(_name "${_p}" NAME)
                 execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
                                         apply --ignore-whitespace "${_p}" RESULT_VARIABLE _ok)
                 if(_ok EQUAL 0)
-                    message(STATUS "Parche aplicado: ${_sub}/${_p}")
+                    message(STATUS "Parche aplicado: ${_sub}/${_name}")
                 else()
-                    message(WARNING "No se pudo aplicar el parche ${_p}")
+                    message(WARNING "El parche ${_sub}/${_name} no calza; los siguientes no se aplican")
+                    break()
                 endif()
-            else()
-                execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                        apply --reverse --check --ignore-whitespace "${_p}"
-                                RESULT_VARIABLE _was OUTPUT_QUIET ERROR_QUIET)
-                if(_was EQUAL 0)
-                    message(STATUS "Parche ya aplicado: ${_sub}/${_p}")
-                else()
-                    message(WARNING "El parche ${_p} no calza con ${_sub}")
-                endif()
-            endif()
-        endforeach()
+            endforeach()
+        endif()
     endforeach()
 endif()
 
