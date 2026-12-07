@@ -28,6 +28,11 @@ int main(int argc, char** argv)
     SfexCombo c;
     sfex_combo_reset(&c);
 
+    /* fuera de pelea (ranking del inicio): contador en 1 desde el principio */
+    steps(&c, 10, 0, 1);
+    steps(&c, 10, 0xFF, 1);
+    expect(&c, "");
+
     /* inicio de round: la vida pasa de 0xFF a 200 sin golpes (antes daba
      * "1 HIT 55 DMG") */
     steps(&c, 3, 0xFF, 0);
