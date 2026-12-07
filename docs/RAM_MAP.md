@@ -136,3 +136,19 @@ asignar ("--") repite el de otro atajo; solo vale el unico entre los 4.
 | I | 01 01 04 01 | -- -- L1 -- |
 | J | 04 04 01 04 | -- -- L2 -- |
 | H | 04 01 01 01 | L1 L2 -- -- (KICKx3=L2 no calza con la regla: a verificar) |
+
+## Practice: contador HIT / DAMAGE / TOTAL / SCORE
+
+Savestates V1..V4, C1, C2 (Practice, Ryu vs Ken). En Practice la vida se
+recupera sola, asi que estas no sirven para ubicar la vida.
+
+| Direccion | Tipo | Contenido |
+|---|---|---|
+| 0x800AC011 | u8 | HIT del ultimo combo |
+| 0x800AC013 | u8 | DAMAGE (ultimo golpe) |
+| 0x800AC016 | u16 | TOTAL (dano del combo) |
+| 0x800AC018 | u32 | SCORE |
+| 0x800AC020 | u8 | golpes contados (sube aunque el combo se corte) |
+| 0x801F5451 | u8 | HIT maximo |
+| 0x801E66E9 | u8 | DAMAGE maximo |
+| 0x801F5460 | u32 | SCORE maximo |
