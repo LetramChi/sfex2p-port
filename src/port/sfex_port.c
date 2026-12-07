@@ -666,6 +666,56 @@ static void image_position_vblank(void)
 }
 
 /* ========================================================================== *
+ *  Retadores secretos del arcade (docs/RAM_MAP.md, savestates A1-A7, B, K)
+ *
+ *  Al ganar cada pelea el juego (0x80108F40) revisa, para el lado humano, unas
+ *  banderas por jugador (gs+0x24 / +0x26 = 0x801E6694 / 96) y dos contadores
+ *  (0x801EEB0C+lado, 0x801EEB0E+lado; umbrales 2T-1 / 2T / 3T, T segun la
+ *  dificultad, maximo 3):
+ *    - tras la 2a o 3a victoria: Shadowgeist (0x13) con 0x40|0x80|0x100 y el
+ *      contador +0x5E; Kairi (0x12) con 0x40|0x200|0x400 y el contador +0x5C
+ *    - tras la 7a (Bison): Bison II (0x1B) si ya vencio a un retador
+ *      (0x08 / 0x10) y tiene 0x40|0x80|0x800
+ *  El juego quita bits al perder un round, al continuar, etc. Con la opcion
+ *  activa se mantienen puestos y los contadores al maximo durante las peleas
+ *  de arcade: el propio juego decide y monta las peleas como si se hubieran
+ *  cumplido las condiciones. Perder contra un retador lo cancela igual que en
+ *  el original (no se tocan los bits de retador pendiente / vencido).
+ * ========================================================================== */
+#define GS_BASE          0x801E6670u
+#define GS_FLAGS         (GS_BASE + 0x2Cu)   /* bit 2: lado humano */
+#define GS_CHALLENGE     (GS_BASE + 0x24u)   /* u16 por jugador */
+#define CHALLENGE_BITS   0x0FC0u
+#define ARCADE_COUNTERS  0x801EEAB0u         /* +0x5C / +0x5E + lado */
+#define COUNTER_MAX      9u                  /* 3T con T = 3 */
+#define RAM_GAME_MODE    0x801EEAB0u
+#define RAM_FIGHT_CHAR1  0x801E589Cu
+#define RAM_FIGHT_CHAR2  0x801E589Eu
+
+static void challengers_activate(void)
+{
+    fprintf(stderr, "sfex: retadores secretos siempre (Shadowgeist, Kairi, Bison II)\n");
+}
+
+static void challengers_vblank(void)
+{
+    if (psx_mod_read_byte(RAM_GAME_MODE) != 0) return;          /* solo arcade */
+    if (psx_mod_read_byte(RAM_FIGHT_CHAR1) >= 0x1F ||
+        psx_mod_read_byte(RAM_FIGHT_CHAR2) >= 0x1F) return;      /* en pelea */
+    uint32_t side = (psx_mod_read_word(GS_FLAGS) >> 2) & 1u;
+    uint32_t fa = GS_CHALLENGE + 2u * side;
+    uint16_t f = read_u16(fa);
+    if ((f & CHALLENGE_BITS) != CHALLENGE_BITS) write_u16(fa, (uint16_t)(f | CHALLENGE_BITS));
+    for (uint32_t off = 0x5C; off <= 0x5E; off += 2) {
+        uint32_t a = ARCADE_COUNTERS + off + side;
+        if (psx_mod_read_byte(a) < COUNTER_MAX) {
+            uint8_t v = COUNTER_MAX;
+            psx_mod_host_write_ram(a, &v, 1);
+        }
+    }
+}
+
+/* ========================================================================== *
  *  Registro (constructor estatico: el paquete elige que se activa)
  * ========================================================================== */
 #if defined(_MSC_VER)
@@ -684,6 +734,8 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
     psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
     psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
+    psx_mod_register_activation_plugin("sfex.secret-challengers", challengers_activate);
+    psx_mod_register_vblank_plugin("sfex.secret-challengers", challengers_vblank);
     psx_mod_register_activation_plugin("sfex.image-position", image_position_activate);
     psx_mod_register_vblank_plugin("sfex.image-position", image_position_vblank);
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
