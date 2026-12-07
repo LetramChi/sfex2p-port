@@ -203,9 +203,10 @@ static void update_panels(void)
 static const char* const k_char_names[] = {
     "KAIRI", "HOKUTO", "NANASE", "DOCTRINE DARK", "PULLUM", "SHARON",
     "SKULLOMANIA", "SHADOW", "CRACKER JACK", "GUILE", "DHALSIM", "GARUDA",
-    "RYU", "KEN", "CHUN-LI", "ZANGIEF", "BLANKA", "VEGA", NULL, NULL, NULL,
-    "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA", NULL, NULL, NULL,
-    NULL, "HAYATE",
+    "RYU", "KEN", "CHUN-LI", "ZANGIEF", "BLANKA", "VEGA",
+    "KAIRI", "SHADOWGEIST", NULL,          /* 0x12 / 0x13: retadores del arcade */
+    "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA", NULL,
+    "BISON II", NULL, NULL, "HAYATE",      /* 0x1B: jefe final secreto */
 };
 static uint8_t s_char[2] = { 0xFF, 0xFF };
 

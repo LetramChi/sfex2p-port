@@ -235,12 +235,39 @@ Estructura del arcade en 0x801E6670 (`gs`), en la RAM de las peleas:
 
 | Direccion | Contenido |
 |---|---|
-| 0x801E6686 (gs+0x16) | Peleas ganadas en la partida = indice del stage siguiente (se copia a 0x801E7F3C al cargar la pelea) |
+| 0x801E6686 / 87 (gs+0x16 / +0x17) | Peleas ganadas por P1 / P2 = indice del stage siguiente (tope 7; se copia a 0x801E7F3C al cargar la pelea) |
 | 0x801E668A | Continues usados (0 -> 1 al continuar) |
 | 0x801E668E / 0x801E668F | Rounds ganados seguidos (0..5; vuelve a 0 al continuar) |
-| 0x801E669C (gs+0x2c) | Flags de la partida (bit 0x40000 aparece al continuar) |
-| 0x801E66F0..0x801E66F9 | Rival de cada stage (10 entradas: 4 normales + 2 retadores + Garuda, Sagat, Bison + Bison II); el codigo de la pelea escribe `66F0[gs+0x16] = personaje de la CPU` y la funcion de partida nueva las pone en 0 |
+| 0x801E6694 / 96 (gs+0x24 / +0x26) | Banderas de retadores de P1 / P2 (ver abajo) |
+| 0x801E669C (gs+0x2c) | Flags de la partida: bit 2 = lado humano (0 P1, 1 P2); bit 0x40000 aparece al continuar |
+| 0x801E66F0..0x801E66F9 | Rival vencido en cada stage; el codigo escribe `66F0[gs+0x16] = personaje de la CPU` y la funcion de partida nueva las pone en 0 |
+| 0x801EEB08+lado | Remates especiales (sube 0x200 al llegar a 2T) |
+| 0x801EEB0C+lado | Contador "5C" (sube con un bonus de 1500 puntos) |
+| 0x801EEB0E+lado | Contador "5E" |
 
-La eleccion del rival (y las condiciones de Kairi / Shadowgeist / Bison II)
-no esta en la RAM de las peleas: se carga entre peleas. Falta una savestate
-de esas pantallas.
+Personajes de la CPU que solo aparecen en arcade: **0x12 Kairi** (confirmado
+en la savestate K), 0x13 Shadowgeist y 0x1B Bison II (por el codigo: vencer a
+cada uno pone el bit 0x10 / 0x08 / 0x20).
+
+### Decision de retadores (0x80108F40, al ganar una pelea)
+
+T = tabla 0x801000D0 [02 03 01 00] indexada por la dificultad
+((0x801F51E0 >> 9) & 3). F = banderas del ganador.
+
+- 2a victoria (si 0x80133170 da verdadero) con !(F&8), contador 5E >= 2T,
+  5C >= 2T-1 y F con 0x1C0, o 3a victoria con !(F&8), 5E >= 3T y F con 0xC0:
+  F |= 0x1001 -> **Shadowgeist**.
+- 2a victoria (si 0x80133170 da falso) o 3a, con !(F&0x10), 5C >= 2T-1 y F
+  con 0x640: F |= 0x1002 -> **Kairi**.
+- 7a victoria (Bison) con !(F&0x20), F&0x18 (vencio a un retador) y F con
+  0x8C0: F |= 4 -> **Bison II**.
+
+0x1000 = retador pendiente; la pantalla entre peleas (0x8011960C) lo consume y
+monta la pelea. Bits que el juego quita: 0x40 al perder un round, 0x40|0x80
+en empate doble, 0x80 con gs+0x2c & 0x20, 0x800 contra el personaje 0x1A;
+todo a 0 al continuar. 0x100 se pone al entrar el jugador, 0x200 con 2T
+remates especiales, 0x400 con el remate de bit 0x10 en 0x801F4399.
+
+La opcion "Secret challengers always" (sfex.secret-challengers) mantiene
+F |= 0xFC0 y los contadores 5C / 5E en 9 durante las peleas de arcade del lado
+humano: el juego decide solo.
