@@ -27,6 +27,11 @@ void sfex_fm_reset(SfexFrameMeter* m)
 
 static int classify(const SfexFmPlayer* s, const SfexFmIn* in)
 {
+    if (in->action == ACT_SPECIAL) {
+        if (in->phase <= 1 && !s->seen_active) return SFEX_FM_STARTUP;
+        if (in->phase == 2 && (in->flags & FLAG_ACTIVE)) return SFEX_FM_ACTIVE;
+        return s->seen_active ? SFEX_FM_RECOVERY : SFEX_FM_STARTUP;
+    }
     if (is_attack(in->action)) {
         if (in->flags & FLAG_ACTIVE) return SFEX_FM_ACTIVE;
         return s->seen_active ? SFEX_FM_RECOVERY : SFEX_FM_STARTUP;

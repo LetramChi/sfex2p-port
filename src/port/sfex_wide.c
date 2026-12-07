@@ -521,6 +521,7 @@ static void reset_combos(void)
 #define PLAYER_ACTION  0x17AAu
 #define PLAYER_COUNTER 0x17B9u
 #define PLAYER_FLAGS   0x0073u
+#define PLAYER_PHASE   0x0005u
 static SfexFrameMeter s_meter;
 static uint32_t s_meter_drawn = 0xFFFFFFFFu;
 
@@ -558,6 +559,7 @@ static void update_meter(void)
         in[p].action = psx_mod_read_byte(base + PLAYER_ACTION);
         in[p].counter = psx_mod_read_byte(base + PLAYER_COUNTER);
         in[p].flags = psx_mod_read_byte(base + PLAYER_FLAGS);
+        in[p].phase = psx_mod_read_byte(base + PLAYER_PHASE);
     }
     sfex_fm_step(&s_meter, in);
 

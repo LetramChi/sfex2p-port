@@ -10,8 +10,11 @@
  *   golpe activo: estructura + 0x73, bit 0x08
  * Resultados del registro (coinciden en todas las repeticiones):
  *   Ryu L.PUNCH 3 / 4 / 7 (+2 al pegar), H.PUNCH 9 / 5 / 18 (+6 al pegar,
- *   +4 bloqueado), patada fuerte en salto +3. Los especiales (Hadoken) son
- *   aproximados: el proyectil vive en otra estructura que no se registra. */
+ *   +4 bloqueado), patada fuerte en salto +3 (igual que la planilla de la
+ *   comunidad). En los especiales el bit de golpe activo se enciende desde el
+ *   cuadro 1 (Hadoken: cuadros 1-12, haya o no proyectil en pantalla); se usa
+ *   la fase: arranque hasta la fase 2 (Hadoken: 7 cuadros, la bola sale ahi),
+ *   activo mientras la fase 2 coincide con el bit, despues recuperacion. */
 #ifndef SFEX_FRAMES_H
 #define SFEX_FRAMES_H
 
@@ -28,7 +31,9 @@ enum {
     SFEX_FM_STUN        /* recibiendo golpe o bloqueando */
 };
 
-typedef struct SfexFmIn { uint8_t action, counter, flags; } SfexFmIn;
+/* phase = estructura + 0x05: en los especiales 1 arranque, 2 sale el golpe o
+ * el proyectil, 3 recuperacion (en los normales queda en 1 todo el golpe) */
+typedef struct SfexFmIn { uint8_t action, counter, flags, phase; } SfexFmIn;
 
 typedef struct SfexFmPlayer {
     int attacking, seen_active, start, startup, active, after_air;
