@@ -77,7 +77,7 @@ void sfex_hist_push(SfexHistory* h, uint8_t dir, uint16_t buttons)
 }
 
 /* --- dibujo ---------------------------------------------------------------- */
-typedef struct Canvas { uint8_t* p; int w, h; } Canvas;
+typedef struct Canvas { uint8_t* p; int w, h, stride; } Canvas;   /* stride 0 = w */
 typedef struct Rgba { uint8_t r, g, b, a; } Rgba;
 
 static const Rgba C_CARD  = { 8, 10, 18, 150 };
@@ -98,7 +98,7 @@ static const Rgba C_HEAVY = { 240, 60, 60, 255 };
 static void put(Canvas* c, int x, int y, Rgba col)
 {
     if (x < 0 || y < 0 || x >= c->w || y >= c->h) return;
-    uint8_t* d = c->p + ((size_t)y * c->w + x) * 4;
+    uint8_t* d = c->p + ((size_t)y * (c->stride ? c->stride : c->w) + x) * 4;
     if (col.a == 255 || d[3] == 0) {
         d[0] = col.r; d[1] = col.g; d[2] = col.b; d[3] = col.a;
         return;
@@ -425,10 +425,19 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     side = side ? 1 : 0;
     draw_background(rgba, w, h, side);
     if (!hist) return 1;                                   /* solo el arte */
+    /* Pantallas mas anchas que 16:9: el arte llena todo el costado, pero el
+     * contenido no pasa del ancho que tendria en 16:9 y va pegado al juego. */
+    const int full_w = w;
+    uint8_t* base = rgba;
+    int cap = h * 2 / 9;
+    if (w > cap && cap > 0) {
+        if (!side) base = rgba + (size_t)(w - cap) * 4;
+        w = cap;
+    }
     int pad = w / 32;
     int s = (w - 2 * pad) / (ROW_CELLS * 8);
     if (s < 1 || h < 120) return 1;
-    Canvas c = { rgba, w, h };
+    Canvas c = { base, w, h, full_w };
     Rgba acc = side ? C_P2 : C_P1;
 
     int card_x = pad, card_w = w - 2 * pad;
