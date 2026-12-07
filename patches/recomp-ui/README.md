@@ -24,3 +24,10 @@ con plugin en vivo se aplican al momento). Las filas existentes se ordenan en
 las secciones del launcher; CRT y PGXP simples se reemplazan por las
 completas. El port registra este proveedor (src/port/sfex_port.c) para que
 aparezca tambien en juegos de un disco.
+
+## 0006-menu-order-mods-font.patch
+Menu F10: secciones en orden System, Display, Audio, Input, PGXP, Mods,
+General; un mod con opciones es una sola carpeta (primero "Enabled", luego
+sus opciones) y uno sin opciones es solo su interruptor; fuente Lato del
+launcher (assets/fonts) en vez de la de pixeles de ImGui; la descripcion se
+muestra solo en la fila elegida.
