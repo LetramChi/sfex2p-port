@@ -188,6 +188,43 @@ static void update_panels(void)
     s_img_h = H;
 }
 
+/* --- personajes ---------------------------------------------------------------
+ * ID de personaje de cada jugador durante la pelea (medido en savestates:
+ * Ken 0x0d / Ryu 0x0c / Shadow 0x07 / Blanka 0x10 / V.Rosso 0x18). Fuera de la
+ * pelea queda basura (0x3f, 0xff): se oculta. El orden sigue la tabla de
+ * nombres del propio juego (2 entradas por personaje). */
+#define RAM_CHAR_P1 0x801E589Cu
+#define RAM_CHAR_P2 0x801E589Eu
+static const char* const k_char_names[] = {
+    "KAIRI", "HOKUTO", "NANASE", "DOCTRINE DARK", "PULLUM", "SHARON",
+    "SKULLOMANIA", "SHADOW", "CRACKER JACK", "GUILE", "DHALSIM", "GARUDA",
+    "RYU", "KEN", "CHUN-LI", "ZANGIEF", "BLANKA", "VEGA", NULL, NULL, NULL,
+    "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA", NULL, NULL, NULL,
+    NULL, "HAYATE",
+};
+static uint8_t s_char[2] = { 0xFF, 0xFF };
+
+static const char* char_name(uint8_t id)
+{
+    if (id >= sizeof(k_char_names) / sizeof(k_char_names[0])) return NULL;
+    return k_char_names[id];
+}
+
+/* Lee los personajes; si cambia alguno (pelea nueva) limpia el historial. */
+static void update_characters(void)
+{
+    for (int p = 0; p < 2; p++) {
+        uint8_t id = psx_mod_read_byte(p ? RAM_CHAR_P2 : RAM_CHAR_P1);
+        if (id == s_char[p]) continue;
+        const char* old = char_name(s_char[p]);
+        const char* now = char_name(id);
+        s_char[p] = id;
+        sfex_panel_set_name(p, now);
+        if (now && now != old) sfex_hist_clear(&s_hist[p]);   /* pelea nueva */
+        s_hist[p].version++;                                  /* redibujar */
+    }
+}
+
 /* --- plugin ----------------------------------------------------------------- */
 void sfex_wide_vblank(void)
 {
@@ -199,6 +236,7 @@ void sfex_wide_vblank(void)
         s_last_presents = n;
         if (s_steady >= STEADY_PRESENTS) widen_window();
     }
+    update_characters();
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
     update_panels();
@@ -228,6 +266,9 @@ void sfex_wide_activate(void)
     memset(s_pressed, 0, sizeof(s_pressed));
     sfex_hist_clear(&s_hist[0]);
     sfex_hist_clear(&s_hist[1]);
+    s_char[0] = s_char[1] = 0xFF;
+    sfex_panel_set_name(0, NULL);
+    sfex_panel_set_name(1, NULL);
     s_img_w = s_img_h = 0;
     if (!s_enabled) {
         fprintf(stderr, "sfex: ventana 4:3 clasica\n");
