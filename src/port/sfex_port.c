@@ -527,11 +527,39 @@ static const uint8_t UNLOCK_MODES[4] = { 0x01, 0x01, 0x01, 0x01 };
 #define MANIAC_CHARS_ADDR 0x801F53D2u
 #define MANIAC_CHARS      24u
 
-/* "Gold menus": marcar Maniac Mode como completado (todos los textos pasan a
- * amarillo, como con el 100% real). Con Off todo sigue desbloqueado (modos y
- * personajes) pero los menus quedan blancos y BUTTON CONFIG muestra la fila
- * seleccionada (alli el juego la marca con el mismo amarillo). */
-static int s_gold_menus = 1;
+/* Paletas del texto de menus: tabla de 16 CLUT en 0x801F5400 (paleta i =
+ * 0x78D0 + i, VRAM x = 256 + 16*i, y = 483), armada por el juego al iniciar.
+ * La funcion de texto (0x801464D8) recibe el indice de paleta en a3.
+ * Con MANIAC completo el juego reemplaza la entrada 0 (texto normal) por
+ * 0x78D1, la misma que la entrada 1, que BUTTON CONFIG usa para la fila
+ * elegida (0x801B8B3C: a3 = cursor == fila): la seleccion deja de verse.
+ * Con menus dorados la entrada 1 pasa a la paleta azul 0x78D4, el mismo azul
+ * de la seleccion en los demas menus; sin dorado se devuelve el amarillo. */
+#define TEXT_CLUT_TABLE   0x801F5400u
+#define TEXT_CLUT_NORMAL  0x78D0u
+#define TEXT_CLUT_GOLD    0x78D1u
+#define TEXT_CLUT_BLUE    0x78D4u
+
+static uint16_t read_u16(uint32_t a)
+{
+    return (uint16_t)(psx_mod_read_byte(a) | (psx_mod_read_byte(a + 1) << 8));
+}
+
+static void write_u16(uint32_t a, uint16_t v)
+{
+    uint8_t b[2] = { (uint8_t)v, (uint8_t)(v >> 8) };
+    psx_mod_host_write_ram(a, b, 2);
+}
+
+static void gold_highlight_vblank(void)
+{
+    uint16_t normal = read_u16(TEXT_CLUT_TABLE);
+    uint16_t sel    = read_u16(TEXT_CLUT_TABLE + 2);
+    if (normal == TEXT_CLUT_GOLD && sel == TEXT_CLUT_GOLD)
+        write_u16(TEXT_CLUT_TABLE + 2, TEXT_CLUT_BLUE);
+    else if (normal == TEXT_CLUT_NORMAL && sel == TEXT_CLUT_BLUE)
+        write_u16(TEXT_CLUT_TABLE + 2, TEXT_CLUT_GOLD);
+}
 
 static void unlock_vblank(void)
 {
@@ -555,7 +583,6 @@ static void unlock_vblank(void)
             break;
         }
     }
-    if (!s_gold_menus) return;   /* sin "Maniac completado": menus blancos */
     if (psx_mod_read_byte(MANIAC_ALL_ADDR) != 0x01) {
         const uint8_t one = 0x01;
         psx_mod_host_write_ram(MANIAC_ALL_ADDR, &one, 1);
@@ -568,15 +595,12 @@ static void unlock_vblank(void)
             psx_mod_host_write_ram(a, &v, 1);
         }
     }
+    gold_highlight_vblank();
 }
 
 static void unlock_activate(void)
 {
-    char v[8];
-    s_gold_menus = 1;
-    if (psx_mod_current_option_value("gold-menus", v, sizeof(v)) && strcmp(v, "off") == 0)
-        s_gold_menus = 0;
-    fprintf(stderr, "sfex: todo desbloqueado (menus dorados %s)\n", s_gold_menus ? "si" : "no");
+    fprintf(stderr, "sfex: todo desbloqueado\n");
 }
 
 /* ========================================================================== *

@@ -75,6 +75,22 @@ El port marca MANIAC completo con 0x801F53D0 y los bits 0; los tiempos (records)
 no se inventan. Verificado: con todo completo el juego muestra sus textos en
 amarillo (PRESS START BUTTON, nombres en MANIAC MODE) en vez de blanco.
 
+### Paletas del texto de menus
+
+- `0x801F5400`: tabla de 16 CLUT (u16) que arma el juego al iniciar
+  (0x80145E98): paleta i = 0x78D0 + i (VRAM x = 256 + 16*i, y = 483).
+  0 blanco (texto normal), 1 amarillo/naranja, 4 y 5 azul.
+- La funcion de texto principal es `0x801464D8` (a0 x, a1 y, a2 cadena,
+  a3 paleta; bit 0x80 = semitransparente). Variantes: 0x8011A97C,
+  0x801466C0, 0x80146820.
+- La ultima entrada de MANIAC por personaje (0x801F5400) cae encima de la
+  entrada 0 de la tabla: con esa entrada completada el bit 0 deja la
+  paleta normal en 0x78D1 (amarillo). Asi se ponen dorados los menus.
+- BUTTON CONFIG (overlay, 0x801B8B3C) dibuja cada fila con
+  `a3 = (cursor == fila)` (cursor por jugador en 0x801EB0CC), o sea la fila
+  elegida usa la paleta 1: en dorado es igual al resto. El port cambia la
+  entrada 1 (`0x801F5402`) a 0x78D4 (azul) mientras la entrada 0 sea 0x78D1.
+
 ## Descartados
 
 - `0x801E4818` (u32): 15 en todos los menus, no distingue MODE SELECT.
@@ -120,12 +136,3 @@ asignar ("--") repite el de otro atajo; solo vale el unico entre los 4.
 | I | 01 01 04 01 | -- -- L1 -- |
 | J | 04 04 01 04 | -- -- L2 -- |
 | H | 04 01 01 01 | L1 L2 -- -- (KICKx3=L2 no calza con la regla: a verificar) |
-
-## Colores de texto de menus (savestates K/L en BUTTON CONFIG, 6 dic)
-Los textos son SPRT (codigo 0x65) con CLUT 0x78dX (fila VRAM 483, x=256+16*X):
-0x78d0 blanco (normal), 0x78d1 amarillo/naranja (seleccion en BUTTON CONFIG y
-texto "100%"), 0x78d4/0x78d5 azul (seleccion en otros menus), 0x78d2 amarillo,
-0x78d3 magenta, 0x78d6 verde. Con Maniac completado el texto normal usa d1, igual
-que la fila elegida de BUTTON CONFIG: la seleccion deja de verse.
-Pendiente (seleccion azul en BUTTON CONFIG con menus dorados): ubicar la rutina
-que elige la CLUT del texto y engancharla.
