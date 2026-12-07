@@ -15,8 +15,8 @@ static void open_log(void)
     s_tried = 1;
     const char* base = SDL_GetBasePath();
     char path[1024], old[1024];
-    snprintf(path, sizeof(path), "%ssfex_log.txt", base ? base : "");
-    snprintf(old, sizeof(old), "%ssfex_log.old.txt", base ? base : "");
+    snprintf(path, sizeof(path), "%ssfex_port.log", base ? base : "");
+    snprintf(old, sizeof(old), "%ssfex_port.old.log", base ? base : "");
 #if !defined(PSX_SDL3)
     if (base) SDL_free((void*)base);
 #endif
