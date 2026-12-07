@@ -17,6 +17,9 @@ int  sfex_wide_enabled(void);
 /* Contenido de la franja inferior bajo el juego (opcion "bottom-band"). */
 enum { SFEX_BAND_EMPTY = 0, SFEX_BAND_INFO = 1, SFEX_BAND_METER = 2 };
 int  sfex_wide_band_mode(void);
+/* Filas de la imagen corridas hacia arriba (= alto de la franja inferior, en
+ * filas del juego de 240); 0 si la imagen esta en su lugar original. */
+int  sfex_image_shift_rows(void);
 
 /* Estado del control de un jugador (botones PS1, 1 = presionado), llamado
  * desde el transform de pad antes de que el port lo modifique. */

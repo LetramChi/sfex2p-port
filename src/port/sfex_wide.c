@@ -13,6 +13,7 @@
 #include "sfex_wide.h"
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
+#include "sfex_combo.h"
 
 #include "mod_plugins.h"
 #include "psx_sdl.h"
@@ -241,6 +242,82 @@ static void update_characters(void)
     }
 }
 
+/* --- franja inferior: linea de informacion -----------------------------------
+ * Golpes y dano del ultimo combo de cada jugador (P1 a la izquierda, P2 a la
+ * derecha); los avisos del runtime van al centro (patches/psxrecomp/0005).
+ * Vida y accion por jugador: docs/RAM_MAP.md (bloque de estado, base + 0x1798). */
+#define RAM_STATE_P1 0x801E9768u
+#define RAM_STATE_P2 0x801EAFE4u
+#define STATE_ACTION 0x12u
+#define STATE_LIFE   0x14u
+#define FIELD_ROWS   240
+
+static SfexCombo s_combo[2];          /* [0] = combo de P1 (golpes a P2) */
+static uint8_t* s_band_img;
+static size_t s_band_cap;
+static int s_band_w, s_band_h;
+static uint32_t s_band_drawn[2], s_band_ver;
+static int s_band_shown;
+
+static void hide_band(void)
+{
+    if (!s_band_shown) return;
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_BAND, 0, NULL, 0, 0, 0, 0, 0, 0, 0);
+    s_band_shown = 0;
+}
+
+static void reset_combos(void)
+{
+    sfex_combo_reset(&s_combo[0]);
+    sfex_combo_reset(&s_combo[1]);
+    s_band_drawn[0] = s_band_drawn[1] = 0xFFFFFFFFu;
+}
+
+static void update_band(void)
+{
+    if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
+    int in_fight = char_name(s_char[0]) && char_name(s_char[1]);
+    if (!in_fight) { reset_combos(); hide_band(); return; }
+
+    /* combo de P1 = golpes que recibe P2, y al reves */
+    sfex_combo_step(&s_combo[0], psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE),
+                    psx_mod_read_byte(RAM_STATE_P2 + STATE_ACTION));
+    sfex_combo_step(&s_combo[1], psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE),
+                    psx_mod_read_byte(RAM_STATE_P1 + STATE_ACTION));
+
+    int rows = sfex_image_shift_rows();
+    int W = 0, H = 0;
+    sfex_hud_drawable(&W, &H);
+    if (rows <= 0 || W <= 0 || H <= 0) { hide_band(); return; }
+    int gw = H * 4 / 3;
+    if (gw > W) gw = W;
+    int bh = H * rows / FIELD_ROWS;
+    if (bh < 6) { hide_band(); return; }
+
+    int resized = gw != s_band_w || bh != s_band_h;
+    if (resized || s_band_drawn[0] != s_combo[0].version || s_band_drawn[1] != s_combo[1].version) {
+        size_t need = (size_t)gw * bh * 4;
+        if (s_band_cap < need) {
+            uint8_t* n = (uint8_t*)realloc(s_band_img, need);
+            if (!n) { hide_band(); return; }
+            s_band_img = n;
+            s_band_cap = need;
+        }
+        char l[32], r[32];
+        sfex_combo_text(&s_combo[0], l, sizeof(l));
+        sfex_combo_text(&s_combo[1], r, sizeof(r));
+        if (!sfex_band_render(s_band_img, gw, bh, l, r)) { hide_band(); return; }
+        s_band_w = gw;
+        s_band_h = bh;
+        s_band_drawn[0] = s_combo[0].version;
+        s_band_drawn[1] = s_combo[1].version;
+        s_band_ver++;
+    }
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_BAND, 1, s_band_img, gw, bh, s_band_ver,
+                           (W - gw) / 2, H - bh, gw, bh);
+    s_band_shown = 1;
+}
+
 /* --- plugin ----------------------------------------------------------------- */
 void sfex_wide_vblank(void)
 {
@@ -257,6 +334,7 @@ void sfex_wide_vblank(void)
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
     update_panels();
+    update_band();
 }
 
 void sfex_wide_activate(void)
@@ -287,6 +365,8 @@ void sfex_wide_activate(void)
     sfex_panel_set_name(0, NULL);
     sfex_panel_set_name(1, NULL);
     s_img_w = s_img_h = 0;
+    reset_combos();
+    s_band_w = s_band_h = 0;
     if (!s_enabled) {
         fprintf(stderr, "sfex: ventana 4:3 clasica\n");
         return;
@@ -310,4 +390,7 @@ void sfex_wide_activate(void)
 void sfex_wide_reset(void)
 {
     hide_panels();
+    s_band_shown = 1;
+    hide_band();
+    reset_combos();
 }

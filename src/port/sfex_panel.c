@@ -500,3 +500,31 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     }
     return 1;
 }
+
+/* --- franja inferior ---------------------------------------------------------- */
+static void draw_text_outlined(Canvas* c, int x, int y, int s, const char* t, Rgba col)
+{
+    static const Rgba k_shadow = { 0, 0, 0, 255 };
+    draw_text(c, x + s, y + s, s, t, k_shadow);
+    draw_text(c, x, y, s, t, col);
+}
+
+int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* right)
+{
+    if (!rgba || w < 16 || h < 6) return 0;
+    memset(rgba, 0, (size_t)w * h * 4);
+    Canvas c = { rgba, w, h };
+    /* escala entera: 8 px de fuente + 1 de sombra dentro de la franja */
+    int s = (h - 1) / 9;
+    if (s < 1) s = 1;
+    int y = (h - 9 * s) / 2;
+    if (y < 0) y = 0;
+    int pad = w / 64 + s;
+    if (left && left[0])
+        draw_text_outlined(&c, pad, y, s, left, C_P1);
+    if (right && right[0]) {
+        int tw = (int)strlen(right) * 8 * s;
+        draw_text_outlined(&c, w - pad - tw, y, s, right, C_P2);
+    }
+    return 1;
+}

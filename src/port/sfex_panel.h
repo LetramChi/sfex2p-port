@@ -81,6 +81,11 @@ enum { SFEX_STYLE_ARCADE = 0, SFEX_STYLE_CONSOLE = 1 };
 int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
                       const SfexHistory* hist);
 
+/* Franja inferior (linea de informacion): fondo transparente, texto de P1
+ * alineado a la izquierda y de P2 a la derecha, con el color de cada jugador.
+ * left/right pueden ser NULL o "". Devuelve 0 si w/h no sirven. */
+int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* right);
+
 #ifdef __cplusplus
 }
 #endif
