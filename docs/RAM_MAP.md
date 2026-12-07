@@ -228,3 +228,19 @@ round/tiempo y barras, guardando solo los bytes que cambian en cada cuadro,
 mas los botones de cada jugador. `tools/statelog.py` lo lee
 (`--off` para columnas extra, `--changed A-B` para ver que cambia entre dos
 cuadros).
+
+## Progreso del arcade (savestates A1-A7)
+
+Estructura del arcade en 0x801E6670 (`gs`), en la RAM de las peleas:
+
+| Direccion | Contenido |
+|---|---|
+| 0x801E6686 (gs+0x16) | Peleas ganadas en la partida = indice del stage siguiente (se copia a 0x801E7F3C al cargar la pelea) |
+| 0x801E668A | Continues usados (0 -> 1 al continuar) |
+| 0x801E668E / 0x801E668F | Rounds ganados seguidos (0..5; vuelve a 0 al continuar) |
+| 0x801E669C (gs+0x2c) | Flags de la partida (bit 0x40000 aparece al continuar) |
+| 0x801E66F0..0x801E66F9 | Rival de cada stage (10 entradas: 4 normales + 2 retadores + Garuda, Sagat, Bison + Bison II); el codigo de la pelea escribe `66F0[gs+0x16] = personaje de la CPU` y la funcion de partida nueva las pone en 0 |
+
+La eleccion del rival (y las condiciones de Kairi / Shadowgeist / Bison II)
+no esta en la RAM de las peleas: se carga entre peleas. Falta una savestate
+de esas pantallas.
