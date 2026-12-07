@@ -321,7 +321,6 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
 {
     uint32_t p = f->player & 1u;
     uint32_t pressed = ~f->buttons & PAD_ALL;
-    sfex_wide_feed(p, pressed);
     uint32_t newly = pressed & ~s_prev_pressed[p];
     s_prev_pressed[p] = pressed;
     int changed = 0;
@@ -331,16 +330,21 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
         s_latch_pending[p] = 0;
     }
     s_latch_mask[p] &= pressed;          /* se libera al soltar */
-    if (p == 0 && !s_alt_enter_hold && alt_enter_live()) {
+    /* El Enter puede ser START de los dos jugadores (teclado compartido en la
+     * configuracion de P2): el resguardo vale para ambos. */
+    if (!s_alt_enter_hold && alt_enter_live()) {
         s_alt_enter_hold = 1;            /* llego antes que el evento */
         s_alt_enter_until = (Uint64)SDL_GetTicks() + ALT_ENTER_GUARD_MS;
     }
-    if (p == 0 && s_alt_enter_hold) {
-        s_latch_mask[0] |= PAD_START & pressed;       /* START del Enter de Alt+Enter */
+    if (s_alt_enter_hold) {
+        s_latch_mask[0] |= PAD_START & (p == 0 ? pressed : 0);
+        s_latch_mask[1] |= PAD_START & (p == 1 ? pressed : 0);
         if ((Uint64)SDL_GetTicks() >= s_alt_enter_until && !enter_key_down())
             s_alt_enter_hold = 0;        /* el latch cae cuando se suelte START */
     }
     newly &= ~s_latch_mask[p];
+    /* historial: lo que ve el juego (sin el START retenido) */
+    sfex_wide_feed(p, pressed & ~(s_latch_mask[p] & PAD_START));
 
     if (s_exit_enabled && p == 0 && s_start_state == START_IDLE && (newly & PAD_START) &&
         !sfex_dlg_is_open() && in_mode_select()) {
