@@ -14,7 +14,7 @@ game_id = "SLUS-01105"
 id = "exit-dialog"
 name = "Exit confirmation"
 description = "Esc pauses the game and asks EXIT GAME? NO / YES (NO by default). On MODE SELECT a short START press returns to the title as usual; holding START for about 1 second opens the same dialog."
-group = "Port"
+group = "Street Fighter EX2 Plus"
 default_enabled = true
 
 [[plugin]]
@@ -25,7 +25,7 @@ id = "sfex.exit-dialog"
 id = "fast-loading"
 name = "Fast loading"
 description = "Runs faster than real time while the game reads from the CD. The game itself keeps its normal timing."
-group = "Port"
+group = "Street Fighter EX2 Plus"
 default_enabled = true
 
 [[option]]
@@ -59,7 +59,7 @@ id = "sfex.fast-loading"
 id = "cd-speed"
 name = "Fast CD drive (experimental)"
 description = "The emulated CD delivers data sooner. Shortens loads further but can expose timing bugs: raise it gradually."
-group = "Port"
+group = "Street Fighter EX2 Plus"
 default_enabled = false
 
 [[option]]
@@ -80,7 +80,7 @@ id = "sfex.cd-speed"
 id = "unlock-all"
 name = "Everything unlocked"
 description = "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever the memory card holds. Needed for online play, where both players must have the same roster."
-group = "Port"
+group = "Street Fighter EX2 Plus"
 default_enabled = true
 
 [[plugin]]
@@ -91,7 +91,7 @@ id = "sfex.unlock-all"
 id = "wide-overlay"
 name = "16:9 window with overlay"
 description = "Widens the window to 16:9 keeping the game in its original 4:3 shape, with original side artwork and P1 / P2 panels (input history). Choose 4:3 for the classic window. Button style: Arcade shows LP MP HP LK MK HK (factory button layout), Console shows the PS1 symbols."
-group = "Port"
+group = "Street Fighter EX2 Plus"
 default_enabled = true
 
 [[option]]
@@ -176,7 +176,7 @@ id = "sfex.wide-overlay"
 id = "image-position"
 name = "Picture position"
 description = "The game draws its picture a little low, leaving a 12-line black band. Choose where the band goes: Auto uses Top when the 16:9 bottom band shows something (frame meter or info line) and Centered otherwise; Top puts the picture at the top (band below), Centered splits it (6 lines above and below), Bottom keeps it as on the console (band above). Same size, nothing cropped."
-group = "Port"
+group = "Street Fighter EX2 Plus"
 default_enabled = true
 
 [[option]]
