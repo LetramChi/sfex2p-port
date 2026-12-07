@@ -207,8 +207,11 @@ Una pelea termina al pasar de pelea a la escena 4 con el perdedor en KO
 (vida 0xFF) o tiempo 0; la gana quien tiene mas rounds (0x801E667E/F).
 El port cuenta las peleas ("N WINS" junto a P1/P2):
 - Versus: suman los dos; se reinicia al salir de versus (las opciones no).
-- Arcade: suman el humano y la CPU; en continue/ranking o en el titulo se
-  reinicia. El desafio de P2 tambien es modo 0.
+- Arcade: suman el humano y la CPU; si gana la CPU (el lado que nadie toca)
+  se reinicia en continue o al empezar la pelea siguiente; tambien en el
+  titulo. El desafio de P2 tambien es modo 0.
+- Respaldo: si una pelea no paso por la pantalla del ganador (modo EXTRA, que
+  cambia de personaje entre peleas), se cuenta cuando los rounds vuelven a 0-0.
 - Practice y peleas sin nadie tocando el control (demostracion): no suman y
   el contador no se muestra.
 

@@ -31,3 +31,11 @@ General; un mod con opciones es una sola carpeta (primero "Enabled", luego
 sus opciones) y uno sin opciones es solo su interruptor; fuente Lato del
 launcher (assets/fonts) en vez de la de pixeles de ImGui; la descripcion se
 muestra solo en la fila elegida.
+
+## 0007-menu-readability.patch
+Menu F10 mas legible: letra a un tamano absoluto (15 px cada 720 lineas, sin
+escalar dos veces), descripcion mas chica y con el alto correcto (antes se
+salia de la fila), ayuda inferior mas chica y corta en una linea, "< valor >"
+en la fila elegida, ruta de carpetas ("Mods  >  ..."), el nombre del juego
+como titulo y "Paused" a la derecha. Las descripciones de Settings dicen
+"Applies when the game restarts." en vez del texto tecnico.
