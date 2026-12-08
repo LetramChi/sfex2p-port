@@ -9,15 +9,44 @@ void sfex_combo_reset(SfexCombo* c)
     memset(c, 0, sizeof(*c));
 }
 
-void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count)
+static void set_result(SfexCombo* c, int hits, int dmg)
 {
+    if (dmg < 0) dmg = 0;
+    if (hits != c->hits || dmg != c->dmg) {
+        c->hits = hits;
+        c->dmg = dmg;
+        c->version++;
+    }
+}
+
+void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count, uint8_t action)
+{
+    /* el cuadro en que baja la vida por bloquear la accion puede cambiar ya
+     * (KO por dano de bloqueo): basta con que uno de los dos sea bloqueo */
+    int blocking = action == SFEX_ACT_BLOCK || c->prev_action == SFEX_ACT_BLOCK;
+    c->prev_action = action;
+
     if (count == 0) {
         c->active = 0;
         c->last_count = 0;
+        int valid = life <= SFEX_LIFE_MAX;
+        int now = valid ? life : 0;             /* 0xFF tras vida valida = KO */
+        if (c->base_valid && now < c->base_life && !blocking) {
+            /* dano sin contador y sin bloquear: agarre */
+            if (!c->throw_active) {
+                c->throw_active = 1;
+                c->throw_start = c->base_life;
+            }
+            c->throw_idle = 0;
+            set_result(c, 1, c->throw_start - now);
+        } else if (c->throw_active && ++c->throw_idle > SFEX_THROW_WINDOW) {
+            c->throw_active = 0;
+        }
         /* 0xFF al iniciar el round o tras el KO: no sirve de referencia */
-        c->base_valid = life <= SFEX_LIFE_MAX;
-        if (c->base_valid) c->base_life = life;
-        c->prev_life = c->base_valid ? life : 0;
+        c->base_valid = valid;
+        if (valid) c->base_life = life;
+        c->prev_life = valid ? life : 0;
+        if (!valid) c->throw_active = 0;
         return;
     }
 
@@ -30,19 +59,18 @@ void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count)
     int now = life <= SFEX_LIFE_MAX ? life : 0;          /* 0xFF = KO */
     if (!c->active) {
         c->active = 1;
-        c->start_life = c->base_life;
+        /* combo justo despues de un agarre: suma el dano del agarre */
+        c->start_life = c->throw_active ? c->throw_start : c->base_life;
+        c->throw_active = 0;
     } else if (count < c->last_count) {
         c->start_life = c->prev_life;
     }
     c->last_count = count;
     c->prev_life = (uint8_t)now;
-    int dmg = c->start_life - now;
-    if (dmg < 0) dmg = 0;
-    if (count != c->hits || dmg != c->dmg) {
-        c->hits = count;
-        c->dmg = dmg;
-        c->version++;
-    }
+    /* referencia al dia: al volver el contador a 0 no hay "bajada" de vida */
+    c->base_valid = life <= SFEX_LIFE_MAX;
+    if (c->base_valid) c->base_life = life;
+    set_result(c, count, c->start_life - now);
 }
 
 void sfex_combo_text(const SfexCombo* c, char* out, int cap)

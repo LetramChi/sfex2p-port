@@ -192,7 +192,10 @@ vida y la accion 1C), bloqueo y rounds ganados.
 `src/port/sfex_combo.c` usa el contador de golpes del juego (+0x20) y la vida
 (+0x14) de quien recibe: golpes = contador; dano = vida antes del primer golpe
 menos la vida actual (0xFF cuenta como 0). El dano en bloqueo no mueve el
-contador. Se limpia al cambiar el round (0x801E6679). Funciona en cualquier
+contador, y los agarres tampoco: si la vida baja con el contador en 0 y quien
+recibe no esta bloqueando (accion +0x12 distinta de 0x16, en ese cuadro y el
+anterior) se muestra como 1 golpe con ese dano; un combo que empiece dentro de
+60 cuadros suma el dano del agarre. Se limpia al cambiar el round (0x801E6679). Funciona en cualquier
 modo y es igual en ambos lados en red.
 
 ## Estado del arcade: continue y GAME OVER
