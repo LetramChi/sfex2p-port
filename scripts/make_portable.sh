@@ -44,12 +44,18 @@ for f in xdelta3.exe xdelta3 game.toml game_options.toml; do
     [ -f "$build/$f" ] && cp "$build/$f" "$dest/"
 done
 
-# DLL que no son de Windows (la compilacion Release suele ser estatica: ninguna)
+# DLL que no son de Windows: las que estan junto al exe (p. ej. libz-1.dll) y
+# las que el exe toma de MSYS2. Las de C:/Windows ya estan en cualquier PC.
+for dll in "$build"/*.dll; do
+    [ -f "$dll" ] && cp "$dll" "$dest/" && echo "  DLL: $(basename "$dll")"
+done
 if command -v ldd >/dev/null 2>&1; then
-    ldd "$build/$exe_name" 2>/dev/null | awk '/\/(mingw64|ucrt64|clang64)\// {print $3}' |
+    { ldd "$build/$exe_name" 2>/dev/null || true; } |
+        awk '$3 ~ /^\// && tolower($3) !~ /^\/c\/windows\// {print $3}' |
         while read -r dll; do
-            [ -f "$dll" ] && cp "$dll" "$dest/" && echo "  DLL: $(basename "$dll")"
-        done
+            b="$(basename "$dll")"
+            if [ -f "$dll" ] && [ ! -f "$dest/$b" ]; then cp "$dll" "$dest/" && echo "  DLL: $b"; fi
+        done || true
 fi
 
 if [ "$with_disc" = 1 ]; then
@@ -61,9 +67,9 @@ if [ "$with_disc" = 1 ]; then
     fi
 fi
 if [ "$with_bios" = 1 ]; then
-    bios="$(ls "$build"/SCPH1001.BIN "$repo"/SCPH1001.BIN 2>/dev/null | head -1 || true)"
-    if [ -n "$bios" ]; then cp "$bios" "$dest/" && echo "  BIOS copiada"
-    else echo "  (no encontre SCPH1001.BIN)"; fi
+    bios="$(find "$build" "$repo" -maxdepth 1 -iname 'scph1001.bin' 2>/dev/null | head -1 || true)"
+    if [ -n "$bios" ]; then cp "$bios" "$dest/SCPH1001.BIN" && echo "  BIOS copiada"
+    else echo "  (no encontre SCPH1001.BIN en build-release ni en el repo)"; fi
 fi
 
 du -sh "$dest" | awk '{print "Tamano: " $1}'
