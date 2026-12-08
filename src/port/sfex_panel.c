@@ -139,6 +139,37 @@ static void draw_text(Canvas* c, int x, int y, int s, const char* t, Rgba col)
     for (; *t; t++, x += 8 * s) draw_char(c, x, y, s, *t, col);
 }
 
+/* Texto de tamano fraccionario: cada letra mide cw x ch pixeles; cada pixel
+ * se cubre segun cuantas de sus 4x4 muestras caen en la fuente 8x8 (borde
+ * suavizado con alfa). */
+#define NAME_CHARS 8
+static void draw_text_smooth(Canvas* c, int x, int y, float cw, float ch, const char* t, Rgba col)
+{
+    const int SS = 4;
+    int n = (int)strlen(t);
+    int W = (int)(cw * (float)n) + 1, H = (int)ch + 1;
+    if (cw <= 0.0f || ch <= 0.0f) return;
+    for (int py = 0; py < H; py++)
+        for (int px = 0; px < W; px++) {
+            int hit = 0;
+            for (int sy = 0; sy < SS; sy++)
+                for (int sx = 0; sx < SS; sx++) {
+                    float fx = ((float)px + ((float)sx + 0.5f) / SS) / cw;
+                    float fy = ((float)py + ((float)sy + 0.5f) / SS) / ch * 8.0f;
+                    int ci = (int)fx;
+                    if (ci < 0 || ci >= n || fy < 0.0f || fy >= 8.0f) continue;
+                    unsigned u = (unsigned char)t[ci];
+                    if (u >= 128) continue;
+                    int gx = (int)((fx - (float)ci) * 8.0f);
+                    if ((uint8_t)font8x8_basic[u][(int)fy] & (1u << gx)) hit++;
+                }
+            if (!hit) continue;
+            Rgba k = col;
+            k.a = (uint8_t)(col.a * hit / (SS * SS));
+            put(c, x + px, y + py, k);
+        }
+}
+
 /* dos letras de la fuente mini en una celda 8x8 (columnas 0-2 y 4-6, filas 1-5) */
 static void draw_mini2(Canvas* c, int x, int y, int s, const char* two, Rgba col)
 {
@@ -442,16 +473,21 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
 
     int card_x = pad, card_w = w - 2 * pad;
     int top = h / 14;
-    /* nombre del personaje en el espacio sobre la tarjeta */
+    /* nombre del personaje en el espacio sobre la tarjeta: letras del ancho
+     * que llena 8 letras (el nombre mas largo) y 1.5 veces mas altas, iguales
+     * para todos los personajes; tamano fraccionario, suavizado */
     if (s_name[side] && s_name[side][0]) {
         int n = (int)strlen(s_name[side]);
-        int ns = s;
-        while (ns > 1 && n * 8 * ns > w - 2 * pad) ns--;
-        int nw = n * 8 * ns;
+        float cw = (float)(w - 2 * pad) / (float)(n > NAME_CHARS ? n : NAME_CHARS);
+        float ch = cw * 1.5f;
+        float maxh = (float)(top - 2 * s);
+        if (ch > maxh) ch = maxh;
+        if (ch < 8.0f) ch = 8.0f;
+        int nw = (int)(cw * (float)n + 0.5f);
         int nx = side ? w - pad - nw : pad;
-        int ny = (top - 8 * ns) / 2;
+        int ny = (int)(((float)top - ch) / 2.0f);
         if (ny < 0) ny = 0;
-        draw_text(&c, nx, ny, ns, s_name[side], C_TEXT);
+        draw_text_smooth(&c, nx, ny, cw, ch, s_name[side], C_TEXT);
     }
     int card_y = top, card_h = h - 2 * top;
     fill(&c, card_x, card_y, card_w, card_h, C_CARD);
