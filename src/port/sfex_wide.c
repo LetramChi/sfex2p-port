@@ -531,6 +531,7 @@ static size_t s_meter_cap;
 static int s_meter_w, s_meter_h, s_meter_shown;
 static uint32_t s_meter_ver;
 static uint8_t s_meter_round = 0xFF;
+static int s_meter_ko;          /* hubo KO en este round */
 
 static void hide_meter(void)
 {
@@ -548,7 +549,12 @@ static void update_meter(void)
         return;
     }
     uint8_t round = psx_mod_read_byte(RAM_ROUND);
-    if (round != s_meter_round) { s_meter_round = round; sfex_fm_reset(&s_meter); }
+    if (round != s_meter_round) { s_meter_round = round; s_meter_ko = 0; sfex_fm_reset(&s_meter); }
+    /* KO: el medidor se queda con el golpe final; la repeticion del KO
+     * (sin mandos) no lo sobrescribe hasta el round siguiente */
+    if (psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE) > SFEX_LIFE_MAX ||
+        psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE) > SFEX_LIFE_MAX)
+        s_meter_ko = 1;
     SfexFmIn in[2];
     for (int p = 0; p < 2; p++) {
         uint32_t base = p ? RAM_PLAYER_P2 : RAM_PLAYER_P1;
@@ -557,7 +563,7 @@ static void update_meter(void)
         in[p].flags = psx_mod_read_byte(base + PLAYER_FLAGS);
         in[p].phase = psx_mod_read_byte(base + PLAYER_PHASE);
     }
-    sfex_fm_step(&s_meter, in);
+    if (!s_meter_ko) sfex_fm_step(&s_meter, in);
 
     if (!s_match_played || s_arcade_over) { hide_meter(); return; }  /* demo / creditos */
     int W = 0, H = 0;
