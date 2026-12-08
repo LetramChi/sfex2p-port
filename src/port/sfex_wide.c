@@ -431,8 +431,8 @@ static void update_wins(void)
     uint8_t ra = psx_mod_read_byte(RAM_ROUNDS_P1), rb = psx_mod_read_byte(RAM_ROUNDS_P2);
     int fight = in_fight_now(scene);
     if (scene != s_prev_scene || mode != s_prev_mode)
-        sfex_logf("sfex: modo %u escena %u rounds %u-%u%s\n", mode, scene, ra, rb,
-                fight ? " (pelea)" : "");
+        sfex_logf("sfex: modo %u escena %u rounds %u-%u%s cuadro %u\n", mode, scene, ra, rb,
+                fight ? " (pelea)" : "", (unsigned)sfex_statelog_current());
 
     if (fight && !s_prev_fight) {                   /* pelea nueva */
         s_match_played = 0;

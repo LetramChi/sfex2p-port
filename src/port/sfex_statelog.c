@@ -24,9 +24,16 @@ static const Region k_regions[] = {
     { 0x801E7FD0u, 0x30F8u },   /* estructuras de P1 y P2 (0x187C cada una) */
     { 0x801E6660u, 0x40u },     /* round, tiempo, rounds ganados */
     { 0x801F43A0u, 0x20u },     /* barras de vida del marcador */
+    /* agregadas para buscar el fin de la demostracion (ranking): variables
+     * globales alrededor de escena, modo, modulo y marcador */
+    { 0x801DDE00u, 0x200u },    /* escena 0x801DDEBD */
+    { 0x801E6000u, 0x660u },    /* antes de round/tiempo; modulo 0x801E6670 queda en la de arriba */
+    { 0x801EEA00u, 0x200u },    /* modo 0x801EEAB0 */
+    { 0x801F0000u, 0x43A0u },   /* globales hasta el marcador */
+    { 0x801F43C0u, 0xE40u },    /* resto del marcador y ranking 0x801F5298 */
 };
 #define N_REGIONS (sizeof(k_regions) / sizeof(k_regions[0]))
-#define TOTAL_LEN (0x30F8u + 0x40u + 0x20u)
+#define TOTAL_LEN (0x30F8u + 0x40u + 0x20u + 0x200u + 0x660u + 0x200u + 0x43A0u + 0xE40u)
 
 static int s_checked, s_on;
 static FILE* s_f;
@@ -102,6 +109,8 @@ void sfex_statelog_frame(int in_fight, uint16_t pad1, uint16_t pad2)
     s_have_prev = 1;
     if ((s_frame % 60u) == 0) fflush(s_f);
 }
+
+uint32_t sfex_statelog_current(void) { return s_on ? s_frame : 0u; }
 
 void sfex_statelog_close(void)
 {
