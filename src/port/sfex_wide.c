@@ -200,15 +200,17 @@ static void update_panels(void)
  * ID de personaje de cada jugador durante la pelea (medido en savestates:
  * Ken 0x0d / Ryu 0x0c / Shadow 0x07 / Blanka 0x10 / V.Rosso 0x18). Fuera de la
  * pelea queda basura (0x3f, 0xff): se oculta. El orden sigue la tabla de
- * nombres del propio juego (2 entradas por personaje). */
+ * nombres del propio juego (2 entradas por personaje). Hasta 8 letras: los
+ * largos van abreviados (D.DARK, SKULLO, C.JACK, V.ROSSO) para que el panel
+ * los muestre a todos del mismo tamano. */
 #define RAM_CHAR_P1 0x801E589Cu
 #define RAM_CHAR_P2 0x801E589Eu
 static const char* const k_char_names[] = {
-    "KAIRI", "HOKUTO", "NANASE", "DOCTRINE DARK", "PULLUM", "SHARON",
-    "SKULLOMANIA", "SHADOW", "CRACKER JACK", "GUILE", "DHALSIM", "GARUDA",
+    "KAIRI", "HOKUTO", "NANASE", "D.DARK", "PULLUM", "SHARON",
+    "SKULLO", "SHADOW", "C.JACK", "GUILE", "DHALSIM", "GARUDA",
     "RYU", "KEN", "CHUN-LI", "ZANGIEF", "BLANKA", "VEGA",
     "KAIRI", "SHADOW", "GARUDA",           /* 0x12 / 0x13 retadores, 0x14 jefe */
-    "M.BISON", "SAGAT", "DARUN", "VULCANO ROSSO", "AREA",
+    "M.BISON", "SAGAT", "DARUN", "V.ROSSO", "AREA",
     "M.BISON", "BISON II", "SAGAT", NULL,  /* jefes: 0x1A Bison, 0x1B Bison II,
                                               0x1C Sagat; 0x1D satelite */
     "HAYATE",
