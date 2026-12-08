@@ -25,7 +25,7 @@ Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.m
 - [x] Historial de botones y linea de combo (golpes + dano) en la franja inferior
 - [x] Victorias por sesion (versus / arcade, CPU incluida, modo EXTRA)
 - [x] Retadores secretos siempre (Shadowgeist, Kairi, Bison II) - opcion de mods
-- [ ] Medidor de cuadros (falta capturar sfex_state_log.bin)
+- [x] Medidor de cuadros estilo KOF XI (verificado con la planilla, Excel, combos Maniac)
 - [ ] Visor de hitboxes (requiere mapa de RAM del motor de pelea)
 
 ## Fase 4 - Imagen
