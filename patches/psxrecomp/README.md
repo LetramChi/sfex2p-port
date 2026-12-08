@@ -108,3 +108,16 @@ cargar para la #2 compara ambas: escribe en stderr `sc_trace ... idx=` con la
 primera diferencia y su contexto, y deja `sc_trace_wN_live.txt` y
 `sc_trace_wN_r1.txt` (unas 3000 entradas a cada lado del punto). Sin la
 variable no graba nada.
+
+## 0016-selfcheck-snap-gate.patch
+La traza de 0015 mostro que el desvio de la ventana 10 no era del rollback:
+el selfcheck tomaba su snapshot en un borde donde el codigo interpretado de RAM
+(0x8006e9xx) estaba por llamar a una funcion nativa (0x801a4ef4), con el PC de
+reanudacion publicado todavia en la funcion de afuera (0x8013035c). Al
+recargar, la re-simulacion partia en 0x8013035c con los registros de adentro.
+El rollback y el rewind ya rechazan esos puntos con
+`psx_irq_resume_context_snapshot_safe_at()`; ahora el selfcheck usa el mismo
+criterio y el mismo orden de candidatos. La linea `snap` agrega `gate`,
+`rechazados` (bordes inseguros que el criterio anterior habria tomado) y el
+contexto del punto (`old`, `old_safe`, `site`, `cu`, `dd`, `dpc`).
+`PSX_SC_SNAP_GATE=0` vuelve al criterio anterior.
