@@ -20,6 +20,8 @@
 
 #include "mod_plugins.h"
 #include "psx_sdl.h"
+#include "psx_selfcheck.h"
+#include "psx_netplay.h"
 
 /* stb_image ya esta compilado dentro del runtime (psx_window_icon.cpp, PNG y
  * JPEG); aca solo se declara lo que se usa. */
@@ -719,9 +721,18 @@ static void update_band(void)
 }
 
 /* --- plugin ----------------------------------------------------------------- */
+/* Cuadros re-simulados (rollback de netplay o selfcheck de psxrecomp): el
+ * juego vuelve atras y corre de nuevo cuadros que ya se mostraron. Los paneles,
+ * la franja, el medidor, los wins y el log son del cuadro en vivo; si avanzaran
+ * aqui contarian dos veces (el selfcheck sumaba 4 wins por un round). */
+static int resimulating(void)
+{
+    return psx_selfcheck_replay_input() || psx_netplay_is_resimulating();
+}
+
 void sfex_wide_vblank(void)
 {
-    if (!s_enabled) return;
+    if (!s_enabled || resimulating()) return;
     sfex_hooks_ensure();
     if (!s_resized) {
         unsigned n = sfex_hud_present_count();
