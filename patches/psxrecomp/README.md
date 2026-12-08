@@ -78,3 +78,10 @@ el titulo base antes de olvidarlo.
 Ajuste "Save log (sfex_port.log)" en la pagina General del launcher y del menu
 F10 (`[runtime] port_log` en settings.toml, activo por defecto). El port lo lee
 de settings.toml al escribir su primer mensaje (src/port/sfex_log.c).
+
+## 0012-netbench-hooks.patch
+Ganchos para la prueba de factibilidad del rollback (netplay GekkoNet):
+`g_psx_netbench` (psx_rewind.h) con configure / inicio y fin de cuadro / poll
+en el borde de snapshot, con el PC de reanudacion ya resuelto y si es seguro
+capturar ahi. NULL salvo que el port lo instale (src/port/sfex_netbench.c,
+con SFEX_NET_BENCH=1); sin eso el runtime no cambia.

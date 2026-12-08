@@ -64,6 +64,24 @@ Plan: implementar una variante GekkoNet de la fachada `psx_netplay_*`
 (mismo encabezado, otro backend) y dejar `main.cpp` sin tocar, para que el
 parche al framework sea chico y facil de mantener al actualizar psxrecomp.
 
+## Paso 1: prueba de factibilidad (en curso)
+
+`SFEX_NET_BENCH=1` (src/port/sfex_netbench.c + patch psxrecomp 0012) escribe
+en sfex_port.log, cada 600 cuadros:
+
+- **simulacion**: ms de juego por cuadro (re-simular N cuadros cuesta N
+  veces esto; con 7 cuadros de rollback tiene que caber en ~16 ms junto con
+  la imagen).
+- **guardado**: boot_state en memoria en el primer borde seguro de cada
+  cuadro, como el rewind; cuantos cuadros no tuvieron borde seguro (ahi el
+  rollback no podria guardar), cuanto se espero al borde, ms y tamano.
+- **carga**: cada 120 guardados recarga el mismo estado y vuelve al
+  planificador; ms de la carga y de la vuelta.
+
+Criterio: guardado en todos los cuadros de pelea, simulacion + guardado
+<= ~2 ms en el PC de prueba (7 cuadros de rollback = ~14 ms) y carga de
+pocos ms.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
