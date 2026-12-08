@@ -220,6 +220,7 @@ static const char* const k_char_names[] = {
 };
 static uint8_t s_char[2] = { 0xFF, 0xFF };
 static int s_end_pending, s_arcade_over;   /* fin del arcade: sin nombres ni victorias */
+static int s_demo_over;                    /* demostracion terminada (ranking): sin nombres */
 /* El juego ya paso por el titulo desde que arranco: antes la RAM tiene restos
  * del arranque (los ids de personaje parecen KAIRI) y no se muestran nombres. */
 static int s_booted;
@@ -287,7 +288,8 @@ static void update_characters(void)
             s_char_alt[p] = alt[p];
         }
         s_char_ok[p] = ok;
-        if (s_arcade_over || !s_booted) id = 0xFF;   /* GAME OVER, ranking, creditos, arranque */
+        if (s_arcade_over || s_demo_over || !s_booted)
+            id = 0xFF;   /* GAME OVER, ranking, creditos, fin de la demo, arranque */
         if (id == s_char[p]) continue;
         const char* old = char_name(s_char[p]);
         const char* now = char_name(id);
@@ -444,6 +446,36 @@ static void update_wins(void)
         if (s_touch[0] || s_touch[1]) s_match_played = 1;
     }
 
+    /* Demostracion: al terminar su pelea viene el ranking sin que cambie la
+     * escena y con los personajes aun validos en RAM, asi que los nombres se
+     * quedaban. Pelea que nadie toca (modo 0): si el modulo 0x801E6670 estuvo
+     * en 1 (pelea) y pasa a otro valor que no sea el continue, la demo
+     * termino. Se reinicia en el titulo y en cada pelea nueva. El cambio de
+     * modulo y paso queda en el log para confirmar los valores. */
+    {
+        static uint8_t s_prev_mod = 0xFF, s_prev_step = 0xFF;
+        static int s_demo_mod1;
+        uint8_t mod = psx_mod_read_byte(RAM_ARC_MODULE);
+        uint8_t step = psx_mod_read_byte(RAM_ARC_STEP);
+        if (mod != s_prev_mod || step != s_prev_step) {
+            sfex_logf("sfex: modulo %u paso %u (escena %u%s)\n", mod, step, scene,
+                      fight ? ", pelea" : "");
+            s_prev_mod = mod;
+            s_prev_step = step;
+        }
+        if (scene == SCENE_TITLE || (fight && !s_prev_fight) || mode != MODE_ARCADE) {
+            s_demo_mod1 = 0;
+            s_demo_over = 0;
+        }
+        if (mode == MODE_ARCADE && fight && !s_touch[0] && !s_touch[1]) {
+            if (mod == 1) s_demo_mod1 = 1;
+            else if (s_demo_mod1 && mod != 3 && !s_demo_over) {
+                s_demo_over = 1;
+                sfex_logf("sfex: fin de la demostracion (modulo %u): sin nombres\n", mod);
+            }
+        }
+    }
+
     s_cur_scene = scene;
     /* reinicios */
     if ((scene == SCENE_TITLE || mode != MODE_ARCADE) && s_arcade_over) s_arcade_over = 0;
@@ -514,6 +546,7 @@ static void reset_wins(void)
     s_touch[0] = s_touch[1] = 0;
     s_counted = s_cpu_won = 0;
     s_end_pending = s_arcade_over = 0;
+    s_demo_over = 0;
     s_last_rounds[0] = s_last_rounds[1] = 0;
     s_prev_scene = s_prev_mode = 0xFF;
     s_prev_fight = 0;
