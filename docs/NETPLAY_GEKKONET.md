@@ -100,6 +100,27 @@ Criterio: guardado en todos los cuadros de pelea, simulacion + guardado
 <= ~2 ms en el PC de prueba (7 cuadros de rollback = ~14 ms) y carga de
 pocos ms.
 
+### Resultado 4: selfcheck de psxrecomp en la demo (sin jugar)
+
+`PSX_RB_SELFCHECK=1`, ventanas de 32 cuadros cada 600, unos 7 minutos de demo:
+
+- **41 de 41 ventanas PASS.** Re-simular el mismo tramo dos veces da el mismo
+  estado (RAM, CPU, VRAM, SPU, DMA). Cargar el estado toma 0,3-0,5 ms.
+- **restore-drift** (cuadro en vivo vs el mismo cuadro re-simulado): casi
+  siempre 0, a veces 1-3 cuadros solo en `aux` (SPU). En la ventana 39, en la
+  demo PULLUM vs SKULLO, se separo todo desde el primer cuadro (cpu, clk,
+  tim, ram, av, spad, dma); el ciclo del chequeo de interrupciones difiere en
+  82 ciclos entre la pasada en vivo y las re-simulaciones. Despues de esa
+  ventana el juego quedo detenido en un bucle de espera (0x2104), con la misma
+  CPU en las ventanas 40 y 41, hasta cerrar la ventana. Para netplay importa:
+  un cuadro que un jugador corre en vivo y el otro re-simula tiene que dar lo
+  mismo.
+- Los ganchos del port corren tambien durante la re-simulacion (en la ventana
+  34 la escena salto 1/9 cinco veces en el log). Con netplay, el meter, el
+  historial, los wins y el log no deben avanzar en cuadros re-simulados.
+- `resim_ms_por_cuadro` no salio: el cambio iba dentro de 0012 ya aplicado y
+  el CMake no lo reaplico. Ahora es el parche 0013.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
