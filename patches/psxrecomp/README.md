@@ -84,4 +84,6 @@ Ganchos para la prueba de factibilidad del rollback (netplay GekkoNet):
 `g_psx_netbench` (psx_rewind.h) con configure / inicio y fin de cuadro / poll
 en el borde de snapshot, con el PC de reanudacion ya resuelto y si es seguro
 capturar ahi. NULL salvo que el port lo instale (src/port/sfex_netbench.c,
-con SFEX_NET_BENCH=1); sin eso el runtime no cambia.
+con SFEX_NET_BENCH=1); sin eso el runtime no cambia. Ademas, el selfcheck de
+rollback de psxrecomp (PSX_RB_SELFCHECK=1) agrega a su veredicto
+`resim_ms_por_cuadro=#1/#2/#3`: lo que tarda cada re-simulacion, por cuadro.
