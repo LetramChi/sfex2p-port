@@ -4,8 +4,12 @@
  * Practice, Ryu vs Ken):
  *   accion   estructura + 0x17AA (bloque de estado + 0x12): 0x12 golpe normal
  *            (de pie, agachado o en el aire), 0x13 especial, 0x16 bloqueando,
- *            0x1C recibiendo golpe, 0x07 antes del salto, 0x0A en el aire,
- *            0x0C cayendo, 0 de pie, 0x02/0x04/0x05 caminando
+ *            0x1C recibiendo golpe, 0x1A / 0x1B derribado (aire / suelo),
+ *            0x11 levantandose, 0x07 antes del salto, 0x0A en el aire,
+ *            0x0C cayendo, 0x21-0x23 activacion del Excel (37 cuadros con el
+ *            juego detenido), 0 de pie, 0x02/0x04/0x05 caminando
+ *   En cadenas, cancelaciones y Excel la accion sigue en 0x12 / 0x13 y el
+ *   contador vuelve a 0 o 1: eso marca un golpe nuevo.
  *   contador estructura + 0x17B9: cuadro dentro del golpe; no avanza durante
  *            la pausa del impacto (hitstop); bit 0x80 aparte
  *   golpe activo: estructura + 0x73, bit 0x08
@@ -36,7 +40,7 @@ enum {
 
 typedef struct SfexFmIn { uint8_t action, counter, flags, phase; } SfexFmIn;
 
-enum { SFEX_FM_RES_NONE = 0, SFEX_FM_RES_HIT, SFEX_FM_RES_BLOCK };
+enum { SFEX_FM_RES_NONE = 0, SFEX_FM_RES_HIT, SFEX_FM_RES_BLOCK, SFEX_FM_RES_KD };
 
 /* Ultimo golpe terminado de un lado (lo que se muestra). */
 typedef struct SfexFmSummary {
@@ -48,6 +52,7 @@ typedef struct SfexFmSummary {
 
 typedef struct SfexFmPlayer {
     int attacking, seen_active, start, startup, active, after_air;
+    int stunned;          /* aturdido, derribado o levantandose (cuenta como aturdido) */
     int prev_action, prev_counter;
     /* golpe en curso / ultimo golpe de este lado */
     int result, t_att, t_def, pending;
@@ -65,7 +70,7 @@ void sfex_fm_reset(SfexFrameMeter* m);
 void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2]);
 /* "STARTUP 9  ACTIVE 5  RECOVERY 18" / "NO HITBOX"; "" sin golpe */
 void sfex_fm_text(const SfexFrameMeter* m, int side, char* out, int cap);
-/* "ON HIT +6" / "ON BLOCK -3" / "ON HIT --"; "" al aire. *sign: -1/0/+1 */
+/* "ON HIT +6" / "ON BLOCK -3" / "KNOCKDOWN +40" / "ON HIT --"; "" al aire. *sign: -1/0/+1 */
 void sfex_fm_adv_text(const SfexFrameMeter* m, int side, char* out, int cap, int* sign);
 
 #endif

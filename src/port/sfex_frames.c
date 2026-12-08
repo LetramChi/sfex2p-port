@@ -11,11 +11,17 @@
 #define ACT_PREJUMP 0x07
 #define ACT_AIR     0x0A
 #define ACT_LANDING 0x0C
+#define ACT_RISE    0x11    /* levantarse / volver a la guardia */
+#define ACT_FALL    0x1A    /* derribado, en el aire */
+#define ACT_DOWN    0x1B    /* derribado, en el suelo */
+#define ACT_EXCEL1  0x21    /* activacion del Excel (37 cuadros, juego detenido) */
+#define ACT_EXCEL3  0x23
 #define FLAG_ACTIVE 0x08
 #define IDLE_CLEAR  30      /* cuadros libres que separan una secuencia de otra */
 
 static int is_attack(int a) { return a == ACT_NORMAL || a == ACT_SPECIAL; }
-static int is_stun(int a)   { return a == ACT_BLOCK || a == ACT_HURT; }
+static int is_stun(int a)   { return a == ACT_BLOCK || a == ACT_HURT || a == ACT_FALL || a == ACT_DOWN; }
+static int is_excel(int a)  { return a >= ACT_EXCEL1 && a <= ACT_EXCEL3; }
 
 void sfex_fm_reset(SfexFrameMeter* m)
 {
@@ -41,7 +47,8 @@ static int classify(const SfexFmPlayer* s, const SfexFmIn* in)
         return s->seen_active ? SFEX_FM_RECOVERY : SFEX_FM_STARTUP;
     }
     if (a == ACT_LANDING && s->after_air) return SFEX_FM_RECOVERY;
-    if (a == ACT_HURT) return SFEX_FM_HIT;
+    if (a == ACT_HURT || a == ACT_FALL || a == ACT_DOWN) return SFEX_FM_HIT;
+    if (a == ACT_RISE && s->stunned) return SFEX_FM_HIT;   /* levantandose tras un derribo */
     if (a == ACT_BLOCK) return SFEX_FM_BLOCK;
     if (a == ACT_PREJUMP || a == ACT_AIR || a == ACT_LANDING) return SFEX_FM_MOVE;
     return SFEX_FM_IDLE;
@@ -81,33 +88,71 @@ static void try_advantage(SfexFrameMeter* m, int p)
     m->version++;
 }
 
+/* termina el golpe de p; keep = 0 lo descarta (un cuadro de golpe sin parte
+ * activa antes de otro golpe o del Excel: es el boton que inicia lo siguiente) */
+static void finish_attack(SfexFrameMeter* m, int p, int keep)
+{
+    SfexFmPlayer* s = &m->p[p];
+    s->attacking = 0;
+    int total = m->idx - s->start;
+    if (!keep && !s->seen_active && total <= 1) { s->pending = 0; return; }
+    SfexFmSummary* r = &m->sum[p];
+    r->valid = 1;
+    r->startup = s->startup;
+    r->active = s->active;
+    r->recovery = s->seen_active ? total - (s->startup - 1) - s->active : total;
+    if (r->recovery < 0) r->recovery = 0;
+    r->result = s->result;
+    r->has_adv = 0;
+    m->version++;
+}
+
+static void start_attack(SfexFrameMeter* m, int p, int other_action)
+{
+    SfexFmPlayer* s = &m->p[p];
+    s->attacking = 1;
+    s->seen_active = 0;
+    s->after_air = 0;
+    s->start = m->idx;
+    s->startup = s->active = 0;
+    s->result = other_action == ACT_BLOCK ? SFEX_FM_RES_BLOCK
+              : (other_action == ACT_FALL || other_action == ACT_DOWN) ? SFEX_FM_RES_KD
+              : is_stun(other_action) ? SFEX_FM_RES_HIT : SFEX_FM_RES_NONE;
+    s->t_att = s->t_def = -1;
+    s->pending = 1;
+}
+
 void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
 {
     /* pausa del impacto: el atacante no avanza su cuadro y el otro esta
-     * aturdido; se dibuja oscura y no cuenta en arranque / recuperacion */
+     * aturdido; la activacion del Excel detiene el juego. Esos cuadros se
+     * dibujan oscuros y no cuentan en arranque / recuperacion */
     int frozen = 0;
     for (int p = 0; p < 2; p++) {
         const SfexFmPlayer* s = &m->p[p];
         if (is_attack(in[p].action) && s->prev_action == in[p].action &&
             s->prev_counter == (in[p].counter & 0x7F) && is_stun(in[p ^ 1].action))
             frozen = 1;
+        if (is_excel(in[p].action)) frozen = 1;
     }
     int cell[2];
     for (int p = 0; p < 2; p++) {
         SfexFmPlayer* s = &m->p[p];
         SfexFmPlayer* o = &m->p[p ^ 1];
         int a = in[p].action;
-        if (!frozen && is_attack(a) && !s->attacking) {      /* golpe nuevo */
-            s->attacking = 1;
-            s->seen_active = 0;
-            s->after_air = 0;
-            s->start = m->idx;
-            s->startup = s->active = 0;
-            s->result = is_stun(in[p ^ 1].action)
-                            ? (in[p ^ 1].action == ACT_BLOCK ? SFEX_FM_RES_BLOCK : SFEX_FM_RES_HIT)
-                            : SFEX_FM_RES_NONE;
-            s->t_att = s->t_def = -1;
-            s->pending = 1;
+        int c = in[p].counter & 0x7F;
+        if (s->attacking && is_excel(a)) {
+            /* el boton que activa el Excel aparece como un golpe de 1 cuadro */
+            s->attacking = 0;
+            s->pending = 0;
+        }
+        if (!frozen && is_attack(a)) {
+            if (!s->attacking) start_attack(m, p, in[p ^ 1].action);
+            else if (a != s->prev_action || (s->prev_counter >= 0 && c < s->prev_counter)) {
+                /* cadena, cancelacion o Excel: termina uno y empieza otro */
+                finish_attack(m, p, 0);
+                start_attack(m, p, in[p ^ 1].action);
+            }
         }
         cell[p] = classify(s, &in[p]);
         if (!frozen) {
@@ -119,33 +164,31 @@ void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
                 s->active++;
             }
             if (s->attacking && a == ACT_LANDING) s->after_air = 1;
-            if (s->attacking && !is_attack(a) && a != ACT_LANDING) {   /* termino */
-                s->attacking = 0;
-                int total = m->idx - s->start;
-                SfexFmSummary* r = &m->sum[p];
-                r->valid = 1;
-                r->startup = s->startup;
-                r->active = s->active;
-                r->recovery = s->seen_active ? total - (s->startup - 1) - s->active : total;
-                r->result = s->result;
-                r->has_adv = 0;
+            if (s->attacking && !is_attack(a) && a != ACT_LANDING) {
+                finish_attack(m, p, !is_excel(a));      /* termino (o paso al Excel) */
                 s->t_att = m->idx;
-                m->version++;
                 try_advantage(m, p);
             }
-            /* el otro sale del aturdimiento: tiempo del defensor para el golpe de p^1 */
-            if (!is_stun(a) && is_stun(s->prev_action) && o->pending) {
-                o->t_def = m->idx;
-                try_advantage(m, p ^ 1);
-            }
+        }
+        int stun_now = is_stun(a) || (a == ACT_RISE && s->stunned);
+        if (!frozen && !stun_now && s->stunned && o->pending) {
+            o->t_def = m->idx;                          /* el otro ya puede actuar */
+            try_advantage(m, p ^ 1);
         }
         /* el impacto puede caer en un cuadro de pausa: se mira siempre */
-        if (is_stun(a) && !is_stun(s->prev_action) && o->attacking) {
+        if (stun_now && !s->stunned && o->attacking) {
             o->result = a == ACT_BLOCK ? SFEX_FM_RES_BLOCK : SFEX_FM_RES_HIT;
             o->t_def = -1;
         }
+        /* derribado por el golpe del otro (en curso o recien terminado) */
+        if ((a == ACT_FALL || a == ACT_DOWN) && o->pending && o->result == SFEX_FM_RES_HIT) {
+            o->result = SFEX_FM_RES_KD;
+            if (!o->attacking) m->sum[p ^ 1].result = SFEX_FM_RES_KD;
+            m->version++;
+        }
+        s->stunned = stun_now;
         s->prev_action = a;
-        s->prev_counter = in[p].counter & 0x7F;
+        s->prev_counter = c;
     }
     push(m, cell[0], cell[1], frozen);
     if (!frozen) m->idx++;
@@ -169,7 +212,8 @@ void sfex_fm_adv_text(const SfexFrameMeter* m, int side, char* out, int cap, int
     out[0] = '\0';
     const SfexFmSummary* r = &m->sum[side & 1];
     if (!r->valid || r->result == SFEX_FM_RES_NONE) return;
-    const char* what = r->result == SFEX_FM_RES_BLOCK ? "ON BLOCK" : "ON HIT";
+    const char* what = r->result == SFEX_FM_RES_BLOCK ? "ON BLOCK"
+                     : r->result == SFEX_FM_RES_KD ? "KNOCKDOWN" : "ON HIT";
     if (!r->has_adv) { snprintf(out, (size_t)cap, "%s --", what); return; }
     snprintf(out, (size_t)cap, "%s %+d", what, r->adv);
     if (sign) *sign = r->adv > 0 ? 1 : r->adv < 0 ? -1 : 0;
