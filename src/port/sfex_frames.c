@@ -38,8 +38,7 @@ static int classify(const SfexFmPlayer* s, const SfexFmIn* in)
 {
     int a = in->action;
     if (a == ACT_SPECIAL) {
-        if (in->phase <= 1 && !s->seen_active) return SFEX_FM_STARTUP;
-        if (in->phase == 2 && (in->flags & FLAG_ACTIVE)) return SFEX_FM_ACTIVE;
+        if (in->flags & FLAG_ACTIVE) return SFEX_FM_ACTIVE;   /* fase 1: en duda */
         return s->seen_active ? SFEX_FM_RECOVERY : SFEX_FM_STARTUP;
     }
     if (a == ACT_NORMAL) {
@@ -120,6 +119,24 @@ static void start_attack(SfexFrameMeter* m, int p, int other_action)
               : is_stun(other_action) ? SFEX_FM_RES_HIT : SFEX_FM_RES_NONE;
     s->t_att = s->t_def = -1;
     s->pending = 1;
+    s->tent = 0;
+}
+
+/* los cuadros activos en duda de p eran la carga de un proyectil: arranque */
+static void reject_tentative(SfexFrameMeter* m, int p)
+{
+    SfexFmPlayer* s = &m->p[p];
+    int n = s->tent;
+    for (int i = m->len - 1; i >= 0 && n > 0; i--) {
+        uint8_t c = m->cells[p][i];
+        if ((c & 0x7F) != SFEX_FM_ACTIVE) continue;
+        m->cells[p][i] = (uint8_t)(SFEX_FM_STARTUP | (c & SFEX_FM_FROZEN));
+        if (!(c & SFEX_FM_FROZEN)) n--;
+    }
+    s->active -= s->tent;
+    if (s->active <= 0) { s->active = 0; s->seen_active = 0; s->startup = 0; }
+    s->tent = 0;
+    m->version++;
 }
 
 void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
@@ -154,6 +171,21 @@ void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
                 start_attack(m, p, in[p ^ 1].action);
             }
         }
+        if (!frozen && s->tent && a == ACT_SPECIAL) {
+            if (in[p].phase >= 2 && (in[p].flags & FLAG_ACTIVE))
+                reject_tentative(m, p);                 /* sale el proyectil */
+            else if (!(in[p].flags & FLAG_ACTIVE))
+                s->tent = 0;                            /* golpe de cuerpo */
+        }
+        /* intercambio: le pegan en el mismo cuadro en que su golpe se activa */
+        if (!frozen && s->attacking && !s->seen_active && is_stun(a) &&
+            (in[p].flags & FLAG_ACTIVE)) {
+            s->seen_active = 1;
+            s->startup = m->idx - s->start + 1;
+            s->active = 1;
+            if (is_stun(in[p ^ 1].action))
+                s->result = in[p ^ 1].action == ACT_BLOCK ? SFEX_FM_RES_BLOCK : SFEX_FM_RES_HIT;
+        }
         cell[p] = classify(s, &in[p]);
         if (!frozen) {
             if (cell[p] == SFEX_FM_ACTIVE && s->attacking) {
@@ -162,11 +194,15 @@ void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
                     s->startup = m->idx - s->start + 1;
                 }
                 s->active++;
+                if (a == ACT_SPECIAL && in[p].phase <= 1) s->tent++;
             }
             if (s->attacking && a == ACT_LANDING) s->after_air = 1;
             if (s->attacking && !is_attack(a) && a != ACT_LANDING) {
+                s->tent = 0;
                 finish_attack(m, p, !is_excel(a));      /* termino (o paso al Excel) */
                 s->t_att = m->idx;
+                /* le pegaron antes de quedar libre: no hay ventaja que medir */
+                if (is_stun(a)) s->pending = 0;
                 try_advantage(m, p);
             }
         }
@@ -177,6 +213,7 @@ void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
         }
         /* el impacto puede caer en un cuadro de pausa: se mira siempre */
         if (stun_now && !s->stunned && o->attacking) {
+            o->tent = 0;                                /* lo toco con el cuerpo */
             o->result = a == ACT_BLOCK ? SFEX_FM_RES_BLOCK : SFEX_FM_RES_HIT;
             o->t_def = -1;
         }

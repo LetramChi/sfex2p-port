@@ -246,7 +246,17 @@ cuadro antes de 0x21. Derribo: 0x1A 22 cuadros, 0x1B 13, 0x11 16.
 Pausa del impacto: 8 cuadros con L.PUNCH, 10-11 con golpes fuertes. En los
 especiales el bit 0x08 de +0x73 se enciende en los cuadros 1-12 siempre
 (Hadoken), asi que el medidor usa la fase: arranque hasta la fase 2 (Hadoken
-7), activo mientras fase 2 y bit coinciden. La bola no esta en las
+7), activo mientras fase 2 y bit coinciden. Pero hay especiales de cuerpo con
+la parte activa en la fase 1 (registro arcade del 7 dic: embestida de la CPU
+activa en 12-20, apagada en 21-22, fase 2 en 23 y otra parte activa en
+35-41): los cuadros con el bit en la fase 1 quedan en duda y se deciden al
+terminar la fase 1 (sigue encendido al pasar a la fase 2 = carga del
+proyectil, arranque; se apaga antes o el rival queda aturdido = golpe). Las
+fases 3 y 4 de los especiales de varios golpes tambien tienen partes activas.
+Intercambio: el bit 0x08 se enciende en el mismo cuadro en que la accion ya
+paso a 0x1C. Tras un KO (vida > 200) el juego repite el final con los mandos
+en 0 y la vida restaurada; el round (0x801E6679) cambia al empezar el
+siguiente. La bola no esta en las
 estructuras de los jugadores: en las savestates H1-H4 (bola cerca de Ryu, a
 mitad, cerca de Ken, pegando) no aparecio una posicion que avance con ella
 fuera de las listas de dibujo de la GPU (0x801EEDxx / 0x801EF5xx).

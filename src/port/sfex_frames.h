@@ -56,6 +56,10 @@ typedef struct SfexFmPlayer {
     int prev_action, prev_counter;
     /* golpe en curso / ultimo golpe de este lado */
     int result, t_att, t_def, pending;
+    /* especial con parte activa en la fase 1: puede ser un golpe de cuerpo
+     * (embestida) o la carga de un proyectil (Hadoken: la marca sigue hasta
+     * que sale). Se decide al terminar la fase 1; tent = cuadros en duda */
+    int tent;
 } SfexFmPlayer;
 
 typedef struct SfexFrameMeter {
