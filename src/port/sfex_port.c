@@ -11,6 +11,7 @@
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
  */
 #include "sfex_log.h"
+#include "sfex_netbench.h"
 #include "sfex_exit_dialog.h"
 #include "sfex_hud_gl.h"
 #include "sfex_wide.h"
@@ -767,6 +768,7 @@ __attribute__((constructor)) static void sfex_register(void)
     /* Opciones que el menu F10 cambia en vivo. */
     psx_mod_register_option_changed_plugin("sfex.image-position", image_position_option_changed);
     psx_mod_register_option_changed_plugin("sfex.wide-overlay", sfex_wide_option_changed);
+    sfex_netbench_install();             /* SFEX_NET_BENCH=1: prueba del rollback */
 #if defined(PSX_SDL3) && defined(__GNUC__)
     /* Menu F10 completo (recomp-ui): registrado por el titulo, se muestra
      * tambien en juegos de un disco (por defecto recomp-ui solo aparece en
