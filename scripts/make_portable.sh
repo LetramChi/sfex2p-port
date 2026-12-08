@@ -5,11 +5,12 @@
 #
 # Por defecto: dist/SFEX2P. Lleva solo lo que el juego necesita para correr:
 #   - el ejecutable y las DLL que no son de Windows (si las importa)
-#   - overlay/ (arte lateral), mods/, assets/, bios/ (OpenBIOS del runtime),
-#     xdelta3, game.toml y game_options.toml
+#   - overlay/ (arte lateral), assets/ (launcher), mods/bundled (sin el
+#     servidor de depuracion), xdelta3, game.toml y game_options.toml
 # Nada personal ni de desarrollo: sin logs, grabaciones (.bin), capturas,
-# saves, settings.toml / keybinds.ini (se crean al abrir el juego), reportes
-# ni archivos de compilacion.
+# saves, settings.toml / keybinds.ini / estado de los mods (se crean al abrir
+# el juego), reportes, OpenBIOS (este juego no la usa) ni archivos de
+# compilacion.
 #
 # --con-disco copia disc/ (tu .cue + .bin) y --con-bios tu SCPH1001.BIN, para
 # probar en tus propios PCs. Sin ellos, el juego los pide al abrir.
@@ -33,16 +34,35 @@ done
 [ -f "$build/$exe_name" ] || { echo "No hay $exe_name en build-release: compila primero." >&2; exit 1; }
 
 echo "Destino: $dest"
+# se borra y se arma de nuevo: nunca la raiz, la carpeta personal, el repo ni build-release
+case "$(cd "$(dirname "$dest")" 2>/dev/null && pwd)/$(basename "$dest")" in
+    /|//*|"$HOME"|"$repo"|"$build"|/c|/c/|/c/Users|/c/Users/*/) echo "Destino no permitido: $dest" >&2; exit 1 ;;
+esac
+[ -n "$dest" ] && [ "$dest" != "/" ] || { echo "Destino vacio" >&2; exit 1; }
 rm -rf "$dest"
 mkdir -p "$dest"
 
 cp "$build/$exe_name" "$dest/"
-for d in overlay mods assets bios; do
+for d in overlay assets; do
     [ -d "$build/$d" ] && cp -r "$build/$d" "$dest/"
 done
 for f in xdelta3.exe xdelta3 game.toml game_options.toml; do
     [ -f "$build/$f" ] && cp "$build/$f" "$dest/"
 done
+# Mods: solo los paquetes de la compilacion (mods/bundled). Fuera quedan el
+# estado de tus mods (mods/*.toml, se crea al abrir), mods/texture-packs (se
+# crea al abrir) y psx.integration.debug-server (servidor TCP de depuracion,
+# solo para desarrollo).
+if [ -d "$build/mods/bundled" ]; then
+    mkdir -p "$dest/mods/bundled"
+    for pkg in "$build"/mods/bundled/*/; do
+        name="$(basename "$pkg")"
+        [ "$name" = "psx.integration.debug-server" ] && continue
+        cp -r "$pkg" "$dest/mods/bundled/"
+    done
+fi
+# bios/: sin OpenBIOS (game.toml openbios = false: este juego no la usa); la
+# BIOS original se agrega con --con-bios.
 
 # DLL que no son de Windows: las que estan junto al exe (p. ej. libz-1.dll) y
 # las que el exe toma de MSYS2. Las de C:/Windows ya estan en cualquier PC.
