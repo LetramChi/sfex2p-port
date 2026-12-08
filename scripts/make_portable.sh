@@ -67,9 +67,15 @@ if [ "$with_disc" = 1 ]; then
     fi
 fi
 if [ "$with_bios" = 1 ]; then
-    bios="$(find "$build" "$repo" -maxdepth 1 -iname 'scph1001.bin' 2>/dev/null | head -1 || true)"
-    if [ -n "$bios" ]; then cp "$bios" "$dest/SCPH1001.BIN" && echo "  BIOS copiada"
-    else echo "  (no encontre SCPH1001.BIN en build-release ni en el repo)"; fi
+    bios="$(find "$build" "$build/bios" "$repo" "$repo/psxrecomp/bios" -maxdepth 1 \
+                 -iname 'scph1001.bin' 2>/dev/null | head -1 || true)"
+    if [ -n "$bios" ]; then
+        mkdir -p "$dest/bios"
+        cp "$bios" "$dest/SCPH1001.BIN" && cp "$bios" "$dest/bios/SCPH1001.BIN"
+        echo "  BIOS copiada ($bios)"
+    else
+        echo "  (no encontre SCPH1001.BIN en build-release, el repo ni psxrecomp/bios)"
+    fi
 fi
 
 du -sh "$dest" | awk '{print "Tamano: " $1}'
