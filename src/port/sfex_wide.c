@@ -534,6 +534,7 @@ static int s_meter_w, s_meter_h, s_meter_shown;
 static uint32_t s_meter_ver;
 static uint8_t s_meter_round = 0xFF;
 static int s_meter_ko;          /* hubo KO en este round */
+static int s_meter_live;        /* en este round ya hubo vida valida */
 
 static void hide_meter(void)
 {
@@ -555,19 +556,32 @@ static int hud_visible(void)
 
 static void update_meter(void)
 {
-    if (!s_meter_on || !chars_valid()) {
+    /* fuera de la pelea (continue, ganador, menus) se borra: la pelea
+     * siguiente parte de cero aunque el round no cambie */
+    if (!s_meter_on || !in_fight_now(psx_mod_read_byte(RAM_SCENE_ID))) {
         sfex_fm_reset(&s_meter);
         s_meter_round = 0xFF;
         hide_meter();
         return;
     }
     uint8_t round = psx_mod_read_byte(RAM_ROUND);
-    if (round != s_meter_round) { s_meter_round = round; s_meter_ko = 0; sfex_fm_reset(&s_meter); }
+    if (round != s_meter_round) {
+        s_meter_round = round;
+        s_meter_ko = 0;
+        s_meter_live = 0;
+        sfex_fm_reset(&s_meter);
+    }
     /* KO: el medidor se queda con el golpe final; la repeticion del KO
-     * (sin mandos) no lo sobrescribe hasta el round siguiente */
-    if (psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE) > SFEX_LIFE_MAX ||
-        psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE) > SFEX_LIFE_MAX)
-        s_meter_ko = 1;
+     * (sin mandos) no lo sobrescribe hasta el round siguiente. Vida > 200
+     * tambien es "aun sin iniciar" (al llegar a una pelea nueva el round
+     * cambia antes de que se cargue la vida): solo cuenta como KO si en este
+     * round ya hubo vida valida. */
+    {
+        int dead = psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE) > SFEX_LIFE_MAX ||
+                   psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE) > SFEX_LIFE_MAX;
+        if (!dead) s_meter_live = 1;
+        else if (s_meter_live) s_meter_ko = 1;
+    }
     SfexFmIn in[2];
     for (int p = 0; p < 2; p++) {
         uint32_t base = p ? RAM_PLAYER_P2 : RAM_PLAYER_P1;
