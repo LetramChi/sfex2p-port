@@ -3,7 +3,8 @@
  * Para el netplay: re-simular un cuadro de pelea cuesta ~8 ms y hace falta
  * saber en que. Un hilo aparte detiene el hilo del juego ~1000 veces por
  * segundo, anota donde estaba (RIP) y lo deja seguir. Solo cuenta durante las
- * peleas. Cada 30 s y al salir escribe sfex_profile.txt: ms por cuadro por
+ * peleas, aparte en vivo y re-simulado. Cada 30 s y al salir escribe
+ * sfex_profile.txt: ms por cuadro por
  * modulo (exe, driver de video, Windows...) y las funciones del exe mas
  * vistas, con nombre y archivo objeto si hay un .map junto al exe
  * (Street_Fighter_EX2_Plus.map, lo genera el enlazador).
@@ -29,37 +30,43 @@
 typedef struct { uint32_t rva; uint32_t n; } Slot;
 typedef struct { HMODULE h; uint32_t n; } ModCount;
 
-static Slot     s_hist[HIST_SIZE];
-static ModCount s_mods[MAX_MODS];
-static volatile LONG s_active;         /* 1 = en pelea: contar */
-static volatile LONG s_frames;         /* cuadros de pelea vistos */
+/* Dos perfiles: pelea en vivo y cuadros re-simulados (selfcheck o rollback),
+ * para separar lo que cuesta simular de lo que cuesta mostrar. */
+enum { MODE_OFF = 0, MODE_LIVE = 1, MODE_RESIM = 2 };
+typedef struct {
+    Slot     hist[HIST_SIZE];
+    ModCount mods[MAX_MODS];
+    uint64_t samples, lost;
+    double   wall_ms;                  /* tiempo muestreado */
+    volatile LONG frames;              /* cuadros vistos */
+} Prof;
+static Prof     s_p[3];
+static volatile LONG s_mode;           /* MODE_*: a que perfil va la muestra */
 static volatile LONG s_quit;
-static uint64_t s_samples, s_exe_samples, s_lost;
-static double   s_wall_ms;             /* tiempo de pelea muestreado */
 static HANDLE   s_thread, s_target;
 static HMODULE  s_exe;
 static uintptr_t s_exe_lo, s_exe_hi;
 static CRITICAL_SECTION s_lock;        /* historial vs reporte */
 static int      s_started;
 
-static void hist_add(uint32_t rva)
+static void hist_add(Prof* p, uint32_t rva)
 {
     uint32_t h = (rva * 2654435761u) >> (32 - HIST_BITS);
     for (uint32_t i = 0; i < HIST_SIZE; i++) {
-        Slot* sl = &s_hist[(h + i) & (HIST_SIZE - 1)];
+        Slot* sl = &p->hist[(h + i) & (HIST_SIZE - 1)];
         if (sl->n == 0) { sl->rva = rva; sl->n = 1; return; }
         if (sl->rva == rva) { sl->n++; return; }
     }
-    s_lost++;
+    p->lost++;
 }
 
-static void mod_add(HMODULE m)
+static void mod_add(Prof* p, HMODULE m)
 {
     for (int i = 0; i < MAX_MODS; i++) {
-        if (s_mods[i].h == m) { s_mods[i].n++; return; }
-        if (!s_mods[i].h) { s_mods[i].h = m; s_mods[i].n = 1; return; }
+        if (p->mods[i].h == m) { p->mods[i].n++; return; }
+        if (!p->mods[i].h) { p->mods[i].h = m; p->mods[i].n = 1; return; }
     }
-    s_lost++;
+    p->lost++;
 }
 
 /* --- .map del enlazador (GNU ld): simbolos y archivo objeto por seccion --- */
@@ -164,35 +171,32 @@ static int slot_cmp(const void* a, const void* b)
     return x < y ? 1 : x > y ? -1 : 0;
 }
 
-static void write_report(void)
+static void write_section(FILE* f, int mode, const char* title)
 {
     static Slot top[HIST_SIZE];
     ModCount mods[MAX_MODS];
-    uint64_t samples, exe_samples, lost;
+    uint64_t samples, lost;
     double wall;
     long frames;
     size_t nt = 0;
+    Prof* p = &s_p[mode];
 
     EnterCriticalSection(&s_lock);
-    for (uint32_t i = 0; i < HIST_SIZE; i++) if (s_hist[i].n) top[nt++] = s_hist[i];
-    memcpy(mods, s_mods, sizeof mods);
-    samples = s_samples; exe_samples = s_exe_samples; lost = s_lost; wall = s_wall_ms;
-    frames = s_frames;
+    for (uint32_t i = 0; i < HIST_SIZE; i++) if (p->hist[i].n) top[nt++] = p->hist[i];
+    memcpy(mods, p->mods, sizeof mods);
+    samples = p->samples; lost = p->lost; wall = p->wall_ms; frames = p->frames;
     LeaveCriticalSection(&s_lock);
-    if (!samples || frames <= 0) return;
+    fprintf(f, "=== %s ===\n", title);
+    if (!samples || frames <= 0) { fprintf(f, "(sin muestras)\n\n"); return; }
 
-    if (!s_map_tried) load_map();
     qsort(top, nt, sizeof *top, slot_cmp);
     const double ms_per_sample = wall / (double)samples;
     const double per_frame = ms_per_sample / (double)frames;
 
-    FILE* f = fopen("sfex_profile.txt", "w");
-    if (!f) return;
-    fprintf(f, "sfex profile: %ld cuadros de pelea, %.1f s, %llu muestras (%.2f ms c/u), perdidas %llu\n",
+    fprintf(f, "%ld cuadros, %.1f s, %llu muestras (%.2f ms c/u), perdidas %llu\n",
             frames, wall / 1000.0, (unsigned long long)samples, ms_per_sample,
             (unsigned long long)lost);
-    fprintf(f, "cuadro completo: %.2f ms (incluye la espera del ritmo de 60 fps)\n\n",
-            wall / (double)frames);
+    fprintf(f, "cuadro completo: %.2f ms\n\n", wall / (double)frames);
     fprintf(f, "Por modulo (ms por cuadro):\n");
     for (int i = 0; i < MAX_MODS && mods[i].h; i++) {
         char nm[MAX_PATH] = "?";
@@ -239,8 +243,21 @@ static void write_report(void)
             fprintf(f, "  %7.2f  %5.1f%%  %s\n", objs[a].n * per_frame,
                     100.0 * objs[a].n / (double)samples, objs[a].obj);
     }
-    (void)exe_samples;
-    fclose(f);
+    fprintf(f, "\n");
+}
+
+static void write_report(void)
+{
+    static volatile LONG busy;
+    if (InterlockedExchange(&busy, 1)) return;      /* muestreador y salida a la vez */
+    if (!s_map_tried) load_map();
+    FILE* f = fopen("sfex_profile.txt", "w");
+    if (f) {
+        write_section(f, MODE_LIVE, "Pelea en vivo");
+        write_section(f, MODE_RESIM, "Cuadros re-simulados (selfcheck / rollback)");
+        fclose(f);
+    }
+    InterlockedExchange(&busy, 0);
 }
 
 static DWORD WINAPI sampler(LPVOID arg)
@@ -261,7 +278,9 @@ static DWORD WINAPI sampler(LPVOID arg)
         QueryPerformanceCounter(&t1);
         double dt = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)fq.QuadPart;
         t0 = t1;
-        if (!s_active) continue;
+        LONG mode = s_mode;
+        if (mode == MODE_OFF) continue;
+        Prof* p = &s_p[mode];
         CONTEXT ctx;
         memset(&ctx, 0, sizeof ctx);
         ctx.ContextFlags = CONTEXT_CONTROL;
@@ -277,10 +296,10 @@ static DWORD WINAPI sampler(LPVOID arg)
                                      (LPCSTR)ip, &m))
             m = (HMODULE)1;
         EnterCriticalSection(&s_lock);
-        s_samples++;
-        s_wall_ms += dt;
-        mod_add(m);
-        if (m == s_exe) { s_exe_samples++; hist_add((uint32_t)(ip - s_exe_lo)); }
+        p->samples++;
+        p->wall_ms += dt;
+        mod_add(p, m);
+        if (m == s_exe) hist_add(p, (uint32_t)(ip - s_exe_lo));
         LeaveCriticalSection(&s_lock);
         if ((double)(t1.QuadPart - last_rep.QuadPart) * 1000.0 / (double)fq.QuadPart > REPORT_MS) {
             last_rep = t1;
@@ -323,14 +342,15 @@ static void prof_start(void)
     sfex_logf("sfex: perfil por muestreo activo (sfex_profile.txt, solo en peleas)\n");
 }
 
-void sfex_prof_frame(int in_fight)
+void sfex_prof_frame(int in_fight, int resim)
 {
     if (!s_started) prof_start();
     if (s_started != 1) return;
-    s_active = in_fight ? 1 : 0;
-    if (in_fight) InterlockedIncrement(&s_frames);
+    LONG mode = !in_fight ? MODE_OFF : resim ? MODE_RESIM : MODE_LIVE;
+    s_mode = mode;
+    if (mode != MODE_OFF) InterlockedIncrement(&s_p[mode].frames);
 }
 
 #else
-void sfex_prof_frame(int in_fight) { (void)in_fight; }
+void sfex_prof_frame(int in_fight, int resim) { (void)in_fight; (void)resim; }
 #endif

@@ -149,6 +149,18 @@ pocos ms.
 - Siguiente: perfil por muestreo (SFEX_PROFILE=1, src/port/sfex_prof.c) para
   ver en que se van los 8 ms.
 
+### Resultado 7: perfil por muestreo en pelea (sin selfcheck)
+
+283 s de pelea, cuadro completo 16,6 ms (60 fps). Hilo del juego por cuadro:
+exe 4,7 ms (GTE 0,55, interrupciones 0,5, memoria 0,45, paneles 0,33, PGXP
+0,33, codigo del juego 0,5...), driver OpenGL 0,7, msvcrt 0,3, win32u 2,9
+(SwapBuffers) y ntdll 7,9 (esperas del ritmo). El trabajo real es ~5,7 ms.
+
+Los ~8 ms por cuadro re-simulado del selfcheck coinciden con un refresco de
+120 Hz (8,3 ms): el selfcheck presenta cada cuadro re-simulado (gpu.c,
+"Offline selfcheck keeps immediate present") y SwapBuffers espera el vsync.
+El perfil ahora separa pelea en vivo y cuadros re-simulados para confirmarlo.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
