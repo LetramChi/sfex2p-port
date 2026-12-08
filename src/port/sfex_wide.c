@@ -528,6 +528,7 @@ static void reset_wins(void)
  * Contador de golpes del juego y vida por jugador: docs/RAM_MAP.md (bloque de
  * estado, base + 0x1798). Se limpia al empezar cada round. */
 #define STATE_COUNT  0x20u   /* golpes recibidos en el combo en curso */
+#define STATE_ACTION 0x12u   /* accion (0x16 bloqueando) */
 #define FIELD_ROWS   240
 
 static SfexCombo s_combo[2];          /* [0] = combo de P1 (golpes a P2) */
@@ -680,9 +681,11 @@ static void update_band(void)
     }
     /* combo de P1 = golpes que recibe P2, y al reves */
     sfex_combo_step(&s_combo[0], psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE),
-                    psx_mod_read_byte(RAM_STATE_P2 + STATE_COUNT));
+                    psx_mod_read_byte(RAM_STATE_P2 + STATE_COUNT),
+                    psx_mod_read_byte(RAM_STATE_P2 + STATE_ACTION));
     sfex_combo_step(&s_combo[1], psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE),
-                    psx_mod_read_byte(RAM_STATE_P1 + STATE_COUNT));
+                    psx_mod_read_byte(RAM_STATE_P1 + STATE_COUNT),
+                    psx_mod_read_byte(RAM_STATE_P1 + STATE_ACTION));
 
     if (!hud_visible()) { hide_band(); return; }
     int rows = sfex_image_shift_rows();

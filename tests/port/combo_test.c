@@ -8,9 +8,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define STAND 0x00
+#define HURT  0x1C
+#define BLOCK 0x16
+#define THROWN 0x1A
+
+static uint8_t s_act = STAND;   /* accion de quien recibe en los pasos */
+
 static void steps(SfexCombo* c, int n, uint8_t life, uint8_t count)
 {
-    for (int i = 0; i < n; i++) sfex_combo_step(c, life, count);
+    for (int i = 0; i < n; i++) sfex_combo_step(c, life, count, s_act);
+}
+
+static void step1(SfexCombo* c, uint8_t life, uint8_t count)
+{
+    sfex_combo_step(c, life, count, s_act);
 }
 
 static void expect(const SfexCombo* c, const char* want)
@@ -40,41 +52,48 @@ int main(int argc, char** argv)
     expect(&c, "");
 
     /* un golpe suelto */
-    sfex_combo_step(&c, 198, 1);
+    step1(&c, 198, 1);
     steps(&c, 10, 198, 1);
     steps(&c, 5, 198, 0);
     expect(&c, "1 HIT 2 DMG");
 
-    /* combo de 3; la vida baja un cuadro despues del contador */
+    /* combo de 3; la vida baja un cuadro despues del contador (antes, dano
+     * de bloqueo hasta 190) */
+    s_act = BLOCK;
     steps(&c, 2, 190, 0);
-    sfex_combo_step(&c, 190, 1);
-    sfex_combo_step(&c, 182, 1);
-    sfex_combo_step(&c, 182, 2);
-    sfex_combo_step(&c, 176, 3);
+    s_act = STAND;
+    step1(&c, 190, 1);
+    step1(&c, 182, 1);
+    step1(&c, 182, 2);
+    step1(&c, 176, 3);
     steps(&c, 5, 176, 3);
     expect(&c, "3 HITS 14 DMG");
     steps(&c, 5, 176, 0);
     expect(&c, "3 HITS 14 DMG");      /* queda hasta el proximo combo */
 
     /* bloqueo: baja la vida sin contador -> no cambia */
+    s_act = BLOCK;
+    steps(&c, 3, 174, 0);
+    expect(&c, "3 HITS 14 DMG");
+    s_act = STAND;
     steps(&c, 3, 174, 0);
     expect(&c, "3 HITS 14 DMG");
 
     /* super de 6 golpes que mata en el tercero: la vida queda en 0xFF y el
      * contador sigue */
-    sfex_combo_step(&c, 150, 1);
-    sfex_combo_step(&c, 120, 2);
-    sfex_combo_step(&c, 0xFF, 3);
-    sfex_combo_step(&c, 0xFF, 4);
-    sfex_combo_step(&c, 0xFF, 5);
-    sfex_combo_step(&c, 0xFF, 6);
+    step1(&c, 150, 1);
+    step1(&c, 120, 2);
+    step1(&c, 0xFF, 3);
+    step1(&c, 0xFF, 4);
+    step1(&c, 0xFF, 5);
+    step1(&c, 0xFF, 6);
     expect(&c, "6 HITS 174 DMG");
 
     /* combo nuevo sin pasar por 0 (contador baja) */
     sfex_combo_reset(&c);
     steps(&c, 2, 100, 0);
-    sfex_combo_step(&c, 90, 4);
-    sfex_combo_step(&c, 85, 1);
+    step1(&c, 90, 4);
+    step1(&c, 85, 1);
     expect(&c, "1 HIT 5 DMG");
     {
         char pc[8];
@@ -84,6 +103,57 @@ int main(int argc, char** argv)
         c.dmg = 15;  sfex_combo_pct(&c, pc, sizeof(pc)); assert(!strcmp(pc, "8%"));
         c.dmg = 5;
     }
+
+    /* agarre: la vida baja sin contador y sin bloquear (en dos partes) */
+    sfex_combo_reset(&c);
+    steps(&c, 5, 200, 0);
+    s_act = THROWN;
+    steps(&c, 3, 200, 0);
+    steps(&c, 4, 190, 0);
+    steps(&c, 4, 176, 0);
+    expect(&c, "1 HIT 24 DMG");
+    s_act = STAND;
+    steps(&c, 80, 176, 0);
+    expect(&c, "1 HIT 24 DMG");       /* queda hasta el proximo combo */
+
+    /* agarre y combo enseguida (dentro de la ventana): suma ambos */
+    s_act = THROWN;
+    steps(&c, 2, 160, 0);
+    expect(&c, "1 HIT 16 DMG");
+    s_act = HURT;
+    steps(&c, 10, 160, 0);
+    step1(&c, 150, 1);
+    step1(&c, 140, 2);
+    expect(&c, "2 HITS 36 DMG");
+    steps(&c, 5, 140, 0);
+
+    /* combo mucho despues del agarre: no suma */
+    s_act = THROWN;
+    steps(&c, 2, 130, 0);
+    s_act = STAND;
+    steps(&c, SFEX_THROW_WINDOW + 5, 130, 0);
+    s_act = HURT;
+    step1(&c, 120, 1);
+    expect(&c, "1 HIT 10 DMG");
+    steps(&c, 5, 120, 0);
+
+    /* agarre que mata: vida a 0xFF sin contador */
+    s_act = THROWN;
+    steps(&c, 2, 0xFF, 0);
+    expect(&c, "1 HIT 120 DMG");
+    /* el round siguiente arranca en 0xFF -> 200 sin dano */
+    s_act = STAND;
+    steps(&c, 5, 0xFF, 0);
+    steps(&c, 5, 200, 0);
+    expect(&c, "1 HIT 120 DMG");
+
+    /* KO por dano de bloqueo: la accion deja de ser 0x16 en el mismo cuadro */
+    sfex_combo_reset(&c);
+    s_act = BLOCK;
+    steps(&c, 5, 3, 0);
+    s_act = STAND;
+    step1(&c, 0xFF, 0);
+    expect(&c, "");
 
     /* vista previa */
     int W = 640, H = 24;
