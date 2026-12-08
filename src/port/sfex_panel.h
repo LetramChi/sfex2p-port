@@ -32,9 +32,9 @@ enum {
     SFEX_BTN_COUNT    = 10
 };
 
-/* Entradas guardadas: el panel muestra las que caben (a escala 1 en una
- * ventana de 720p caben ~60; antes el tope de 40 dejaba espacio vacio). */
-#define SFEX_HIST_MAX 128
+/* Entradas del historial: el panel muestra siempre estas 20, escaladas al
+ * ancho del panel (mismo aspecto en ventana y pantalla completa). */
+#define SFEX_HIST_MAX 20
 
 typedef struct SfexHistEntry {
     uint8_t dir;        /* 1..9 en notacion numerica (5 = neutro) */
