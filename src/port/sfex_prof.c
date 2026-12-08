@@ -391,8 +391,15 @@ static void prof_start(void)
                          FALSE, 0))
         return;
     {
+        /* GetCurrentThreadStackLimits (Windows 8+) se busca en tiempo de
+           ejecucion: segun el _WIN32_WINNT que fije el build, el header no la
+           declara. */
+        typedef VOID (WINAPI *StackLimitsFn)(PULONG_PTR, PULONG_PTR);
         ULONG_PTR lo = 0, hi = 0;
-        GetCurrentThreadStackLimits(&lo, &hi);
+        StackLimitsFn fn = (StackLimitsFn)(void (*)(void))GetProcAddress(
+            GetModuleHandleA("kernel32.dll"), "GetCurrentThreadStackLimits");
+        if (!fn) return;
+        fn(&lo, &hi);
         s_stack_base = (uintptr_t)hi;
     }
     s_exe = GetModuleHandleA(NULL);
