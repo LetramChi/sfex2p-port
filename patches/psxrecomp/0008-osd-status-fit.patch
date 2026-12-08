@@ -1,9 +1,10 @@
 sfex2p-port: la linea de estado se achica para caber al costado (no salta a la franja por un caracter mas)
 
-diff -ru a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
---- a/runtime/src/gpu_gl_renderer.c	2026-12-07 12:28:25.313289066 -0300
-+++ b/runtime/src/gpu_gl_renderer.c	2026-12-07 12:28:25.495779880 -0300
-@@ -9640,15 +9640,21 @@
+diff --git a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
+index 027b7db..4b02c28 100644
+--- a/runtime/src/gpu_gl_renderer.c
++++ b/runtime/src/gpu_gl_renderer.c
+@@ -9962,15 +9962,21 @@ static void gl_swap_with_osd(void) {
                      letterbox_rect(ww, wh, &gx, &gy, &gw, &gh);
                      const int pad = ww / 200 > 2 ? ww / 200 : 2;
                      const int room_w = gx - 2 * pad, room_h = wh / 14 - 2 * pad;
