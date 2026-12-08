@@ -97,3 +97,14 @@ Agrega `neto_sin_digests=#1/#2/#3` al veredicto del selfcheck: el tiempo por
 cuadro de cada re-simulacion menos lo que gasta el propio selfcheck en los
 digests (CRC de RAM, VRAM, SPU, etc. en cada cuadro), que un rollback real no
 hace.
+
+## 0015-selfcheck-irq-trace.patch
+Diagnostico del desvio vivo vs re-simulacion del selfcheck. Con
+`PSX_SC_TRACE_WIN=N` (y `PSX_RB_SELFCHECK=1`) graba, para la ventana N, cada
+entrada a `psx_check_interrupts` y cada entrega de IRQ (ciclo, PC de
+reanudacion, PC dirty, I_STAT, I_MASK, SR, hash de registros, si estaba
+interpretando) durante el RECORD en vivo y durante la re-simulacion #1. Al
+cargar para la #2 compara ambas: escribe en stderr `sc_trace ... idx=` con la
+primera diferencia y su contexto, y deja `sc_trace_wN_live.txt` y
+`sc_trace_wN_r1.txt` (unas 3000 entradas a cada lado del punto). Sin la
+variable no graba nada.
