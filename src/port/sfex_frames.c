@@ -215,7 +215,11 @@ void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
             try_advantage(m, p ^ 1);
         }
         /* el impacto puede caer en un cuadro de pausa: se mira siempre */
-        if (stun_now && !s->stunned && o->attacking) {
+        /* el combo se corta: paso de golpeado a bloquear (se recupero y
+         * bloqueo) o al reves; cuenta como un impacto nuevo */
+        int switched = stun_now && s->stunned && a != s->prev_action &&
+                       (a == ACT_BLOCK || s->prev_action == ACT_BLOCK);
+        if (stun_now && (!s->stunned || switched) && o->attacking) {
             o->tent = 0;                                /* lo toco con el cuerpo */
             o->result = a == ACT_BLOCK ? SFEX_FM_RES_BLOCK : SFEX_FM_RES_HIT;
             o->t_def = -1;

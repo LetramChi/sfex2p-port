@@ -256,7 +256,11 @@ fases 3 y 4 de los especiales de varios golpes tambien tienen partes activas.
 Intercambio: el bit 0x08 se enciende en el mismo cuadro en que la accion ya
 paso a 0x1C. Tras un KO (vida > 200) el juego repite el final con los mandos
 en 0 y la vida restaurada; el round (0x801E6679) cambia al empezar el
-siguiente. La bola no esta en las
+siguiente. Maniac (modo 10, demostracion de Kairi que falla): tras el Ryuujin
+Kyaku el Excel deja 58 cuadros entre el impacto y el siguiente golpe activo;
+con 59 Zangief ya paso de 0x1C a 0x16 (bloquea), el contador de golpes vuelve
+a 0 y la vida a 200 (reto reiniciado). En ese modo el bit 0x04 de +0x73 no
+esta puesto. La bola no esta en las
 estructuras de los jugadores: en las savestates H1-H4 (bola cerca de Ryu, a
 mitad, cerca de Ken, pegando) no aparecio una posicion que avance con ella
 fuera de las listas de dibujo de la GPU (0x801EEDxx / 0x801EF5xx).
