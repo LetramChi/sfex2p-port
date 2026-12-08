@@ -31,8 +31,10 @@ void sfex_combo_reset(SfexCombo* c);
  * subiendo despues del KO, la vida no. */
 void sfex_combo_step(SfexCombo* c, uint8_t victim_life, uint8_t victim_count);
 
-/* Texto para la franja: "5 HITS  34 DMG" (vacio si aun no hubo golpes). */
+/* Texto para la franja: "5 HITS 34 DMG" (vacio si aun no hubo golpes). */
 void sfex_combo_text(const SfexCombo* c, char* out, int cap);
+/* Dano en porcentaje de la vida (200 = 100%), entero: "17%" (vacio sin golpes). */
+void sfex_combo_pct(const SfexCombo* c, char* out, int cap);
 
 #ifdef __cplusplus
 }
