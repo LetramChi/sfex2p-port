@@ -1,4 +1,4 @@
-sfex2p-port: ganchos para la prueba de factibilidad del rollback (ver patches/psxrecomp/README.md)
+sfex2p-port: ganchos para la prueba de factibilidad del rollback y tiempo de re-simulacion en el selfcheck (ver patches/psxrecomp/README.md)
 
 --- a/runtime/include/psx_rewind.h
 +++ b/runtime/include/psx_rewind.h
@@ -84,3 +84,51 @@ sfex2p-port: ganchos para la prueba de factibilidad del rollback (ver patches/ps
      if (!g_runtime_perf.enabled) return;
      g_runtime_perf.last_frame_exit_counter = SDL_GetPerformanceCounter();
  }
+--- a/runtime/src/psx_selfcheck.c
++++ b/runtime/src/psx_selfcheck.c
+@@ -24,6 +24,7 @@
+ 
+ #include "psx_selfcheck.h"
+ #include "psx_memory.h"
++#include "psx_sdl.h"   /* sfex2p-port: tiempo de cada re-simulacion */
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -78,6 +79,9 @@
+ } ScBoundary;
+ 
+ static int       s_phase = SC_OFF;
++/* sfex2p-port: costo de re-simular (pared, sin pacer ni audio) por pasada */
++static uint64_t  s_resim_t0;
++static double    s_resim_ms[4];
+ static CPUState *s_cpu;
+ static uint32_t  s_bios_checksum;
+ static uint32_t  s_entry_pc;
+@@ -486,6 +490,9 @@
+     }
+     if (s_mash)
+         fprintf(stderr, " mash_edges=%u", (unsigned)s_mash_edges);
++    if (s_span)
++        fprintf(stderr, " resim_ms_por_cuadro=%.2f/%.2f/%.2f",
++                s_resim_ms[1] / s_span, s_resim_ms[2] / s_span, s_resim_ms[3] / s_span);
+     fprintf(stderr, "\n");
+     fflush(stderr);
+     sc_freeze_overlays(0);
+@@ -701,6 +708,9 @@
+         }
+         s_replay_idx++;
+         if (s_replay_idx >= s_span) {
++            if (s_pass >= 1 && s_pass <= 3 && s_resim_t0)
++                s_resim_ms[s_pass] = (double)(SDL_GetPerformanceCounter() - s_resim_t0) *
++                                     1000.0 / (double)SDL_GetPerformanceFrequency();
+             if (s_pass == 1) {
+                 if (s_fault) {
+                     uint32_t fi = s_span / 2u;
+@@ -829,6 +839,7 @@
+     }
+     s_pass = (s_pass == 0) ? 1 : (s_pass + 1);
+     s_phase = SC_REPLAY;
++    s_resim_t0 = SDL_GetPerformanceCounter();
+     {
+         ScBoundary post;
+         memset(&post, 0, sizeof(post));
