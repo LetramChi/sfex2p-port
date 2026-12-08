@@ -113,6 +113,10 @@ static void put(Canvas* c, int x, int y, Rgba col)
 
 static void fill(Canvas* c, int x, int y, int w, int h, Rgba col)
 {
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > c->w) w = c->w - x;
+    if (y + h > c->h) h = c->h - y;
     for (int j = y; j < y + h; j++)
         for (int i = x; i < x + w; i++) put(c, i, j, col);
 }
@@ -139,16 +143,30 @@ static void draw_text(Canvas* c, int x, int y, int s, const char* t, Rgba col)
     for (; *t; t++, x += 8 * s) draw_char(c, x, y, s, *t, col);
 }
 
-/* Texto de tamano fraccionario: cada letra mide cw x ch pixeles; cada pixel
- * se cubre segun cuantas de sus 4x4 muestras caen en la fuente 8x8 (borde
- * suavizado con alfa). */
 #define NAME_CHARS 8
-static void draw_text_smooth(Canvas* c, int x, int y, float cw, float ch, const char* t, Rgba col)
+typedef struct SmoothMask {
+    char text[24];
+    float cw, ch;
+    int w, h;
+    uint8_t* a;          /* alfa por pixel */
+} SmoothMask;
+static SmoothMask s_masks[6];
+static int s_mask_next;
+
+static const SmoothMask* smooth_mask(const char* t, float cw, float ch)
 {
+    for (int i = 0; i < 6; i++)
+        if (s_masks[i].a && s_masks[i].cw == cw && s_masks[i].ch == ch &&
+            !strncmp(s_masks[i].text, t, sizeof(s_masks[i].text)))
+            return &s_masks[i];
+    SmoothMask* m = &s_masks[s_mask_next];
+    s_mask_next = (s_mask_next + 1) % 6;
     const int SS = 4;
     int n = (int)strlen(t);
     int W = (int)(cw * (float)n) + 1, H = (int)ch + 1;
-    if (cw <= 0.0f || ch <= 0.0f) return;
+    uint8_t* a = (uint8_t*)realloc(m->a, (size_t)W * H);
+    if (!a) return NULL;
+    memset(a, 0, (size_t)W * H);
     for (int py = 0; py < H; py++)
         for (int px = 0; px < W; px++) {
             int hit = 0;
@@ -163,9 +181,31 @@ static void draw_text_smooth(Canvas* c, int x, int y, float cw, float ch, const 
                     int gx = (int)((fx - (float)ci) * 8.0f);
                     if ((uint8_t)font8x8_basic[u][(int)fy] & (1u << gx)) hit++;
                 }
-            if (!hit) continue;
+            a[(size_t)py * W + px] = (uint8_t)(255 * hit / (SS * SS));
+        }
+    snprintf(m->text, sizeof(m->text), "%s", t);
+    m->cw = cw;
+    m->ch = ch;
+    m->w = W;
+    m->h = H;
+    m->a = a;
+    return m;
+}
+
+/* Texto de tamano fraccionario: cada letra mide cw x ch pixeles, con borde
+ * suavizado (4x4 muestras por pixel sobre la fuente 8x8). La mascara se
+ * guarda: el panel se redibuja hasta cada cuadro y el nombre casi no cambia. */
+static void draw_text_smooth(Canvas* c, int x, int y, float cw, float ch, const char* t, Rgba col)
+{
+    if (cw <= 0.0f || ch <= 0.0f || !t[0]) return;
+    const SmoothMask* m = smooth_mask(t, cw, ch);
+    if (!m) return;
+    for (int py = 0; py < m->h; py++)
+        for (int px = 0; px < m->w; px++) {
+            uint8_t al = m->a[(size_t)py * m->w + px];
+            if (!al) continue;
             Rgba k = col;
-            k.a = (uint8_t)(col.a * hit / (SS * SS));
+            k.a = (uint8_t)(col.a * al / 255);
             put(c, x + px, y + py, k);
         }
 }
@@ -263,6 +303,7 @@ static void draw_arcade(Canvas* c, int x, int y, int s, const char* two, Rgba co
 static uint8_t* s_bg[2];
 static int s_bg_w[2], s_bg_h[2];
 static uint32_t s_bg_art_ver[2];
+static int s_bg_ver[2];            /* cambia cada vez que se rehace el fondo */
 
 /* Arte elegido (imagen 16:9 completa); si no hay, se dibuja el procedural. */
 static const uint8_t* s_art;
@@ -366,6 +407,7 @@ static void draw_background(uint8_t* rgba, int w, int h, int side)
         s_bg_w[side] = w;
         s_bg_h[side] = h;
         s_bg_art_ver[side] = s_art_ver;
+        s_bg_ver[side]++;
         if (s_art) build_from_art(n, w, h, side);
         else build_background(n, w, h, side);
     }
@@ -450,6 +492,162 @@ static const GameShow GAME_ORDER[] = {
 /* Fila: [cuadros 2][esp][dir 1][flecha 1][esp][botones hasta 4] = 10 celdas */
 #define ROW_CELLS 10
 
+/* encabezado de la tarjeta: P1 / P2 grande y las peleas ganadas al otro lado */
+static void draw_header(Canvas* c, int side, int card_x, int card_w, int pad, int s,
+                        int hs, int hx, int hy, Rgba acc)
+{
+    draw_text(c, hx, hy, hs, side ? "P2" : "P1", acc);
+    if (s_wins[side] < 0) return;
+    char wt[16];
+    snprintf(wt, sizeof(wt), "%d WIN%s", s_wins[side], s_wins[side] == 1 ? "" : "S");
+    int n = (int)strlen(wt);
+    int room = card_w - pad - 2 * 8 * hs - s * 2;          /* lo que deja "P1" */
+    float cw = (float)room / (float)n;                     /* tamano fraccionario */
+    if (cw > 8.0f * (float)s) cw = 8.0f * (float)s;
+    int ww = (int)(cw * (float)n + 0.5f);
+    int wx = side ? card_x + pad / 2 : card_x + card_w - pad / 2 - ww;
+    int wy = hy + (int)((8.0f * (float)hs - cw) / 2.0f);
+    draw_text_smooth(c, wx, wy, cw, cw, wt, C_TEXT);
+}
+
+/* una fila del historial en (cx, y) a escala entera s */
+static void draw_row(Canvas* c, const SfexHistEntry* e, int i, int cx, int y, int s,
+                     int side, int style)
+{
+    Rgba fcol = i == 0 ? C_TEXT : C_DIM;
+    char num[4];
+    int f = e->frames > FRAMES_SHOWN ? FRAMES_SHOWN : e->frames;
+    num[0] = f >= 10 ? (char)('0' + f / 10) : ' ';
+    num[1] = (char)('0' + f % 10);
+    num[2] = 0;
+    draw_text(c, cx, y, s, num, fcol);
+    char d[2] = { (char)('0' + e->dir), 0 };
+    draw_text(c, cx + 3 * 8 * s, y, s, d, e->dir == 5 ? C_DIM : C_TEXT);
+    draw_arrow(c, cx + 4 * 8 * s, y, s, e->dir, C_TEXT);
+    int bx = cx + 6 * 8 * s, shown = 0;
+    const int max_shown = ROW_CELLS - 6;
+    if (style == SFEX_STYLE_ARCADE) {
+        unsigned game;
+        uint16_t raw;
+        translate(s_cfg[side], e->buttons, &game, &raw);
+        for (unsigned k = 0; k < sizeof(GAME_ORDER) / sizeof(GAME_ORDER[0]) &&
+                             shown < max_shown; k++) {
+            if (!(game & GAME_ORDER[k].bit)) continue;
+            draw_arcade(c, bx, y, s, GAME_ORDER[k].label, *GAME_ORDER[k].col);
+            bx += 8 * s;
+            shown++;
+        }
+        for (int b = 0; b < SFEX_BTN_COUNT && shown < max_shown; b++) {
+            if (!(raw & (1 << b))) continue;          /* sin asignar / START */
+            draw_button(c, bx, y, s, 1 << b);
+            bx += 8 * s;
+            shown++;
+        }
+    } else {
+        for (int b = 0; b < SFEX_BTN_COUNT && shown < max_shown; b++) {
+            if (!(e->buttons & (1 << b))) continue;
+            draw_button(c, bx, y, s, 1 << b);
+            bx += 8 * s;
+            shown++;
+        }
+    }
+}
+
+/* Copia src (sw x sh, RGBA sobre transparente) en c a (x, y) con tamano dw x dh,
+ * promediando 2x2 muestras por pixel (alfa premultiplicado). Mismo tamano:
+ * copia directa. Se redibuja hasta cada cuadro, por eso los indices de las
+ * muestras se calculan una vez por fila y columna. */
+#define BLIT_SS 2
+static void blit_scaled(Canvas* c, const uint8_t* src, int sw, int sh, int x, int y,
+                        int dw, int dh)
+{
+    if (dw <= 0 || dh <= 0) return;
+    if (dw == sw && dh == sh) {
+        for (int py = 0; py < dh; py++)
+            for (int px = 0; px < dw; px++) {
+                const uint8_t* q = src + ((size_t)py * sw + px) * 4;
+                if (!q[3]) continue;
+                Rgba k = { q[0], q[1], q[2], q[3] };
+                put(c, x + px, y + py, k);
+            }
+        return;
+    }
+    static int* xs;
+    static int xs_n;
+    if (xs_n < dw * BLIT_SS) {
+        int* n = (int*)realloc(xs, sizeof(int) * (size_t)dw * BLIT_SS);
+        if (!n) return;
+        xs = n;
+        xs_n = dw * BLIT_SS;
+    }
+    for (int px = 0; px < dw; px++)
+        for (int k = 0; k < BLIT_SS; k++) {
+            int ix = (int)(((float)px + ((float)k + 0.5f) / BLIT_SS) * (float)sw / (float)dw);
+            xs[px * BLIT_SS + k] = ix < sw ? ix : sw - 1;
+        }
+    /* columnas con algo en cada fila del origen (casi todo es transparente) */
+    static int *ext0, *ext1;
+    static int ext_n;
+    if (ext_n < sh) {
+        int* a0 = (int*)realloc(ext0, sizeof(int) * (size_t)sh);
+        if (!a0) return;
+        ext0 = a0;
+        int* a1 = (int*)realloc(ext1, sizeof(int) * (size_t)sh);
+        if (!a1) return;
+        ext1 = a1;
+        ext_n = sh;
+    }
+    for (int iy = 0; iy < sh; iy++) {
+        const uint8_t* r = src + (size_t)iy * sw * 4;
+        int lo = sw, hi = -1;
+        for (int ix = 0; ix < sw; ix++)
+            if (r[ix * 4 + 3]) { if (ix < lo) lo = ix; hi = ix; }
+        ext0[iy] = lo;
+        ext1[iy] = hi;
+    }
+    for (int py = 0; py < dh; py++) {
+        const uint8_t* rowp[BLIT_SS];
+        int lo = sw, hi = -1;
+        for (int k = 0; k < BLIT_SS; k++) {
+            int iy = (int)(((float)py + ((float)k + 0.5f) / BLIT_SS) * (float)sh / (float)dh);
+            if (iy >= sh) iy = sh - 1;
+            rowp[k] = src + (size_t)iy * sw * 4;
+            if (ext0[iy] < lo) lo = ext0[iy];
+            if (ext1[iy] > hi) hi = ext1[iy];
+        }
+        if (hi < 0) continue;                          /* fila vacia */
+        int px0 = (int)((float)lo * (float)dw / (float)sw) - 1;
+        int px1 = (int)((float)(hi + 1) * (float)dw / (float)sw) + 1;
+        if (px0 < 0) px0 = 0;
+        if (px1 > dw) px1 = dw;
+        for (int px = px0; px < px1; px++) {
+            unsigned r = 0, g = 0, b = 0, a = 0;
+            for (int ky = 0; ky < BLIT_SS; ky++)
+                for (int kx = 0; kx < BLIT_SS; kx++) {
+                    const uint8_t* q = rowp[ky] + (size_t)xs[px * BLIT_SS + kx] * 4;
+                    r += q[0] * q[3]; g += q[1] * q[3]; b += q[2] * q[3]; a += q[3];
+                }
+            if (!a) continue;
+            int X = x + px, Y = y + py;
+            if (X < 0 || Y < 0 || X >= c->w || Y >= c->h) continue;
+            uint8_t* d = c->p + ((size_t)Y * (c->stride ? c->stride : c->w) + X) * 4;
+            const unsigned n = BLIT_SS * BLIT_SS;
+            unsigned ia = 255 - a / n;                 /* sobre fondo opaco, premultiplicado */
+            unsigned v0 = (r / n + d[0] * ia) / 255, v1 = (g / n + d[1] * ia) / 255,
+                     v2 = (b / n + d[2] * ia) / 255;
+            d[0] = (uint8_t)(v0 > 255 ? 255 : v0);
+            d[1] = (uint8_t)(v1 > 255 ? 255 : v1);
+            d[2] = (uint8_t)(v2 > 255 ? 255 : v2);
+            d[3] = 255;
+        }
+    }
+}
+
+static uint8_t* s_list_buf;
+static int s_list_w, s_list_h;
+static uint8_t* s_card[2];
+static int s_card_w[2], s_card_h[2], s_card_ver[2] = { -1, -1 };
+
 int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
                       const SfexHistory* hist)
 {
@@ -489,83 +687,67 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
         if (ny < 0) ny = 0;
         draw_text_smooth(&c, nx, ny, cw, ch, s_name[side], C_TEXT);
     }
-    int card_y = top, card_h = h - 2 * top;
-    fill(&c, card_x, card_y, card_w, card_h, C_CARD);
-    fill(&c, card_x, card_y, card_w, s * 2, acc);              /* franja superior */
-
-    /* encabezado: P1 / P2 grande */
-    int hs = s * 2;
-    int hx = side ? card_x + card_w - pad / 2 - 2 * 8 * hs : card_x + pad / 2;
-    int hy = card_y + s * 4;
-    draw_text(&c, hx, hy, hs, side ? "P2" : "P1", acc);
-
-    /* peleas ganadas, al otro lado del encabezado */
-    if (s_wins[side] >= 0) {
-        char wt[16];
-        snprintf(wt, sizeof(wt), "%d WIN%s", s_wins[side], s_wins[side] == 1 ? "" : "S");
-        int n = (int)strlen(wt);
-        int room = card_w - pad - 2 * 8 * hs - s * 2;      /* lo que deja "P1" */
-        int ws = hs;
-        while (ws > 1 && n * 8 * ws > room) ws--;
-        int ww = n * 8 * ws;
-        int wx = side ? card_x + pad / 2 : card_x + card_w - pad / 2 - ww;
-        int wy = hy + (8 * hs - 8 * ws) / 2;
-        draw_text(&c, wx, wy, ws, wt, C_TEXT);
+    /* Tarjeta (encabezado, titulo y SFEX_HIST_MAX filas): se arma a una
+     * escala entera si en un buffer aparte y se copia reducida a la escala
+     * fraccionaria f que llena el ancho (o el alto que queda, lo que sea
+     * menor), asi se ve igual en ventana y pantalla completa a cualquier
+     * resolucion. Si f es entera no hay reduccion y queda nitida. */
+    int card_y = top;
+    float f = (float)(card_w - pad) / (float)(ROW_CELLS * 8);
+    const int units_h = 2 + 4 + 16 + 4 + 8 + 3 + 1 + 3 + SFEX_HIST_MAX * 10 + 4;
+    float fh = (float)(h - 2 * top) / (float)units_h;
+    if (fh < f) f = fh;
+    if (f < 1.0f) f = 1.0f;
+    int si = (int)f;
+    if ((float)si < f) si++;
+    int bw = (int)((float)card_w * (float)si / f + 0.5f);
+    int bh = units_h * si;
+    if (!s_list_buf || s_list_w != bw || s_list_h != bh) {
+        uint8_t* n = (uint8_t*)realloc(s_list_buf, (size_t)bw * bh * 4);
+        if (!n) return 1;
+        s_list_buf = n;
+        s_list_w = bw;
+        s_list_h = bh;
     }
-
-    /* titulo de la lista */
-    int ly = hy + 8 * hs + s * 4;
-    int content_w = ROW_CELLS * 8 * s;
-    int cx = card_x + (card_w - content_w) / 2;
-    draw_text(&c, cx, ly, s, "INPUTS", C_DIM);
-    ly += 8 * s + s * 3;
-    fill(&c, cx, ly, content_w, s > 1 ? s / 2 : 1, C_DIM);
-    ly += s * 3;
-
-    int row_h = 10 * s;
-    int rows = (card_y + card_h - ly - s * 2) / row_h;
-    if (rows > hist->count) rows = hist->count;
-    for (int i = 0; i < rows; i++) {
-        const SfexHistEntry* e = &hist->e[i];
-        int y = ly + i * row_h;
-        Rgba fcol = i == 0 ? C_TEXT : C_DIM;
-        char num[4];
-        int f = e->frames > FRAMES_SHOWN ? FRAMES_SHOWN : e->frames;
-        num[0] = f >= 10 ? (char)('0' + f / 10) : ' ';
-        num[1] = (char)('0' + f % 10);
-        num[2] = 0;
-        draw_text(&c, cx, y, s, num, fcol);
-        char d[2] = { (char)('0' + e->dir), 0 };
-        draw_text(&c, cx + 3 * 8 * s, y, s, d, e->dir == 5 ? C_DIM : C_TEXT);
-        draw_arrow(&c, cx + 4 * 8 * s, y, s, e->dir, C_TEXT);
-        int bx = cx + 6 * 8 * s, shown = 0;
-        const int max_shown = ROW_CELLS - 6;
-        if (style == SFEX_STYLE_ARCADE) {
-            unsigned game;
-            uint16_t raw;
-            translate(s_cfg[side], e->buttons, &game, &raw);
-            for (unsigned k = 0; k < sizeof(GAME_ORDER) / sizeof(GAME_ORDER[0]) &&
-                                 shown < max_shown; k++) {
-                if (!(game & GAME_ORDER[k].bit)) continue;
-                draw_arcade(&c, bx, y, s, GAME_ORDER[k].label, *GAME_ORDER[k].col);
-                bx += 8 * s;
-                shown++;
-            }
-            for (int b = 0; b < SFEX_BTN_COUNT && shown < max_shown; b++) {
-                if (!(raw & (1 << b))) continue;      /* sin asignar / START */
-                draw_button(&c, bx, y, s, 1 << b);
-                bx += 8 * s;
-                shown++;
-            }
-        } else {
-            for (int b = 0; b < SFEX_BTN_COUNT && shown < max_shown; b++) {
-                if (!(e->buttons & (1 << b))) continue;
-                draw_button(&c, bx, y, s, 1 << b);
-                bx += 8 * s;
-                shown++;
-            }
+    memset(s_list_buf, 0, (size_t)bw * bh * 4);
+    Canvas lc = { s_list_buf, bw, bh, 0 };
+    int dh = (int)((float)bh * f / (float)si + 0.5f);
+    if (dh > h - card_y) dh = h - card_y;
+    /* fondo de la tarjeta sobre el arte: se guarda (el arte no cambia) */
+    if (!s_card[side] || s_card_w[side] != card_w || s_card_h[side] != dh ||
+        s_card_ver[side] != s_bg_ver[side]) {
+        fill(&c, card_x, card_y, card_w, dh, C_CARD);
+        fill(&c, card_x, card_y, card_w, (int)(2.0f * f + 0.5f), acc);   /* franja superior */
+        uint8_t* n = (uint8_t*)realloc(s_card[side], (size_t)card_w * dh * 4);
+        if (n) {
+            s_card[side] = n;
+            s_card_w[side] = card_w;
+            s_card_h[side] = dh;
+            s_card_ver[side] = s_bg_ver[side];
+            for (int y = 0; y < dh; y++)
+                memcpy(n + (size_t)y * card_w * 4,
+                       base + ((size_t)(card_y + y) * full_w + card_x) * 4, (size_t)card_w * 4);
         }
+    } else {
+        for (int y = 0; y < dh; y++)
+            memcpy(base + ((size_t)(card_y + y) * full_w + card_x) * 4,
+                   s_card[side] + (size_t)y * card_w * 4, (size_t)card_w * 4);
     }
+    int content_w = ROW_CELLS * 8 * si;
+    int cx = (bw - content_w) / 2;
+    int hs = 2 * si;
+    int hx = side ? cx + content_w - 2 * 8 * hs : cx;
+    int hy = 6 * si;
+    draw_header(&lc, side, cx, content_w, 0, si, hs, hx, hy, acc);
+    int ly = hy + 8 * hs + 4 * si;
+    draw_text(&lc, cx, ly, si, "INPUTS", C_DIM);
+    ly += 8 * si + 3 * si;
+    fill(&lc, cx, ly, content_w, si, C_DIM);
+    ly += si + 3 * si;
+    int rows = hist->count < SFEX_HIST_MAX ? hist->count : SFEX_HIST_MAX;
+    for (int i = 0; i < rows; i++)
+        draw_row(&lc, &hist->e[i], i, cx, ly + i * 10 * si, si, side, style);
+    blit_scaled(&c, s_list_buf, bw, bh, card_x, card_y, card_w, dh);
     return 1;
 }
 
