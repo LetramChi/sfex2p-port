@@ -179,6 +179,18 @@ El perfil ahora separa pelea en vivo y cuadros re-simulados para confirmarlo.
   prueba: selfcheck con los mods que escriben RAM apagados (unlock-all,
   secret-challengers) para separar port de runtime.
 
+### Resultado 9: selfcheck en pelea, segunda corrida
+
+- 23 ventanas PASS, sin diferencias grandes en vivo vs re-simulado, sin
+  cuelgue. Las opciones que escriben RAM seguian activas (el log muestra
+  "todo desbloqueado" y "retadores secretos" al arrancar), asi que no separa
+  port de runtime. Hasta ahora, con Fast loading apagado: 1 ventana con
+  diferencia en 67.
+- Re-simulado en pelea: 9,5 ms por cuadro = exe 6,2 (CRC del selfcheck 1,7;
+  simulacion ~4,5) + ntdll 3,2 (esperas). En vivo: exe 5,0, ntdll 10,9.
+- El perfil ahora anota, para las muestras fuera del exe, la primera llamada
+  del exe en la pila: dira que espera en ntdll durante la re-simulacion.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
