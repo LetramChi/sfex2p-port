@@ -221,6 +221,13 @@ El port da la partida por terminada (sin nombres, victorias, franja ni
 medidor) con modulo 3 y paso >= 4 con el digito en 0, o con modulo 6. El
 continue, el GAME OVER y el ranking comparten la escena 2.
 
+En la demostracion (attract mode) el ranking viene al terminar la pelea sin
+que cambie la escena y con los personajes aun validos en RAM. El port da la
+demo por terminada (sin nombres) cuando, en una pelea de modo 0 que nadie
+toca, el modulo estuvo en 1 y pasa a otro valor distinto de 3. Pendiente de
+confirmar el valor del modulo en ese ranking (el log registra cada cambio de
+modulo y paso: `sfex: modulo X paso Y`).
+
 ## Modo, escena y peleas ganadas (paneles)
 
 Savestates F1-F6 (arcade), W/R (versus), V/C/E (practice):
