@@ -78,6 +78,18 @@ en sfex_port.log, cada 600 cuadros:
 - **carga**: cada 120 guardados recarga el mismo estado y vuelve al
   planificador; ms de la carga y de la vuelta.
 
+Resultado 1 (8 dic, PC principal, OpenGL 4x, con SFEX_STATE_LOG activo):
+
+- Borde seguro para guardar en todos los cuadros (2 sin borde al arrancar el
+  juego, ninguno despues). El riesgo principal no aparece.
+- Guardado 3,6 MB. En menus 0,6-1,4 ms; en pelea ~3,3 ms (max ~10). El borde
+  llega ~9 ms despues del inicio del cuadro (al final del trabajo del juego).
+- Carga ~0,8 ms + ~2 ms de vuelta; 0 fallos en ~150 cargas.
+- Simulacion en pelea ~10 ms por cuadro (p95 13), menus 4-7 ms. Incluye el
+  dibujo con OpenGL a 4x: asi no queda espacio para re-simular. Falta medir
+  con el renderer Software 1x (el de la verdad en red de psxrecomp) y sin el
+  registro de estado.
+
 Criterio: guardado en todos los cuadros de pelea, simulacion + guardado
 <= ~2 ms en el PC de prueba (7 cuadros de rollback = ~14 ms) y carga de
 pocos ms.
