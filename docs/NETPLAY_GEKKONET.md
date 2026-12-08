@@ -191,6 +191,22 @@ El perfil ahora separa pelea en vivo y cuadros re-simulados para confirmarlo.
 - El perfil ahora anota, para las muestras fuera del exe, la primera llamada
   del exe en la pila: dira que espera en ntdll durante la re-simulacion.
 
+### Resultado 10: selfcheck con los mods que escriben RAM apagados
+
+- unlock-all y secret-challengers apagados de verdad (no salen en el log).
+- Ventana 5, al entrar a la pelea: restore-drift 32/32 solo en `aux` (SPU),
+  ultimo chequeo de interrupciones 73 ciclos antes en las re-simulaciones.
+  ~500 cuadros despues, al pausar y entrar al menu del juego, se congelo en el
+  bucle de espera (0x2104, store 0x801C4A58), la misma firma que en la demo.
+- Conclusion: la separacion en vivo/re-simulado es del runtime (psxrecomp), no
+  de los mods del port. Firma comun: el ultimo chequeo de IRQ queda 73-93
+  ciclos antes en las re-simulaciones; cuando solo diverge el SPU, el juego se
+  cuelga despues en algo que espera sonido (menu de pausa).
+- psxrecomp upstream tiene 158 commits nuevos (4714e2a, 8 dic), con cambios en
+  el snapshot del CD (version de snapshot subida) y DMA de sectores. 12 de los
+  14 parches aplican; 0007/0008 (OSD) chocan en gpu_gl_renderer.c y el
+  recompilador cambio (puede pedir regenerar generated/).
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
