@@ -117,8 +117,16 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_statelog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_log.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_prof.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_wide.c"
 )
+
+# Mapa del enlazador junto al exe: el perfil por muestreo (SFEX_PROFILE=1,
+# src/port/sfex_prof.c) lo lee para poner nombre a las direcciones.
+if(MINGW)
+    get_target_property(_sfex_exe psx-runtime OUTPUT_NAME)
+    target_link_options(psx-runtime PRIVATE "-Wl,-Map=${CMAKE_BINARY_DIR}/${_sfex_exe}.map")
+endif()
 
 # Arte del overlay 16:9 (assets/overlay) junto al exe, en overlay/.
 add_custom_command(TARGET psx-runtime POST_BUILD
