@@ -32,9 +32,9 @@ enum {
     SFEX_BTN_COUNT    = 10
 };
 
-/* Entradas del historial: el panel muestra siempre estas 20, escaladas al
+/* Entradas del historial: el panel muestra siempre estas 25, escaladas al
  * ancho del panel (mismo aspecto en ventana y pantalla completa). */
-#define SFEX_HIST_MAX 20
+#define SFEX_HIST_MAX 25
 
 typedef struct SfexHistEntry {
     uint8_t dir;        /* 1..9 en notacion numerica (5 = neutro) */
