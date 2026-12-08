@@ -35,6 +35,7 @@ typedef struct { HMODULE h; uint32_t n; } ModCount;
 enum { MODE_OFF = 0, MODE_LIVE = 1, MODE_RESIM = 2 };
 typedef struct {
     Slot     hist[HIST_SIZE];
+    Slot     callers[HIST_SIZE];       /* muestras fuera del exe: quien llamo */
     ModCount mods[MAX_MODS];
     uint64_t samples, lost;
     double   wall_ms;                  /* tiempo muestreado */
@@ -46,18 +47,35 @@ static volatile LONG s_quit;
 static HANDLE   s_thread, s_target;
 static HMODULE  s_exe;
 static uintptr_t s_exe_lo, s_exe_hi;
+static uintptr_t s_stack_base;         /* base de la pila del hilo del juego */
+#define STACK_COPY 4096
 static CRITICAL_SECTION s_lock;        /* historial vs reporte */
 static int      s_started;
 
-static void hist_add(Prof* p, uint32_t rva)
+static void tab_add(Prof* p, Slot* tab, uint32_t rva)
 {
     uint32_t h = (rva * 2654435761u) >> (32 - HIST_BITS);
     for (uint32_t i = 0; i < HIST_SIZE; i++) {
-        Slot* sl = &p->hist[(h + i) & (HIST_SIZE - 1)];
+        Slot* sl = &tab[(h + i) & (HIST_SIZE - 1)];
         if (sl->n == 0) { sl->rva = rva; sl->n = 1; return; }
         if (sl->rva == rva) { sl->n++; return; }
     }
     p->lost++;
+}
+
+static void hist_add(Prof* p, uint32_t rva) { tab_add(p, p->hist, rva); }
+
+/* ¿Hay un call justo antes de esta direccion de retorno? (E8 rel32, o FF /2
+ * con modrm de 1 a 6 bytes antes). Filtra valores de la pila que solo
+ * parecen direcciones del exe. */
+static int looks_like_return(uintptr_t r)
+{
+    const uint8_t* b = (const uint8_t*)r;
+    if (r < s_exe_lo + 0x1000 + 8 || r >= s_exe_hi) return 0;
+    if (b[-5] == 0xE8) return 1;
+    for (int k = 2; k <= 7; k++)
+        if (b[-k] == 0xFF && ((b[-k + 1] >> 3) & 7) == 2) return 1;
+    return 0;
 }
 
 static void mod_add(Prof* p, HMODULE m)
@@ -219,6 +237,31 @@ static void write_section(FILE* f, int mode, const char* title)
                 100.0 * top[i].n / (double)samples, top[i].rva,
                 name ? name : "?", off, obj ? obj : "?");
     }
+    /* Muestras en Windows/driver (esperas, swap...): primera direccion del exe
+     * en la pila = la funcion del juego/runtime que espera. */
+    {
+        size_t nc = 0;
+        EnterCriticalSection(&s_lock);
+        for (uint32_t i = 0; i < HIST_SIZE; i++) if (p->callers[i].n) top[nc++] = p->callers[i];
+        LeaveCriticalSection(&s_lock);
+        qsort(top, nc, sizeof *top, slot_cmp);
+        fprintf(f, "\nFuera del exe, llamado desde (primera llamada del exe en la pila):\n");
+        for (size_t i = 0; i < nc && i < 30; i++) {
+            const char *name = NULL, *obj = NULL;
+            uint32_t off = 0;
+            if (top[i].rva) resolve(top[i].rva, &name, &off, &obj);
+            fprintf(f, "  %7.3f  %5.1f%%  %08x  %s+0x%x  [%s]\n", top[i].n * per_frame,
+                    100.0 * top[i].n / (double)samples, top[i].rva,
+                    top[i].rva ? (name ? name : "?") : "(sin llamada del exe)", off,
+                    obj ? obj : "?");
+        }
+        /* top se reutiliza: rehacer la lista del exe para el bloque siguiente */
+        nt = 0;
+        EnterCriticalSection(&s_lock);
+        for (uint32_t i = 0; i < HIST_SIZE; i++) if (p->hist[i].n) top[nt++] = p->hist[i];
+        LeaveCriticalSection(&s_lock);
+        qsort(top, nt, sizeof *top, slot_cmp);
+    }
     /* Agrupado por archivo objeto: dice que subsistema (CPU recompilada, GPU,
      * SPU, renderer) se lleva el tiempo aunque las funciones sean static. */
     if (s_nsyms) {
@@ -284,8 +327,19 @@ static DWORD WINAPI sampler(LPVOID arg)
         CONTEXT ctx;
         memset(&ctx, 0, sizeof ctx);
         ctx.ContextFlags = CONTEXT_CONTROL;
+        static uint64_t stk[STACK_COPY / 8];
+        size_t nstk = 0;
         if (SuspendThread(s_target) == (DWORD)-1) continue;
         BOOL ok = GetThreadContext(s_target, &ctx);
+        if (ok && ctx.Rsp && ctx.Rsp < s_stack_base) {
+            /* Copia de la cima de la pila mientras esta detenido (memcpy no
+             * toma locks); se recorre despues de reanudar. */
+            size_t n = (size_t)(s_stack_base - ctx.Rsp);
+            if (n > STACK_COPY) n = STACK_COPY;
+            n &= ~(size_t)7;
+            memcpy(stk, (const void*)(uintptr_t)ctx.Rsp, n);
+            nstk = n / 8;
+        }
         ResumeThread(s_target);
         if (!ok) continue;
         uintptr_t ip = (uintptr_t)ctx.Rip;
@@ -300,6 +354,15 @@ static DWORD WINAPI sampler(LPVOID arg)
         p->wall_ms += dt;
         mod_add(p, m);
         if (m == s_exe) hist_add(p, (uint32_t)(ip - s_exe_lo));
+        else {
+            uint32_t caller = 0;
+            for (size_t i = 0; i < nstk; i++)
+                if (looks_like_return((uintptr_t)stk[i])) {
+                    caller = (uint32_t)((uintptr_t)stk[i] - s_exe_lo);
+                    break;
+                }
+            tab_add(p, p->callers, caller);
+        }
         LeaveCriticalSection(&s_lock);
         if ((double)(t1.QuadPart - last_rep.QuadPart) * 1000.0 / (double)fq.QuadPart > REPORT_MS) {
             last_rep = t1;
@@ -327,6 +390,11 @@ static void prof_start(void)
                          THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
                          FALSE, 0))
         return;
+    {
+        ULONG_PTR lo = 0, hi = 0;
+        GetCurrentThreadStackLimits(&lo, &hi);
+        s_stack_base = (uintptr_t)hi;
+    }
     s_exe = GetModuleHandleA(NULL);
     {
         const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)s_exe;
