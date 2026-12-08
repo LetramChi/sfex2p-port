@@ -30,7 +30,7 @@ Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.m
 
 ## Fase 4 - Imagen
 - [x] Resolucion interna alta, PGXP, filtro stable, audio 60 ms
-- [ ] Widescreen en la pelea (camara 3D, HUD en 4:3)
+- [-] Widescreen en la pelea: descartado (7 dic 2026)
 
 ## Mas adelante
 - [ ] Decompilacion matching por partes (splat + maspsx), reemplazando
