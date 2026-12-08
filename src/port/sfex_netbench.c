@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define REPORT_FRAMES 600
 #define LOAD_EVERY    120
@@ -36,6 +37,11 @@ static int s_configured;
 
 static uint64_t s_freq;
 static uint64_t s_last_end, s_due_t, s_load_t0, s_load_t1;
+/* CPU del hilo (no reloj de pared): el tiempo de pared entre presents puede
+ * incluir esperas del propio runtime; la CPU dice cuanto cuesta de verdad. */
+static double s_cpu_last_end, s_cpu_last_begin;
+static double s_cpu_sim_sum, s_cpu_sim_max, s_cpu_frame_sum;
+static uint32_t s_cpu_n;
 static int s_due;
 
 /* ventana de reporte */
@@ -51,6 +57,15 @@ static uint8_t* s_buf;
 static size_t s_cap, s_len;
 
 static double ms(uint64_t ticks) { return (double)ticks * 1000.0 / (double)s_freq; }
+static double cpu_ms(void)
+{
+#if defined(CLOCK_THREAD_CPUTIME_ID)
+    struct timespec ts;
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) == 0)
+        return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+#endif
+    return -1.0;
+}
 static uint64_t now(void) { return SDL_GetPerformanceCounter(); }
 
 static int cmp_d(const void* a, const void* b)
@@ -69,6 +84,11 @@ static void report(void)
         p95 = s_sim[(s_sim_n * 95) / 100 < s_sim_n ? (s_sim_n * 95) / 100 : s_sim_n - 1];
         mx = s_sim[s_sim_n - 1];
     }
+    if (s_cpu_n)
+        sfex_logf("sfex: netbench cpu del hilo: juego %.2f ms (max %.2f), cuadro completo %.2f ms\n",
+                  s_cpu_sim_sum / s_cpu_n, s_cpu_sim_max, s_cpu_frame_sum / s_cpu_n);
+    s_cpu_sim_sum = s_cpu_sim_max = s_cpu_frame_sum = 0;
+    s_cpu_n = 0;
     sfex_logf("sfex: netbench %u cuadros | simulacion %.2f ms (p95 %.2f, max %.2f) | "
               "guardado %u/%u ok, %u sin borde seguro, %u fallos, %.2f ms (max %.2f), "
               "%zu KB, espera al borde %.2f ms (max %.2f) | carga %u ok %u fallos, "
@@ -98,6 +118,15 @@ static void nb_configure(uint32_t bios, uint32_t entry)
 static void nb_frame_begin(void)
 {
     uint64_t t = now();
+    double c = cpu_ms();
+    if (c >= 0 && s_cpu_last_end > 0 && s_cpu_last_begin > 0) {
+        double sim = c - s_cpu_last_end, fr = c - s_cpu_last_begin;
+        s_cpu_sim_sum += sim;
+        if (sim > s_cpu_sim_max) s_cpu_sim_max = sim;
+        s_cpu_frame_sum += fr;
+        s_cpu_n++;
+    }
+    s_cpu_last_begin = c;
     if (s_last_end && s_sim_n < REPORT_FRAMES) s_sim[s_sim_n++] = ms(t - s_last_end);
     if (s_due) s_missed++;                      /* el cuadro anterior no guardo */
     s_due = s_configured;
@@ -105,7 +134,11 @@ static void nb_frame_begin(void)
     if (++s_frames >= REPORT_FRAMES) report();
 }
 
-static void nb_frame_end(void) { s_last_end = now(); }
+static void nb_frame_end(void)
+{
+    s_last_end = now();
+    s_cpu_last_end = cpu_ms();
+}
 
 static void nb_poll(CPUState* cpu, uint32_t resume_pc, int safe, PsxNetbenchAccept accept)
 {
