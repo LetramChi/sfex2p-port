@@ -60,8 +60,11 @@ fi
 
 if [ "$with_disc" = 1 ]; then
     if [ -d "$repo/disc" ]; then
-        cp -r "$repo/disc" "$dest/"
-        echo "  disco copiado"
+        # solo la imagen: el runtime saca el ejecutable del juego del propio
+        # disco (SLUS_011.05, SYSTEM.CNF y los .json son de la compilacion)
+        mkdir -p "$dest/disc"
+        find "$repo/disc" -maxdepth 1 \( -iname '*.cue' -o -iname '*.bin' \) -exec cp {} "$dest/disc/" \;
+        echo "  disco copiado (.cue + .bin)"
     else
         echo "  (no encontre disc/ en el repo)"
     fi
