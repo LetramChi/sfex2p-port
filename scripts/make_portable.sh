@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Arma una carpeta limpia del juego compilado, lista para copiar a otro PC.
+#
+#   scripts/make_portable.sh [destino] [--con-disco] [--con-bios]
+#
+# Por defecto: dist/SFEX2P. Lleva solo lo que el juego necesita para correr:
+#   - el ejecutable y las DLL que no son de Windows (si las importa)
+#   - overlay/ (arte lateral), mods/, assets/, bios/ (OpenBIOS del runtime),
+#     xdelta3, game.toml y game_options.toml
+# Nada personal ni de desarrollo: sin logs, grabaciones (.bin), capturas,
+# saves, settings.toml / keybinds.ini (se crean al abrir el juego), reportes
+# ni archivos de compilacion.
+#
+# --con-disco copia disc/ (tu .cue + .bin) y --con-bios tu SCPH1001.BIN, para
+# probar en tus propios PCs. Sin ellos, el juego los pide al abrir.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+build="$repo/build-release"
+exe_name="Street_Fighter_EX2_Plus.exe"
+dest="$repo/dist/SFEX2P"
+with_disc=0
+with_bios=0
+for a in "$@"; do
+    case "$a" in
+        --con-disco) with_disc=1 ;;
+        --con-bios) with_bios=1 ;;
+        -*) echo "opcion desconocida: $a" >&2; exit 2 ;;
+        *) dest="$a" ;;
+    esac
+done
+
+[ -f "$build/$exe_name" ] || { echo "No hay $exe_name en build-release: compila primero." >&2; exit 1; }
+
+echo "Destino: $dest"
+rm -rf "$dest"
+mkdir -p "$dest"
+
+cp "$build/$exe_name" "$dest/"
+for d in overlay mods assets bios; do
+    [ -d "$build/$d" ] && cp -r "$build/$d" "$dest/"
+done
+for f in xdelta3.exe xdelta3 game.toml game_options.toml; do
+    [ -f "$build/$f" ] && cp "$build/$f" "$dest/"
+done
+
+# DLL que no son de Windows (la compilacion Release suele ser estatica: ninguna)
+if command -v ldd >/dev/null 2>&1; then
+    ldd "$build/$exe_name" 2>/dev/null | awk '/\/(mingw64|ucrt64|clang64)\// {print $3}' |
+        while read -r dll; do
+            [ -f "$dll" ] && cp "$dll" "$dest/" && echo "  DLL: $(basename "$dll")"
+        done
+fi
+
+if [ "$with_disc" = 1 ]; then
+    if [ -d "$repo/disc" ]; then
+        cp -r "$repo/disc" "$dest/"
+        echo "  disco copiado"
+    else
+        echo "  (no encontre disc/ en el repo)"
+    fi
+fi
+if [ "$with_bios" = 1 ]; then
+    bios="$(ls "$build"/SCPH1001.BIN "$repo"/SCPH1001.BIN 2>/dev/null | head -1 || true)"
+    if [ -n "$bios" ]; then cp "$bios" "$dest/" && echo "  BIOS copiada"
+    else echo "  (no encontre SCPH1001.BIN)"; fi
+fi
+
+du -sh "$dest" | awk '{print "Tamano: " $1}'
+echo "listo"
