@@ -195,6 +195,21 @@ menos la vida actual (0xFF cuenta como 0). El dano en bloqueo no mueve el
 contador. Se limpia al cambiar el round (0x801E6679). Funciona en cualquier
 modo y es igual en ambos lados en red.
 
+## Estado del arcade: continue y GAME OVER
+Registro del 8 dic (gana 2, pierde con Shadow y no continua):
+
+| Direccion | Uso |
+|---|---|
+| 0x801E6670 | modulo: 1 pelea (y presentacion de cada pelea), 3 continue, 6 ranking / iniciales |
+| 0x801E6671 | paso dentro del modulo. En pelea: 1 presentacion, 3 round, 4 en juego, 5-8 fin de round. En el continue: 0-2 entrada, 3 cuenta, 4 la cuenta se acabo (GAME OVER), 5 siguiente pantalla |
+| 0x801E6673 | sub-paso (cuenta 0..n dentro de cada paso) |
+| 0x801E667A | digito de la cuenta del continue (10 -> 0) |
+| 0x801E667B | cuadros de cada digito (120 -> 0; 255 al terminar) |
+
+El port da la partida por terminada (sin nombres, victorias, franja ni
+medidor) con modulo 3 y paso >= 4 con el digito en 0, o con modulo 6. El
+continue, el GAME OVER y el ranking comparten la escena 2.
+
 ## Modo, escena y peleas ganadas (paneles)
 
 Savestates F1-F6 (arcade), W/R (versus), V/C/E (practice):

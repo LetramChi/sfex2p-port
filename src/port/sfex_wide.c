@@ -216,6 +216,7 @@ static const char* const k_char_names[] = {
     "HAYATE",
 };
 static uint8_t s_char[2] = { 0xFF, 0xFF };
+static int s_end_pending, s_arcade_over;   /* fin del arcade: sin nombres ni victorias */
 
 static const char* char_name(uint8_t id)
 {
@@ -280,6 +281,7 @@ static void update_characters(void)
             s_char_alt[p] = alt[p];
         }
         s_char_ok[p] = ok;
+        if (s_arcade_over) id = 0xFF;           /* GAME OVER, ranking, creditos */
         if (id == s_char[p]) continue;
         const char* old = char_name(s_char[p]);
         const char* now = char_name(id);
@@ -367,7 +369,6 @@ static uint8_t s_last_rounds[2];
 #define CHAR_BISON_II   0x1Bu
 #define RAM_CHALLENGE   0x801E6694u      /* banderas de retadores, u16 por lado */
 static uint8_t s_cur_scene = 0xFF;
-static int s_end_pending, s_arcade_over;
 static uint8_t s_end_scene;
 
 static void count_match(int w, const char* how)
@@ -391,6 +392,21 @@ static void count_match(int w, const char* how)
     publish_wins();
     sfex_logf("sfex: pelea para P%d%s (%d-%d) [%s]\n", w + 1,
             s_cpu_won ? " (CPU)" : "", s_wins[0], s_wins[1], how);
+}
+
+/* Estado del arcade (docs/RAM_MAP.md, registro del 8 dic): 0x801E6670 modulo
+ * (1 pelea, 3 continue, 6 ranking/iniciales) y 0x801E6671 su paso; en el
+ * continue el paso 3 es la cuenta (0x801E667A el digito, 0x801E667B los
+ * cuadros) y el 4 llega cuando la cuenta se acaba: GAME OVER. */
+#define RAM_ARC_MODULE 0x801E6670u
+#define RAM_ARC_STEP   0x801E6671u
+#define RAM_CONT_DIGIT 0x801E667Au
+static int arcade_game_over(void)
+{
+    uint8_t m = psx_mod_read_byte(RAM_ARC_MODULE);
+    uint8_t st = psx_mod_read_byte(RAM_ARC_STEP);
+    if (m == 3) return st >= 4 && psx_mod_read_byte(RAM_CONT_DIGIT) == 0;
+    return m == 6;
 }
 
 static void update_wins(void)
@@ -421,6 +437,11 @@ static void update_wins(void)
     if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE) {
         clear_wins("titulo");
         s_end_pending = 0;
+    } else if (mode == MODE_ARCADE && !s_arcade_over && arcade_game_over()) {
+        clear_wins("GAME OVER");
+        s_end_pending = 0;
+        s_cpu_won = 0;
+        s_arcade_over = 1;
     } else if (s_end_pending && scene != s_end_scene) {
         clear_wins("fin del arcade (final y creditos)");
         s_end_pending = 0;
