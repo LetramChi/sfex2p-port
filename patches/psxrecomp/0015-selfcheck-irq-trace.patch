@@ -1,0 +1,223 @@
+sfex2p-port: traza de chequeos de IRQ del selfcheck (PSX_SC_TRACE_WIN), vivo vs re-simulacion #1
+
+--- a/runtime/src/interrupts.c
++++ b/runtime/src/interrupts.c
+@@ -209,6 +209,10 @@
+ 
+ /* Reentrancy guard: prevent interrupt handler from triggering interrupts. */
+ static int in_exception;
++/* sfex2p-port: traza de chequeos de IRQ del selfcheck (psx_selfcheck.c) */
++extern int g_sc_trace_slot;
++void psx_sc_trace_note(CPUState *cpu, uint32_t rpc, uint32_t dpc,
++                       uint32_t istat, uint32_t imask, uint32_t flags);
+ /* Guest-cycle deadline: IRQ delivery is blocked while psx_get_cycle_count() is
+  * below this. 0 = no cooldown active. Counted in guest cycles (not calls) so both
+  * backends make the identical delivery decision — see the cooldown constants. */
+@@ -1248,6 +1252,10 @@
+      * check-boundary bookkeeping that the stock timeline would not do. */
+     if (g_psx_guest_time_frozen) return;
+     psx_cyc_batch_flush();
++    if (g_sc_trace_slot >= 0) /* sfex2p-port: PSX_SC_TRACE_WIN */
++        psx_sc_trace_note(cpu, s_compiled_interrupt_resume_pc,
++                          g_dirty_safe_resume_pc, i_stat, i_mask,
++                          in_exception ? 2u : 0u);
+     extern int g_ls_suppress_record;
+     extern int psx_netplay_active(void);
+     const int np_active = psx_netplay_active();
+@@ -1704,6 +1712,10 @@
+         };
+         g_irqctx_seq++;
+     }
++    if (g_sc_trace_slot >= 0) /* sfex2p-port: entrega de IRQ */
++        psx_sc_trace_note(cpu, s_compiled_interrupt_resume_pc,
++                          g_dirty_safe_resume_pc, i_stat, i_mask,
++                          1u | (in_exception ? 2u : 0u));
+     ls_note_exception_entry();
+     /* Nested delivery: remember whether we interrupted an OUTER handler so
+      * the epilogue restores in_exception to the pre-delivery value instead
+--- a/runtime/src/psx_selfcheck.c
++++ b/runtime/src/psx_selfcheck.c
+@@ -152,6 +152,10 @@
+     s_blob_len = 0;
+ }
+ 
++extern int g_sc_trace_slot; /* sfex2p-port: traza, ver PSX_SC_TRACE_WIN */
++static void sc_tr_start(int slot);
++static void sc_tr_finish(void);
++
+ static void sc_schedule_next(void)
+ {
+     s_next_window = s_boundary + s_interval;
+@@ -164,6 +168,7 @@
+ 
+ static void sc_cancel(const char *why)
+ {
++    g_sc_trace_slot = -1;
+     fprintf(stderr, "psxrecomp: selfcheck win#%u aborted (%s)\n",
+             (unsigned)s_window_no, why);
+     fflush(stderr);
+@@ -175,6 +180,136 @@
+     sc_schedule_next();
+ }
+ 
++/* sfex2p-port: traza de chequeos de IRQ (PSX_SC_TRACE_WIN=N). Para la ventana
++ * N graba cada entrada a psx_check_interrupts y cada entrega de IRQ durante el
++ * RECORD en vivo y durante la re-simulacion #1, y al cargar para la pasada
++ * siguiente compara ambas y escribe el primer punto donde se separan
++ * (stderr + sc_trace_w<N>_live.txt / sc_trace_w<N>_r1.txt). */
++typedef struct {
++    uint64_t cyc;
++    uint32_t rpc, dpc, istat, imask, ghash, stores, flags, sr;
++} ScTrace;
++#define SC_TR_CAP (1u << 18)
++#define SC_TR_DELIVER 0x1u
++#define SC_TR_INEXC   0x2u
++#define SC_TR_INTERP  0x4u
++int g_sc_trace_slot = -1;            /* -1 apagado, 0 vivo, 1 resim#1 */
++static ScTrace *s_tr[2];
++static uint32_t s_tr_n[2];
++static long     s_tr_win = -2;       /* -2 sin leer, -1 apagado */
++static int      s_tr_done;
++
++static long sc_tr_win(void)
++{
++    if (s_tr_win == -2) {
++        const char *e = getenv("PSX_SC_TRACE_WIN");
++        s_tr_win = (e && *e) ? strtol(e, NULL, 10) : -1;
++    }
++    return s_tr_win;
++}
++
++static void sc_tr_start(int slot)
++{
++    if (s_tr_done || sc_tr_win() < 0 || (long)s_window_no != s_tr_win)
++        return;
++    if (!s_tr[slot]) {
++        s_tr[slot] = (ScTrace *)calloc(SC_TR_CAP, sizeof(ScTrace));
++        if (!s_tr[slot]) return;
++    }
++    s_tr_n[slot] = 0;
++    g_sc_trace_slot = slot;
++}
++
++void psx_sc_trace_note(struct CPUState *cpu, uint32_t rpc, uint32_t dpc,
++                       uint32_t istat, uint32_t imask, uint32_t flags)
++{
++    extern uint64_t g_guest_store_count;
++    extern int g_dirty_interp_active;
++    const int slot = g_sc_trace_slot;
++    ScTrace *t;
++    uint32_t h = 2166136261u;
++    int i;
++    if (slot < 0 || !s_tr[slot] || s_tr_n[slot] >= SC_TR_CAP)
++        return;
++    t = &s_tr[slot][s_tr_n[slot]++];
++    for (i = 1; i < 32; i++)
++        h = (h ^ cpu->gpr[i]) * 16777619u;
++    h = (h ^ cpu->hi) * 16777619u;
++    h = (h ^ cpu->lo) * 16777619u;
++    t->cyc = psx_get_cycle_count();
++    t->rpc = rpc;
++    t->dpc = dpc;
++    t->istat = istat;
++    t->imask = imask;
++    t->ghash = h;
++    t->stores = (uint32_t)g_guest_store_count;
++    t->sr = cpu->cop0[12];
++    t->flags = flags | (g_dirty_interp_active ? SC_TR_INTERP : 0u);
++}
++
++static int sc_tr_eq(const ScTrace *a, const ScTrace *b)
++{
++    /* stores es ambiente del host (cuenta escrituras); se muestra, no se compara */
++    return a->cyc == b->cyc && a->rpc == b->rpc && a->dpc == b->dpc &&
++           a->istat == b->istat && a->imask == b->imask &&
++           a->ghash == b->ghash && a->flags == b->flags && a->sr == b->sr;
++}
++
++static void sc_tr_line(FILE *f, uint32_t i, const ScTrace *t)
++{
++    fprintf(f, "%6u %c cyc=%llu rpc=%08x dpc=%08x is=%04x im=%04x sr=%08x "
++               "g=%08x st=%u%s%s\n",
++            (unsigned)i, (t->flags & SC_TR_DELIVER) ? 'D' : 'C',
++            (unsigned long long)t->cyc, (unsigned)t->rpc, (unsigned)t->dpc,
++            (unsigned)t->istat, (unsigned)t->imask, (unsigned)t->sr,
++            (unsigned)t->ghash, (unsigned)t->stores,
++            (t->flags & SC_TR_INEXC) ? " exc" : "",
++            (t->flags & SC_TR_INTERP) ? " interp" : "");
++}
++
++static void sc_tr_dump(int slot, uint32_t from, uint32_t to)
++{
++    char name[64];
++    FILE *f;
++    uint32_t i;
++    snprintf(name, sizeof(name), "sc_trace_w%ld_%s.txt", s_tr_win,
++             slot ? "r1" : "live");
++    f = fopen(name, "w");
++    if (!f) return;
++    for (i = from; i < to && i < s_tr_n[slot]; i++)
++        sc_tr_line(f, i, &s_tr[slot][i]);
++    fclose(f);
++}
++
++static void sc_tr_finish(void)
++{
++    uint32_t n, i, mm, from;
++    g_sc_trace_slot = -1;
++    if (s_tr_done || !s_tr[0] || !s_tr[1] || !s_tr_n[1])
++        return;
++    s_tr_done = 1;
++    n = s_tr_n[0] < s_tr_n[1] ? s_tr_n[0] : s_tr_n[1];
++    for (mm = 0; mm < n; mm++)
++        if (!sc_tr_eq(&s_tr[0][mm], &s_tr[1][mm]))
++            break;
++    fprintf(stderr, "psxrecomp: sc_trace win#%ld live=%u r1=%u %s idx=%u\n",
++            s_tr_win, (unsigned)s_tr_n[0], (unsigned)s_tr_n[1],
++            mm < n ? "PRIMERA_DIFERENCIA" : "IGUALES_HASTA", (unsigned)mm);
++    for (i = 0; i < 4u && i < n && mm > 9u; i++) { /* arranque, para alinear */
++        fprintf(stderr, "  live "); sc_tr_line(stderr, i, &s_tr[0][i]);
++        fprintf(stderr, "  r1   "); sc_tr_line(stderr, i, &s_tr[1][i]);
++    }
++    from = mm > 6u ? mm - 6u : 0u;
++    for (i = from; i < mm + 4u && i < n; i++) {
++        fprintf(stderr, "  live "); sc_tr_line(stderr, i, &s_tr[0][i]);
++        fprintf(stderr, "  r1   "); sc_tr_line(stderr, i, &s_tr[1][i]);
++    }
++    fflush(stderr);
++    from = mm > 3000u ? mm - 3000u : 0u;
++    sc_tr_dump(0, from, mm + 3000u);
++    sc_tr_dump(1, from, mm + 3000u);
++}
++
+ static void sc_capture_digests_raw(ScBoundary *b);
+ 
+ /* sfex2p-port: los digests (CRC de RAM, VRAM, SPU...) son del selfcheck, no de
+@@ -775,6 +910,10 @@
+         sc_cancel("no snap blob");
+         return;
+     }
++    if (g_sc_trace_slot == 1)
++        sc_tr_finish();
++    else
++        g_sc_trace_slot = -1;
+     s_load_after_present = 0;
+     /* Host-only ambient from the PREVIOUS pass — sample before load. */
+     {
+@@ -860,6 +999,8 @@
+     }
+     s_pass = (s_pass == 0) ? 1 : (s_pass + 1);
+     s_phase = SC_REPLAY;
++    if (s_pass == 1)
++        sc_tr_start(1);
+     s_resim_t0 = SDL_GetPerformanceCounter();
+     if (s_pass >= 1 && s_pass <= 3)
+         s_dig_ms[s_pass] = 0.0;
+@@ -1007,6 +1148,7 @@
+         s_snap_csv = interrupts_get_cycles_since_vblank();
+         s_snap_host_frame = s_frame_count;
+         s_phase = SC_RECORD;
++        sc_tr_start(0);
+         fprintf(stderr,
+                 "psxrecomp: selfcheck win#%u snap boundary=%u pc=0x%08x "
+                 "bytes=%zu span=%u csv=%u host_f=%llu%s\n",
