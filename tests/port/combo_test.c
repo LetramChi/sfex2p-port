@@ -43,7 +43,7 @@ int main(int argc, char** argv)
     sfex_combo_step(&c, 198, 1);
     steps(&c, 10, 198, 1);
     steps(&c, 5, 198, 0);
-    expect(&c, "1 HIT  2 DMG");
+    expect(&c, "1 HIT 2 DMG");
 
     /* combo de 3; la vida baja un cuadro despues del contador */
     steps(&c, 2, 190, 0);
@@ -52,13 +52,13 @@ int main(int argc, char** argv)
     sfex_combo_step(&c, 182, 2);
     sfex_combo_step(&c, 176, 3);
     steps(&c, 5, 176, 3);
-    expect(&c, "3 HITS  14 DMG");
+    expect(&c, "3 HITS 14 DMG");
     steps(&c, 5, 176, 0);
-    expect(&c, "3 HITS  14 DMG");      /* queda hasta el proximo combo */
+    expect(&c, "3 HITS 14 DMG");      /* queda hasta el proximo combo */
 
     /* bloqueo: baja la vida sin contador -> no cambia */
     steps(&c, 3, 174, 0);
-    expect(&c, "3 HITS  14 DMG");
+    expect(&c, "3 HITS 14 DMG");
 
     /* super de 6 golpes que mata en el tercero: la vida queda en 0xFF y el
      * contador sigue */
@@ -68,21 +68,29 @@ int main(int argc, char** argv)
     sfex_combo_step(&c, 0xFF, 4);
     sfex_combo_step(&c, 0xFF, 5);
     sfex_combo_step(&c, 0xFF, 6);
-    expect(&c, "6 HITS  174 DMG");
+    expect(&c, "6 HITS 174 DMG");
 
     /* combo nuevo sin pasar por 0 (contador baja) */
     sfex_combo_reset(&c);
     steps(&c, 2, 100, 0);
     sfex_combo_step(&c, 90, 4);
     sfex_combo_step(&c, 85, 1);
-    expect(&c, "1 HIT  5 DMG");
+    expect(&c, "1 HIT 5 DMG");
+    {
+        char pc[8];
+        sfex_combo_pct(&c, pc, sizeof(pc));
+        assert(!strcmp(pc, "3%"));               /* 5 de 200 = 2.5 -> 3 */
+        c.dmg = 200; sfex_combo_pct(&c, pc, sizeof(pc)); assert(!strcmp(pc, "100%"));
+        c.dmg = 15;  sfex_combo_pct(&c, pc, sizeof(pc)); assert(!strcmp(pc, "8%"));
+        c.dmg = 5;
+    }
 
     /* vista previa */
     int W = 640, H = 24;
     uint8_t* img = (uint8_t*)calloc((size_t)W * H, 4);
-    assert(sfex_band_render(img, W, H, "5 HITS  34 DMG", "1 HIT  2 DMG"));
-    assert(!sfex_band_render(img, 8, 4, "x", "y"));
-    sfex_band_render(img, W, H, "5 HITS  34 DMG", "1 HIT  2 DMG");
+    assert(sfex_band_render(img, W, H, "5 HITS 34 DMG", "17%", "1 HIT 2 DMG", "1%"));
+    assert(!sfex_band_render(img, 8, 4, "x", "", "y", ""));
+    sfex_band_render(img, W, H, "15 HITS 200 DMG", "100%", "24 HITS 200 DMG", "100%");
     if (argc > 1) {
         FILE* f = fopen(argv[1], "wb");
         fprintf(f, "P6 %d %d 255\n", W, H);

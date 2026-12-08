@@ -655,9 +655,12 @@ static void update_band(void)
             s_band_cap = need;
         }
         char l[32], r[32];
+        char lp[8], rp[8];
         sfex_combo_text(&s_combo[0], l, sizeof(l));
         sfex_combo_text(&s_combo[1], r, sizeof(r));
-        if (!sfex_band_render(s_band_img, gw, bh, l, r)) { hide_band(); return; }
+        sfex_combo_pct(&s_combo[0], lp, sizeof(lp));
+        sfex_combo_pct(&s_combo[1], rp, sizeof(rp));
+        if (!sfex_band_render(s_band_img, gw, bh, l, lp, r, rp)) { hide_band(); return; }
         s_band_w = gw;
         s_band_h = bh;
         s_band_drawn[0] = s_combo[0].version;

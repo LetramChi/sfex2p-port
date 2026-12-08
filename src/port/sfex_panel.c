@@ -541,22 +541,37 @@ static void draw_text_outlined(Canvas* c, int x, int y, int s, const char* t, Rg
     draw_text(c, x, y, s, t, col);
 }
 
-int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* right)
+/* "5 HITS 34 DMG" en el color del jugador y el porcentaje en blanco: P1 a
+ * la izquierda, P2 a la derecha. Letra de unos 2/3 de la franja; mas chica si
+ * los dos lados no caben con un espacio de 3 letras entre ellos. */
+int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* left_pct,
+                     const char* right, const char* right_pct)
 {
     if (!rgba || w < 16 || h < 6) return 0;
     memset(rgba, 0, (size_t)w * h * 4);
     Canvas c = { rgba, w, h };
-    /* escala entera: 8 px de fuente + 1 de sombra dentro de la franja */
-    int s = (h - 1) / 9;
+    const char* l = left ? left : "";
+    const char* lp = left_pct ? left_pct : "";
+    const char* r = right ? right : "";
+    const char* rp = right_pct ? right_pct : "";
+    int nl = (int)strlen(l) + (lp[0] ? 1 + (int)strlen(lp) : 0);
+    int nr = (int)strlen(r) + (rp[0] ? 1 + (int)strlen(rp) : 0);
+    int s = (h - 1) * 2 / 3 / 9;
     if (s < 1) s = 1;
+    while (s > 1 && (nl + nr + 3) * 8 * s + 2 * (w / 64 + s) > w) s--;
     int y = (h - 9 * s) / 2;
     if (y < 0) y = 0;
     int pad = w / 64 + s;
-    if (left && left[0])
-        draw_text_outlined(&c, pad, y, s, left, C_P1);
-    if (right && right[0]) {
-        int tw = (int)strlen(right) * 8 * s;
-        draw_text_outlined(&c, w - pad - tw, y, s, right, C_P2);
+    if (l[0]) {
+        draw_text_outlined(&c, pad, y, s, l, C_P1);
+        if (lp[0])
+            draw_text_outlined(&c, pad + ((int)strlen(l) + 1) * 8 * s, y, s, lp, C_TEXT);
+    }
+    if (r[0]) {
+        int x = w - pad - nr * 8 * s;
+        draw_text_outlined(&c, x, y, s, r, C_P2);
+        if (rp[0])
+            draw_text_outlined(&c, x + ((int)strlen(r) + 1) * 8 * s, y, s, rp, C_TEXT);
     }
     return 1;
 }

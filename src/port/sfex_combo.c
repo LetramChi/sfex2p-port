@@ -49,5 +49,14 @@ void sfex_combo_text(const SfexCombo* c, char* out, int cap)
 {
     if (cap <= 0) return;
     if (c->hits <= 0) { out[0] = '\0'; return; }
-    snprintf(out, (size_t)cap, "%d HIT%s  %d DMG", c->hits, c->hits == 1 ? "" : "S", c->dmg);
+    snprintf(out, (size_t)cap, "%d HIT%s %d DMG", c->hits, c->hits == 1 ? "" : "S", c->dmg);
+}
+
+void sfex_combo_pct(const SfexCombo* c, char* out, int cap)
+{
+    if (cap <= 0) return;
+    if (c->hits <= 0) { out[0] = '\0'; return; }
+    int pct = (c->dmg * 100 + (int)SFEX_LIFE_MAX / 2) / (int)SFEX_LIFE_MAX;
+    if (pct > 100) pct = 100;
+    snprintf(out, (size_t)cap, "%d%%", pct);
 }

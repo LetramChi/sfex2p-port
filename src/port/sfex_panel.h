@@ -90,7 +90,8 @@ void sfex_panel_set_wins(int side, int wins);
 /* Franja inferior (linea de informacion): fondo transparente, texto de P1
  * alineado a la izquierda y de P2 a la derecha, con el color de cada jugador.
  * left/right pueden ser NULL o "". Devuelve 0 si w/h no sirven. */
-int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* right);
+int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* left_pct,
+                     const char* right, const char* right_pct);
 
 /* Medidor de cuadros (recuadro semitransparente, estilo KOF XI): fila de
  * celdas de P1 y de P2 (cells[i] = SFEX_FM_*, bit 0x80 = pausa del impacto),
