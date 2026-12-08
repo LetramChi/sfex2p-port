@@ -161,6 +161,24 @@ Los ~8 ms por cuadro re-simulado del selfcheck coinciden con un refresco de
 "Offline selfcheck keeps immediate present") y SwapBuffers espera el vsync.
 El perfil ahora separa pelea en vivo y cuadros re-simulados para confirmarlo.
 
+### Resultado 8: perfil con selfcheck (Fast loading apagado)
+
+- Cuadros re-simulados en pelea: 5,4 ms cada uno, de los cuales 1,7 ms son
+  los CRC del propio selfcheck y 1,4 ms esperas (ntdll). Simulacion real
+  ~2,2 ms por cuadro, como KOF XI. win32u ~0: en esta corrida no se presento
+  en el hilo del juego (barra de titulo "Present 59.9 fps"; en la corrida de
+  8 ms decia 118.8): el costo de 8 ms dependia de la presentacion, no de la
+  simulacion.
+- Ventana 7 (en pelea, sin carga acelerada): restore-drift 32/32 (cpu, clk,
+  ram, aux, spad), con el ultimo chequeo de interrupciones 81 ciclos antes en
+  las re-simulaciones que en vivo (igual que en la demo: 82). ~400 cuadros
+  despues el juego salto a datos (FAIL-FAST unknown dispatch 0x84340404,
+  interprete corriendo en 0x801F0000). Las re-simulaciones entre si siempre
+  coinciden; lo que falla es cuadro en vivo vs re-simulado.
+- psxrecomp apaga los mods en netplay (mod_runtime_clear_for_netplay). Siguiente
+  prueba: selfcheck con los mods que escriben RAM apagados (unlock-all,
+  secret-challengers) para separar port de runtime.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
