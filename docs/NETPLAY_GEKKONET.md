@@ -121,6 +121,20 @@ pocos ms.
 - `resim_ms_por_cuadro` no salio: el cambio iba dentro de 0012 ya aplicado y
   el CMake no lo reaplico. Ahora es el parche 0013.
 
+### Resultado 5: selfcheck jugando (arcade, primera pelea)
+
+- 13 ventanas PASS. `resim_ms_por_cuadro`: 5,6-7 ms en menus y cargas,
+  9-11 ms en la pelea (5 ms en las ultimas). Incluye los digests del selfcheck
+  por cuadro; el parche 0014 da el neto.
+- restore-drift fuerte en las ventanas 4 (cpu), 5 (ram) y 9 (todo), las tres
+  cerca de cargas de CD. En la ventana 14 el juego se colgo: el contador de
+  cuadros quedo en 9124, la CPU en un bucle que recorre memoria con un puntero
+  fuera de la RAM (0x801412E0, a0 = 0x17FExxxx subiendo de a 2) y una VBlank
+  pendiente sin entregar. Sin selfcheck no pasa.
+- Los paneles contaron 4 wins por un round: la deteccion corrio en la pasada
+  en vivo y en las tres re-simulaciones. Corregido: sfex_wide_vblank no corre
+  mientras `psx_selfcheck_replay_input()` o `psx_netplay_is_resimulating()`.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que

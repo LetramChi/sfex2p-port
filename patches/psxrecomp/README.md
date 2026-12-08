@@ -91,3 +91,9 @@ El selfcheck de rollback de psxrecomp (PSX_RB_SELFCHECK=1) agrega a su
 veredicto `resim_ms_por_cuadro=#1/#2/#3`: lo que tarda cada re-simulacion, por
 cuadro. Va aparte de 0012 porque un parche ya aplicado no se puede cambiar: el
 CMake solo detecta parches nuevos al final de la serie.
+
+## 0014-selfcheck-resim-net.patch
+Agrega `neto_sin_digests=#1/#2/#3` al veredicto del selfcheck: el tiempo por
+cuadro de cada re-simulacion menos lo que gasta el propio selfcheck en los
+digests (CRC de RAM, VRAM, SPU, etc. en cada cuadro), que un rollback real no
+hace.
