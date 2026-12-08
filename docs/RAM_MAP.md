@@ -206,6 +206,14 @@ Registro del 8 dic (gana 2, pierde con Shadow y no continua):
 | 0x801E667A | digito de la cuenta del continue (10 -> 0) |
 | 0x801E667B | cuadros de cada digito (120 -> 0; 255 al terminar) |
 
+Partida completa del 8 dic (le gana a Shadow, pierde dos veces con Kairi y
+continua, llega a Bison II): al continuar, las banderas de reto de P1
+(0x801E6694) vuelven a 0xC0, se pierden "Shadow vencido" (0x08) y "Kairi
+programado" (0x02), y la etapa vuelve al rival normal; sin el arreglo de Bison II
+del port, M.Bison no daria paso a Bison II. Contra Bison II se pelea un solo
+round (0-1 y modulo 2, final). Al empezar cada pelea el round cambia un cuadro
+antes de que la vida pase de la pelea anterior (53/255) a 200/200.
+
 El port da la partida por terminada (sin nombres, victorias, franja ni
 medidor) con modulo 3 y paso >= 4 con el digito en 0, o con modulo 6. El
 continue, el GAME OVER y el ranking comparten la escena 2.
