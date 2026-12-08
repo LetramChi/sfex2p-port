@@ -207,6 +207,16 @@ El perfil ahora separa pelea en vivo y cuadros re-simulados para confirmarlo.
   14 parches aplican; 0007/0008 (OSD) chocan en gpu_gl_renderer.c y el
   recompilador cambio (puede pedir regenerar generated/).
 
+### Paso siguiente: psxrecomp actualizado (rama `psxrecomp-actualizado`)
+
+psxrecomp 1a7366d -> 4714e2a (158 commits, 8 dic): snapshot del CD con
+version nueva, DMA de sectores, recompilador con cambios de control de flujo.
+Los 14 parches aplican; 0007/0008 rehechos para el gpu_gl_renderer.c nuevo
+(compilan). El asistente de primer arranque (ENABLE_SETUP_WIZARD /
+CODEGEN_SETUP_SOURCES) quedo obsoleto arriba: se acepta pero no hace nada.
+Hay que regenerar el C del juego (build.ps1 completo). Objetivo: repetir el
+selfcheck y ver si desaparece la separacion en vivo/re-simulado.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
