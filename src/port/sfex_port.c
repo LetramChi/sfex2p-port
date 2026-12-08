@@ -21,6 +21,7 @@
 #include "psx_runtime_menu.h"
 #include "psx_savestate_menu.h"
 #include "psx_menu_host.h"
+#include "host_keymap.h"
 #include "psx_sdl.h"
 
 #include <stdio.h>
@@ -120,6 +121,14 @@ static void dlg_action(SfexDlgAction a)
  * (primer vblank) y le reenvia todo lo que no usa, para no romper F10. */
 #if defined(__GNUC__)
 extern const PsxMenuProvider* recomp_ui_psx_menu_provider(void) __attribute__((weak));
+/* Pagina de atajos del menu F10 (patch recomp-ui 0008): nombres de las teclas
+ * configuradas en el runtime (config.ini [KeyMap]). */
+extern void recomp_ui_psx_menu_set_hotkey_label(
+    const char* (*fn)(int action, char* out, size_t cap)) __attribute__((weak));
+static const char* hotkey_label(int action, char* out, size_t cap)
+{
+    return host_keymap_label((HostKeymapAction)action, out, cap);
+}
 #endif
 static const PsxMenuProvider* menu_provider(void)
 {
@@ -763,5 +772,6 @@ __attribute__((constructor)) static void sfex_register(void)
      * tambien en juegos de un disco (por defecto recomp-ui solo aparece en
      * multidisco y queda el menu basico del runtime). */
     if (recomp_ui_psx_menu_provider) psx_menu_set_provider(recomp_ui_psx_menu_provider());
+    if (recomp_ui_psx_menu_set_hotkey_label) recomp_ui_psx_menu_set_hotkey_label(hotkey_label);
 #endif
 }
