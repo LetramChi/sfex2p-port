@@ -90,6 +90,12 @@ Resultado 1 (8 dic, PC principal, OpenGL 4x, con SFEX_STATE_LOG activo):
   con el renderer Software 1x (el de la verdad en red de psxrecomp) y sin el
   registro de estado.
 
+Resultado 2 y 3 (sin SFEX_STATE_LOG; OpenGL y Software): igual que el 1,
+pelea ~10 ms y guardado ~3,5 ms con los dos renderers. Que Software no cambie
+nada indica que el tiempo de pared entre presents no es solo trabajo del juego
+(puede incluir esperas del runtime). Se agrega la CPU del hilo
+(CLOCK_THREAD_CPUTIME_ID) para medir el costo real.
+
 Criterio: guardado en todos los cuadros de pelea, simulacion + guardado
 <= ~2 ms en el PC de prueba (7 cuadros de rollback = ~14 ms) y carga de
 pocos ms.
