@@ -2,6 +2,7 @@
 # Arma una carpeta limpia del juego compilado, lista para copiar a otro PC.
 #
 #   scripts/make_portable.sh [destino] [--con-disco] [--con-bios]
+#   scripts/make_portable.sh destino --actualizar
 #
 # Por defecto: dist/SFEX2P. Lleva solo lo que el juego necesita para correr:
 #   - el ejecutable y las DLL que no son de Windows (si las importa)
@@ -14,6 +15,10 @@
 #
 # --con-disco copia disc/ (tu .cue + .bin) y --con-bios tu SCPH1001.BIN, para
 # probar en tus propios PCs. Sin ellos, el juego los pide al abrir.
+#
+# --actualizar pone al dia una carpeta ya armada despues de compilar: reemplaza
+# solo los archivos del programa (exe, DLL, assets, overlay, mods/bundled,
+# game.toml, game_options.toml) y no toca disc/, bios/, saves ni tus ajustes.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,8 +27,10 @@ exe_name="Street_Fighter_EX2_Plus.exe"
 dest="$repo/dist/SFEX2P"
 with_disc=0
 with_bios=0
+update=0
 for a in "$@"; do
     case "$a" in
+        --actualizar) update=1 ;;
         --con-disco) with_disc=1 ;;
         --con-bios) with_bios=1 ;;
         -*) echo "opcion desconocida: $a" >&2; exit 2 ;;
@@ -39,7 +46,12 @@ case "$(cd "$(dirname "$dest")" 2>/dev/null && pwd)/$(basename "$dest")" in
     /|//*|"$HOME"|"$repo"|"$build"|/c|/c/|/c/Users|/c/Users/*/) echo "Destino no permitido: $dest" >&2; exit 1 ;;
 esac
 [ -n "$dest" ] && [ "$dest" != "/" ] || { echo "Destino vacio" >&2; exit 1; }
-rm -rf "$dest"
+if [ "$update" = 1 ]; then
+    [ -f "$dest/$exe_name" ] || { echo "No hay una carpeta armada en $dest (falta $exe_name)." >&2; exit 1; }
+    rm -rf "$dest/assets" "$dest/overlay" "$dest/mods/bundled"   # se copian de nuevo
+else
+    rm -rf "$dest"
+fi
 mkdir -p "$dest"
 
 cp "$build/$exe_name" "$dest/"
