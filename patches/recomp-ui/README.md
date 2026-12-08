@@ -39,3 +39,22 @@ salia de la fila), ayuda inferior mas chica y corta en una linea, "< valor >"
 en la fila elegida, ruta de carpetas ("Mods  >  ..."), el nombre del juego
 como titulo y "Paused" a la derecha. Las descripciones de Settings dicen
 "Applies when the game restarts." en vez del texto tecnico.
+
+## 0008-menu-second-pass.patch
+Menu F10, segunda pasada:
+- Las filas de accion (Resume, Restart game, Quit...) ya no dicen "OPEN"; una
+  accion puede mostrar un texto que le da el proveedor.
+- **Aviso de reinicio**: un ajuste que espera reiniciar el juego (paginas de
+  Settings, interruptores de mods y opciones que su plugin no aplica en vivo)
+  queda marcado "(restart)" despues del nombre mientras su valor sea distinto
+  al del inicio, y el titulo cuenta "N changes wait for Restart game".
+- **Picture preset** (primera fila de Display): Faithful / Best / Modern, los
+  mismos valores del launcher (parche 0003). Guarda cada opcion como el
+  launcher y aplica al momento lo que se puede (resolucion interna,
+  antialiasing, dithering y los filtros de imagen); "Custom" cuando no
+  coincide ninguno.
+- **System > Hotkeys**: los atajos del runtime con la tecla configurada
+  (config.ini [KeyMap]); el port le pasa `host_keymap_label` con
+  `recomp_ui_psx_menu_set_hotkey_label`. Se cambian en el launcher.
+- El texto de estado del pie admite 160 caracteres (antes 48, cortaba los
+  mensajes largos).

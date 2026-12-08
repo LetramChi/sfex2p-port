@@ -20,7 +20,8 @@ Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.m
 
 ## Fase 3 - Capa de KOF XI
 - [x] Menu F10 completo (opciones del launcher y mods, cambios en vivo) - 7 dic 2026
-- [ ] Menu F10, segunda pasada (reinicio pendiente, colores, presets de imagen, atajos)
+- [x] Menu F10, segunda pasada: sin "OPEN", aviso de reinicio, preset de imagen, pagina de atajos - 7 dic 2026
+- [ ] Menu F10: colores
 - [x] Ventana 16:9 con overlay y paneles laterales (nombre, victorias, historial)
 - [x] Historial de botones y linea de combo (golpes + dano) en la franja inferior
 - [x] Victorias por sesion (versus / arcade, CPU incluida, modo EXTRA)
