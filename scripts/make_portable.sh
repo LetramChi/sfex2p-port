@@ -71,7 +71,8 @@ if [ "$with_bios" = 1 ]; then
                  -iname 'scph1001.bin' 2>/dev/null | head -1 || true)"
     if [ -n "$bios" ]; then
         mkdir -p "$dest/bios"
-        cp "$bios" "$dest/SCPH1001.BIN" && cp "$bios" "$dest/bios/SCPH1001.BIN"
+        # el runtime busca primero en bios/ junto al exe (discover_retail_bios_near)
+        cp "$bios" "$dest/bios/SCPH1001.BIN"
         echo "  BIOS copiada ($bios)"
     else
         echo "  (no encontre SCPH1001.BIN en build-release, el repo ni psxrecomp/bios)"
