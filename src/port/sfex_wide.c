@@ -217,6 +217,9 @@ static const char* const k_char_names[] = {
 };
 static uint8_t s_char[2] = { 0xFF, 0xFF };
 static int s_end_pending, s_arcade_over;   /* fin del arcade: sin nombres ni victorias */
+/* El juego ya paso por el titulo desde que arranco: antes la RAM tiene restos
+ * del arranque (los ids de personaje parecen KAIRI) y no se muestran nombres. */
+static int s_booted;
 
 static const char* char_name(uint8_t id)
 {
@@ -281,7 +284,7 @@ static void update_characters(void)
             s_char_alt[p] = alt[p];
         }
         s_char_ok[p] = ok;
-        if (s_arcade_over) id = 0xFF;           /* GAME OVER, ranking, creditos */
+        if (s_arcade_over || !s_booted) id = 0xFF;   /* GAME OVER, ranking, creditos, arranque */
         if (id == s_char[p]) continue;
         const char* old = char_name(s_char[p]);
         const char* now = char_name(id);
@@ -316,6 +319,7 @@ static void update_characters(void)
 #define RAM_TIMER     0x801E667Cu
 #define RAM_MODE      0x801EEAB0u
 #define RAM_SCENE_ID  0x801DDEBDu
+#define RAM_ROUND    0x801E6679u
 #define MODE_ARCADE   0
 #define MODE_VERSUS   1
 #define MODE_PRACTICE 5
@@ -413,6 +417,12 @@ static void update_wins(void)
 {
     uint8_t mode = psx_mod_read_byte(RAM_MODE);
     uint8_t scene = psx_mod_read_byte(RAM_SCENE_ID);
+    /* arranque terminado: titulo, o una pelea de verdad (round 1-3), p. ej. al
+     * cargar una savestate apenas abierto el juego */
+    if (scene == SCENE_TITLE ||
+        (in_fight_now(scene) && psx_mod_read_byte(RAM_ROUND) >= 1 &&
+         psx_mod_read_byte(RAM_ROUND) <= 3))
+        s_booted = 1;
     uint8_t ra = psx_mod_read_byte(RAM_ROUNDS_P1), rb = psx_mod_read_byte(RAM_ROUNDS_P2);
     int fight = in_fight_now(scene);
     if (scene != s_prev_scene || mode != s_prev_mode)
@@ -515,7 +525,6 @@ static void reset_wins(void)
  * Contador de golpes del juego y vida por jugador: docs/RAM_MAP.md (bloque de
  * estado, base + 0x1798). Se limpia al empezar cada round. */
 #define STATE_COUNT  0x20u   /* golpes recibidos en el combo en curso */
-#define RAM_ROUND    0x801E6679u
 #define FIELD_ROWS   240
 
 static SfexCombo s_combo[2];          /* [0] = combo de P1 (golpes a P2) */
@@ -820,4 +829,5 @@ void sfex_wide_reset(void)
     hide_band();
     reset_combos();
     reset_wins();
+    s_booted = 0;                       /* reinicio del juego: de nuevo hasta el titulo */
 }
