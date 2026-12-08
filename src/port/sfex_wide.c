@@ -733,7 +733,7 @@ static int resimulating(void)
 
 void sfex_wide_vblank(void)
 {
-    sfex_prof_frame(!resimulating() && in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)));
+    sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
     if (!s_enabled || resimulating()) return;
     sfex_hooks_ensure();
     if (!s_resized) {
