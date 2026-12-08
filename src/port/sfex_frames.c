@@ -159,7 +159,10 @@ void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
         int a = in[p].action;
         int c = in[p].counter & 0x7F;
         if (s->attacking && is_excel(a)) {
-            /* el boton que activa el Excel aparece como un golpe de 1 cuadro */
+            /* el boton que activa el Excel aparece como un golpe de 1 cuadro
+             * y se descarta; un golpe que ya pego (salto profundo y Excel al
+             * caer) se guarda, sin ventaja */
+            if (s->seen_active) finish_attack(m, p, 1);
             s->attacking = 0;
             s->pending = 0;
         }

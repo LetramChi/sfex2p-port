@@ -540,6 +540,17 @@ static void hide_meter(void)
     s_meter_shown = 0;
 }
 
+/* franja y medidor: en arcade y versus solo si alguien toca el control (la
+ * demostracion del titulo corre en el modo arcade); en los demas modos
+ * tambien sin mandos (demostracion de los combos Maniac, modo 10) */
+static int hud_visible(void)
+{
+    if (s_arcade_over) return 0;                    /* final y creditos */
+    if (s_match_played) return 1;
+    uint8_t mode = psx_mod_read_byte(RAM_MODE);
+    return mode != MODE_ARCADE && mode != MODE_VERSUS;
+}
+
 static void update_meter(void)
 {
     if (!s_meter_on || !chars_valid()) {
@@ -565,7 +576,7 @@ static void update_meter(void)
     }
     if (!s_meter_ko) sfex_fm_step(&s_meter, in);
 
-    if (!s_match_played || s_arcade_over) { hide_meter(); return; }  /* demo / creditos */
+    if (!hud_visible()) { hide_meter(); return; }
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
     if (W <= 0 || H <= 0) { hide_meter(); return; }
@@ -624,7 +635,7 @@ static void update_band(void)
     sfex_combo_step(&s_combo[1], psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE),
                     psx_mod_read_byte(RAM_STATE_P1 + STATE_COUNT));
 
-    if (!s_match_played || s_arcade_over) { hide_band(); return; }  /* demo / creditos */
+    if (!hud_visible()) { hide_band(); return; }
     int rows = sfex_image_shift_rows();
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
