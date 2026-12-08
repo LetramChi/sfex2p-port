@@ -17,6 +17,7 @@
 #include "sfex_combo.h"
 #include "sfex_frames.h"
 #include "sfex_statelog.h"
+#include "sfex_prof.h"
 
 #include "mod_plugins.h"
 #include "psx_sdl.h"
@@ -732,6 +733,7 @@ static int resimulating(void)
 
 void sfex_wide_vblank(void)
 {
+    sfex_prof_frame(!resimulating() && in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)));
     if (!s_enabled || resimulating()) return;
     sfex_hooks_ensure();
     if (!s_resized) {

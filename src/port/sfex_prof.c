@@ -1,0 +1,336 @@
+/* sfex_prof.c - perfil por muestreo del hilo del juego (SFEX_PROFILE=1).
+ *
+ * Para el netplay: re-simular un cuadro de pelea cuesta ~8 ms y hace falta
+ * saber en que. Un hilo aparte detiene el hilo del juego ~1000 veces por
+ * segundo, anota donde estaba (RIP) y lo deja seguir. Solo cuenta durante las
+ * peleas. Cada 30 s y al salir escribe sfex_profile.txt: ms por cuadro por
+ * modulo (exe, driver de video, Windows...) y las funciones del exe mas
+ * vistas, con nombre y archivo objeto si hay un .map junto al exe
+ * (Street_Fighter_EX2_Plus.map, lo genera el enlazador).
+ *
+ * Mientras el hilo del juego esta detenido el muestreador no llama a nada que
+ * tome locks (heap, loader): lee el contexto, lo reanuda y despues clasifica. */
+#include "sfex_prof.h"
+#include "sfex_log.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+
+#define HIST_BITS 16
+#define HIST_SIZE (1u << HIST_BITS)
+#define MAX_MODS  64
+#define TOP_FUNCS 60
+#define REPORT_MS 30000
+
+typedef struct { uint32_t rva; uint32_t n; } Slot;
+typedef struct { HMODULE h; uint32_t n; } ModCount;
+
+static Slot     s_hist[HIST_SIZE];
+static ModCount s_mods[MAX_MODS];
+static volatile LONG s_active;         /* 1 = en pelea: contar */
+static volatile LONG s_frames;         /* cuadros de pelea vistos */
+static volatile LONG s_quit;
+static uint64_t s_samples, s_exe_samples, s_lost;
+static double   s_wall_ms;             /* tiempo de pelea muestreado */
+static HANDLE   s_thread, s_target;
+static HMODULE  s_exe;
+static uintptr_t s_exe_lo, s_exe_hi;
+static CRITICAL_SECTION s_lock;        /* historial vs reporte */
+static int      s_started;
+
+static void hist_add(uint32_t rva)
+{
+    uint32_t h = (rva * 2654435761u) >> (32 - HIST_BITS);
+    for (uint32_t i = 0; i < HIST_SIZE; i++) {
+        Slot* sl = &s_hist[(h + i) & (HIST_SIZE - 1)];
+        if (sl->n == 0) { sl->rva = rva; sl->n = 1; return; }
+        if (sl->rva == rva) { sl->n++; return; }
+    }
+    s_lost++;
+}
+
+static void mod_add(HMODULE m)
+{
+    for (int i = 0; i < MAX_MODS; i++) {
+        if (s_mods[i].h == m) { s_mods[i].n++; return; }
+        if (!s_mods[i].h) { s_mods[i].h = m; s_mods[i].n = 1; return; }
+    }
+    s_lost++;
+}
+
+/* --- .map del enlazador (GNU ld): simbolos y archivo objeto por seccion --- */
+typedef struct { uint32_t rva; char* name; char* obj; } MapSym;
+static MapSym* s_syms;
+static size_t  s_nsyms;
+static int     s_map_tried;
+
+static int sym_cmp(const void* a, const void* b)
+{
+    const MapSym *p = (const MapSym*)a, *q = (const MapSym*)b;
+    if (p->rva != q->rva) return p->rva < q->rva ? -1 : 1;
+    return (p->name != NULL) - (q->name != NULL);   /* el objeto antes que sus simbolos */
+}
+
+static void load_map(void)
+{
+    char path[MAX_PATH + 8];
+    s_map_tried = 1;
+    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    char* dot = strrchr(path, '.');
+    if (!dot) return;
+    strcpy(dot, ".map");
+    FILE* f = fopen(path, "rb");
+    if (!f) return;
+    uint64_t base = 0x140000000ull;
+    size_t cap = 0;
+    char line[1024], cur_obj[512] = "";
+    int in_text = 0;
+    while (fgets(line, sizeof line, f)) {
+        char* p = line;
+        unsigned long long a, sz;
+        char tok[512];
+        if (strncmp(p, "                0x", 18) != 0 && p[0] == ' ' && p[1] == '.') {
+            /* " .text  0xADDR  0xSIZE obj" o " .text" solo (sigue en la otra linea) */
+            char sec[64];
+            int k = sscanf(p, " %63s 0x%llx 0x%llx %511[^\r\n]", sec, &a, &sz, tok);
+            in_text = strncmp(sec, ".text", 5) == 0;
+            if (in_text && k == 4 && a >= base) {
+                snprintf(cur_obj, sizeof cur_obj, "%s", tok);
+                goto add_obj;
+            }
+            continue;
+        }
+        if (!in_text) continue;
+        if (sscanf(p, " 0x%llx 0x%llx %511[^\r\n]", &a, &sz, tok) == 3 && a >= base) {
+            snprintf(cur_obj, sizeof cur_obj, "%s", tok);   /* seccion partida en dos lineas */
+add_obj:
+            if (s_nsyms == cap) {
+                cap = cap ? cap * 2 : 65536;
+                MapSym* ns = (MapSym*)realloc(s_syms, cap * sizeof *ns);
+                if (!ns) break;
+                s_syms = ns;
+            }
+            s_syms[s_nsyms].rva = (uint32_t)(a - base);
+            s_syms[s_nsyms].name = NULL;
+            s_syms[s_nsyms].obj = _strdup(cur_obj);
+            s_nsyms++;
+            continue;
+        }
+        if (sscanf(p, " 0x%llx %511s", &a, tok) == 2 && a >= base && tok[0] != '0') {
+            if (s_nsyms == cap) {
+                cap = cap ? cap * 2 : 65536;
+                MapSym* ns = (MapSym*)realloc(s_syms, cap * sizeof *ns);
+                if (!ns) break;
+                s_syms = ns;
+            }
+            s_syms[s_nsyms].rva = (uint32_t)(a - base);
+            s_syms[s_nsyms].name = _strdup(tok);
+            s_syms[s_nsyms].obj = _strdup(cur_obj);
+            s_nsyms++;
+        }
+    }
+    fclose(f);
+    if (s_nsyms) qsort(s_syms, s_nsyms, sizeof *s_syms, sym_cmp);
+}
+
+/* Simbolo con nombre mas cercano por debajo y el objeto que contiene la rva. */
+static void resolve(uint32_t rva, const char** name, uint32_t* off, const char** obj)
+{
+    *name = NULL; *obj = NULL; *off = 0;
+    if (!s_nsyms) return;
+    size_t lo = 0, hi = s_nsyms;
+    while (hi - lo > 1) {
+        size_t mid = (lo + hi) / 2;
+        if (s_syms[mid].rva <= rva) lo = mid; else hi = mid;
+    }
+    if (s_syms[lo].rva > rva) return;
+    *obj = s_syms[lo].obj;
+    /* Solo dentro del mismo objeto: si antes de la rva no hay simbolo global
+     * (funcion static), se queda sin nombre y vale el objeto. */
+    for (size_t i = lo + 1; i-- > 0;) {
+        if (!s_syms[i].name) break;
+        *name = s_syms[i].name; *off = rva - s_syms[i].rva; break;
+    }
+}
+
+static int slot_cmp(const void* a, const void* b)
+{
+    uint32_t x = ((const Slot*)a)->n, y = ((const Slot*)b)->n;
+    return x < y ? 1 : x > y ? -1 : 0;
+}
+
+static void write_report(void)
+{
+    static Slot top[HIST_SIZE];
+    ModCount mods[MAX_MODS];
+    uint64_t samples, exe_samples, lost;
+    double wall;
+    long frames;
+    size_t nt = 0;
+
+    EnterCriticalSection(&s_lock);
+    for (uint32_t i = 0; i < HIST_SIZE; i++) if (s_hist[i].n) top[nt++] = s_hist[i];
+    memcpy(mods, s_mods, sizeof mods);
+    samples = s_samples; exe_samples = s_exe_samples; lost = s_lost; wall = s_wall_ms;
+    frames = s_frames;
+    LeaveCriticalSection(&s_lock);
+    if (!samples || frames <= 0) return;
+
+    if (!s_map_tried) load_map();
+    qsort(top, nt, sizeof *top, slot_cmp);
+    const double ms_per_sample = wall / (double)samples;
+    const double per_frame = ms_per_sample / (double)frames;
+
+    FILE* f = fopen("sfex_profile.txt", "w");
+    if (!f) return;
+    fprintf(f, "sfex profile: %ld cuadros de pelea, %.1f s, %llu muestras (%.2f ms c/u), perdidas %llu\n",
+            frames, wall / 1000.0, (unsigned long long)samples, ms_per_sample,
+            (unsigned long long)lost);
+    fprintf(f, "cuadro completo: %.2f ms (incluye la espera del ritmo de 60 fps)\n\n",
+            wall / (double)frames);
+    fprintf(f, "Por modulo (ms por cuadro):\n");
+    for (int i = 0; i < MAX_MODS && mods[i].h; i++) {
+        char nm[MAX_PATH] = "?";
+        if (mods[i].h == (HMODULE)1) strcpy(nm, "(sin modulo)");
+        else {
+            GetModuleFileNameA(mods[i].h, nm, sizeof nm);
+            char* b = strrchr(nm, '\\');
+            if (b) memmove(nm, b + 1, strlen(b));
+        }
+        fprintf(f, "  %7.2f  %5.1f%%  %s\n", mods[i].n * per_frame,
+                100.0 * mods[i].n / (double)samples, nm);
+    }
+    fprintf(f, "\nFunciones del exe (%s):\n", s_nsyms ? "con .map" : "sin .map: solo rva");
+    fprintf(f, "  ms/cuadro      %%     rva      funcion+off  [objeto]\n");
+    for (size_t i = 0; i < nt && i < TOP_FUNCS; i++) {
+        const char *name, *obj;
+        uint32_t off;
+        resolve(top[i].rva, &name, &off, &obj);
+        fprintf(f, "  %7.3f  %5.1f%%  %08x  %s+0x%x  [%s]\n", top[i].n * per_frame,
+                100.0 * top[i].n / (double)samples, top[i].rva,
+                name ? name : "?", off, obj ? obj : "?");
+    }
+    /* Agrupado por archivo objeto: dice que subsistema (CPU recompilada, GPU,
+     * SPU, renderer) se lleva el tiempo aunque las funciones sean static. */
+    if (s_nsyms) {
+        typedef struct { const char* obj; uint32_t n; } ObjCount;
+        static ObjCount objs[4096];
+        size_t no = 0;
+        for (size_t i = 0; i < nt; i++) {
+            const char *name, *obj;
+            uint32_t off;
+            resolve(top[i].rva, &name, &off, &obj);
+            if (!obj) obj = "?";
+            size_t j = 0;
+            while (j < no && strcmp(objs[j].obj, obj)) j++;
+            if (j == no) { if (no == 4096) continue; objs[no].obj = obj; objs[no].n = 0; no++; }
+            objs[j].n += top[i].n;
+        }
+        for (size_t a = 0; a < no; a++)
+            for (size_t b = a + 1; b < no; b++)
+                if (objs[b].n > objs[a].n) { ObjCount t = objs[a]; objs[a] = objs[b]; objs[b] = t; }
+        fprintf(f, "\nPor archivo objeto del exe (ms por cuadro):\n");
+        for (size_t a = 0; a < no && a < 40; a++)
+            fprintf(f, "  %7.2f  %5.1f%%  %s\n", objs[a].n * per_frame,
+                    100.0 * objs[a].n / (double)samples, objs[a].obj);
+    }
+    (void)exe_samples;
+    fclose(f);
+}
+
+static DWORD WINAPI sampler(LPVOID arg)
+{
+    (void)arg;
+    LARGE_INTEGER fq, t0, t1, last_rep;
+    QueryPerformanceFrequency(&fq);
+    QueryPerformanceCounter(&last_rep);
+    /* Resolucion de 1 ms para Sleep (winmm sin enlazarla: se carga aqui). */
+    typedef UINT (WINAPI *PeriodFn)(UINT);
+    HMODULE wm = LoadLibraryA("winmm.dll");
+    PeriodFn begin = wm ? (PeriodFn)(void*)GetProcAddress(wm, "timeBeginPeriod") : NULL;
+    PeriodFn end = wm ? (PeriodFn)(void*)GetProcAddress(wm, "timeEndPeriod") : NULL;
+    if (begin) begin(1);
+    QueryPerformanceCounter(&t0);
+    while (!s_quit) {
+        Sleep(1);
+        QueryPerformanceCounter(&t1);
+        double dt = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)fq.QuadPart;
+        t0 = t1;
+        if (!s_active) continue;
+        CONTEXT ctx;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.ContextFlags = CONTEXT_CONTROL;
+        if (SuspendThread(s_target) == (DWORD)-1) continue;
+        BOOL ok = GetThreadContext(s_target, &ctx);
+        ResumeThread(s_target);
+        if (!ok) continue;
+        uintptr_t ip = (uintptr_t)ctx.Rip;
+        HMODULE m = NULL;
+        if (ip >= s_exe_lo && ip < s_exe_hi) m = s_exe;
+        else if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                     (LPCSTR)ip, &m))
+            m = (HMODULE)1;
+        EnterCriticalSection(&s_lock);
+        s_samples++;
+        s_wall_ms += dt;
+        mod_add(m);
+        if (m == s_exe) { s_exe_samples++; hist_add((uint32_t)(ip - s_exe_lo)); }
+        LeaveCriticalSection(&s_lock);
+        if ((double)(t1.QuadPart - last_rep.QuadPart) * 1000.0 / (double)fq.QuadPart > REPORT_MS) {
+            last_rep = t1;
+            write_report();
+        }
+    }
+    if (end) end(1);
+    return 0;
+}
+
+static void prof_exit(void)
+{
+    if (s_started != 1) return;
+    s_quit = 1;
+    WaitForSingleObject(s_thread, 200);
+    write_report();
+}
+
+static void prof_start(void)
+{
+    s_started = -1;
+    const char* e = getenv("SFEX_PROFILE");
+    if (!e || !e[0] || e[0] == '0') return;
+    if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &s_target,
+                         THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                         FALSE, 0))
+        return;
+    s_exe = GetModuleHandleA(NULL);
+    {
+        const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)s_exe;
+        const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)((const char*)s_exe + dos->e_lfanew);
+        s_exe_lo = (uintptr_t)s_exe;
+        s_exe_hi = s_exe_lo + nt->OptionalHeader.SizeOfImage;
+    }
+    InitializeCriticalSection(&s_lock);
+    s_thread = CreateThread(NULL, 0, sampler, NULL, 0, NULL);
+    if (!s_thread) return;
+    s_started = 1;
+    atexit(prof_exit);
+    sfex_logf("sfex: perfil por muestreo activo (sfex_profile.txt, solo en peleas)\n");
+}
+
+void sfex_prof_frame(int in_fight)
+{
+    if (!s_started) prof_start();
+    if (s_started != 1) return;
+    s_active = in_fight ? 1 : 0;
+    if (in_fight) InterlockedIncrement(&s_frames);
+}
+
+#else
+void sfex_prof_frame(int in_fight) { (void)in_fight; }
+#endif

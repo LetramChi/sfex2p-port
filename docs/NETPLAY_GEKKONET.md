@@ -135,6 +135,20 @@ pocos ms.
   en vivo y en las tres re-simulaciones. Corregido: sfex_wide_vblank no corre
   mientras `psx_selfcheck_replay_input()` o `psx_netplay_is_resimulating()`.
 
+### Resultado 6: selfcheck jugando con "Fast loading" apagado
+
+- 33 ventanas PASS, sin cuelgue, wins bien contados (1-0, 2-0, 3-0).
+- restore-drift solo en `aux` (SPU, 0-4 de 32 cuadros): las diferencias
+  grandes entre cuadro en vivo y re-simulado venian de la carga acelerada.
+  Para netplay: Fast loading apagado durante la partida en red (o arreglar
+  que el estado del CD sea el mismo con y sin aceleracion).
+- `neto_sin_digests` (costo real de re-simular un cuadro): 3,7-5 ms en menus y
+  pantallas de carga, 7,5-8,6 ms en pelea (picos de 9,7). Con un cuadro de
+  ~16,7 ms y la simulacion normal costando lo mismo, no queda espacio ni para
+  un cuadro de rollback en este PC. KOF XI re-simulaba en 2-3 ms en el Acer.
+- Siguiente: perfil por muestreo (SFEX_PROFILE=1, src/port/sfex_prof.c) para
+  ver en que se van los 8 ms.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
