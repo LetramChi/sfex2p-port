@@ -8,6 +8,8 @@
  *  sfex.unlock-all    todo desbloqueado.
  *  sfex.wide-overlay  ventana 16:9 con paneles laterales (sfex_wide.c).
  *  sfex.image-position imagen del juego centrada en vertical (opcional).
+ *  sfex.practice-reset en Practice, tocar SELECT (o Backspace) reinicia la
+ *                     posicion (sfex_training.c).
  *
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
  */
@@ -22,6 +24,7 @@
 #include "psx_rewind.h"
 #include "psx_runtime_menu.h"
 #include "psx_savestate_menu.h"
+#include "sfex_training.h"
 #include "psx_menu_host.h"
 #include "host_keymap.h"
 #include "psx_sdl.h"
@@ -67,9 +70,14 @@ static int s_axis_dir;          /* stick izquierdo: -1/0/+1 para detectar flanco
 static int s_sel_player = -1;   /* quien mantiene SELECT; -1 nadie */
 static Uint64 s_sel_t0;
 static int s_sel_cancel;        /* lo solto o apreto otro boton */
+static int s_sel_other;         /* apreto otro boton mientras tanto */
+/* Un toque (soltar antes de que aparezca el indicador, sin otro boton) pide
+ * reiniciar la posicion en Practice (sfex_training.c). */
+#define TAP_MS HOLD_SHOW_MS
 static int s_sel_shown;         /* el indicador esta en pantalla */
 
 static int menu_is_open(void);
+static int practice_reset_key(const void* event);
 static int other_menu_open(void)
 {
     int ss_open = 0, sel = 0, unavail = 0;
@@ -234,8 +242,28 @@ static int sink(const void* event, void* ctx)
     (void)ctx;
     note_alt_enter(event);
     if (!sfex_dlg_is_open() && menu_is_open()) return forward_to_menu(event);
+    if (!sfex_dlg_is_open() && practice_reset_key(event)) return 1;
     if (sink_inner(event)) return 1;
     return sfex_dlg_is_open() ? 0 : forward_to_menu(event);
+}
+
+/* Backspace en una pelea de Practice: reiniciar la posicion (se le quita al
+ * juego solo ahi; si estaba asignado a un boton, en Practice no llega). */
+static int practice_reset_key(const void* event)
+{
+    const SDL_Event* e = (const SDL_Event*)event;
+#if defined(PSX_SDL3)
+    if (e->type != SDL_EVENT_KEY_DOWN && e->type != SDL_EVENT_KEY_UP) return 0;
+    const SDL_Keycode key = e->key.key;
+    const int down = e->type == SDL_EVENT_KEY_DOWN;
+#else
+    if (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP) return 0;
+    const SDL_Keycode key = e->key.keysym.sym;
+    const int down = e->type == SDL_KEYDOWN;
+#endif
+    if (key != SDLK_BACKSPACE || other_menu_open() || !sfex_training_key_armed()) return 0;
+    if (down && !e->key.repeat) sfex_training_request_reset(0);
+    return 1;
 }
 
 /* Captura de eventos del host: ve todo antes que el runtime (hilo principal),
@@ -394,9 +422,16 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
         s_sel_player = (int)p;
         s_sel_t0 = (Uint64)SDL_GetTicks();
         s_sel_cancel = 0;
+        s_sel_other = 0;
     }
-    if (s_sel_player == (int)p && (!(pressed & PAD_SELECT) || (pressed & ~PAD_SELECT)))
-        s_sel_cancel = 1;
+    if (s_sel_player == (int)p && !s_sel_cancel) {
+        if (pressed & ~PAD_SELECT) s_sel_other = 1;
+        if (!(pressed & PAD_SELECT) && !s_sel_other &&
+            (Uint64)SDL_GetTicks() - s_sel_t0 < TAP_MS)
+            sfex_training_request_reset((int)p);
+        if (!(pressed & PAD_SELECT) || (pressed & ~PAD_SELECT))
+            s_sel_cancel = 1;
+    }
     /* SF EX2 Plus es un juego de control digital: si el control se presenta
      * como DualShock (analog) el juego ignora todos los botones. Al haber un
      * transform registrado el runtime deja de cambiar el modo por su cuenta,
@@ -481,6 +516,22 @@ void sfex_select_hold_vblank(void)
         sfex_hud_publish(1);
         s_sel_shown = 1;
     }
+}
+
+/* Practice: reiniciar la posicion (sfex_training.c). Registra el transform
+ * de los dos jugadores (el toque de SELECT se ve ahi) y la captura de
+ * teclado, como exit-dialog y wide-overlay. */
+static void training_activate(void)
+{
+    sfex_training_activate();
+    sfex_pad_transform_ensure(2);
+}
+
+static void training_vblank(void)
+{
+    sfex_hooks_ensure();
+    sfex_select_hold_vblank();
+    sfex_training_vblank();
 }
 
 static void exit_vblank(void)
@@ -795,6 +846,9 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_vblank_plugin("sfex.secret-challengers", challengers_vblank);
     psx_mod_register_activation_plugin("sfex.image-position", image_position_activate);
     psx_mod_register_vblank_plugin("sfex.image-position", image_position_vblank);
+    psx_mod_register_activation_plugin("sfex.practice-reset", training_activate);
+    psx_mod_register_vblank_plugin("sfex.practice-reset", training_vblank);
+    psx_mod_register_session_reset_plugin("sfex.practice-reset", sfex_training_reset);
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);

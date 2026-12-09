@@ -49,7 +49,8 @@ Las opciones del mod del port se reparten por lo que son:
   aviso de reinicio dice "(end of Game tab)". Fast loading y Fast CD drive son
   una sola fila: Off apaga la funcion y un valor la enciende con esa velocidad.
 - **Extra**, sin carpetas: Window, Vertical position, Input history, Button
-  style, Frame meter, Bottom band, Everything unlocked y Secret challengers.
+  style, Frame meter, Bottom band, Practice: reset position, Everything
+  unlocked y Secret challengers.
   Si el overlay 16:9 o Picture position se apagaron en el launcher, vuelven a
   aparecer como carpeta con su interruptor para poder encenderlos.
 

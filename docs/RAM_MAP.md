@@ -176,6 +176,25 @@ Copia para la barra de vida (W1..W5, Versus): `0x801F43A0` vida P1,
 retraso. Falta: contador de hits fuera de Practice (se puede calcular con la
 vida y la accion 1C), bloqueo y rounds ganados.
 
+## Posicion y reinicio en Practice (registros cuadro a cuadro, 9 dic 2026)
+
+| Direccion | Tipo | Contenido |
+|---|---|---|
+| estructura + 0x10 | s32 | posicion horizontal (16.16); la parte entera es el s16 en + 0x12 |
+| 0x801E7FE2 / 0x801E985E | s16 | x de P1 / P2 (estructura + 0x12). Copias en + 0xDC, + 0x164 y + 0x184 |
+
+- Al cambiar el round (0x801E6679) los dos aparecen en x = -352 / +352
+  (distancia 704) en los 16 rounds medidos.
+- Nadie se mueve antes de ~104 cuadros desde ese cambio, aunque se mantenga
+  una direccion (intro "Round 1... Fight"): de 104 a 111 cuadros con la
+  direccion ya presionada.
+- No aparecen paredes fijas: en un mismo registro x va de -22856 a 18616
+  dentro de la pelea. Falta confirmar en el juego si los escenarios tienen
+  esquina; hasta entonces el reinicio en esquinas no esta hecho.
+- El port (src/port/sfex_training.c) guarda un anchor en memoria en el
+  cuadro 100 del round de Practice si los dos siguen en -352 / +352, y tocar
+  SELECT o Backspace lo recarga.
+
 ## Round y tiempo (W1..W5, R1, R2)
 
 | Direccion | Tipo | Contenido |
