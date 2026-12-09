@@ -48,6 +48,24 @@ genera el C del juego y compila. El ejecutable queda en `build-release/`.
 Para compilar con el netplay en desarrollo: `-GekkoNet` (Windows) o
 `SFEX_GEKKONET=ON ./build.sh ...`.
 
+### Paquete para testers
+
+El ultimo paso del build (`tools/make_portable.py`) arma `dist/SFEX2Plus/` y
+`dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip` con su `.sha256`. Trae el
+.exe, sus DLL, el catalogo de mods, el arte, las licencias y `LEEME.txt`
+(instrucciones para el tester, plantilla en `packaging/LEEME.txt`). No trae
+disco, BIOS retail, saves, ajustes personales ni logs: el script se detiene si
+encuentra alguno. Cada tester elige su BIOS en Settings y su disco en el
+launcher.
+
+Los saves, `settings.toml`, `input.ini`, `keybinds.ini` y los logs quedan
+dentro de esa carpeta. La carpeta trae `licenses/psxrecomp-LICENSE`, y con
+ese archivo el runtime la toma como raiz propia. En `build-release/`, dentro
+del repo, el runtime sube hasta la raiz del repo y por eso ahi los saves
+caen en `saves/` del repo.
+
+Para volver a armarlo sin compilar: `python tools/make_portable.py build-release`.
+
 ## Notas de juego
 
 - **Control en modo digital.** En modo analog/DualShock el juego ignora los
@@ -65,6 +83,8 @@ mods/preloaded/        paquete sfex.port (opciones en el launcher, grupo Port)
 src/net/               netplay GekkoNet (adaptador + puente con el runtime)
 tests/net/             prueba del adaptador con dos procesos por UDP
 tools/apply_probe.py   escribe la identidad del disco en game.toml
+tools/make_portable.py paquete portable para testers (dist/)
+packaging/LEEME.txt    instrucciones que van dentro del paquete
 patches/psxrecomp/     parches propios sobre el framework (si hacen falta)
 docs/                  diseno del netplay y hoja de ruta
 psxrecomp/             submodulo: framework (PolyForm Noncommercial + PERMISSIONS.md)
