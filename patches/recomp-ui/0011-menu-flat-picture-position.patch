@@ -1,0 +1,40 @@
+sfex2p-port: menu F10, Picture position sin carpeta ni interruptor
+
+diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
+index 598b691..41d8d8c 100644
+--- a/src/consoles/psx/psx_menu_provider.cpp
++++ b/src/consoles/psx/psx_menu_provider.cpp
+@@ -211,6 +211,11 @@ DynRow *dyn_of(const RecompRuntimeUiItem *item) {
+     const size_t i = (size_t)std::strtoul(item->key + 4, nullptr, 10);
+     return i < g_dyn.size() ? &g_dyn[i] : nullptr;
+ }
++// sfex2p-port (0011): port features shown without folder nor switch (while on).
++bool flat_port_feature(const RecompLauncherCModFeature &f) {
++    return f.enabled && !std::strcmp(f.package_id, "sfex.port") && !std::strcmp(f.id, "picture-position");
++}
++
+ // Settings the menu already shows as live session rows (kept: they apply now).
+ bool shown_as_session_row(const char *id) {
+     static const char *const kIds[] = {"video.internal_resolution", "video.antialiasing_mode",
+@@ -276,7 +281,11 @@ void dyn_build(const RecompLauncherCModProvider *mods) {
+             }
+             DynRow r; r.pkg = f.package_id; r.feat = f.id; r.type = -1;
+             r.value = f.enabled ? "true" : "false";
+-            if (shown) dyn_add(r, base + "/" + f.name, "Enabled", f.description,
++            // 0011: a port feature that only positions something (Picture
++            // position) has no reason to be off: while it is on, its options
++            // sit directly in the tab, without a folder or an Enabled switch.
++            if (shown && flat_port_feature(f)) {}
++            else if (shown) dyn_add(r, base + "/" + f.name, "Enabled", f.description,
+                                RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, {});
+             else dyn_add(r, base, f.name, f.description, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, {});
+         }
+@@ -299,7 +308,7 @@ void dyn_build(const RecompLauncherCModProvider *mods) {
+                 d = d.empty() ? "Applies when the game restarts." : "Applies when the game restarts. " + d;
+                 std::snprintf(o.description, sizeof o.description, "%s", d.c_str());
+                 if (o.group[0] && std::strcmp(o.group, f.group)) section += std::string("/") + o.group;
+-            } else {
++            } else if (!flat_port_feature(f)) {
+                 section += std::string("/") + f.name;
+             }
+             DynRow r; r.pkg = f.package_id; r.feat = f.id; r.opt = o.id; r.type = o.type;
