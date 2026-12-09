@@ -90,3 +90,9 @@ Ajustes tras probar el panel en el juego:
 - El panel es casi opaco (97 %): antes se veia el juego a traves del texto.
 - Game parte con Resume game, Restart game, Return to launcher, Quit game y
   despues Pause in menu (antes Restart game quedaba al final).
+
+## 0011-menu-flat-picture-position.patch
+EX2 Plus: "Vertical position" queda directo en la pestaña, sin la carpeta
+Picture position ni su interruptor Enabled (apagarlo era lo mismo que elegir
+Bottom y pedía reiniciar). Si la funcion estaba apagada se muestra como antes,
+para poder volver a encenderla.
