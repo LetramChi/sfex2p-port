@@ -647,6 +647,59 @@ index 0000000..22f70f7
 +struct RecompRuntimeUiItem;
 +typedef int (*RecompRuntimeUiSideSeparatorFn)(const RecompRuntimeUiItem *item);
 +void recomp_runtime_ui_imgui_set_side_separator(RecompRuntimeUiSideSeparatorFn separator_before);
+diff --git a/src/common/recomp_runtime_ui.c b/src/common/recomp_runtime_ui.c
+index 90c5529..55926bf 100644
+--- a/src/common/recomp_runtime_ui.c
++++ b/src/common/recomp_runtime_ui.c
+@@ -56,7 +56,12 @@ const RecompRuntimeUiItem *recomp_runtime_ui_section_item(
+ }
+ 
+ /* Every status write withdraws a pending confirmation: its prompt is gone. */
++/* sfex2p-port: counts every status set, so a change can tell whether its
++ * callback already explained itself ("Saved. Applies after Restart game")
++ * and must not be overwritten by the generic "Saved". */
++static unsigned s_status_seq;
+ static void show_status(RecompRuntimeUi *ui, const char *text, unsigned frames) {
++    ++s_status_seq;
+     snprintf(ui->status, sizeof(ui->status), "%s", text);
+     ui->status_frames = ui->status[0] ? frames : 0;
+     ui->status_frame_fraction = 0.0f;
+@@ -310,8 +315,8 @@ int recomp_runtime_ui_current_value(RecompRuntimeUi *ui,
+                                           item, value) != 0;
+ }
+ 
+-static void accepted_change(RecompRuntimeUi *ui, const char *status) {
+-    show_status(ui, status ? status : "Applied", 90);
++static void accepted_change(RecompRuntimeUi *ui, const char *status, unsigned seq_before) {
++    if (s_status_seq == seq_before) show_status(ui, status ? status : "Applied", 90);
+     if (ui->config.callbacks.save)
+         ui->config.callbacks.save(ui->config.callbacks.context);
+ }
+@@ -383,9 +388,10 @@ void recomp_runtime_ui_adjust_current(RecompRuntimeUi *ui, int direction,
+         if (next < item->minimum) next = item->minimum;
+         if (next > item->maximum) next = item->maximum;
+     }
++    const unsigned seq = s_status_seq;
+     if (next != value && ui->config.callbacks.set_value(
+             ui->config.callbacks.context, item, next))
+-        accepted_change(ui, "Saved");
++        accepted_change(ui, "Saved", seq);
+ }
+ 
+ void recomp_runtime_ui_current_text(RecompRuntimeUi *ui,
+@@ -404,10 +410,11 @@ int recomp_runtime_ui_commit_text(RecompRuntimeUi *ui,
+                                   const RecompRuntimeUiItem *item,
+                                   const char *value) {
+     if (!ui || !item || !value || !ui->config.callbacks.set_text) return 0;
++    const unsigned seq = s_status_seq;
+     if (!ui->config.callbacks.set_text(ui->config.callbacks.context, item,
+                                        value))
+         return 0;
+-    accepted_change(ui, "Saved");
++    accepted_change(ui, "Saved", seq);
+     return 1;
+ }
+ 
 diff --git a/src/common/recomp_runtime_ui_internal.h b/src/common/recomp_runtime_ui_internal.h
 index a5279e0..4e6cb37 100644
 --- a/src/common/recomp_runtime_ui_internal.h
@@ -1385,7 +1438,7 @@ index 0000000..f085320
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..6bc8706 100644
+index a8f9032..0e1f7b7 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -1415,7 +1468,7 @@ index a8f9032..6bc8706 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +170,608 @@ void apply_video() {
+@@ -163,7 +170,616 @@ void apply_video() {
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1770,6 +1823,13 @@ index a8f9032..6bc8706 100644
 +    else if (live) status("Applied.");
 +    else status("Saved. Applies the next time the game starts.");
 +}
++// The runtime reports an option as live whenever its plugin takes live
++// changes, whatever the option; the plugin applies it a moment later and may
++// ignore it. These port options are read only when the game starts (the
++// window shape is set once): say so instead of "Applied".
++bool option_needs_restart(const DynRow &r) {
++    return r.pkg == "sfex.port" && r.feat == "wide-overlay" && r.opt == "layout";
++}
 +int dyn_post(DynRow &r, const std::string &value) {
 +    if (!g_host || !g_host->mod_set) return 0;
 +    if (netplay()) { status("Unavailable online"); return 0; }
@@ -1786,7 +1846,8 @@ index a8f9032..6bc8706 100644
 +        return 1;
 +    }
 +    const int live = g_host->mod_set(r.pkg.c_str(), r.feat.c_str(),
-+                                     r.opt.empty() ? nullptr : r.opt.c_str(), value.c_str());
++                                     r.opt.empty() ? nullptr : r.opt.c_str(), value.c_str()) &&
++                     !option_needs_restart(r);
 +    r.value = value;
 +    if (!r.player && r.type != -1) r.restart = !live;
 +    dyn_status(r, live);
@@ -2024,7 +2085,7 @@ index a8f9032..6bc8706 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +789,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+@@ -181,6 +797,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
@@ -2033,7 +2094,7 @@ index a8f9032..6bc8706 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -227,6 +837,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
+@@ -227,6 +845,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
  
  int cb_action(void *, const RecompRuntimeUiItem *item) {
      if (!g_host) return 0;
@@ -2041,7 +2102,7 @@ index a8f9032..6bc8706 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +863,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +871,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
@@ -2052,7 +2113,7 @@ index a8f9032..6bc8706 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -279,7 +894,15 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -279,7 +902,15 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      return 0;  // keep our own status instead of the generic "Done"
  }
  
@@ -2068,7 +2129,7 @@ index a8f9032..6bc8706 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
-@@ -295,15 +918,17 @@ void cb_visibility(void *, int open) {
+@@ -295,15 +926,17 @@ void cb_visibility(void *, int open) {
      if (open) {
          // Every opening starts at the first section, so the menu reads the
          // same way each time (and key-driven checks are deterministic).
@@ -2090,7 +2151,7 @@ index a8f9032..6bc8706 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +976,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +984,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2099,7 +2160,7 @@ index a8f9032..6bc8706 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -380,9 +1005,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -380,9 +1013,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
  #endif
      }
@@ -2146,7 +2207,7 @@ index a8f9032..6bc8706 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -410,6 +1070,9 @@ void p_detach(void *) {
+@@ -410,6 +1078,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2156,7 +2217,7 @@ index a8f9032..6bc8706 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -429,12 +1092,71 @@ void input(int in) {
+@@ -429,12 +1100,71 @@ void input(int in) {
          else recomp_runtime_ui_open(g_ui);
          return;
      }

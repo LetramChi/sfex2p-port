@@ -44,7 +44,9 @@ void stbi_image_free(void* retval_from_stbi_load);
 #define BEZEL_PATH "overlay/bezel_16x9.png"   /* relativo a la carpeta del exe */
 #define MIN_MARGIN 64   /* px: con menos no hay paneles */
 
-static int s_enabled;           /* feature activa y modo 16:9 */
+static int s_enabled;           /* feature activa (16:9 o 4:3) */
+static int s_classic;           /* 4:3 clasica: sin ventana ancha ni paneles
+                                 * laterales; medidor y franja siguen */
 static int s_history_on = 1;
 static int s_style = SFEX_STYLE_ARCADE;
 static int s_band = SFEX_BAND_INFO;
@@ -783,7 +785,7 @@ void sfex_wide_vblank(void)
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
     if (!s_enabled || resimulating()) return;
     sfex_hooks_ensure();
-    if (!s_resized) {
+    if (!s_classic && !s_resized) {
         unsigned n = sfex_hud_present_count();
         s_steady = (n != s_last_presents) ? s_steady + 1 : 0;
         s_last_presents = n;
@@ -794,7 +796,7 @@ void sfex_wide_vblank(void)
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
     update_wins();
-    update_panels();
+    if (!s_classic) update_panels();
     update_band();
     update_meter();
     sfex_statelog_frame(chars_valid(),
@@ -833,8 +835,7 @@ void sfex_wide_activate(void)
 {
     char v[16];
     s_enabled = 1;
-    if (psx_mod_current_option_value("layout", v, sizeof(v)) && strcmp(v, "4:3") == 0)
-        s_enabled = 0;
+    s_classic = psx_mod_current_option_value("layout", v, sizeof(v)) && strcmp(v, "4:3") == 0;
     s_history_on = 1;
     if (psx_mod_current_option_value("input-history", v, sizeof(v)) && strcmp(v, "off") == 0)
         s_history_on = 0;
@@ -867,8 +868,12 @@ void sfex_wide_activate(void)
     reset_combos();
     reset_wins();
     s_band_w = s_band_h = 0;
-    if (!s_enabled) {
-        sfex_logf("sfex: ventana 4:3 clasica\n");
+    if (s_classic) {
+        /* sin ventana 16:9, arte ni paneles; el medidor y la franja van
+         * sobre la imagen del juego igual que en 16:9 */
+        psx_mod_set_osd_in_band(1);
+        sfex_logf("sfex: ventana 4:3 clasica (medidor %s, franja %s)\n",
+                  s_meter_on ? "si" : "no", s_band == SFEX_BAND_INFO ? "info" : "vacia");
         return;
     }
     choose_art();
