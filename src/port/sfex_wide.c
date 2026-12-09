@@ -665,8 +665,12 @@ static void update_meter(void)
     if (W <= 0 || H <= 0) { hide_meter(); return; }
     int gw = H * 4 / 3;
     if (gw > W) gw = W;
-    int s = H / 480 > 0 ? H / 480 : 1;
+    /* Escala del medidor: el doble a 720 de alto, el triple a 1080 (el
+     * recuadro ocupa ~1/6 del alto). Se achica si el texto mas largo
+     * ("STARTUP 99  ACTIVE 99  RECOVERY 99" y "KNOCKDOWN +99") no cabe. */
     int bw = gw * 96 / 100;
+    int s = H / 360 > 0 ? H / 360 : 1;
+    while (s > 1 && (34 + 2 + 13 + 4) * 8 * s > bw) s--;
     int bh = sfex_meter_box_height(s);
     int band = H * sfex_image_shift_rows() / FIELD_ROWS;     /* franja negra de abajo */
     int x = (W - bw) / 2;
