@@ -1356,7 +1356,7 @@ index 0000000..f085320
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..0867da6 100644
+index a8f9032..b3f47cf 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -1386,7 +1386,7 @@ index a8f9032..0867da6 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +170,505 @@ void apply_video() {
+@@ -163,7 +170,593 @@ void apply_video() {
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1412,6 +1412,10 @@ index a8f9032..0867da6 100644
 +    std::string orig;
 +    const char *label = nullptr, *label_restart = nullptr;
 +    bool restart = false;
++    // sfex2p-port: type -2 joins a feature's switch and its one option in a
++    // single row: values[0] "off" is the switch off, the rest are option
++    // values with the switch on (Fast loading: Off / x4 / x8 ...).
++    bool orig_on = false;
 +};
 +// Settings rows the menu shows as live session rows (antialiasing, dithering):
 +// kept for the picture presets, which save them like the launcher does.
@@ -1433,9 +1437,22 @@ index a8f9032..0867da6 100644
 +    const size_t i = (size_t)std::strtoul(item->key + 4, nullptr, 10);
 +    return i < g_dyn.size() ? &g_dyn[i] : nullptr;
 +}
-+// sfex2p-port (0011): port features shown without folder nor switch (while on).
++// sfex2p-port: port features shown without folder nor switch while they are
++// on (turning them off is the same as one of their choices: 4:3 classic,
++// Bottom). Off, they keep their folder so the switch can turn them back on.
 +bool flat_port_feature(const RecompLauncherCModFeature &f) {
-+    return f.enabled && !std::strcmp(f.package_id, "sfex.port") && !std::strcmp(f.id, "picture-position");
++    return f.enabled && !std::strcmp(f.package_id, "sfex.port") &&
++           (!std::strcmp(f.id, "image-position") || !std::strcmp(f.id, "wide-overlay"));
++}
++// Port features whose switch and single option are one row (Off / values).
++bool merged_port_feature(const RecompLauncherCModFeature &f) {
++    return !std::strcmp(f.package_id, "sfex.port") &&
++           (!std::strcmp(f.id, "fast-loading") || !std::strcmp(f.id, "cd-speed"));
++}
++// The port's features that are about the program, not this game: in Game.
++bool port_feature_in_game_tab(const RecompLauncherCModFeature &f) {
++    return !std::strcmp(f.package_id, "sfex.port") &&
++           (!std::strcmp(f.id, "exit-dialog") || merged_port_feature(f));
 +}
 +
 +// Settings the menu already shows as live session rows (kept: they apply now).
@@ -1469,6 +1486,7 @@ index a8f9032..0867da6 100644
 +        it.minimum = 0; it.maximum = (int)labels.size() - 1; it.step = 1;
 +    }
 +    row.orig = row.value;
++    row.orig_on = row.value != "off";
 +    row.label = it.label;
 +    row.label_restart = keep(std::string(it.label) + "   (restart)");
 +    row.restart = row.player || row.type == -1;
@@ -1490,8 +1508,45 @@ index a8f9032..0867da6 100644
 +        if (!player && f.hidden && !f.enabled) continue;
 +        std::string base = player ? std::string(f.group[0] ? f.group : "Settings")
 +                                  : std::string("Mods/") + (f.group[0] ? f.group : "Other");
-+        // sfex2p-port (0009): the port's own options get a section of their own.
-+        if (!player && !std::strcmp(f.package_id, "sfex.port")) base = "EX2 Plus";
++        // sfex2p-port: the port's own options get a section of their own
++        // (Extra), except the ones about the program, which go to Game.
++        if (!player && !std::strcmp(f.package_id, "sfex.port"))
++            base = port_feature_in_game_tab(f) ? "Game" : "Extra";
++        if (!player && merged_port_feature(f)) {
++            // One row: Off, then each value of its option.
++            RecompLauncherCModOption o{};
++            bool have = false;
++            for (int k = 0; k < f.option_count && !have; ++k)
++                have = mods->feature_option_get(mods->ctx, f.package_id, f.id, k, &o) &&
++                       (o.type == RECOMP_MOD_OPTION_CHOICE || o.type == RECOMP_MOD_OPTION_INTEGER);
++            if (have) {
++                DynRow r; r.pkg = f.package_id; r.feat = f.id; r.opt = o.id; r.type = -2;
++                std::vector<std::string> labels{"Off"};
++                r.values.push_back("off");
++                if (o.type == RECOMP_MOD_OPTION_CHOICE && mods->feature_choice_get) {
++                    for (int c = 0; c < o.choice_count; ++c) {
++                        RecompLauncherCModChoice ch{};
++                        if (!mods->feature_choice_get(mods->ctx, f.package_id, f.id, o.id, c, &ch)) break;
++                        r.values.push_back(ch.value);
++                        labels.push_back(ch.label[0] ? ch.label : ch.value);
++                    }
++                } else {
++                    const int64_t step = o.step > 0 ? o.step : 1;
++                    for (int64_t v = o.min_value; v <= o.max_value && labels.size() < 33; v += step) {
++                        r.values.push_back(std::to_string(v));
++                        labels.push_back("x" + std::to_string(v));
++                    }
++                }
++                const std::string cur = o.value[0] ? o.value : o.default_value;
++                r.value = f.enabled ? cur : "off";
++                if (f.enabled && std::find(r.values.begin(), r.values.end(), cur) == r.values.end())
++                    r.values.push_back(cur), labels.push_back(cur);
++                if (labels.size() > 1) {
++                    dyn_add(r, base, f.name, f.description, RECOMP_RUNTIME_UI_CHOICE, 0, 0, 1, labels);
++                    continue;
++                }
++            }
++        }
 +        if (!player) {
 +            // A mod with options is one folder: its switch first, then the
 +            // options. A mod without options is just its switch.
@@ -1561,7 +1616,7 @@ index a8f9032..0867da6 100644
 +}
 +// ---- sfex2p-port (0009): sections named for the player ------------------
 +// System -> Game (Hotkeys -> More), Display / Graphics -> Picture with PGXP as
-+// its folder, Audio -> Sound, Input -> Controls, the port's mod -> EX2 Plus
++// its folder, Audio -> Sound, Input -> Controls, the port's mod -> Extra
 +// (dyn_build), other mods -> More/Mods, General -> More.
 +std::string remap_section(const char *section) {
 +    const std::string p = section && *section ? section : "Settings";
@@ -1578,39 +1633,60 @@ index a8f9032..0867da6 100644
 +    if (first == "General" || first == "Settings" || first == "Other") return "More" + rest;
 +    return p;
 +}
++// Reorders the rows directly in one section (not its folders) by rank,
++// keeping each row's confirm prompt with it and the order within a rank.
++template <typename Rank> void sort_section(const char *name, Rank rank) {
++    const size_t n = g_ui->config.item_count;
++    std::vector<size_t> slots;
++    for (size_t i = 0; i < n; ++i)
++        if (!std::strcmp(g_ui->owned_items[i].section, name)) slots.push_back(i);
++    std::vector<size_t> order = slots;
++    std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) {
++        return rank(g_ui->owned_items[x]) < rank(g_ui->owned_items[y]);
++    });
++    std::vector<RecompRuntimeUiItem> items;
++    std::vector<const char *> prompts;
++    for (size_t i : order) {
++        items.push_back(g_ui->owned_items[i]);
++        prompts.push_back(g_ui->owned_confirm_prompts ? g_ui->owned_confirm_prompts[i] : nullptr);
++    }
++    for (size_t j = 0; j < slots.size(); ++j) {
++        g_ui->owned_items[slots[j]] = items[j];
++        if (g_ui->owned_confirm_prompts) g_ui->owned_confirm_prompts[slots[j]] = prompts[j];
++    }
++}
 +void remap_sections() {
 +    if (!g_ui || !g_ui->owned_items) return;
 +    const size_t n = g_ui->config.item_count;
 +    for (size_t i = 0; i < n; ++i)
 +        g_ui->owned_items[i].section = keep(remap_section(g_ui->owned_items[i].section));
-+    // 0010: Game starts with what a pause menu needs most, in this order.
-+    {
++    // 0010: Game starts with what a pause menu needs most, then the port's
++    // program options (Exit confirmation, Fast loading, Fast CD drive).
++    sort_section("Game", [](const RecompRuntimeUiItem &it) {
 +        static const char *const kGame[] = {"system.resume", "system.restart_game",
 +                                            "system.return_to_launcher", "system.quit",
 +                                            "system.pause_in_menu"};
-+        auto rank = [](const RecompRuntimeUiItem &it) {
-+            for (int r = 0; r < 5; ++r)
-+                if (it.key && !std::strcmp(it.key, kGame[r])) return r;
-+            return 5;
-+        };
-+        std::vector<size_t> slots;
-+        for (size_t i = 0; i < n; ++i)
-+            if (!std::strcmp(g_ui->owned_items[i].section, "Game")) slots.push_back(i);
-+        std::vector<size_t> order = slots;
-+        std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) {
-+            return rank(g_ui->owned_items[x]) < rank(g_ui->owned_items[y]);
-+        });
-+        std::vector<RecompRuntimeUiItem> items;
-+        std::vector<const char *> prompts;
-+        for (size_t i : order) {
-+            items.push_back(g_ui->owned_items[i]);
-+            prompts.push_back(g_ui->owned_confirm_prompts ? g_ui->owned_confirm_prompts[i] : nullptr);
++        for (int r = 0; r < 5; ++r)
++            if (it.key && !std::strcmp(it.key, kGame[r])) return r;
++        if (const DynRow *d = dyn_of(&it)) {
++            if (d->feat == "exit-dialog") return 5;
++            if (d->feat == "fast-loading") return 6;
++            if (d->feat == "cd-speed") return 7;
 +        }
-+        for (size_t j = 0; j < slots.size(); ++j) {
-+            g_ui->owned_items[slots[j]] = items[j];
-+            if (g_ui->owned_confirm_prompts) g_ui->owned_confirm_prompts[slots[j]] = prompts[j];
-+        }
-+    }
++        return 8;
++    });
++    // Extra: what the screen shows first (window, position, overlay), then
++    // what changes the game (unlocks, challengers).
++    sort_section("Extra", [](const RecompRuntimeUiItem &it) {
++        const DynRow *d = dyn_of(&it);
++        if (!d) return 9;
++        if (d->feat == "wide-overlay" && d->opt == "layout") return 0;
++        if (d->feat == "image-position") return 1;
++        if (d->feat == "wide-overlay") return 2;
++        if (d->feat == "unlock-all") return 3;
++        if (d->feat == "secret-challengers") return 4;
++        return 5;
++    });
 +    for (size_t i = 0; i < g_ui->section_count; ++i) std::free((void *)g_ui->sections[i]);
 +    g_ui->section_count = 0;
 +    for (size_t i = 0; i < n; ++i) {   // first path components, first-seen order
@@ -1653,6 +1729,18 @@ index a8f9032..0867da6 100644
 +int dyn_post(DynRow &r, const std::string &value) {
 +    if (!g_host || !g_host->mod_set) return 0;
 +    if (netplay()) { status("Unavailable online"); return 0; }
++    if (r.type == -2) {
++        // Off: the switch. A value: the option, and the switch on if it was off.
++        const bool was_on = r.value != "off", on = value != "off";
++        int live = 1;
++        if (on) live = g_host->mod_set(r.pkg.c_str(), r.feat.c_str(), r.opt.c_str(), value.c_str());
++        if (on != was_on) g_host->mod_set(r.pkg.c_str(), r.feat.c_str(), nullptr, on ? "true" : "false");
++        r.value = value;
++        r.restart = on != r.orig_on || !live;
++        dyn_status(r, on == r.orig_on && live);
++        refresh_restart();
++        return 1;
++    }
 +    const int live = g_host->mod_set(r.pkg.c_str(), r.feat.c_str(),
 +                                     r.opt.empty() ? nullptr : r.opt.c_str(), value.c_str());
 +    r.value = value;
@@ -1663,7 +1751,7 @@ index a8f9032..0867da6 100644
 +}
 +int dyn_get(DynRow &r, int *out) {
 +    if (r.type == -1 || r.type == RECOMP_MOD_OPTION_BOOLEAN) *out = r.value == "true" ? 1 : 0;
-+    else if (r.type == RECOMP_MOD_OPTION_CHOICE) {
++    else if (r.type == RECOMP_MOD_OPTION_CHOICE || r.type == -2) {
 +        *out = 0;
 +        for (size_t i = 0; i < r.values.size(); ++i) if (r.values[i] == r.value) *out = (int)i;
 +    } else *out = std::atoi(r.value.c_str());
@@ -1672,7 +1760,7 @@ index a8f9032..0867da6 100644
 +int dyn_set(DynRow &r, int v) {
 +    std::string value;
 +    if (r.type == -1 || r.type == RECOMP_MOD_OPTION_BOOLEAN) value = v ? "true" : "false";
-+    else if (r.type == RECOMP_MOD_OPTION_CHOICE) {
++    else if (r.type == RECOMP_MOD_OPTION_CHOICE || r.type == -2) {
 +        if (v < 0 || (size_t)v >= r.values.size()) return 0;
 +        value = r.values[(size_t)v];
 +    } else value = std::to_string(v);
@@ -1892,7 +1980,7 @@ index a8f9032..0867da6 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +686,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+@@ -181,6 +774,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
@@ -1901,7 +1989,7 @@ index a8f9032..0867da6 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -227,6 +734,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
+@@ -227,6 +822,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
  
  int cb_action(void *, const RecompRuntimeUiItem *item) {
      if (!g_host) return 0;
@@ -1909,7 +1997,7 @@ index a8f9032..0867da6 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +760,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +848,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
@@ -1920,7 +2008,7 @@ index a8f9032..0867da6 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -280,6 +792,7 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -280,6 +880,7 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
  }
  
  int cb_enabled(void *, const RecompRuntimeUiItem *item) {
@@ -1928,7 +2016,7 @@ index a8f9032..0867da6 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
-@@ -295,15 +808,17 @@ void cb_visibility(void *, int open) {
+@@ -295,15 +896,17 @@ void cb_visibility(void *, int open) {
      if (open) {
          // Every opening starts at the first section, so the menu reads the
          // same way each time (and key-driven checks are deterministic).
@@ -1950,7 +2038,7 @@ index a8f9032..0867da6 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +866,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +954,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -1959,7 +2047,7 @@ index a8f9032..0867da6 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -380,9 +895,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -380,9 +983,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
  #endif
      }
@@ -1989,7 +2077,7 @@ index a8f9032..0867da6 100644
 +    if (g_ui) {
 +        remap_sections();
 +        static const char *const kOrder[] = {"Game", "Picture", "Sound", "Controls",
-+                                             "EX2 Plus", "More"};
++                                             "Extra", "More"};
 +        size_t next = 0;
 +        for (const char *want : kOrder)
 +            for (size_t i = next; i < g_ui->section_count; ++i)
@@ -2006,7 +2094,7 @@ index a8f9032..0867da6 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -410,6 +960,9 @@ void p_detach(void *) {
+@@ -410,6 +1048,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2016,7 +2104,7 @@ index a8f9032..0867da6 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -429,12 +982,59 @@ void input(int in) {
+@@ -429,12 +1070,59 @@ void input(int in) {
          else recomp_runtime_ui_open(g_ui);
          return;
      }

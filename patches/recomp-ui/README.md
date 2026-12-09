@@ -20,12 +20,15 @@ El menu F10 completo (diseno en docs/MENU_F10.md):
   interruptor y opciones; aviso de reinicio (etiqueta RESTART, franja "N
   changes wait for Restart game") y "Applies after Restart game".
 - Panel lateral (47 % del ancho) con pestanas Game, Picture, Sound,
-  Controls, EX2 Plus y More; letra Lato rasterizada al tamano de dibujo;
+  Controls, Extra y More; letra Lato rasterizada al tamano de dibujo;
   fila elegida naranja, descripcion en un lugar fijo, botones dibujados.
 - Picture preset (Faithful / Best / Modern, mismos valores que el launcher,
   aplica en vivo lo que puede), Hotkeys (atajos con su tecla, via
   `recomp_ui_psx_menu_set_hotkey_label`), Game con Resume / Restart / Return
-  to launcher / Quit, "Vertical position" directo en EX2 Plus.
+  to launcher / Quit. Del mod del port, Exit confirmation, Fast loading y
+  Fast CD drive van a Game (los dos ultimos como una fila Off / velocidad) y
+  lo exclusivo del juego va a Extra sin carpetas (overlay 16:9 y Picture
+  position planos mientras estan encendidos).
 - Controls: Player 1 / 2 con Device, Quick remap, Test controller (panel
   arcade), una fila por boton con la accion del juego
   (`recomp_ui_psx_menu_set_attack_buttons`) y Reset; simbolos ✕ ○ △ □ de

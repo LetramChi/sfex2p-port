@@ -8,8 +8,8 @@ y CMake al configurar, sin la opcion. Para cada submodulo:
 
   1. El sello (<git-dir del submodulo>/sfex-patches.stamp) guarda el commit
      fijado y un hash de la serie patches/<submodulo>/*.patch con que quedo
-     aplicado. Si coincide y el ultimo parche se puede revertir limpio, no
-     hace nada.
+     aplicado. Si coincide no hace nada: ni si el ultimo parche se revierte
+     limpio ni si hay cambios locales encima (se esta editando un parche).
   2. Si no (serie nueva, parche cambiado, el repo movio el submodulo o el
      arbol esta a medias): devuelve los archivos versionados del submodulo a
      su commit y borra solo los archivos que crean los parches (nada mas: la
@@ -127,10 +127,16 @@ def sync(sub, update):
     if initialized(sub):
         have, old_added = read_stamp(sub)
         head = git('rev-parse', 'HEAD', cwd=ROOT / sub).stdout.strip()
-        if (have == want and head == pin and
-                (not patches or applies_reversed(sub, patches[-1]))):
-            say('   %s: %d parches ya aplicados' % (sub, len(patches)))
-            return
+        if have == want and head == pin:
+            if not patches or applies_reversed(sub, patches[-1]):
+                say('   %s: %d parches ya aplicados' % (sub, len(patches)))
+                return
+            if git('status', '--porcelain', cwd=ROOT / sub).stdout.strip():
+                # Misma serie y el arbol tiene cambios: alguien esta editando
+                # un parche. No se borra nada; tools/rebase_patches.sh lo exporta.
+                say('   %s: %d parches aplicados y cambios locales sin exportar (no se tocan)'
+                    % (sub, len(patches)))
+                return
         if have or git('status', '--porcelain', '--untracked-files=no',
                        cwd=ROOT / sub).stdout.strip():
             say('   %s: la serie cambio; vuelvo el submodulo a su commit' % sub)

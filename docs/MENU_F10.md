@@ -38,7 +38,18 @@ https://claude.ai/artifact/4a8Xrx7iG8fV7P4UfpGJrT). Implementado en
 ## Secciones
 
 Game (System, Disc) · Picture (Display, PGXP como carpeta) · Sound · Controls ·
-EX2 Plus (mod del port) · More (General, Hotkeys, otros mods).
+Extra (lo exclusivo de este juego) · More (General, Hotkeys, otros mods).
+
+Las opciones del mod del port se reparten por lo que son:
+- **Game**, despues de Resume / Restart / Return to launcher / Quit / Pause in
+  menu: Exit confirmation, Fast loading (Off / x4 / x8 / x16 / As fast as
+  possible) y Fast CD drive (Off / x2 ... x8). Son del programa, no del juego.
+  Fast loading y Fast CD drive son una sola fila: Off apaga la funcion y un
+  valor la enciende con esa velocidad.
+- **Extra**, sin carpetas: Window, Vertical position, Input history, Button
+  style, Frame meter, Bottom band, Everything unlocked y Secret challengers.
+  Si el overlay 16:9 o Picture position se apagaron en el launcher, vuelven a
+  aparecer como carpeta con su interruptor para poder encenderlos.
 
 ## Abrir el menu
 
