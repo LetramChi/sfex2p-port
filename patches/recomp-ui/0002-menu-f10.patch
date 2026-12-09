@@ -11,10 +11,10 @@ index 9b9bf5b..caa8df5 100644
          ${RUI_SRC}/consoles/n64/n64_binds.c        # N64-native input.cfg bridge (keyboard table + mirror)
          ${RUI_SRC}/consoles/n64/n64_pad_binds.c    # N64 button table over common/pad_binds.c
 diff --git a/src/common/backends/imgui/runtime_ui_imgui.cpp b/src/common/backends/imgui/runtime_ui_imgui.cpp
-index d1b9c05..54609b4 100644
+index d1b9c05..436a9e1 100644
 --- a/src/common/backends/imgui/runtime_ui_imgui.cpp
 +++ b/src/common/backends/imgui/runtime_ui_imgui.cpp
-@@ -2,14 +2,19 @@
+@@ -2,14 +2,20 @@
  // The host owns the ImGui context/frame/submission. This file only draws.
  
  #include "recomp_runtime_ui_internal.h"
@@ -31,10 +31,11 @@ index d1b9c05..54609b4 100644
 +#include <cstdlib>
  #include <cstring>
 +#include <string>
++#include <vector>
  
  namespace {
  
-@@ -24,7 +29,9 @@ ImU32 u32(const LngColor &c, float alpha = 1.0f) {
+@@ -24,7 +30,9 @@ ImU32 u32(const LngColor &c, float alpha = 1.0f) {
  void value_text(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
                  char *out, size_t out_size) {
      if (item->type == RECOMP_RUNTIME_UI_ACTION) {
@@ -45,7 +46,7 @@ index d1b9c05..54609b4 100644
          return;
      }
      if (item->type == RECOMP_RUNTIME_UI_TEXT) {
-@@ -147,16 +154,21 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
+@@ -147,16 +155,21 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
          if (!enabled) ImGui::BeginDisabled();
          const ImVec2 start = ImGui::GetCursorScreenPos();
          /* A description wraps inside the row; the row grows by its extra lines. */
@@ -75,7 +76,7 @@ index d1b9c05..54609b4 100644
          const float step_button_w =
              touch_friendly ? std::max(76.0f, row_h * 0.90f) : 38.0f * desktop_scale;
          const float step_gap = touch_friendly ? 12.0f : 6.0f * desktop_scale;
-@@ -196,6 +208,13 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
+@@ -196,6 +209,13 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
          const bool editing_this = item->type == RECOMP_RUNTIME_UI_TEXT &&
                                    ui->editing_text && selected;
          if (!editing_this) {
@@ -89,7 +90,7 @@ index d1b9c05..54609b4 100644
              const ImVec2 value_size = ImGui::CalcTextSize(value);
              draw->AddText(ImVec2(end.x - theme.spacing_md - value_size.x -
                                      step_controls_w,
-@@ -205,7 +224,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
+@@ -205,7 +225,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                            value);
          }
          if (has_desc) {
@@ -98,7 +99,7 @@ index d1b9c05..54609b4 100644
                            ImVec2(start.x + theme.spacing_md,
                                   start.y + theme.spacing_sm +
                                       ImGui::GetTextLineHeight() + 2.0f * desktop_scale),
-@@ -345,8 +364,397 @@ void draw_toast(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+@@ -345,8 +365,419 @@ void draw_toast(RecompRuntimeUi *ui, const LauncherTheme &theme) {
      ImGui::PopStyleVar(3);
  }
  
@@ -113,6 +114,7 @@ index d1b9c05..54609b4 100644
 +ImFont *g_side_font[SIDE_FONT_COUNT] = {};
 +RecompRuntimeUiSideCustom g_side_custom = {};   // 0012: provider screens
 +int g_side_keyboard = 0, g_side_tab_focus = 0;  // 0013
++RecompRuntimeUiSideSeparatorFn g_side_separator = nullptr;
 +
 +bool side_panel_ready() {
 +    if (!g_side_ctx || g_side_ctx != ImGui::GetCurrentContext()) return false;
@@ -288,7 +290,7 @@ index d1b9c05..54609b4 100644
 +
 +    /* Changes that wait for Restart game. */
 +    if (restart_n > 0 && !custom) {
-+        std::snprintf(buf, sizeof buf, "%d change%s wait%s for Restart game (Game tab)", restart_n,
++        std::snprintf(buf, sizeof buf, "%d change%s wait%s for Restart game (end of Game tab)", restart_n,
 +                      restart_n == 1 ? "" : "s", restart_n == 1 ? "s" : "");
 +        const float bh = px_desc + 14.0f * k;
 +        d->AddRectFilled(ImVec2(x0 + 16.0f * k, y), ImVec2(disp.x - 16.0f * k, y + bh), rgba(0xF5, 0xB2, 0x3C, 0.12f), 8.0f * k);
@@ -396,12 +398,25 @@ index d1b9c05..54609b4 100644
 +    const float list_top = y, list_bottom = desc_top - 6.0f * k;
 +    const float row_h = 50.0f * k, row_gap = 2.0f * k;
 +    const float view_h = std::max(row_h, list_bottom - list_top);
-+    const float content_h = count ? count * (row_h + row_gap) - row_gap : 0.0f;
++    /* Row tops: rows step by row_h + row_gap, plus sep_h above a row that
++     * starts a group (separator_before). */
++    const float sep_h = 18.0f * k;
++    std::vector<float> row_y(count);
++    float content_h = 0.0f;
++    for (size_t i = 0; i < count; ++i) {
++        if (i && g_side_separator) {
++            const RecompRuntimeUiItem *it = recomp_runtime_ui_page_entry(ui, i, folder, sizeof folder);
++            if (it && g_side_separator(it)) content_h += sep_h;
++        }
++        row_y[i] = content_h;
++        content_h += row_h + row_gap;
++    }
++    if (count) content_h -= row_gap;
 +    ImGuiStorage *st = ImGui::GetStateStorage();
 +    const ImGuiID scroll_id = ImGui::GetID("side-scroll");
 +    float scroll = st->GetFloat(scroll_id, 0.0f);
 +    {
-+        const float sel_y = ui->row_index * (row_h + row_gap);
++        const float sel_y = ui->row_index < count ? row_y[ui->row_index] : 0.0f;
 +        if (sel_y < scroll) scroll = sel_y;
 +        if (sel_y + row_h > scroll + view_h) scroll = sel_y + row_h - view_h;
 +        scroll = std::clamp(scroll, 0.0f, std::max(0.0f, content_h - view_h));
@@ -420,8 +435,12 @@ index d1b9c05..54609b4 100644
 +    d->PushClipRect(ImVec2(x0, list_top), ImVec2(disp.x, list_bottom), true);
 +    const float rx0 = x0 + 16.0f * k, rx1 = disp.x - 16.0f * k, tx = 16.0f * k;
 +    for (size_t i = 0; i < count; ++i) {
-+        const float ry = list_top + i * (row_h + row_gap) - scroll;
++        const float ry = list_top + row_y[i] - scroll;
 +        if (ry + row_h < list_top || ry > list_bottom) continue;
++        if (i && row_y[i] - row_y[i - 1] > row_h + row_gap + 0.5f) {   /* group divider */
++            const float ly = ry - (sep_h + row_gap) * 0.5f;
++            d->AddLine(ImVec2(rx0 + tx, ly), ImVec2(rx1 - tx, ly), rgba(0xFF, 0xFF, 0xFF, 0.10f), 1.0f * k);
++        }
 +        const RecompRuntimeUiItem *item = recomp_runtime_ui_page_entry(ui, i, folder, sizeof folder);
 +        const bool sel = i == ui->row_index && !g_side_tab_focus;
 +        const bool enabled = !item || recomp_runtime_ui_item_enabled(ui, item);
@@ -488,6 +507,10 @@ index d1b9c05..54609b4 100644
 +    g_side_tab_focus = tab_focus;
 +}
 +
++void recomp_runtime_ui_imgui_set_side_separator(RecompRuntimeUiSideSeparatorFn separator_before) {
++    g_side_separator = separator_before;
++}
++
 +void recomp_runtime_ui_imgui_set_side_custom(const RecompRuntimeUiSideCustom *custom) {
 +    if (custom) g_side_custom = *custom;
 +    else g_side_custom = RecompRuntimeUiSideCustom{};
@@ -496,7 +519,7 @@ index d1b9c05..54609b4 100644
  extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
      if (!ui || ImGui::GetCurrentContext() == nullptr) return;
      if (!ui->open) {
-@@ -362,6 +770,11 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -362,6 +793,11 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
      const bool touch_friendly =
          (ui->config.presentation_flags &
           RECOMP_RUNTIME_UI_PRESENTATION_TOUCH_FRIENDLY) != 0;
@@ -508,7 +531,7 @@ index d1b9c05..54609b4 100644
  
      ImGui::GetBackgroundDrawList()->AddRectFilled(
          ImVec2(0.0f, 0.0f), display,
-@@ -427,7 +840,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -427,7 +863,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
              // absolute value every frame so resizing cannot accumulate it.
              const float host_scale = io.FontGlobalScale > 0.0f
                  ? io.FontGlobalScale : 1.0f;
@@ -520,7 +543,7 @@ index d1b9c05..54609b4 100644
          }
          ImGui::PushStyleColor(ImGuiCol_Text, col(theme.accent2));
          ImGui::TextUnformatted(ui->config.title ? ui->config.title : "Settings");
-@@ -455,14 +871,16 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -455,14 +894,16 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
          if (touch_friendly) {
              std::snprintf(hint, sizeof hint, "Tap a section or setting");
          } else {
@@ -540,7 +563,7 @@ index d1b9c05..54609b4 100644
          const float footer_content_h = std::max(text_h,
              touch_friendly ? close_h : ImGui::GetFrameHeight());
          const float footer_h = footer_content_h + theme.spacing_lg + 2.0f;
-@@ -478,6 +896,15 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -478,6 +919,15 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
              ImGui::BeginChild("##items", ImVec2(0.0f, content_h), true);
              char page_title[256];
              recomp_runtime_ui_page_title(ui, page_title, sizeof(page_title));
@@ -556,7 +579,7 @@ index d1b9c05..54609b4 100644
              if (ui->page[0]) {
                  if (ImGui::SmallButton("< Back")) recomp_runtime_ui_leave_folder(ui);
                  ImGui::SameLine();
-@@ -508,8 +935,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -508,8 +958,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
  
          ImGui::Separator();
          // Text owns its own wrapping region; it cannot run behind Resume.
@@ -569,10 +592,10 @@ index d1b9c05..54609b4 100644
          if (ui->status_frames) {
 diff --git a/src/common/backends/imgui/runtime_ui_side_fonts.h b/src/common/backends/imgui/runtime_ui_side_fonts.h
 new file mode 100644
-index 0000000..dc5f134
+index 0000000..22f70f7
 --- /dev/null
 +++ b/src/common/backends/imgui/runtime_ui_side_fonts.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,51 @@
 +// sfex2p-port (0009): fonts for the runtime UI's side-panel presentation.
 +// A host that registers them (for its current ImGui context) gets the side
 +// panel; one that does not keeps the two-column layout.
@@ -618,6 +641,12 @@ index 0000000..dc5f134
 +// Enter, Esc, Q / E); tab_focus = the cursor is on the section tabs (Up from
 +// the first row), so the tabs show the focus and the list does not.
 +void recomp_runtime_ui_imgui_set_side_state(int keyboard, int tab_focus);
++
++// sfex2p-port: a thin divider line above the rows for which separator_before
++// returns 1 (Game: before Restart game, the actions that end the session).
++struct RecompRuntimeUiItem;
++typedef int (*RecompRuntimeUiSideSeparatorFn)(const RecompRuntimeUiItem *item);
++void recomp_runtime_ui_imgui_set_side_separator(RecompRuntimeUiSideSeparatorFn separator_before);
 diff --git a/src/common/recomp_runtime_ui_internal.h b/src/common/recomp_runtime_ui_internal.h
 index a5279e0..4e6cb37 100644
 --- a/src/common/recomp_runtime_ui_internal.h
@@ -1356,7 +1385,7 @@ index 0000000..f085320
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..b3f47cf 100644
+index a8f9032..9bd1d1e 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -1386,7 +1415,7 @@ index a8f9032..b3f47cf 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +170,593 @@ void apply_video() {
+@@ -163,7 +170,594 @@ void apply_video() {
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1660,20 +1689,21 @@ index a8f9032..b3f47cf 100644
 +    const size_t n = g_ui->config.item_count;
 +    for (size_t i = 0; i < n; ++i)
 +        g_ui->owned_items[i].section = keep(remap_section(g_ui->owned_items[i].section));
-+    // 0010: Game starts with what a pause menu needs most, then the port's
-+    // program options (Exit confirmation, Fast loading, Fast CD drive).
++    // Game: Resume first; then the settings, loading before menu behaviour;
++    // the actions that end the session last, under a divider (side panel:
++    // game_tab_separator), away from where the cursor starts.
 +    sort_section("Game", [](const RecompRuntimeUiItem &it) {
-+        static const char *const kGame[] = {"system.resume", "system.restart_game",
-+                                            "system.return_to_launcher", "system.quit",
-+                                            "system.pause_in_menu"};
-+        for (int r = 0; r < 5; ++r)
-+            if (it.key && !std::strcmp(it.key, kGame[r])) return r;
++        if (is(&it, "system.resume")) return 0;
 +        if (const DynRow *d = dyn_of(&it)) {
++            if (d->feat == "fast-loading") return 1;
++            if (d->feat == "cd-speed") return 2;
 +            if (d->feat == "exit-dialog") return 5;
-+            if (d->feat == "fast-loading") return 6;
-+            if (d->feat == "cd-speed") return 7;
 +        }
-+        return 8;
++        if (is(&it, "system.pause_in_menu")) return 4;
++        if (is(&it, "system.restart_game")) return 10;
++        if (is(&it, "system.return_to_launcher")) return 11;
++        if (is(&it, "system.quit")) return 12;
++        return 6;   // other System / Disc rows: with the settings
 +    });
 +    // Extra: what the screen shows first (window, position, overlay), then
 +    // what changes the game (unlocks, challengers).
@@ -1980,7 +2010,7 @@ index a8f9032..b3f47cf 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +774,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+@@ -181,6 +775,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
@@ -1989,7 +2019,7 @@ index a8f9032..b3f47cf 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -227,6 +822,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
+@@ -227,6 +823,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
  
  int cb_action(void *, const RecompRuntimeUiItem *item) {
      if (!g_host) return 0;
@@ -1997,7 +2027,7 @@ index a8f9032..b3f47cf 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +848,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +849,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
@@ -2008,7 +2038,7 @@ index a8f9032..b3f47cf 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -280,6 +880,7 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -280,6 +881,7 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
  }
  
  int cb_enabled(void *, const RecompRuntimeUiItem *item) {
@@ -2016,7 +2046,7 @@ index a8f9032..b3f47cf 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
-@@ -295,15 +896,17 @@ void cb_visibility(void *, int open) {
+@@ -295,15 +897,17 @@ void cb_visibility(void *, int open) {
      if (open) {
          // Every opening starts at the first section, so the menu reads the
          // same way each time (and key-driven checks are deterministic).
@@ -2038,7 +2068,7 @@ index a8f9032..b3f47cf 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +954,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +955,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2047,7 +2077,7 @@ index a8f9032..b3f47cf 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -380,9 +983,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -380,9 +984,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
  #endif
      }
@@ -2094,7 +2124,7 @@ index a8f9032..b3f47cf 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -410,6 +1048,9 @@ void p_detach(void *) {
+@@ -410,6 +1049,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2104,7 +2134,7 @@ index a8f9032..b3f47cf 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -429,12 +1070,59 @@ void input(int in) {
+@@ -429,12 +1071,71 @@ void input(int in) {
          else recomp_runtime_ui_open(g_ui);
          return;
      }
@@ -2118,6 +2148,18 @@ index a8f9032..b3f47cf 100644
 +void menu_note_keyboard(int keyboard) { g_keyboard = keyboard; }
 +int menu_keyboard() { return g_keyboard; }
 +int menu_tab_focus() { return g_tab_focus && g_ui && recomp_runtime_ui_is_open(g_ui); }
++int menu_separator_before(const RecompRuntimeUiItem *item) {
++    if (!g_ui || !g_ui->owned_items || !item || !item->section || std::strcmp(item->section, "Game"))
++        return 0;
++    for (size_t i = 0; i < g_ui->config.item_count; ++i) {
++        const RecompRuntimeUiItem &it = g_ui->owned_items[i];
++        if (std::strcmp(it.section, "Game")) continue;
++        if (is(&it, "system.restart_game") || is(&it, "system.return_to_launcher") ||
++            is(&it, "system.quit"))
++            return it.key == item->key;
++    }
++    return 0;
++}
 +void nav(int in, int repeat) {
 +    if (!g_ui) return;
 +    if (ctl_busy()) return;   // 0012: a capture or a Controls screen owns the input
@@ -2166,7 +2208,7 @@ index a8f9032..b3f47cf 100644
      std::lock_guard<std::mutex> lk(rui_psx::lock());
      rui_psx::input(in);
 diff --git a/src/consoles/psx/psx_menu_provider_imgui.cpp b/src/consoles/psx/psx_menu_provider_imgui.cpp
-index cbcf214..2b3d0bf 100644
+index cbcf214..7abc5a4 100644
 --- a/src/consoles/psx/psx_menu_provider_imgui.cpp
 +++ b/src/consoles/psx/psx_menu_provider_imgui.cpp
 @@ -9,9 +9,11 @@
@@ -2254,7 +2296,7 @@ index cbcf214..2b3d0bf 100644
      switch (e.type) {  // the game sees no input while the menu is open
      case SDL_EVENT_KEY_UP: case SDL_EVENT_TEXT_INPUT: case SDL_EVENT_GAMEPAD_AXIS_MOTION:
      case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: case SDL_EVENT_MOUSE_WHEEL:
-@@ -108,6 +144,50 @@ int sdl_event(const void *p) {
+@@ -108,6 +144,51 @@ int sdl_event(const void *p) {
  #endif
  }
  
@@ -2300,12 +2342,13 @@ index cbcf214..2b3d0bf 100644
 +    }
 +    if (!fonts[SIDE_FONT_ROW]) atlas->AddFontDefault();
 +    recomp_runtime_ui_imgui_set_side_fonts(fonts);   // any NULL: two-column layout
++    recomp_runtime_ui_imgui_set_side_separator(menu_separator_before);
 +}
 +
  void draw(int w, int h) {
      std::lock_guard<std::mutex> lk(lock());
      RecompRuntimeUi *ui = model();
-@@ -119,6 +199,18 @@ void draw(int w, int h) {
+@@ -119,6 +200,18 @@ void draw(int w, int h) {
          ImGui::GetIO().IniFilename = nullptr;
      }
      ImGui::SetCurrentContext(g_ctx);
@@ -2324,7 +2367,7 @@ index cbcf214..2b3d0bf 100644
      if (!g_gl_ready) g_gl_ready = ImGui_ImplOpenGL3_Init(nullptr);
      if (!g_gl_ready) { ImGui::SetCurrentContext(prev); return; }
      ImGuiIO &io = ImGui::GetIO();
-@@ -132,6 +224,8 @@ void draw(int w, int h) {
+@@ -132,6 +225,8 @@ void draw(int w, int h) {
      io.DeltaTime = g_last_ns && now > g_last_ns && frequency
          ? (float)((double)(now - g_last_ns) / (double)frequency) : 1.0f / 60.0f;
      g_last_ns = now;
@@ -2333,7 +2376,7 @@ index cbcf214..2b3d0bf 100644
      ImGui_ImplOpenGL3_NewFrame();
      ImGui::NewFrame();
      recomp_runtime_ui_render_imgui(ui);
-@@ -150,6 +244,7 @@ void release_gl() {
+@@ -150,6 +245,7 @@ void release_gl() {
      ImGui::SetCurrentContext(prev == g_ctx ? nullptr : prev);
      g_ctx = nullptr;
      g_gl_ready = false;
@@ -2342,7 +2385,7 @@ index cbcf214..2b3d0bf 100644
  }
  
 diff --git a/src/consoles/psx/psx_menu_provider_internal.h b/src/consoles/psx/psx_menu_provider_internal.h
-index 9b06bb4..a5aa2ab 100644
+index 9b06bb4..ec7942f 100644
 --- a/src/consoles/psx/psx_menu_provider_internal.h
 +++ b/src/consoles/psx/psx_menu_provider_internal.h
 @@ -4,8 +4,12 @@
@@ -2358,7 +2401,7 @@ index 9b06bb4..a5aa2ab 100644
  
  struct PsxMenuHost;
  
-@@ -14,6 +18,29 @@ namespace rui_psx {
+@@ -14,6 +18,32 @@ namespace rui_psx {
  std::mutex &lock();
  RecompRuntimeUi *model();           // NULL when not attached
  void input(int recomp_runtime_ui_input);  // caller holds lock()
@@ -2371,6 +2414,9 @@ index 9b06bb4..a5aa2ab 100644
 +void menu_note_keyboard(int keyboard);
 +int  menu_keyboard();
 +int  menu_tab_focus();
++// The side panel draws a divider above this row (Game: the first of Restart
++// game / Return to launcher / Quit game, the actions that end the session).
++int  menu_separator_before(const RecompRuntimeUiItem *item);
 +
 +// sfex2p-port (0012): Controls pages (psx_menu_controls.cpp).
 +void ctl_attach(const PsxMenuHost *host, const char *keybinds_path);
