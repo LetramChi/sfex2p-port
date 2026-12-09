@@ -8,6 +8,7 @@ El port usa psxrecomp y recomp-ui oficiales como submodulos. Lo propio va en
 | psxrecomp | 0001-presentation-osd | ventana 16:9, imagen desplazada, avisos en la franja |
 | psxrecomp | 0002-player-settings | filas de Settings del menu F10, ajuste port_log |
 | psxrecomp | 0003-rollback-tools | ganchos netbench y selfcheck del rollback |
+| psxrecomp | 0004-windows-relaunch | Restart game sin dejar la ventana vieja (Windows) |
 | recomp-ui | 0001-launcher | ventana sin flash blanco, preset Modern |
 | recomp-ui | 0002-menu-f10 | menu F10 completo (panel, Controls, navegacion) |
 
