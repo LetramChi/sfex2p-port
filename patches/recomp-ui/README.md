@@ -58,3 +58,29 @@ Menu F10, segunda pasada:
   `recomp_ui_psx_menu_set_hotkey_label`. Se cambian en el launcher.
 - El texto de estado del pie admite 160 caracteres (antes 48, cortaba los
   mensajes largos).
+
+## 0009-menu-side-panel.patch
+Menu F10 rediseñado como **panel lateral** (diseño A, ver docs/MENU_F10.md):
+- Panel a la derecha (47 % del ancho, mínimo 600 px cada 720 líneas) y el
+  juego visible a la izquierda, oscurecido solo un 30 %: los cambios de imagen
+  se ven al momento.
+- Un solo foco: las secciones son pestañas arriba y se cambian con **L1 / R1**
+  (teclado: Q / E, Re Pág / Av Pág o Tab). ○ / Esc vuelve de una carpeta y, en
+  la raíz de una sección, cierra el menú.
+- Secciones con nombres para el jugador: **Game** (System y Disc), **Picture**
+  (Display, con PGXP como carpeta), **Sound**, **Controls**, **EX2 Plus** (las
+  opciones del mod del port, sin la carpeta Mods) y **More** (General, Hotkeys
+  y los demás mods).
+- Letra Lato regular y negrita rasterizada al tamaño en que se dibuja (21 px las
+  filas, 19 los valores, 17 la descripción, 16 las pestañas, 15 la ayuda, cada
+  720 líneas) y otra vez si cambia el alto de la ventana.
+- Fila elegida con fondo naranja y el valor como "‹ valor ›"; la descripción va
+  en un lugar fijo abajo (la lista ya no salta) y los mensajes de estado salen
+  ahí mismo.
+- **Reinicio**: un ajuste cambiado que espera reiniciar lleva una etiqueta
+  ámbar RESTART junto al nombre; si hay alguno, una franja ámbar dice "N
+  changes wait for Restart game (Game tab)"; los ajustes que se aplican al
+  reiniciar muestran "Applies after Restart game" sobre su descripción.
+- Ayuda con los botones dibujados (✕, ○, ◀▶, F10).
+Otro host (el launcher) sigue con el diseño de dos columnas: el panel se
+activa solo cuando el proveedor registra sus fuentes.

@@ -1,0 +1,684 @@
+sfex2p-port: menu F10 como panel lateral (diseno A)
+
+diff --git a/src/common/backends/imgui/runtime_ui_imgui.cpp b/src/common/backends/imgui/runtime_ui_imgui.cpp
+index 3541215..da4d3da 100644
+--- a/src/common/backends/imgui/runtime_ui_imgui.cpp
++++ b/src/common/backends/imgui/runtime_ui_imgui.cpp
+@@ -8,10 +8,13 @@
+ #include "launcher_theme_overrides.h"
+ 
+ #include "imgui.h"
++#include "runtime_ui_side_fonts.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
++#include <string>
+ 
+ namespace {
+ 
+@@ -361,8 +364,346 @@ void draw_toast(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+     ImGui::PopStyleVar(3);
+ }
+ 
++// ---- sfex2p-port (0009): side panel ---------------------------------------
++// The in-game menu as a panel on the right with the paused game visible on
++// the left (design "A" in docs/MENU_F10.md): one focus (L1/R1 change the
++// section), big rows, the selected row's description in a fixed place,
++// restart notices in amber and button hints. Only for a host that registers
++// its fonts (recomp_runtime_ui_imgui_set_side_fonts); others keep the
++// two-column layout above.
++ImGuiContext *g_side_ctx = nullptr;
++ImFont *g_side_font[SIDE_FONT_COUNT] = {};
++
++bool side_panel_ready() {
++    if (!g_side_ctx || g_side_ctx != ImGui::GetCurrentContext()) return false;
++    for (ImFont *f : g_side_font) if (!f) return false;
++    return true;
++}
++
++ImU32 rgba(int r, int g, int b, float a = 1.0f) {
++    return IM_COL32(r, g, b, static_cast<int>(a * 255.0f + 0.5f));
++}
++
++const char kRestartSuffix[] = "   (restart)";
++const char kRestartDesc[] = "Applies when the game restarts.";
++
++void spaced_text(ImDrawList *d, ImFont *f, float px, ImVec2 p, ImU32 c,
++                 const char *s, float spacing) {
++    for (; *s; ++s) {
++        char ch[2] = {*s, 0};
++        d->AddText(f, px, p, c, ch);
++        p.x += f->CalcTextSizeA(px, FLT_MAX, 0.0f, ch).x + spacing;
++    }
++}
++float spaced_width(ImFont *f, float px, const char *s, float spacing) {
++    float w = 0.0f;
++    for (const char *c = s; *c; ++c) {
++        char ch[2] = {*c, 0};
++        w += f->CalcTextSizeA(px, FLT_MAX, 0.0f, ch).x + (c[1] ? spacing : 0.0f);
++    }
++    return w;
++}
++void upper_copy(char *out, size_t n, const char *s) {
++    size_t i = 0;
++    for (; s && s[i] && i + 1 < n; ++i)
++        out[i] = (s[i] >= 'a' && s[i] <= 'z') ? static_cast<char>(s[i] - 32) : s[i];
++    out[i] = 0;
++}
++
++// A key cap with a short label ("L1", "F10", arrows) or a pad face button.
++float key_cap(ImDrawList *d, ImFont *f, float px, ImVec2 p, float h, ImU32 c,
++              const char *label, bool filled, ImU32 text_on_fill) {
++    const float w = std::max(h, f->CalcTextSizeA(px, FLT_MAX, 0.0f, label).x + h * 0.5f);
++    if (filled) d->AddRectFilled(p, ImVec2(p.x + w, p.y + h), c, h * 0.2f);
++    else d->AddRect(p, ImVec2(p.x + w, p.y + h), c, h * 0.2f, 0, std::max(1.0f, h * 0.08f));
++    const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0.0f, label);
++    d->AddText(f, px, ImVec2(p.x + (w - ts.x) * 0.5f, p.y + (h - ts.y) * 0.5f),
++               filled ? text_on_fill : c, label);
++    return w;
++}
++float face_button(ImDrawList *d, ImVec2 p, float h, ImU32 c, bool cross) {
++    const ImVec2 m(p.x + h * 0.5f, p.y + h * 0.5f);
++    const float t = std::max(1.0f, h * 0.09f);
++    d->AddCircle(m, h * 0.5f - t * 0.5f, c, 24, t);
++    if (cross) {
++        const float r = h * 0.2f;
++        d->AddLine(ImVec2(m.x - r, m.y - r), ImVec2(m.x + r, m.y + r), c, t);
++        d->AddLine(ImVec2(m.x - r, m.y + r), ImVec2(m.x + r, m.y - r), c, t);
++    } else {
++        d->AddCircle(m, h * 0.22f, c, 20, t);
++    }
++    return h;
++}
++float arrows_cap(ImDrawList *d, ImVec2 p, float h, ImU32 c) {
++    const float w = h * 1.6f, t = std::max(1.0f, h * 0.08f);
++    d->AddRect(p, ImVec2(p.x + w, p.y + h), c, h * 0.2f, 0, t);
++    const float cy = p.y + h * 0.5f, a = h * 0.18f;
++    d->AddTriangleFilled(ImVec2(p.x + w * 0.22f, cy), ImVec2(p.x + w * 0.22f + a * 1.4f, cy - a),
++                         ImVec2(p.x + w * 0.22f + a * 1.4f, cy + a), c);
++    d->AddTriangleFilled(ImVec2(p.x + w * 0.78f, cy), ImVec2(p.x + w * 0.78f - a * 1.4f, cy - a),
++                         ImVec2(p.x + w * 0.78f - a * 1.4f, cy + a), c);
++    return w;
++}
++
++void draw_side_panel(RecompRuntimeUi *ui, const LauncherTheme &theme) {
++    ImGuiIO &io = ImGui::GetIO();
++    const ImVec2 disp = io.DisplaySize;
++    const float k = std::clamp(std::min(disp.x, disp.y) / 720.0f, 1.0f, 3.0f);
++    ImFont *f_row = g_side_font[SIDE_FONT_ROW], *f_val = g_side_font[SIDE_FONT_VALUE];
++    ImFont *f_tab = g_side_font[SIDE_FONT_TAB], *f_desc = g_side_font[SIDE_FONT_DESC];
++    ImFont *f_hint = g_side_font[SIDE_FONT_HINT];
++    const float px_row = 21.0f * k, px_val = 19.0f * k, px_tab = 16.0f * k;
++    const float px_desc = 17.0f * k, px_hint = 15.0f * k;
++    const ImU32 accent = rgba(0xFF, 0x8A, 0x1F), amber = rgba(0xF5, 0xB2, 0x3C);
++    const ImU32 text = rgba(0xF2, 0xF4, 0xF8), text2 = rgba(0xE3, 0xE7, 0xEF);
++    const ImU32 muted = rgba(0x9A, 0xA6, 0xBF), dim_text = rgba(0x9A, 0xA6, 0xBF, 0.45f);
++    const ImU32 line = rgba(0x23, 0x2B, 0x3D), ink = rgba(0x0B, 0x0E, 0x16);
++    (void)theme;
++
++    /* One focus: the list. Opening or leaving a section never parks the
++     * cursor on a section list (there is none). */
++    if (!ui->in_section) recomp_runtime_ui_enter_section(ui, ui->section_index);
++
++    ImDrawList *bg = ImGui::GetBackgroundDrawList();
++    bg->AddRectFilled(ImVec2(0, 0), disp, rgba(5, 7, 12, std::min(ui->dim, 0.30f)));
++    const float W = std::min(disp.x, std::max(disp.x * 0.47f, 600.0f * k));
++    const float x0 = disp.x - W;
++    bg->AddRectFilled(ImVec2(x0, 0), disp, rgba(11, 14, 22, 0.94f * ui->opacity));
++
++    ImGui::SetNextWindowPos(ImVec2(x0, 0));
++    ImGui::SetNextWindowSize(ImVec2(W, disp.y));
++    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
++    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
++    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
++    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
++                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNavInputs |
++                                   ImGuiWindowFlags_NoScrollWithMouse;
++    if (!ImGui::Begin("##recomp-runtime-side", nullptr, flags)) {
++        ImGui::End(); ImGui::PopStyleColor(); ImGui::PopStyleVar(2);
++        return;
++    }
++    ImDrawList *d = ImGui::GetWindowDrawList();
++    const float pad = 32.0f * k;
++    float y = 26.0f * k;
++
++    /* Header: game name, and the status (Paused / Mounted: Disc N). */
++    char buf[256], status[96] = "";
++    const char *sub = ui->config.subtitle ? ui->config.subtitle : "";
++    const char *bar = std::strstr(sub, "   |   ");
++    int restart_n = 0;
++    {
++        const char *restart_text = bar ? bar + 7 : sub;
++        if (std::strstr(restart_text, "Restart game")) restart_n = std::atoi(restart_text);
++        const size_t n = bar ? static_cast<size_t>(bar - sub) : (restart_n ? 0 : std::strlen(sub));
++        char tmp[96];
++        std::snprintf(tmp, sizeof tmp, "%.*s", static_cast<int>(std::min(n, sizeof tmp - 1)), sub);
++        upper_copy(status, sizeof status, tmp);
++    }
++    upper_copy(buf, sizeof buf, ui->config.title ? ui->config.title : "Settings");
++    const float sp = 1.2f * k;
++    const float status_w = status[0] ? spaced_width(f_tab, px_tab, status, sp) : 0.0f;
++    d->PushClipRect(ImVec2(x0 + pad, 0), ImVec2(disp.x - pad - status_w - 16.0f * k, disp.y), true);
++    spaced_text(d, f_tab, px_tab, ImVec2(x0 + pad, y), muted, buf, sp);
++    d->PopClipRect();
++    if (status[0]) spaced_text(d, f_tab, px_tab, ImVec2(disp.x - pad - status_w, y), accent, status, sp);
++    y += px_tab + 18.0f * k;
++
++    /* Tabs: L1 [sections] R1. */
++    const float tab_pad_x = 9.0f * k, tab_pad_y = 8.0f * k;
++    const float tab_h = px_tab + tab_pad_y * 2.0f;
++    const float cap_h = 22.0f * k;
++    const float left = x0 + 24.0f * k, right = disp.x - 24.0f * k;
++    const float l1 = key_cap(d, f_hint, px_hint * 0.85f, ImVec2(left, y + (tab_h - cap_h) * 0.5f),
++                             cap_h, muted, "L1", true, ink);
++    const float r1w = std::max(cap_h, f_hint->CalcTextSizeA(px_hint * 0.85f, FLT_MAX, 0.0f, "R1").x + cap_h * 0.5f);
++    key_cap(d, f_hint, px_hint * 0.85f, ImVec2(right - r1w, y + (tab_h - cap_h) * 0.5f),
++            cap_h, muted, "R1", true, ink);
++    {
++        const float a = left + l1 + 8.0f * k, b = right - r1w - 8.0f * k;
++        float total = 0.0f;
++        for (size_t i = 0; i < ui->section_count; ++i)
++            total += f_tab->CalcTextSizeA(px_tab, FLT_MAX, 0.0f, ui->sections[i]).x + tab_pad_x * 2.0f;
++        const float gap = ui->section_count > 1
++            ? std::max(0.0f, (b - a - total) / static_cast<float>(ui->section_count - 1)) : 0.0f;
++        float x = a + (ui->section_count == 1 ? (b - a - total) * 0.5f : 0.0f);
++        d->PushClipRect(ImVec2(a, y), ImVec2(b, y + tab_h), true);
++        for (size_t i = 0; i < ui->section_count; ++i) {
++            const float tw = f_tab->CalcTextSizeA(px_tab, FLT_MAX, 0.0f, ui->sections[i]).x;
++            const bool on = i == ui->section_index;
++            if (on) d->AddRectFilled(ImVec2(x, y), ImVec2(x + tw + tab_pad_x * 2.0f, y + tab_h), accent, 8.0f * k);
++            d->AddText(f_tab, px_tab, ImVec2(x + tab_pad_x, y + tab_pad_y), on ? ink : muted, ui->sections[i]);
++            x += tw + tab_pad_x * 2.0f + gap;
++        }
++        d->PopClipRect();
++    }
++    y += tab_h + 16.0f * k;
++    d->AddLine(ImVec2(x0 + pad, y), ImVec2(disp.x - pad, y), line, 1.0f);
++    y += 6.0f * k;
++
++    /* Changes that wait for Restart game. */
++    if (restart_n > 0) {
++        std::snprintf(buf, sizeof buf, "%d change%s wait%s for Restart game (Game tab)", restart_n,
++                      restart_n == 1 ? "" : "s", restart_n == 1 ? "s" : "");
++        const float bh = px_desc + 14.0f * k;
++        d->AddRectFilled(ImVec2(x0 + 16.0f * k, y), ImVec2(disp.x - 16.0f * k, y + bh), rgba(0xF5, 0xB2, 0x3C, 0.12f), 8.0f * k);
++        d->AddCircleFilled(ImVec2(x0 + pad + 4.0f * k, y + bh * 0.5f), 4.0f * k, amber);
++        d->AddText(f_desc, px_desc, ImVec2(x0 + pad + 16.0f * k, y + 7.0f * k), amber, buf);
++        y += bh + 6.0f * k;
++    }
++
++    /* Inside a folder: where you are (Back returns). */
++    if (ui->page[0]) {
++        char title[256];
++        recomp_runtime_ui_page_title(ui, title, sizeof title);
++        std::string crumb;
++        for (const char *c = title; *c; ++c) {
++            if (c[0] == ' ' && c[1] == '>' && c[2] == ' ') { crumb += "  \xE2\x80\xBA  "; c += 2; }
++            else crumb += *c;
++        }
++        d->PushClipRect(ImVec2(x0 + pad, y), ImVec2(disp.x - pad, y + px_desc * 1.6f), true);
++        d->AddText(f_desc, px_desc, ImVec2(x0 + pad, y + 4.0f * k), muted, crumb.c_str());
++        d->PopClipRect();
++        y += px_desc + 14.0f * k;
++    }
++
++    /* Bottom: hints bar, then the description area above it. */
++    const float hint_h = 54.0f * k;
++    const float hint_y = disp.y - hint_h;
++    const size_t count = recomp_runtime_ui_page_entry_count(ui);
++    if (ui->row_index >= count && count) ui->row_index = count - 1;
++    char folder[96];
++    const RecompRuntimeUiItem *cur = count ? recomp_runtime_ui_page_entry(ui, ui->row_index, folder, sizeof folder) : nullptr;
++    const float wrap_w = W - pad * 2.0f;
++    const char *desc = cur && cur->description ? cur->description : "";
++    bool desc_restart = false;
++    if (!std::strncmp(desc, kRestartDesc, sizeof kRestartDesc - 1)) {
++        desc_restart = true;
++        desc += sizeof kRestartDesc - 1;
++        while (*desc == ' ') ++desc;
++    }
++    const bool show_status = ui->status_frames && ui->status[0];
++    const char *desc_text = show_status ? ui->status : desc;
++    const float lh = px_desc * 1.35f;
++    float desc_h = f_desc->CalcTextSizeA(px_desc, FLT_MAX, wrap_w, desc_text).y;
++    desc_h = std::max(desc_h, lh * 2.0f);   /* steady: room for two lines */
++    if (desc_restart && !show_status) desc_h += lh;
++    const float desc_top = hint_y - desc_h - 30.0f * k;
++    d->AddLine(ImVec2(x0 + pad, desc_top), ImVec2(disp.x - pad, desc_top), line, 1.0f);
++    {
++        float dy = desc_top + 14.0f * k;
++        if (desc_restart && !show_status) {
++            d->AddCircleFilled(ImVec2(x0 + pad + 4.0f * k, dy + px_desc * 0.55f), 4.0f * k, amber);
++            d->AddText(f_desc, px_desc, ImVec2(x0 + pad + 16.0f * k, dy), amber, "Applies after Restart game");
++            dy += lh;
++        }
++        d->AddText(f_desc, px_desc, ImVec2(x0 + pad, dy), show_status ? accent : rgba(0xC3, 0xCB, 0xDA),
++                   desc_text, nullptr, wrap_w);
++        if (show_status) recomp_runtime_ui_advance_status(ui, io.DeltaTime * 60.0f);
++    }
++    d->AddRectFilled(ImVec2(x0, hint_y), disp, rgba(0, 0, 0, 0.25f));
++    {
++        const float hh = 22.0f * k, cy = hint_y + (hint_h - hh) * 0.5f;
++        const float g1 = 8.0f * k, g2 = 22.0f * k;
++        float x = x0 + pad;
++        const bool on_action = cur && !folder[0] && cur->type == RECOMP_RUNTIME_UI_ACTION;
++        const bool on_folder = folder[0] != 0;
++        const char *accept = on_folder || on_action ? "Select" : "Change";
++        struct Hint { int kind; const char *label; } hints[] = {
++            {0, accept}, {1, ui->page[0] ? "Back" : "Close"}, {2, "Value"}, {3, "Resume"},
++        };
++        for (const Hint &h : hints) {
++            if (h.kind == 2 && (on_folder || on_action)) continue;
++            if (h.kind == 0 || h.kind == 1) x += face_button(d, ImVec2(x, cy), hh, muted, h.kind == 0);
++            else if (h.kind == 2) x += arrows_cap(d, ImVec2(x, cy), hh, muted);
++            else x += key_cap(d, f_hint, px_hint * 0.85f, ImVec2(x, cy), hh, muted, "F10", false, ink);
++            x += g1;
++            const ImVec2 ts = f_hint->CalcTextSizeA(px_hint, FLT_MAX, 0.0f, h.label);
++            d->AddText(f_hint, px_hint, ImVec2(x, cy + (hh - ts.y) * 0.5f), muted, h.label);
++            x += ts.x + g2;
++        }
++    }
++
++    /* Rows, scrolled to keep the selected one in view. */
++    const float list_top = y, list_bottom = desc_top - 6.0f * k;
++    const float row_h = 50.0f * k, row_gap = 2.0f * k;
++    const float view_h = std::max(row_h, list_bottom - list_top);
++    const float content_h = count ? count * (row_h + row_gap) - row_gap : 0.0f;
++    ImGuiStorage *st = ImGui::GetStateStorage();
++    const ImGuiID scroll_id = ImGui::GetID("side-scroll");
++    float scroll = st->GetFloat(scroll_id, 0.0f);
++    {
++        const float sel_y = ui->row_index * (row_h + row_gap);
++        if (sel_y < scroll) scroll = sel_y;
++        if (sel_y + row_h > scroll + view_h) scroll = sel_y + row_h - view_h;
++        scroll = std::clamp(scroll, 0.0f, std::max(0.0f, content_h - view_h));
++        st->SetFloat(scroll_id, scroll);
++    }
++    d->PushClipRect(ImVec2(x0, list_top), ImVec2(disp.x, list_bottom), true);
++    const float rx0 = x0 + 16.0f * k, rx1 = disp.x - 16.0f * k, tx = 16.0f * k;
++    for (size_t i = 0; i < count; ++i) {
++        const float ry = list_top + i * (row_h + row_gap) - scroll;
++        if (ry + row_h < list_top || ry > list_bottom) continue;
++        const RecompRuntimeUiItem *item = recomp_runtime_ui_page_entry(ui, i, folder, sizeof folder);
++        const bool sel = i == ui->row_index;
++        const bool enabled = !item || recomp_runtime_ui_item_enabled(ui, item);
++        if (sel) d->AddRectFilled(ImVec2(rx0, ry), ImVec2(rx1, ry + row_h), rgba(0xFF, 0x8A, 0x1F, 0.16f), 10.0f * k);
++        char label[160];
++        bool restart = false;
++        if (item) {
++            std::snprintf(label, sizeof label, "%s", item->label ? item->label : "");
++            const size_t n = std::strlen(label), sn = sizeof kRestartSuffix - 1;
++            if (n > sn && !std::strcmp(label + n - sn, kRestartSuffix)) { label[n - sn] = 0; restart = true; }
++        } else {
++            std::snprintf(label, sizeof label, "%s", folder);
++        }
++        const ImU32 lc = !enabled ? dim_text : sel ? text : text2;
++        const float ly = ry + (row_h - px_row) * 0.5f - 1.0f * k;
++        d->AddText(f_row, px_row, ImVec2(rx0 + tx, ly), lc, label);
++        float lw = f_row->CalcTextSizeA(px_row, FLT_MAX, 0.0f, label).x;
++        if (restart) {   /* amber chip after the name */
++            const float cx = rx0 + tx + lw + 10.0f * k, ch = px_hint + 6.0f * k;
++            const ImVec2 ts = f_hint->CalcTextSizeA(px_hint * 0.8f, FLT_MAX, 0.0f, "RESTART");
++            const float cy = ry + (row_h - ch) * 0.5f;
++            d->AddRect(ImVec2(cx, cy), ImVec2(cx + ts.x + 12.0f * k, cy + ch), amber, 5.0f * k, 0, std::max(1.0f, k));
++            d->AddText(f_hint, px_hint * 0.8f, ImVec2(cx + 6.0f * k, cy + (ch - ts.y) * 0.5f), amber, "RESTART");
++        }
++        char value[160] = "";
++        if (!item) std::snprintf(value, sizeof value, "\xE2\x80\xBA");             /* folder: › */
++        else {
++            if (item->type == RECOMP_RUNTIME_UI_TEXT && ui->editing_text && sel)
++                std::snprintf(value, sizeof value, "%s_", ui->edit_buffer);
++            else value_text(ui, item, value, sizeof value);
++            if (sel && enabled && (item->type == RECOMP_RUNTIME_UI_BOOL || item->type == RECOMP_RUNTIME_UI_CHOICE ||
++                                   item->type == RECOMP_RUNTIME_UI_INT)) {
++                char tmp[160];
++                std::snprintf(tmp, sizeof tmp, "\xE2\x80\xB9  %s  \xE2\x80\xBA", value);   /* ‹ v › */
++                std::snprintf(value, sizeof value, "%s", tmp);
++            }
++        }
++        const ImVec2 vs = f_val->CalcTextSizeA(px_val, FLT_MAX, 0.0f, value);
++        const ImU32 vc = !enabled ? dim_text : sel ? accent : muted;
++        d->AddText(f_val, px_val, ImVec2(rx1 - tx - vs.x, ry + (row_h - vs.y) * 0.5f), vc, value);
++    }
++    d->PopClipRect();
++    if (content_h > view_h) {   /* thin scroll bar */
++        const float bx = disp.x - 7.0f * k, bw = 3.0f * k;
++        const float th = std::max(24.0f * k, view_h * view_h / content_h);
++        const float ty = list_top + (view_h - th) * (scroll / (content_h - view_h));
++        d->AddRectFilled(ImVec2(bx, list_top), ImVec2(bx + bw, list_top + view_h), rgba(255, 255, 255, 0.06f), bw);
++        d->AddRectFilled(ImVec2(bx, ty), ImVec2(bx + bw, ty + th), rgba(255, 255, 255, 0.35f), bw);
++    }
++    ImGui::End();
++    ImGui::PopStyleColor();
++    ImGui::PopStyleVar(2);
++}
++
+ } // namespace
+ 
++void recomp_runtime_ui_imgui_set_side_fonts(ImFont *const fonts[SIDE_FONT_COUNT]) {
++    g_side_ctx = ImGui::GetCurrentContext();
++    for (int i = 0; i < SIDE_FONT_COUNT; ++i) g_side_font[i] = fonts ? fonts[i] : nullptr;
++}
++
+ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+     if (!ui || ImGui::GetCurrentContext() == nullptr) return;
+     if (!ui->open) {
+@@ -378,6 +719,11 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+     const bool touch_friendly =
+         (ui->config.presentation_flags &
+          RECOMP_RUNTIME_UI_PRESENTATION_TOUCH_FRIENDLY) != 0;
++    if (!touch_friendly && side_panel_ready()) {   /* sfex2p-port (0009) */
++        draw_side_panel(ui, theme);
++        if (recomp_runtime_ui_toast_visible(ui)) draw_toast(ui, theme);
++        return;
++    }
+ 
+     ImGui::GetBackgroundDrawList()->AddRectFilled(
+         ImVec2(0.0f, 0.0f), display,
+diff --git a/src/common/backends/imgui/runtime_ui_side_fonts.h b/src/common/backends/imgui/runtime_ui_side_fonts.h
+new file mode 100644
+index 0000000..e471696
+--- /dev/null
++++ b/src/common/backends/imgui/runtime_ui_side_fonts.h
+@@ -0,0 +1,19 @@
++// sfex2p-port (0009): fonts for the runtime UI's side-panel presentation.
++// A host that registers them (for its current ImGui context) gets the side
++// panel; one that does not keeps the two-column layout.
++#pragma once
++
++struct ImFont;
++
++enum {
++    SIDE_FONT_ROW,     // row labels (regular)
++    SIDE_FONT_VALUE,   // row values (bold)
++    SIDE_FONT_TAB,     // header and section tabs (bold)
++    SIDE_FONT_DESC,    // description, crumb, restart notices (regular)
++    SIDE_FONT_HINT,    // button hints and key caps (regular)
++    SIDE_FONT_COUNT
++};
++
++// Every font is sized for 720 lines (21, 19, 16, 17, 15 px) times the
++// window's scale (lines / 720, 1 to 3). NULL entries turn the panel off.
++void recomp_runtime_ui_imgui_set_side_fonts(ImFont *const fonts[SIDE_FONT_COUNT]);
+diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
+index acfd4a5..34ae9c2 100644
+--- a/src/consoles/psx/psx_menu_provider.cpp
++++ b/src/consoles/psx/psx_menu_provider.cpp
+@@ -262,6 +262,8 @@ void dyn_build(const RecompLauncherCModProvider *mods) {
+         if (!player && f.hidden && !f.enabled) continue;
+         std::string base = player ? std::string(f.group[0] ? f.group : "Settings")
+                                   : std::string("Mods/") + (f.group[0] ? f.group : "Other");
++        // sfex2p-port (0009): the port's own options get a section of their own.
++        if (!player && !std::strcmp(f.package_id, "sfex.port")) base = "EX2 Plus";
+         if (!player) {
+             // A mod with options is one folder: its switch first, then the
+             // options. A mod without options is just its switch.
+@@ -325,6 +327,47 @@ void dyn_build(const RecompLauncherCModProvider *mods) {
+         }
+     }
+ }
++// ---- sfex2p-port (0009): sections named for the player ------------------
++// System -> Game (Hotkeys -> More), Display / Graphics -> Picture with PGXP as
++// its folder, Audio -> Sound, Input -> Controls, the port's mod -> EX2 Plus
++// (dyn_build), other mods -> More/Mods, General -> More.
++std::string remap_section(const char *section) {
++    const std::string p = section && *section ? section : "Settings";
++    const size_t slash = p.find('/');
++    const std::string first = p.substr(0, slash);
++    const std::string rest = slash == std::string::npos ? std::string() : p.substr(slash);
++    if (first == "System") return (rest.rfind("/Hotkeys", 0) == 0 ? "More" : "Game") + rest;
++    if (first == "Disc") return "Game" + rest;
++    if (first == "Display" || first == "Graphics") return "Picture" + rest;
++    if (first == "PGXP") return "Picture/PGXP" + rest;
++    if (first == "Audio") return "Sound" + rest;
++    if (first == "Input") return "Controls" + rest;
++    if (first == "Mods") return "More/Mods" + rest;
++    if (first == "General" || first == "Settings" || first == "Other") return "More" + rest;
++    return p;
++}
++void remap_sections() {
++    if (!g_ui || !g_ui->owned_items) return;
++    const size_t n = g_ui->config.item_count;
++    for (size_t i = 0; i < n; ++i)
++        g_ui->owned_items[i].section = keep(remap_section(g_ui->owned_items[i].section));
++    for (size_t i = 0; i < g_ui->section_count; ++i) std::free((void *)g_ui->sections[i]);
++    g_ui->section_count = 0;
++    for (size_t i = 0; i < n; ++i) {   // first path components, first-seen order
++        const char *p = g_ui->owned_items[i].section;
++        const size_t len = std::strcspn(p, "/");
++        bool known = false;
++        for (size_t j = 0; j < g_ui->section_count && !known; ++j)
++            known = std::strlen(g_ui->sections[j]) == len && !std::strncmp(g_ui->sections[j], p, len);
++        if (known) continue;
++        char *name = static_cast<char *>(std::malloc(len + 1));
++        if (!name) continue;
++        std::memcpy(name, p, len);
++        name[len] = 0;
++        g_ui->sections[g_ui->section_count++] = name;
++    }
++}
++
+ // Existing rows, in the launcher's sections.
+ const char *launcher_section(const RecompRuntimeUiItem &it) {
+     static const struct { const char *key, *section; } kMap[] = {
+@@ -342,7 +385,7 @@ bool replaced_by_settings_row(const RecompRuntimeUiItem &it) {
+     return it.key && (!std::strcmp(it.key, "graphics.crt_filter") || !std::strcmp(it.key, "graphics.pgxp"));
+ }
+ void dyn_status(const DynRow &r, int live) {
+-    if (r.player) status("Saved. Applies the next time the game starts (System > Restart game).");
++    if (r.player) status("Saved. Applies the next time the game starts (Game > Restart game).");
+     else if (r.type == -1) status("Saved. Applies the next time the game starts.");
+     else if (live) status("Applied.");
+     else status("Saved. Applies the next time the game starts.");
+@@ -390,7 +433,7 @@ int cb_set_text(void *, const RecompRuntimeUiItem *item, const char *value) {
+ 
+ // ---- sfex2p-port (0008): restart notice ----------------------------------
+ // A changed row that waits for a restart says so after its label, and the
+-// title bar counts them until System > Restart game (or the next start).
++// title bar counts them until Game > Restart game (or the next start).
+ int restart_pending() {
+     int n = 0;
+     for (const DynRow &r : g_dyn) n += r.restart && r.value != r.orig;
+@@ -517,7 +560,7 @@ int preset_apply(int preset) {
+     refresh_restart();
+     const int n = restart_pending();
+     char msg[160];
+-    if (n) std::snprintf(msg, sizeof msg, "%s applied. The rest applies with System > Restart game.",
++    if (n) std::snprintf(msg, sizeof msg, "%s applied. The rest applies with Game > Restart game.",
+                          kPresetChoices[preset]);
+     else std::snprintf(msg, sizeof msg, "%s applied.", kPresetChoices[preset]);
+     status(msg);
+@@ -728,8 +771,7 @@ void cb_visibility(void *, int open) {
+     if (open) {
+         // Every opening starts at the first section, so the menu reads the
+         // same way each time (and key-driven checks are deterministic).
+-        recomp_runtime_ui_enter_section(g_ui, 0);
+-        recomp_runtime_ui_leave_section(g_ui);
++        recomp_runtime_ui_enter_section(g_ui, 0);   // 0009: one focus, in the list
+         if (g_host->video_get) g_host->video_get(&g_video);
+         g_restart = 0;
+         g_restart_armed = false;
+@@ -834,8 +876,9 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+     g_ui = recomp_runtime_ui_create_standard(&cfg);
+     // sfex2p-port: System first, General last (the rest as the launcher).
+     if (g_ui) {
+-        static const char *const kOrder[] = {"System", "Display", "Audio", "Input",
+-                                             "PGXP", "Mods", "General"};
++        remap_sections();
++        static const char *const kOrder[] = {"Game", "Picture", "Sound", "Controls",
++                                             "EX2 Plus", "More"};
+         size_t next = 0;
+         for (const char *want : kOrder)
+             for (size_t i = next; i < g_ui->section_count; ++i)
+@@ -898,7 +941,22 @@ void input(int in) {
+         else recomp_runtime_ui_open(g_ui);
+         return;
+     }
+-    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
++    nav(in, 0);
++}
++void nav(int in, int repeat) {
++    if (!g_ui) return;
++    if (in == RECOMP_RUNTIME_UI_INPUT_BACK && recomp_runtime_ui_is_open(g_ui) && g_ui->in_section &&
++        !g_ui->page[0] && !g_ui->editing_text) {
++        if (!repeat) recomp_runtime_ui_close(g_ui);   // top of a section: resume
++        return;
++    }
++    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
++}
++void step_section(int delta) {
++    if (!g_ui || !recomp_runtime_ui_is_open(g_ui) || g_ui->editing_text || !g_ui->section_count) return;
++    const size_t n = g_ui->section_count;
++    const size_t next = (g_ui->section_index + n + static_cast<size_t>(delta + static_cast<int>(n))) % n;
++    recomp_runtime_ui_enter_section(g_ui, next);
+ }
+ 
+ }  // namespace rui_psx
+diff --git a/src/consoles/psx/psx_menu_provider_imgui.cpp b/src/consoles/psx/psx_menu_provider_imgui.cpp
+index 585ae78..39f4be1 100644
+--- a/src/consoles/psx/psx_menu_provider_imgui.cpp
++++ b/src/consoles/psx/psx_menu_provider_imgui.cpp
+@@ -13,6 +13,7 @@
+ 
+ #include "imgui.h"
+ #include "imgui_impl_opengl3.h"
++#include "common/backends/imgui/runtime_ui_side_fonts.h"
+ 
+ #if defined(LNG_SDL3)
+ #include <SDL3/SDL.h>
+@@ -28,6 +29,7 @@ namespace {
+ 
+ ImGuiContext *g_ctx = nullptr;   // GL thread
+ bool g_gl_ready = false;
++float g_font_k = 0.0f;           // window scale the fonts were rasterized for
+ uint64_t g_last_ns = 0;
+ unsigned g_pad_held = 0;         // main thread
+ 
+@@ -66,8 +68,14 @@ int sdl_event(const void *p) {
+             return 1;
+         }
+         if (!open) return 0;
++        // sfex2p-port (0009): Q/E, Page Up/Down and Tab change the section.
++        if (!recomp_runtime_ui_wants_text_input(ui)) {
++            const bool shift = (e.key.mod & SDL_KMOD_SHIFT) != 0;
++            if (k == SDLK_Q || k == SDLK_PAGEUP || (k == SDLK_TAB && shift)) { step_section(-1); return 1; }
++            if (k == SDLK_E || k == SDLK_PAGEDOWN || k == SDLK_TAB) { step_section(1); return 1; }
++        }
+         const int in = key_input((int)k);
+-        if (in >= 0) recomp_runtime_ui_handle_input(ui, (RecompRuntimeUiInput)in, 1, e.key.repeat ? 1 : 0);
++        if (in >= 0) nav(in, e.key.repeat ? 1 : 0);
+         return 1;
+     }
+     if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+@@ -89,9 +97,12 @@ int sdl_event(const void *p) {
+             case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: in = RECOMP_RUNTIME_UI_INPUT_RIGHT; break;
+             case SDL_GAMEPAD_BUTTON_SOUTH: in = RECOMP_RUNTIME_UI_INPUT_ACCEPT; break;
+             case SDL_GAMEPAD_BUTTON_EAST: in = RECOMP_RUNTIME_UI_INPUT_BACK; break;
++            // sfex2p-port (0009): L1 / R1 change the section.
++            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: step_section(-1); return 1;
++            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: step_section(1); return 1;
+             default: break;
+             }
+-            if (in >= 0) recomp_runtime_ui_handle_input(ui, (RecompRuntimeUiInput)in, 1, 0);
++            if (in >= 0) nav(in, 0);
+         }
+         return 1;
+     }
+@@ -109,6 +120,35 @@ int sdl_event(const void *p) {
+ #endif
+ }
+ 
++// sfex2p-port (0009): Lato regular and bold at the side panel's sizes.
++void build_fonts(float k) {
++    ImFontAtlas *atlas = ImGui::GetIO().Fonts;
++    atlas->Clear();
++    ImFont *fonts[SIDE_FONT_COUNT] = {};
++    const char *dir = assets_dir();
++    static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x2010, 0x203A, 0};
++    static const struct { int slot; const char *file; float px; } kFonts[] = {
++        {SIDE_FONT_ROW, "LatoLatin-Regular.ttf", 21.0f},   // first = ImGui default
++        {SIDE_FONT_VALUE, "LatoLatin-Bold.ttf", 19.0f},
++        {SIDE_FONT_TAB, "LatoLatin-Bold.ttf", 16.0f},
++        {SIDE_FONT_DESC, "LatoLatin-Regular.ttf", 17.0f},
++        {SIDE_FONT_HINT, "LatoLatin-Regular.ttf", 15.0f},
++    };
++    for (const auto &f : kFonts) {
++        if (!dir) break;
++        char path[1024];
++        std::snprintf(path, sizeof path, "%s/fonts/%s", dir, f.file);
++        FILE *fp = std::fopen(path, "rb");
++        if (!fp) continue;
++        std::fclose(fp);
++        ImFontConfig cfg;
++        cfg.OversampleH = 2; cfg.OversampleV = 1;
++        fonts[f.slot] = atlas->AddFontFromFileTTF(path, f.px * k, &cfg, kRanges);
++    }
++    if (!fonts[SIDE_FONT_ROW]) atlas->AddFontDefault();
++    recomp_runtime_ui_imgui_set_side_fonts(fonts);   // any NULL: two-column layout
++}
++
+ void draw(int w, int h) {
+     std::lock_guard<std::mutex> lk(lock());
+     RecompRuntimeUi *ui = model();
+@@ -118,24 +158,20 @@ void draw(int w, int h) {
+         g_ctx = ImGui::CreateContext();
+         ImGui::SetCurrentContext(g_ctx);
+         ImGui::GetIO().IniFilename = nullptr;
+-        // sfex2p-port: the launcher's font (Lato) instead of ImGui's pixel
+-        // default, rasterized for the window height (the menu scales it).
+-        if (const char *dir = assets_dir()) {
+-            char path[1024];
+-            std::snprintf(path, sizeof path, "%s/fonts/LatoLatin-Regular.ttf", dir);
+-            ImFontConfig cfg;
+-            cfg.OversampleH = 2; cfg.OversampleV = 2;
+-            // 15 px per 720 lines, the size the menu draws at (no rescale).
+-            const float k = h / 720.0f < 1.0f ? 1.0f : (h / 720.0f > 3.0f ? 3.0f : h / 720.0f);
+-            const float px = 15.0f * k;
+-            static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x2010, 0x2027, 0};
+-            if (FILE *f = std::fopen(path, "rb")) {
+-                std::fclose(f);
+-                ImGui::GetIO().Fonts->AddFontFromFileTTF(path, px, &cfg, kRanges);
+-            }
+-        }
+     }
+     ImGui::SetCurrentContext(g_ctx);
++    // sfex2p-port (0009): the launcher's font (Lato, regular and bold) at the
++    // sizes the side panel draws, rasterized for this window's height and
++    // again when it changes (fullscreen, window size), so text stays sharp.
++    const float k = h / 720.0f < 1.0f ? 1.0f : (h / 720.0f > 3.0f ? 3.0f : h / 720.0f);
++    if (k != g_font_k) {
++        g_font_k = k;
++        build_fonts(k);
++        if (g_gl_ready) {
++            ImGui_ImplOpenGL3_DestroyFontsTexture();
++            ImGui_ImplOpenGL3_CreateFontsTexture();
++        }
++    }
+     if (!g_gl_ready) g_gl_ready = ImGui_ImplOpenGL3_Init(nullptr);
+     if (!g_gl_ready) { ImGui::SetCurrentContext(prev); return; }
+     ImGuiIO &io = ImGui::GetIO();
+@@ -167,6 +203,7 @@ void release_gl() {
+     ImGui::SetCurrentContext(prev == g_ctx ? nullptr : prev);
+     g_ctx = nullptr;
+     g_gl_ready = false;
++    g_font_k = 0.0f;
+     g_last_ns = 0;
+ }
+ 
+diff --git a/src/consoles/psx/psx_menu_provider_internal.h b/src/consoles/psx/psx_menu_provider_internal.h
+index ac8b998..0fc6019 100644
+--- a/src/consoles/psx/psx_menu_provider_internal.h
++++ b/src/consoles/psx/psx_menu_provider_internal.h
+@@ -14,6 +14,10 @@ namespace rui_psx {
+ std::mutex &lock();
+ RecompRuntimeUi *model();           // NULL when not attached
+ void input(int recomp_runtime_ui_input);  // caller holds lock()
++// sfex2p-port (0009): one focus. Back at a section's top closes the menu;
++// step_section moves to the previous / next section (L1 / R1).
++void nav(int recomp_runtime_ui_input, int repeat);  // caller holds lock()
++void step_section(int delta);                       // caller holds lock()
+ const char *assets_dir();           // exe's assets/ (fonts), NULL if unknown
+ 
+ // Presentation side (psx_menu_provider_imgui.cpp; tests stub these).
