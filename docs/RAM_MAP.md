@@ -138,6 +138,11 @@ asignar ("--") repite el de otro atajo; solo vale el unico entre los 4.
 | J | 04 04 01 04 | -- -- L2 -- |
 | H | 04 01 01 01 | L1 L2 -- -- (KICKx3=L2 no calza con la regla: a verificar) |
 
+Un boton normal que pierde su boton guarda el codigo de otro (9 dic: PUNCHx3 R1,
+KICKx3 R2, EXCEL L1, GUARD BREAK L2 dejan H.PUNCH y H.KICK en "--", y L2 se leia
+como H.PUNCH). El historial da prioridad al atajo unico entre los 4 y despues al
+primer boton normal. Los atajos se muestran como P3, K3, EX y GB.
+
 ## Practice: contador HIT / DAMAGE / TOTAL / SCORE
 
 Savestates V1..V4, C1, C2 (Practice, Ryu vs Ken). En Practice la vida se
