@@ -1,0 +1,17 @@
+diff --git a/runtime/src/host_overlay.c b/runtime/src/host_overlay.c
+index ceb00dea..33cf9534 100644
+--- a/runtime/src/host_overlay.c
++++ b/runtime/src/host_overlay.c
+@@ -328,6 +328,12 @@ void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int
+             CloseHandle(pi.hProcess);
+             free(wline);
+             free(exe);
++            /* sfex2p-port: _exit still runs ExitProcess's DLL detach (GL
++             * driver, audio); a detach waiting on a thread that is gone can
++             * hang there and leave this window on screen next to the new
++             * process (Restart game showed two windows). Everything is
++             * already flushed and shut down: end the process outright. */
++            TerminateProcess(GetCurrentProcess(), 0);
+             _exit(0);
+         }
+     }

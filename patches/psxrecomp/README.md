@@ -54,3 +54,9 @@ entorno el runtime no cambia.
   (`psx_irq_resume_context_snapshot_safe_at`, mismo orden de candidatos); la
   linea `snap` muestra `gate`, `rechazados` y el contexto del punto.
   `PSX_SC_SNAP_GATE=0` vuelve al criterio anterior.
+
+## 0004-windows-relaunch.patch
+- Windows: al relanzarse (Restart game, cambios que piden reinicio) el
+  proceso viejo termina con `TerminateProcess` despues de crear el nuevo.
+  Con `_exit` la limpieza de DLL de ExitProcess (driver de video, audio) podia
+  quedarse esperando y dejaba la ventana vieja junto a la nueva.
