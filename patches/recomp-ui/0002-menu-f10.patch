@@ -1385,7 +1385,7 @@ index 0000000..f085320
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..9bd1d1e 100644
+index a8f9032..db1033f 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -1415,7 +1415,7 @@ index a8f9032..9bd1d1e 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +170,594 @@ void apply_video() {
+@@ -163,7 +170,596 @@ void apply_video() {
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1706,16 +1706,18 @@ index a8f9032..9bd1d1e 100644
 +        return 6;   // other System / Disc rows: with the settings
 +    });
 +    // Extra: what the screen shows first (window, position, overlay), then
-+    // what changes the game (unlocks, challengers).
++    // training (Practice reset), then what changes the game (unlocks,
++    // challengers).
 +    sort_section("Extra", [](const RecompRuntimeUiItem &it) {
 +        const DynRow *d = dyn_of(&it);
 +        if (!d) return 9;
 +        if (d->feat == "wide-overlay" && d->opt == "layout") return 0;
 +        if (d->feat == "image-position") return 1;
 +        if (d->feat == "wide-overlay") return 2;
-+        if (d->feat == "unlock-all") return 3;
-+        if (d->feat == "secret-challengers") return 4;
-+        return 5;
++        if (d->feat == "practice-reset") return 3;
++        if (d->feat == "unlock-all") return 4;
++        if (d->feat == "secret-challengers") return 5;
++        return 6;
 +    });
 +    for (size_t i = 0; i < g_ui->section_count; ++i) std::free((void *)g_ui->sections[i]);
 +    g_ui->section_count = 0;
@@ -2010,7 +2012,7 @@ index a8f9032..9bd1d1e 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +775,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+@@ -181,6 +777,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
@@ -2019,7 +2021,7 @@ index a8f9032..9bd1d1e 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -227,6 +823,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
+@@ -227,6 +825,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
  
  int cb_action(void *, const RecompRuntimeUiItem *item) {
      if (!g_host) return 0;
@@ -2027,7 +2029,7 @@ index a8f9032..9bd1d1e 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +849,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +851,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
@@ -2038,7 +2040,7 @@ index a8f9032..9bd1d1e 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -280,6 +881,7 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -280,6 +883,7 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
  }
  
  int cb_enabled(void *, const RecompRuntimeUiItem *item) {
@@ -2046,7 +2048,7 @@ index a8f9032..9bd1d1e 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
-@@ -295,15 +897,17 @@ void cb_visibility(void *, int open) {
+@@ -295,15 +899,17 @@ void cb_visibility(void *, int open) {
      if (open) {
          // Every opening starts at the first section, so the menu reads the
          // same way each time (and key-driven checks are deterministic).
@@ -2068,7 +2070,7 @@ index a8f9032..9bd1d1e 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +955,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +957,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2077,7 +2079,7 @@ index a8f9032..9bd1d1e 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -380,9 +984,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -380,9 +986,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
  #endif
      }
@@ -2124,7 +2126,7 @@ index a8f9032..9bd1d1e 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -410,6 +1049,9 @@ void p_detach(void *) {
+@@ -410,6 +1051,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2134,7 +2136,7 @@ index a8f9032..9bd1d1e 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -429,12 +1071,71 @@ void input(int in) {
+@@ -429,12 +1073,71 @@ void input(int in) {
          else recomp_runtime_ui_open(g_ui);
          return;
      }

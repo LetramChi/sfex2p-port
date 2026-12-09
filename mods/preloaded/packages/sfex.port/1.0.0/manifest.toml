@@ -196,6 +196,17 @@ feature = "wide-overlay"
 id = "sfex.wide-overlay"
 
 [[feature]]
+id = "practice-reset"
+name = "Practice: reset position"
+description = "In Practice, tap SELECT on a controller (or press Backspace) to put both fighters back where the round started. Holding SELECT still opens the menu."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "practice-reset"
+id = "sfex.practice-reset"
+
+[[feature]]
 id = "image-position"
 name = "Picture position"
 description = "Where the 12-line black band goes. Auto: Top when the bottom band shows the info line, otherwise Centered. Top: band below. Centered: 6 lines above and below. Bottom: as on the console. Nothing is cropped."

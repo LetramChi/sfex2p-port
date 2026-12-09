@@ -86,6 +86,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_prof.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_wide.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_training.c"
 )
 
 # Mapa del enlazador junto al exe: el perfil por muestreo (SFEX_PROFILE=1,
