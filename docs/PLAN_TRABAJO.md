@@ -9,7 +9,7 @@ Reset -> Mode Select OK con psxrecomp `1a7366d`, sin parches.
 |---|---|
 | 0 Infraestructura (paquete sfex.port, HUD GL, RAM) | Probado en Windows (6 dic 2026) |
 | 1A Esc con confirmacion | Probado OK |
-| 1B START en MODE SELECT | Probado OK: toque corto = titulo (original), mantener 1 s = dialogo; solo en MODE SELECT |
+| 1B START en MODE SELECT | Reemplazado (9 dic): SELECT mantenido 1 s abre el menu F10 en cualquier pantalla; START vuelve a ser solo el original |
 | 1C Cargas rapidas | Activo (x8); falta medir con cronometro |
 | Arranque directo (fast_boot, sin logos BIOS; replays del framework off) | Probado OK: Reset a MODE SELECT sigue bien |
 | Todo desbloqueado (sfex.unlock-all, activo por defecto, sin depender de la memory card) | Probado OK: personajes, Hayate, MANIAC MODE completo, modos extra; textos del juego en amarillo (indicador de 100%) |

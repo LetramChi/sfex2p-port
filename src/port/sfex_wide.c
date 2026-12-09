@@ -12,6 +12,7 @@
  */
 #include "sfex_log.h"
 #include "sfex_wide.h"
+#include "sfex_exit_dialog.h"
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
 #include "sfex_combo.h"
@@ -768,6 +769,7 @@ static int resimulating(void)
 
 void sfex_wide_vblank(void)
 {
+    sfex_select_hold_vblank();   /* SELECT mantenido: menu F10 (sfex_port.c) */
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
     if (!s_enabled || resimulating()) return;
     sfex_hooks_ensure();

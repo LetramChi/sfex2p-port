@@ -1,7 +1,8 @@
 /* sfex_port.c - plugins propios del port (paquete mods/preloaded sfex.port).
  *
- *  sfex.exit-dialog   Esc, o START en MODE SELECT, pausa y pregunta
- *                     EXIT GAME? NO / YES (NO por defecto).
+ *  sfex.exit-dialog   Esc pausa y pregunta EXIT GAME? NO / YES (NO por
+ *                     defecto).
+ *  (siempre)          SELECT mantenido 1 s en un control abre el menu F10.
  *  sfex.fast-loading  acelera el ritmo de pared mientras el juego lee del CD.
  *  sfex.cd-speed      lector de CD emulado mas rapido (experimental).
  *  sfex.unlock-all    todo desbloqueado.
@@ -36,16 +37,12 @@
 #define SDLK_D SDLK_d
 #endif
 
-/* --- RAM del juego (docs/RAM_MAP.md) -------------------------------------- */
+/* --- RAM del juego (docs/RAM_MAP.md), para el registro de entrada -------- */
 #define RAM_SCENE      0x801DDEBDu /* 4 = modulo de menus */
 #define RAM_MENU_SUB   0x800D0553u /* 0 = grilla principal de MODE SELECT */
 
-static int in_mode_select(void)
-{
-    return psx_mod_read_byte(RAM_SCENE) == 4 && psx_mod_read_byte(RAM_MENU_SUB) == 0;
-}
-
 /* --- botones PS1 (activos en bajo) ---------------------------------------- */
+#define PAD_SELECT 0x0001u
 #define PAD_START 0x0008u
 #define PAD_ALL   0xFFFFu
 
@@ -54,21 +51,23 @@ static int in_mode_select(void)
  * ========================================================================== */
 static int s_exit_enabled;      /* feature exit-dialog activa esta sesion */
 static int s_paused;            /* empujamos una pausa del host */
-static int s_open_request;      /* START detectado: abrir en el proximo vblank */
+static int s_open_request;      /* abrir el dialogo en el proximo vblank */
 static int s_latch_pending[2];  /* al cerrar: soltar lo que siga presionado */
 static uint32_t s_latch_mask[2];
 static uint32_t s_prev_pressed[2];
 static int s_axis_dir;          /* stick izquierdo: -1/0/+1 para detectar flanco */
 
-/* START en MODE SELECT: toque corto = lo original (volver al titulo);
- * mantener HOLD_FRAMES = dialogo de salida. */
-#define HOLD_FRAMES      60  /* ~1 s */
-#define HOLD_SHOW_FRAMES 12  /* el indicador aparece tras ~0,2 s */
-#define INJECT_FRAMES     6  /* cuadros que se le entrega START al juego */
-enum { START_IDLE = 0, START_HOLDING, START_INJECT };
-static int s_start_state;
-static int s_start_frames;
-static int s_start_released;    /* el transform vio soltar START */
+/* SELECT mantenido (solo, sin otro boton) en cualquier pantalla y con
+ * cualquier jugador abre el menu F10: sirve en sticks y hitbox sin L3. El
+ * juego no usa SELECT y lo sigue recibiendo (un toque no hace nada). Va por
+ * tiempo, no por cuadros: lo revisan los vblank de exit-dialog y de
+ * wide-overlay, y cualquiera de los dos basta. */
+#define HOLD_MS      1000
+#define HOLD_SHOW_MS  200    /* el indicador aparece tras 0,2 s */
+static int s_sel_player = -1;   /* quien mantiene SELECT; -1 nadie */
+static Uint64 s_sel_t0;
+static int s_sel_cancel;        /* lo solto o apreto otro boton */
+static int s_sel_shown;         /* el indicador esta en pantalla */
 
 static int menu_is_open(void);
 static int other_menu_open(void)
@@ -129,6 +128,39 @@ extern void recomp_ui_psx_menu_set_hotkey_label(
 static const char* hotkey_label(int action, char* out, size_t cap)
 {
     return host_keymap_label((HostKeymapAction)action, out, cap);
+}
+/* Controles del menu F10 (patch recomp-ui 0012): la distribucion de golpes
+ * del propio juego (BUTTON CONFIG, docs/RAM_MAP.md). */
+extern void recomp_ui_psx_menu_set_attack_buttons(int (*fn)(int player, int attack))
+    __attribute__((weak));
+#define RAM_BTN_CFG 0x801F54A0u
+/* Valor del juego = boton PS1 >> 8 -> indice de boton del menu (kPsxPadButtons). */
+static int cfg_to_button(uint8_t v)
+{
+    switch (v) {
+    case 0x01: return 9;   /* L2 */
+    case 0x02: return 11;  /* R2 */
+    case 0x04: return 8;   /* L1 */
+    case 0x08: return 10;  /* R1 */
+    case 0x10: return 4;   /* triangulo */
+    case 0x20: return 5;   /* circulo */
+    case 0x40: return 6;   /* X */
+    case 0x80: return 7;   /* cuadrado */
+    default:   return -1;
+    }
+}
+static int attack_button(int player, int attack)
+{
+    if (player < 0 || player > 1 || attack < 0 || attack > 9) return -1;
+    const uint32_t base = RAM_BTN_CFG + (uint32_t)player * 10u;
+    const uint8_t v = psx_mod_read_byte(base + (uint32_t)attack);
+    if (attack >= 6) {
+        /* Los 4 atajos siempre tienen un boton; solo vale el que no se repite. */
+        int same = 0;
+        for (uint32_t i = 6; i < 10; i++) same += psx_mod_read_byte(base + i) == v;
+        if (same != 1) return -1;
+    }
+    return cfg_to_button(v);
 }
 #endif
 static const PsxMenuProvider* menu_provider(void)
@@ -357,21 +389,14 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
     /* historial: lo que ve el juego (sin el START retenido) */
     sfex_wide_feed(p, pressed & ~(s_latch_mask[p] & PAD_START));
 
-    if (s_exit_enabled && p == 0 && s_start_state == START_IDLE && (newly & PAD_START) &&
-        !sfex_dlg_is_open() && in_mode_select()) {
-        s_start_state = START_HOLDING;   /* aun no sabemos si es toque o mantener */
-        s_start_frames = 0;
-        s_start_released = 0;
+    if (s_sel_player < 0 && (newly & PAD_SELECT) && !(pressed & ~PAD_SELECT) &&
+        !sfex_dlg_is_open() && !other_menu_open()) {
+        s_sel_player = (int)p;
+        s_sel_t0 = (Uint64)SDL_GetTicks();
+        s_sel_cancel = 0;
     }
-    if (p == 0 && s_start_state == START_HOLDING) {
-        if (!(pressed & PAD_START)) s_start_released = 1;
-        out->buttons |= PAD_START;       /* el juego no ve START mientras se decide */
-        changed = 1;
-    }
-    if (p == 0 && s_start_state == START_INJECT) {
-        out->buttons &= ~PAD_START;      /* toque corto: START para el juego */
-        changed = 1;
-    }
+    if (s_sel_player == (int)p && (!(pressed & PAD_SELECT) || (pressed & ~PAD_SELECT)))
+        s_sel_cancel = 1;
     /* SF EX2 Plus es un juego de control digital: si el control se presenta
      * como DualShock (analog) el juego ignora todos los botones. Al haber un
      * transform registrado el runtime deja de cambiar el modo por su cuenta,
@@ -428,31 +453,40 @@ void sfex_pad_transform_ensure(int players)
     }
 }
 
+static void open_f10_menu(void)
+{
+    const PsxMenuProvider* m = menu_provider();
+    if (m && m->set_open && m->is_open) {
+        if (!m->is_open(m->ctx)) m->set_open(m->ctx, 1);
+        return;
+    }
+    psx_runtime_menu_open();
+}
+
+void sfex_select_hold_vblank(void)
+{
+    if (s_sel_player < 0) return;
+    const Uint64 held = (Uint64)SDL_GetTicks() - s_sel_t0;
+    const int done = held >= HOLD_MS;
+    if (s_sel_cancel || done || sfex_dlg_is_open() || other_menu_open()) {
+        const int open = done && !s_sel_cancel && !sfex_dlg_is_open() && !other_menu_open();
+        s_sel_player = -1;
+        if (s_sel_shown) { sfex_hud_publish(0); s_sel_shown = 0; }
+        if (open) open_f10_menu();
+        return;
+    }
+    if (held >= HOLD_SHOW_MS) {
+        sfex_dlg_render_hold("HOLD SELECT: MENU",
+                             (int)((held - HOLD_SHOW_MS) * 100 / (HOLD_MS - HOLD_SHOW_MS)));
+        sfex_hud_publish(1);
+        s_sel_shown = 1;
+    }
+}
+
 static void exit_vblank(void)
 {
     sfex_hooks_ensure();
-    if (s_start_state == START_HOLDING) {
-        s_start_frames++;
-        if (s_start_released || !in_mode_select()) {
-            /* toque corto: dejar pasar START para volver al titulo */
-            s_start_state = in_mode_select() ? START_INJECT : START_IDLE;
-            s_start_frames = 0;
-            sfex_hud_publish(0);
-        } else if (s_start_frames >= HOLD_FRAMES) {
-            s_start_state = START_IDLE;
-            s_latch_mask[0] |= PAD_START;  /* que no le llegue al soltar */
-            s_open_request = 1;
-        } else if (s_start_frames >= HOLD_SHOW_FRAMES) {
-            sfex_dlg_render_hold((s_start_frames - HOLD_SHOW_FRAMES) * 100 /
-                                 (HOLD_FRAMES - HOLD_SHOW_FRAMES));
-            sfex_hud_publish(1);
-        }
-    } else if (s_start_state == START_INJECT) {
-        if (++s_start_frames >= INJECT_FRAMES) {
-            s_start_state = START_IDLE;
-            s_start_frames = 0;
-        }
-    }
+    sfex_select_hold_vblank();
     if (s_open_request) {
         s_open_request = 0;
         dlg_open();
@@ -466,14 +500,13 @@ static void exit_activate(void)
     memset(s_latch_mask, 0, sizeof(s_latch_mask));
     s_latch_pending[0] = s_latch_pending[1] = 0;
     s_open_request = 0;
-    s_start_state = START_IDLE;
-    s_start_frames = 0;
+    s_sel_player = -1;
     s_hooks_bound = 0;
     s_diag_on = getenv("SFEX_DEBUG_INPUT") != NULL;
     s_exit_enabled = 1;
     sfex_pad_transform_ensure(1);
     s_diag_calls = 0;
-    sfex_logf("sfex: exit-dialog activo (Esc / START en MODE SELECT)\n");
+    sfex_logf("sfex: exit-dialog activo (Esc); SELECT mantenido abre el menu\n");
 }
 
 static void exit_reset(void)
@@ -775,5 +808,6 @@ __attribute__((constructor)) static void sfex_register(void)
      * multidisco y queda el menu basico del runtime). */
     if (recomp_ui_psx_menu_provider) psx_menu_set_provider(recomp_ui_psx_menu_provider());
     if (recomp_ui_psx_menu_set_hotkey_label) recomp_ui_psx_menu_set_hotkey_label(hotkey_label);
+    if (recomp_ui_psx_menu_set_attack_buttons) recomp_ui_psx_menu_set_attack_buttons(attack_button);
 #endif
 }

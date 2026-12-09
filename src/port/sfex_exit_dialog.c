@@ -97,7 +97,7 @@ SfexDlgResult sfex_dlg_input(SfexDlgAction a)
 const uint8_t* sfex_dlg_image(void) { return s_img; }
 uint32_t sfex_dlg_image_version(void) { return s_version; }
 
-void sfex_dlg_render_hold(int percent)
+void sfex_dlg_render_hold(const char* label, int percent)
 {
     if (percent < 0) percent = 0;
     if (percent > 100) percent = 100;
@@ -109,7 +109,7 @@ void sfex_dlg_render_hold(int percent)
             int edge = (x == bx || y == by || x == bx + bw - 1 || y == by + bh - 1);
             px(x, y, edge ? C_BORDER : C_BG);
         }
-    const char* t = "HOLD START TO EXIT";
+    const char* t = label ? label : "";
     text((SFEX_DLG_W - text_w(t)) / 2, by + 5, t, C_TITLE);
     const int barx = bx + 8, bary = by + 18, barw = bw - 16, barh = 4;
     int fill = barw * percent / 100;

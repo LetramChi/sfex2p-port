@@ -1,0 +1,1020 @@
+sfex2p-port: menu F10, pestana Controls (dispositivo, mapeo, quick remap, test)
+
+diff --git a/recomp_ui.cmake b/recomp_ui.cmake
+index 83da3f9..1beb18f 100644
+--- a/recomp_ui.cmake
++++ b/recomp_ui.cmake
+@@ -246,6 +246,7 @@ function(recomp_target_launcher_ui TGT)
+         ${RUI_SRC}/consoles/psx/psx_pad_binds.c    # PSX button table over common/pad_binds.c
+         ${RUI_SRC}/consoles/psx/psx_menu_provider.cpp       # psxrecomp in-game menu provider (psx_menu_host.h)
+         ${RUI_SRC}/consoles/psx/psx_menu_provider_imgui.cpp # its SDL input + ImGui presentation
++        ${RUI_SRC}/consoles/psx/psx_menu_controls.cpp       # sfex2p-port: its Controls pages
+         ${RUI_SRC}/consoles/snes/snes_pad_binds.c  # SNES button table over common/pad_binds.c
+         ${RUI_SRC}/consoles/n64/n64_binds.c        # N64-native input.cfg bridge (keyboard table + mirror)
+         ${RUI_SRC}/consoles/n64/n64_pad_binds.c    # N64 button table over common/pad_binds.c
+diff --git a/src/common/backends/imgui/runtime_ui_imgui.cpp b/src/common/backends/imgui/runtime_ui_imgui.cpp
+index b4a18ba..ee763cd 100644
+--- a/src/common/backends/imgui/runtime_ui_imgui.cpp
++++ b/src/common/backends/imgui/runtime_ui_imgui.cpp
+@@ -373,6 +373,7 @@ void draw_toast(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+ // two-column layout above.
+ ImGuiContext *g_side_ctx = nullptr;
+ ImFont *g_side_font[SIDE_FONT_COUNT] = {};
++RecompRuntimeUiSideCustom g_side_custom = {};   // 0012: provider screens
+ 
+ bool side_panel_ready() {
+     if (!g_side_ctx || g_side_ctx != ImGui::GetCurrentContext()) return false;
+@@ -460,6 +461,7 @@ void draw_side_panel(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+     const ImU32 line = rgba(0x23, 0x2B, 0x3D), ink = rgba(0x0B, 0x0E, 0x16);
+     (void)theme;
+ 
++    const bool custom = g_side_custom.active && g_side_custom.active(g_side_custom.ctx);
+     /* One focus: the list. Opening or leaving a section never parks the
+      * cursor on a section list (there is none). */
+     if (!ui->in_section) recomp_runtime_ui_enter_section(ui, ui->section_index);
+@@ -542,7 +544,7 @@ void draw_side_panel(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+     y += 6.0f * k;
+ 
+     /* Changes that wait for Restart game. */
+-    if (restart_n > 0) {
++    if (restart_n > 0 && !custom) {
+         std::snprintf(buf, sizeof buf, "%d change%s wait%s for Restart game (Game tab)", restart_n,
+                       restart_n == 1 ? "" : "s", restart_n == 1 ? "s" : "");
+         const float bh = px_desc + 14.0f * k;
+@@ -553,9 +555,10 @@ void draw_side_panel(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+     }
+ 
+     /* Inside a folder: where you are (Back returns). */
+-    if (ui->page[0]) {
++    if (custom || ui->page[0]) {
+         char title[256];
+-        recomp_runtime_ui_page_title(ui, title, sizeof title);
++        if (custom) std::snprintf(title, sizeof title, "%s", g_side_custom.crumb ? g_side_custom.crumb(g_side_custom.ctx) : "");
++        else recomp_runtime_ui_page_title(ui, title, sizeof title);
+         std::string crumb;
+         for (const char *c = title; *c; ++c) {
+             if (c[0] == ' ' && c[1] == '>' && c[2] == ' ') { crumb += "  \xE2\x80\xBA  "; c += 2; }
+@@ -576,6 +579,7 @@ void draw_side_panel(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+     const RecompRuntimeUiItem *cur = count ? recomp_runtime_ui_page_entry(ui, ui->row_index, folder, sizeof folder) : nullptr;
+     const float wrap_w = W - pad * 2.0f;
+     const char *desc = cur && cur->description ? cur->description : "";
++    if (custom) desc = g_side_custom.description ? g_side_custom.description(g_side_custom.ctx) : "";
+     bool desc_restart = false;
+     if (!std::strncmp(desc, kRestartDesc, sizeof kRestartDesc - 1)) {
+         desc_restart = true;
+@@ -612,7 +616,19 @@ void draw_side_panel(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+         struct Hint { int kind; const char *label; } hints[] = {
+             {0, accept}, {1, ui->page[0] ? "Back" : "Close"}, {2, "Value"}, {3, "Resume"},
+         };
++        RecompRuntimeUiSideHint ch[6];
++        const int chn = custom && g_side_custom.hints ? g_side_custom.hints(g_side_custom.ctx, ch, 6) : 0;
++        for (int i = 0; custom && i < chn; ++i) {
++            if (ch[i].kind == 0 || ch[i].kind == 1) x += face_button(d, ImVec2(x, cy), hh, muted, ch[i].kind == 0);
++            else if (ch[i].kind == 2) x += arrows_cap(d, ImVec2(x, cy), hh, muted);
++            else x += key_cap(d, f_hint, px_hint * 0.85f, ImVec2(x, cy), hh, muted, ch[i].cap ? ch[i].cap : "", false, ink);
++            x += g1;
++            const ImVec2 ts = f_hint->CalcTextSizeA(px_hint, FLT_MAX, 0.0f, ch[i].label ? ch[i].label : "");
++            d->AddText(f_hint, px_hint, ImVec2(x, cy + (hh - ts.y) * 0.5f), muted, ch[i].label ? ch[i].label : "");
++            x += ts.x + g2;
++        }
+         for (const Hint &h : hints) {
++            if (custom) break;
+             if (h.kind == 2 && (on_folder || on_action)) continue;
+             if (h.kind == 0 || h.kind == 1) x += face_button(d, ImVec2(x, cy), hh, muted, h.kind == 0);
+             else if (h.kind == 2) x += arrows_cap(d, ImVec2(x, cy), hh, muted);
+@@ -639,6 +655,16 @@ void draw_side_panel(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+         scroll = std::clamp(scroll, 0.0f, std::max(0.0f, content_h - view_h));
+         st->SetFloat(scroll_id, scroll);
+     }
++    if (custom) {
++        d->PushClipRect(ImVec2(x0, list_top), ImVec2(disp.x, list_bottom), true);
++        if (g_side_custom.draw)
++            g_side_custom.draw(g_side_custom.ctx, d, g_side_font, x0 + pad, list_top, disp.x - pad, list_bottom, k);
++        d->PopClipRect();
++        ImGui::End();
++        ImGui::PopStyleColor();
++        ImGui::PopStyleVar(2);
++        return;
++    }
+     d->PushClipRect(ImVec2(x0, list_top), ImVec2(disp.x, list_bottom), true);
+     const float rx0 = x0 + 16.0f * k, rx1 = disp.x - 16.0f * k, tx = 16.0f * k;
+     for (size_t i = 0; i < count; ++i) {
+@@ -705,6 +731,11 @@ void recomp_runtime_ui_imgui_set_side_fonts(ImFont *const fonts[SIDE_FONT_COUNT]
+     for (int i = 0; i < SIDE_FONT_COUNT; ++i) g_side_font[i] = fonts ? fonts[i] : nullptr;
+ }
+ 
++void recomp_runtime_ui_imgui_set_side_custom(const RecompRuntimeUiSideCustom *custom) {
++    if (custom) g_side_custom = *custom;
++    else g_side_custom = RecompRuntimeUiSideCustom{};
++}
++
+ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+     if (!ui || ImGui::GetCurrentContext() == nullptr) return;
+     if (!ui->open) {
+diff --git a/src/common/backends/imgui/runtime_ui_side_fonts.h b/src/common/backends/imgui/runtime_ui_side_fonts.h
+index e471696..6d67f6a 100644
+--- a/src/common/backends/imgui/runtime_ui_side_fonts.h
++++ b/src/common/backends/imgui/runtime_ui_side_fonts.h
+@@ -17,3 +17,24 @@ enum {
+ // Every font is sized for 720 lines (21, 19, 16, 17, 15 px) times the
+ // window's scale (lines / 720, 1 to 3). NULL entries turn the panel off.
+ void recomp_runtime_ui_imgui_set_side_fonts(ImFont *const fonts[SIDE_FONT_COUNT]);
++
++// sfex2p-port (0012): a screen of the provider's own inside the side panel
++// (Controls: quick remap, test controller). While active() returns 1 the
++// panel shows crumb(), lets draw() paint the list area, shows description()
++// below it and the provider's button hints.
++struct ImDrawList;
++typedef struct RecompRuntimeUiSideHint {
++    int kind;            // 0 cross, 1 circle, 2 left/right arrows, 3 key cap
++    const char *cap;     // key cap text (kind 3)
++    const char *label;
++} RecompRuntimeUiSideHint;
++typedef struct RecompRuntimeUiSideCustom {
++    void *ctx;
++    int (*active)(void *ctx);
++    void (*draw)(void *ctx, ImDrawList *draw, ImFont *const *fonts,
++                 float x0, float y0, float x1, float y1, float scale);
++    const char *(*crumb)(void *ctx);
++    const char *(*description)(void *ctx);
++    int (*hints)(void *ctx, RecompRuntimeUiSideHint *out, int max);
++} RecompRuntimeUiSideCustom;
++void recomp_runtime_ui_imgui_set_side_custom(const RecompRuntimeUiSideCustom *custom);
+diff --git a/src/consoles/psx/psx_menu_controls.cpp b/src/consoles/psx/psx_menu_controls.cpp
+new file mode 100644
+index 0000000..12bb7c7
+--- /dev/null
++++ b/src/consoles/psx/psx_menu_controls.cpp
+@@ -0,0 +1,714 @@
++// psx_menu_controls.cpp -- sfex2p-port (0012): the in-game menu's Controls
++// pages. Per player: the device (keyboard or a connected gamepad), every
++// button's mapping (press Cross on a row, then the new button), a quick remap
++// of the six attacks in order and a test screen with an arcade panel that
++// lights what the game receives. Mappings go to the same files the launcher
++// writes (keybinds.ini for the keyboard, input.ini per gamepad GUID) and the
++// runtime reloads them at once (PsxMenuHost.reload_bindings); the device goes
++// through PsxMenuHost.launcher_settings_apply, which also saves settings.toml.
++// Every function runs with lock() held.
++#if defined(__has_include)
++#if __has_include("psx_menu_host.h")
++#define RUI_PSX_HAS_MENU_HOST 1
++#endif
++#endif
++
++#if defined(RUI_PSX_HAS_MENU_HOST) && defined(LNG_SDL3)
++#include "psx_menu_host.h"
++#include "recomp_launcher.h"
++#include "recomp_ui_psx_menu.h"
++#include "psx_menu_provider_internal.h"
++#include "common/recomp_runtime_ui_internal.h"
++#include "common/backends/imgui/runtime_ui_side_fonts.h"
++#include "consoles/psx/psx_binds.h"
++#include "consoles/psx/psx_pad_binds.h"
++#include "common/pad_binds.h"
++
++#include "imgui.h"
++#include <SDL3/SDL.h>
++
++#include <algorithm>
++#include <cfloat>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++
++namespace rui_psx {
++namespace {
++
++constexpr int kPlayers = 2;
++constexpr int kButtons = 16;          // kPsxPadButtons 0..15 (no stick keys)
++constexpr Uint64 kCaptureMs = 5000;   // nothing pressed: keep the old button
++constexpr Uint64 kHoldBackMs = 1000;  // test screen: hold Circle to leave
++
++// kPsxPadButtons order (psx_profile.h).
++enum { B_UP, B_DOWN, B_LEFT, B_RIGHT, B_TRI, B_CIR, B_CRO, B_SQU,
++       B_L1, B_L2, B_R1, B_R2, B_L3, B_R3, B_START, B_SELECT };
++const char *const kGlyph[kButtons] = {
++    "Up", "Down", "Left", "Right", "\xE2\x96\xB3", "\xE2\x97\x8B", "\xE2\x9C\x95", "\xE2\x96\xA1",
++    "L1", "L2", "R1", "R2", "L3", "R3", "START", "SELECT",
++};
++// Rows of a player's page, in the game's default attack order.
++const int kRowButtons[] = { B_SQU, B_TRI, B_R1, B_CRO, B_CIR, B_R2, B_L1, B_L2,
++                            B_UP, B_DOWN, B_LEFT, B_RIGHT, B_START, B_SELECT };
++constexpr int kRowCount = (int)(sizeof kRowButtons / sizeof kRowButtons[0]);
++const char *const kAttackName[10] = {
++    "Light Punch", "Medium Punch", "Heavy Punch", "Light Kick", "Medium Kick",
++    "Heavy Kick", "Punch \xC3\x97" "3", "Kick \xC3\x97" "3", "Excel", "Guard Break",
++};
++const char *const kAttackShort[6] = { "LP", "MP", "HP", "LK", "MK", "HK" };
++const int kDefaultAttack[6] = { B_SQU, B_TRI, B_R1, B_CRO, B_CIR, B_R2 };
++
++const PsxMenuHost *g_host = nullptr;
++recomp_ui_psx_attack_button_fn g_attack_fn = nullptr;
++std::string g_keybinds, g_input_ini;
++
++struct Device { int kind; std::string guid, name; };   // kind 0 none, 1 keyboard, 2 pad
++std::vector<Device> g_devices;                          // refreshed on open
++Device g_dev[kPlayers];
++char g_labels[kPlayers][kRowCount][64];                 // "□  Light Punch"
++
++// One capture at a time: a row, or a quick-remap step.
++enum Mode { M_NONE, M_CAPTURE, M_QUICK, M_TEST };
++Mode g_mode = M_NONE;
++int g_player = 0, g_button = -1, g_quick_step = 0;
++Uint64 g_deadline = 0;
++int g_quick_done[6];                                     // physical label shown when done
++char g_quick_label[6][24];
++bool g_reset_armed = false;
++
++// Test screen: live state from SDL events (main thread).
++bool g_pad_btn[SDL_GAMEPAD_BUTTON_COUNT];
++Sint16 g_pad_axis[SDL_GAMEPAD_AXIS_COUNT];
++bool g_key[SDL_SCANCODE_COUNT];
++int g_last_button = -1;
++Uint64 g_back_since = 0;
++unsigned g_lit_prev = 0;
++char g_crumb[96], g_desc[256];
++
++int attack_button(int player, int attack) {
++    const int b = g_attack_fn ? g_attack_fn(player, attack) : -1;
++    if (b >= 0 && b < kButtons) return b;
++    return attack < 6 ? kDefaultAttack[attack] : -1;
++}
++
++// ---- sources -------------------------------------------------------------
++struct Source { int kind = 0, code = 0, dir = 0; };   // kind 1 button, 2 axis
++
++Source parse_source(const char *s) {
++    Source r;
++    if (!s || !s[0] || !std::strcmp(s, "(unbound)")) return r;
++    char name[48];
++    std::snprintf(name, sizeof name, "%s", s);
++    size_t n = std::strlen(name);
++    int dir = 0;
++    if (n && (name[n - 1] == '+' || name[n - 1] == '-')) { dir = name[n - 1] == '-' ? -1 : 1; name[--n] = 0; }
++    const SDL_GamepadAxis ax = SDL_GetGamepadAxisFromString(name);
++    if (ax != SDL_GAMEPAD_AXIS_INVALID) { r.kind = 2; r.code = ax; r.dir = dir ? dir : 1; return r; }
++    const SDL_GamepadButton bt = SDL_GetGamepadButtonFromString(name);
++    if (bt != SDL_GAMEPAD_BUTTON_INVALID) { r.kind = 1; r.code = bt; }
++    return r;
++}
++bool same(const Source &a, const Source &b) {
++    return a.kind && a.kind == b.kind && a.code == b.code && (a.kind != 2 || a.dir == b.dir);
++}
++// What a pad source looks like on a PlayStation pad (positional names).
++void pad_glyph(const Source &s, char *out, size_t cap) {
++    if (s.kind == 1) {
++        switch (s.code) {
++        case SDL_GAMEPAD_BUTTON_SOUTH: std::snprintf(out, cap, "%s", kGlyph[B_CRO]); return;
++        case SDL_GAMEPAD_BUTTON_EAST: std::snprintf(out, cap, "%s", kGlyph[B_CIR]); return;
++        case SDL_GAMEPAD_BUTTON_WEST: std::snprintf(out, cap, "%s", kGlyph[B_SQU]); return;
++        case SDL_GAMEPAD_BUTTON_NORTH: std::snprintf(out, cap, "%s", kGlyph[B_TRI]); return;
++        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: std::snprintf(out, cap, "L1"); return;
++        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: std::snprintf(out, cap, "R1"); return;
++        case SDL_GAMEPAD_BUTTON_LEFT_STICK: std::snprintf(out, cap, "L3"); return;
++        case SDL_GAMEPAD_BUTTON_RIGHT_STICK: std::snprintf(out, cap, "R3"); return;
++        case SDL_GAMEPAD_BUTTON_BACK: std::snprintf(out, cap, "SELECT"); return;
++        case SDL_GAMEPAD_BUTTON_START: std::snprintf(out, cap, "START"); return;
++        case SDL_GAMEPAD_BUTTON_GUIDE: std::snprintf(out, cap, "HOME"); return;
++        case SDL_GAMEPAD_BUTTON_DPAD_UP: std::snprintf(out, cap, "D-pad Up"); return;
++        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: std::snprintf(out, cap, "D-pad Down"); return;
++        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: std::snprintf(out, cap, "D-pad Left"); return;
++        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: std::snprintf(out, cap, "D-pad Right"); return;
++        default: break;
++        }
++        const char *n = SDL_GetGamepadStringForButton((SDL_GamepadButton)s.code);
++        std::snprintf(out, cap, "%s", n ? n : "?");
++        return;
++    }
++    if (s.kind == 2) {
++        switch (s.code) {
++        case SDL_GAMEPAD_AXIS_LEFT_TRIGGER: std::snprintf(out, cap, "L2"); return;
++        case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: std::snprintf(out, cap, "R2"); return;
++        case SDL_GAMEPAD_AXIS_LEFTX: std::snprintf(out, cap, "Stick %s", s.dir < 0 ? "Left" : "Right"); return;
++        case SDL_GAMEPAD_AXIS_LEFTY: std::snprintf(out, cap, "Stick %s", s.dir < 0 ? "Up" : "Down"); return;
++        case SDL_GAMEPAD_AXIS_RIGHTX: std::snprintf(out, cap, "R-Stick %s", s.dir < 0 ? "Left" : "Right"); return;
++        case SDL_GAMEPAD_AXIS_RIGHTY: std::snprintf(out, cap, "R-Stick %s", s.dir < 0 ? "Up" : "Down"); return;
++        default: break;
++        }
++    }
++    std::snprintf(out, cap, "(none)");
++}
++Source pad_source(int player, int b) {
++    char lab[64];
++    rui_psx_pad_binds_label(g_input_ini.c_str(), g_dev[player].guid.c_str(), b, lab, sizeof lab);
++    char *comma = std::strchr(lab, ',');   // several sources: the first one names it
++    if (comma) *comma = 0;
++    return parse_source(lab);
++}
++int key_source(int player, int b) {
++    return rui_psx_binds_get(g_keybinds.c_str(), player, b);
++}
++void binding_text(int player, int b, char *out, size_t cap) {
++    if (g_dev[player].kind == 1) {
++        const int sc = key_source(player, b);
++        const char *n = sc > 0 ? SDL_GetScancodeName((SDL_Scancode)sc) : "";
++        std::snprintf(out, cap, "%s", n && n[0] ? n : "(none)");
++    } else if (g_dev[player].kind == 2) {
++        pad_glyph(pad_source(player, b), out, cap);
++    } else {
++        std::snprintf(out, cap, "-");
++    }
++}
++
++// ---- devices ---------------------------------------------------------------
++void refresh_devices() {
++    g_devices.clear();
++    g_devices.push_back({1, "", "Keyboard"});
++    int n = 0;
++    SDL_JoystickID *ids = SDL_GetGamepads(&n);
++    for (int i = 0; ids && i < n; ++i) {
++        char guid[64];
++        SDL_GUIDToString(SDL_GetGamepadGUIDForID(ids[i]), guid, sizeof guid);
++        const char *name = SDL_GetGamepadNameForID(ids[i]);
++        bool dup = false;
++        for (const Device &d : g_devices) dup |= d.kind == 2 && d.guid == guid;
++        if (!dup) g_devices.push_back({2, guid, name && name[0] ? name : "Gamepad"});
++    }
++    SDL_free(ids);
++    g_devices.push_back({0, "", "None"});
++}
++void read_player_devices() {
++    RecompLauncherCSettings ls{};
++    if (g_host && g_host->launcher_settings_get) g_host->launcher_settings_get(&ls);
++    for (int p = 0; p < kPlayers; ++p) {
++        Device &d = g_dev[p];
++        d.kind = ls.player_src[p] < 0 ? 0 : (ls.player_src[p] > 2 ? 2 : ls.player_src[p]);
++        d.guid = d.kind == 2 ? ls.player_gamepad_guid[p] : "";
++        d.name = d.kind == 1 ? "Keyboard" : d.kind == 0 ? "None" : "Gamepad";
++        for (const Device &x : g_devices)
++            if (x.kind == 2 && d.kind == 2 && (x.guid == d.guid || d.guid.empty())) {
++                if (d.guid.empty()) d.guid = x.guid;
++                d.name = x.name;
++                break;
++            }
++        if (d.kind == 2 && d.name == "Gamepad" && !d.guid.empty()) {
++            char nm[64] = "";
++            rui_psx_pad_binds_name(g_input_ini.c_str(), d.guid.c_str(), nm, sizeof nm);
++            if (nm[0]) d.name = nm;
++        }
++    }
++}
++void step_device(int player, int delta) {
++    if (!g_host || !g_host->launcher_settings_get || !g_host->launcher_settings_apply) return;
++    if (g_host->netplay_active && g_host->netplay_active()) { menu_status("Devices are fixed during an online match."); return; }
++    refresh_devices();
++    const int n = (int)g_devices.size();
++    int cur = 0;
++    for (int i = 0; i < n; ++i)
++        if (g_devices[i].kind == g_dev[player].kind &&
++            (g_devices[i].kind != 2 || g_devices[i].guid == g_dev[player].guid)) cur = i;
++    const Device &next = g_devices[(size_t)((cur + delta + n) % n)];
++    RecompLauncherCSettings ls{};
++    g_host->launcher_settings_get(&ls);
++    ls.player_src[player] = next.kind;
++    std::snprintf(ls.player_gamepad_guid[player], sizeof ls.player_gamepad_guid[player], "%s", next.guid.c_str());
++    ls.player_gamepad_instance[player] = -1;
++    g_host->launcher_settings_apply(&ls);
++    if (next.kind == 2) rui_psx_pad_binds_remember(g_input_ini.c_str(), next.guid.c_str(), next.name.c_str(), -1);
++    g_dev[player] = next;
++}
++
++// ---- labels -----------------------------------------------------------------
++void refresh_labels() {
++    for (int p = 0; p < kPlayers; ++p)
++        for (int r = 0; r < kRowCount; ++r) {
++            const int b = kRowButtons[r];
++            const char *action = nullptr;
++            for (int a = 0; a < 10 && !action; ++a)
++                if (attack_button(p, a) == b) action = kAttackName[a];
++            if (b <= B_RIGHT) std::snprintf(g_labels[p][r], sizeof g_labels[p][r], "%s", kGlyph[b]);
++            else if (action) std::snprintf(g_labels[p][r], sizeof g_labels[p][r], "%s   %s", kGlyph[b], action);
++            else std::snprintf(g_labels[p][r], sizeof g_labels[p][r], "%s", kGlyph[b]);
++        }
++}
++
++// ---- applying a capture ------------------------------------------------------
++void reload() { if (g_host && g_host->reload_bindings) g_host->reload_bindings(); }
++
++// Bind physical `src` (pad) or scancode `sc` (keyboard) to button b. With
++// `swap`, a button that already had it takes b's old one.
++void bind_pad(int p, int b, const Source &src, bool swap) {
++    const char *ini = g_input_ini.c_str(), *guid = g_dev[p].guid.c_str();
++    const Source old = pad_source(p, b);
++    if (swap) {
++        for (int o = 0; o < kButtons; ++o)
++            if (o != b && same(pad_source(p, o), src)) {
++                if (old.kind) rui_psx_pad_binds_set(ini, guid, o, old.kind, old.code, old.dir);
++                else rui_psx_pad_binds_set(ini, guid, o, 0, 0, 0);
++            }
++    }
++    rui_psx_pad_binds_set(ini, guid, b, src.kind, src.code, src.dir);
++}
++void bind_key(int p, int b, int sc, bool swap) {
++    const char *kb = g_keybinds.c_str();
++    const int old = key_source(p, b);
++    if (swap)
++        for (int o = 0; o < kButtons; ++o)
++            if (o != b && key_source(p, o) == sc) rui_psx_binds_set(kb, p, o, old);
++    rui_psx_binds_set(kb, p, b, sc);
++}
++
++void end_mode() {
++    g_mode = M_NONE;
++    g_button = -1;
++}
++void quick_next() {
++    if (++g_quick_step >= 6) {
++        end_mode();
++        menu_status("Quick remap done.");
++        return;
++    }
++    g_button = attack_button(g_player, g_quick_step);
++    g_deadline = SDL_GetTicks() + kCaptureMs;
++}
++void captured(const Source *pad, int scancode) {
++    const bool quick = g_mode == M_QUICK;
++    if (pad) bind_pad(g_player, g_button, *pad, true);
++    else bind_key(g_player, g_button, scancode, true);
++    reload();
++    if (quick) {
++        g_quick_done[g_quick_step] = 1;
++        quick_next();
++    } else {
++        end_mode();
++    }
++}
++
++bool event_is_players(int player, SDL_JoystickID which) {
++    if (g_dev[player].kind != 2) return false;
++    char guid[64];
++    SDL_GUIDToString(SDL_GetGamepadGUIDForID(which), guid, sizeof guid);
++    return g_dev[player].guid.empty() || g_dev[player].guid == guid;
++}
++
++// Which PSX buttons the player holds now, through the current mapping.
++unsigned lit_buttons(int p) {
++    unsigned m = 0;
++    for (int b = 0; b < kButtons; ++b) {
++        bool on = false;
++        if (g_dev[p].kind == 1) {
++            for (int slot = 0; slot < 2 && !on; ++slot) {
++                const int sc = rui_psx_binds_get_slot(g_keybinds.c_str(), p, b, slot);
++                on = sc > 0 && sc < SDL_SCANCODE_COUNT && g_key[sc];
++            }
++        } else if (g_dev[p].kind == 2) {
++            char lab[64];
++            rui_psx_pad_binds_label(g_input_ini.c_str(), g_dev[p].guid.c_str(), b, lab, sizeof lab);
++            for (char *tok = std::strtok(lab, ", "); tok && !on; tok = std::strtok(nullptr, ", ")) {
++                const Source s = parse_source(tok);
++                if (s.kind == 1) on = g_pad_btn[s.code];
++                else if (s.kind == 2) on = s.dir < 0 ? g_pad_axis[s.code] < -16000 : g_pad_axis[s.code] > 16000;
++            }
++        }
++        if (on) m |= 1u << b;
++    }
++    return m;
++}
++
++// ---- custom screens ------------------------------------------------------------
++ImU32 rgba(int r, int g, int b, float a = 1.0f) { return IM_COL32(r, g, b, (int)(a * 255.0f + 0.5f)); }
++
++void round_button(ImDrawList *d, ImFont *big, ImFont *small, float k, ImVec2 c, float r,
++                  const char *top, const char *bottom, ImU32 border, ImU32 fill, ImU32 text, float bw) {
++    d->AddCircleFilled(c, r, fill, 40);
++    d->AddCircle(c, r - bw * 0.5f, border, 40, bw);
++    const float pt = 15.0f * k, pb = 12.0f * k;
++    const ImVec2 t1 = big->CalcTextSizeA(pt, FLT_MAX, 0, top);
++    const ImVec2 t2 = small->CalcTextSizeA(pb, FLT_MAX, 0, bottom);
++    const float h = (top[0] ? t1.y : 0) + (bottom[0] ? t2.y : 0);
++    float y = c.y - h * 0.5f;
++    if (top[0]) { d->AddText(big, pt, ImVec2(c.x - t1.x * 0.5f, y), text, top); y += t1.y; }
++    if (bottom[0]) d->AddText(small, pb, ImVec2(c.x - t2.x * 0.5f, y), text, bottom);
++}
++
++// The arcade panel: lever, LP MP HP / LK MK HK, L1/L2, SELECT and START.
++// state(b) -> 0 idle, 1 lit (test) / next (quick), 2 done (quick).
++template <class StateFn, class LabelFn>
++void draw_panel(ImDrawList *d, ImFont *const *f, float x0, float y0, float k, int p,
++                StateFn state, LabelFn sub, int dir_x, int dir_y) {
++    const float W = 536.0f * k, H = 228.0f * k;
++    d->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + W, y0 + H), rgba(0x12, 0x18, 0x26), 22.0f * k);
++    d->AddRect(ImVec2(x0, y0), ImVec2(x0 + W, y0 + H), rgba(0x28, 0x32, 0x48), 22.0f * k, 0, 2.0f * k);
++    const ImU32 orange = rgba(0xFF, 0x8A, 0x1F), green = rgba(0x46, 0xE3, 0x9B);
++    const ImU32 dim = rgba(0x5C, 0x67, 0x80), dark = rgba(0x0B, 0x0E, 0x16);
++    // Lever: gate, and the ball pushed toward the held direction.
++    const ImVec2 gate(x0 + 98.0f * k, y0 + 128.0f * k);
++    d->AddCircle(gate, 64.0f * k, rgba(0x3A, 0x44, 0x59), 48, 2.0f * k);
++    const bool moved = dir_x || dir_y;
++    const ImVec2 ball(gate.x + dir_x * 38.0f * k, gate.y + dir_y * 38.0f * k);
++    if (moved) d->AddLine(gate, ball, orange, 8.0f * k);
++    d->AddCircleFilled(gate, 6.0f * k, rgba(0x3A, 0x44, 0x59));
++    d->AddCircleFilled(ball, 26.0f * k, moved ? orange : rgba(0x3A, 0x44, 0x59), 32);
++    // Attack buttons: positions of the mockup (centres).
++    struct Pos { float x, y; int attack; };
++    const Pos pos[6] = { {239, 101, 0}, {311, 87, 1}, {383, 87, 2}, {239, 173, 3}, {311, 159, 4}, {383, 159, 5} };
++    for (const Pos &q : pos) {
++        const int b = attack_button(p, q.attack);
++        const int st = state(b, q.attack);
++        const ImU32 border = st == 1 ? orange : st == 2 ? green : dim;
++        const ImU32 fill = st == 1 && g_mode == M_TEST ? orange : st == 1 ? rgba(0xFF, 0x8A, 0x1F, 0.18f) : rgba(0x1C, 0x23, 0x33);
++        const ImU32 text = st == 1 && g_mode == M_TEST ? dark : rgba(0xE3, 0xE7, 0xEF);
++        round_button(d, f[SIDE_FONT_VALUE], f[SIDE_FONT_HINT], k, ImVec2(x0 + q.x * k, y0 + q.y * k), 29.0f * k,
++                     kAttackShort[q.attack], sub(b, q.attack), border, fill, text, (st == 1 ? 4.0f : 3.0f) * k);
++    }
++    const struct { float x, y; int b; } side[2] = { {457, 95, B_L1}, {457, 167, B_L2} };
++    for (const auto &q : side) {
++        const int st = state(q.b, -1);
++        round_button(d, f[SIDE_FONT_VALUE], f[SIDE_FONT_HINT], k, ImVec2(x0 + q.x * k, y0 + q.y * k), 23.0f * k,
++                     "", kGlyph[q.b], st ? orange : dim, st && g_mode == M_TEST ? orange : rgba(0x1C, 0x23, 0x33),
++                     st && g_mode == M_TEST ? dark : rgba(0xE3, 0xE7, 0xEF), 3.0f * k);
++    }
++    const struct { float x; int b; const char *t; } pills[2] = { {306, B_SELECT, "SELECT"}, {380, B_START, "START"} };
++    for (const auto &q : pills) {
++        const bool on = state(q.b, -1) == 1;
++        const ImVec2 a(x0 + q.x * k, y0 + 14.0f * k), b2(a.x + 64.0f * k, a.y + 26.0f * k);
++        if (on) d->AddRectFilled(a, b2, orange, 13.0f * k);
++        d->AddRect(a, b2, on ? orange : dim, 13.0f * k, 0, 2.0f * k);
++        const ImVec2 ts = f[SIDE_FONT_HINT]->CalcTextSizeA(12.0f * k, FLT_MAX, 0, q.t);
++        d->AddText(f[SIDE_FONT_HINT], 12.0f * k, ImVec2(a.x + (64.0f * k - ts.x) * 0.5f, a.y + (26.0f * k - ts.y) * 0.5f),
++                   on ? dark : rgba(0xC3, 0xCB, 0xDA), q.t);
++    }
++}
++
++void custom_draw(void *, ImDrawList *d, ImFont *const *f, float x0, float y0, float x1, float, float k) {
++    const ImU32 text = rgba(0xF2, 0xF4, 0xF8), muted = rgba(0x9A, 0xA6, 0xBF), orange = rgba(0xFF, 0x8A, 0x1F);
++    const int p = g_player;
++    float y = y0 + 6.0f * k;
++    if (g_mode == M_QUICK) {
++        const int step = g_quick_step;
++        char t[64];
++        const float px = 26.0f * k;
++        d->AddText(f[SIDE_FONT_VALUE], px, ImVec2(x0, y), text, "Press ");
++        const float w1 = f[SIDE_FONT_VALUE]->CalcTextSizeA(px, FLT_MAX, 0, "Press ").x;
++        d->AddText(f[SIDE_FONT_VALUE], px, ImVec2(x0 + w1, y), orange, kAttackName[step]);
++        std::snprintf(t, sizeof t, "%d OF 6", step + 1);
++        const ImVec2 ts = f[SIDE_FONT_TAB]->CalcTextSizeA(16.0f * k, FLT_MAX, 0, t);
++        d->AddText(f[SIDE_FONT_TAB], 16.0f * k, ImVec2(x1 - ts.x, y + 6.0f * k), muted, t);
++        y += px + 16.0f * k;
++        draw_panel(d, f, x0, y, k, p,
++                   [&](int, int attack) { return attack < 0 ? 0 : attack == step ? 1 : g_quick_done[attack] ? 2 : 0; },
++                   [&](int b, int attack) -> const char * {
++                       if (attack < 0 || b < 0) return "";
++                       if (!g_quick_done[attack]) return attack == step ? "?" : "";
++                       // what it has now (a later swap can move it)
++                       binding_text(p, b, g_quick_label[attack], sizeof g_quick_label[attack]);
++                       return g_quick_label[attack];
++                   }, 0, 0);
++        y += 228.0f * k + 14.0f * k;
++        const int secs = (int)((g_deadline > SDL_GetTicks() ? g_deadline - SDL_GetTicks() : 0) / 1000 + 1);
++        std::snprintf(t, sizeof t, "Next  \xC2\xB7  %d s", secs > 5 ? 5 : secs);
++        d->AddCircle(ImVec2(x0 + 7.0f * k, y + 9.0f * k), 6.0f * k, rgba(0x46, 0xE3, 0x9B), 16, 3.0f * k);
++        d->AddText(f[SIDE_FONT_HINT], 16.0f * k, ImVec2(x0 + 20.0f * k, y), muted, "Done");
++        d->AddCircle(ImVec2(x0 + 97.0f * k, y + 9.0f * k), 6.0f * k, orange, 16, 3.0f * k);
++        d->AddText(f[SIDE_FONT_HINT], 16.0f * k, ImVec2(x0 + 110.0f * k, y), muted, t);
++        return;
++    }
++    // Test controller.
++    const unsigned lit = lit_buttons(p);
++    const int dx = (lit & (1u << B_RIGHT) ? 1 : 0) - (lit & (1u << B_LEFT) ? 1 : 0);
++    const int dy = (lit & (1u << B_DOWN) ? 1 : 0) - (lit & (1u << B_UP) ? 1 : 0);
++    draw_panel(d, f, x0, y, k, p, [&](int b, int) { return b >= 0 && (lit & (1u << b)) ? 1 : 0; },
++               [&](int b, int) -> const char * { return b >= 0 ? kGlyph[b] : ""; }, dx, dy);
++    y += 228.0f * k + 22.0f * k;
++    char t[96];
++    const float px = 19.0f * k;
++    d->AddText(f[SIDE_FONT_ROW], px, ImVec2(x0, y), muted, "Last press");
++    if (g_last_button >= 0) {
++        const char *action = nullptr;
++        for (int a = 0; a < 10 && !action; ++a)
++            if (attack_button(p, a) == g_last_button) action = kAttackName[a];
++        std::snprintf(t, sizeof t, "%s%s%s", kGlyph[g_last_button], action ? "  \xC2\xB7  " : "", action ? action : "");
++    } else {
++        std::snprintf(t, sizeof t, "-");
++    }
++    ImVec2 ts = f[SIDE_FONT_VALUE]->CalcTextSizeA(px, FLT_MAX, 0, t);
++    d->AddText(f[SIDE_FONT_VALUE], px, ImVec2(x1 - ts.x, y), text, t);
++    y += px + 10.0f * k;
++    static const char *const kDir[9] = { "Up-back (7)", "Up (8)", "Up-forward (9)", "Back (4)", "Neutral (5)",
++                                         "Forward (6)", "Down-back (1)", "Down (2)", "Down-forward (3)" };
++    d->AddText(f[SIDE_FONT_ROW], px, ImVec2(x0, y), muted, "Direction");
++    const char *dirt = kDir[(dy + 1) * 3 + (dx + 1)];
++    ts = f[SIDE_FONT_VALUE]->CalcTextSizeA(px, FLT_MAX, 0, dirt);
++    d->AddText(f[SIDE_FONT_VALUE], px, ImVec2(x1 - ts.x, y), text, dirt);
++}
++
++int custom_active(void *) { return g_mode == M_QUICK || g_mode == M_TEST; }
++const char *custom_crumb(void *) {
++    // The panel turns " > " into its separator.
++    std::snprintf(g_crumb, sizeof g_crumb, "Controls > Player %d > %s", g_player + 1,
++                  g_mode == M_QUICK ? "Quick remap" : "Test controller");
++    return g_crumb;
++}
++const char *custom_desc(void *) {
++    if (g_mode == M_QUICK)
++        std::snprintf(g_desc, sizeof g_desc, "One press per attack, in order. A button already used moves here. "
++                                             "Nothing in 5 seconds keeps the current one.");
++    else
++        std::snprintf(g_desc, sizeof g_desc, "The panel lights up what the game receives, after your mapping. "
++                                             "Hold %s for one second to go back.", kGlyph[B_CIR]);
++    return g_desc;
++}
++int custom_hints(void *, RecompRuntimeUiSideHint *out, int max) {
++    if (max < 2) return 0;
++    if (g_mode == M_QUICK) {
++        out[0] = {3, "Esc", "Stop and keep"};
++        out[1] = {3, "F10", "Resume"};
++        return 2;
++    }
++    out[0] = {1, nullptr, "Hold to go back"};
++    out[1] = {3, "F10", "Resume"};
++    return 2;
++}
++const RecompRuntimeUiSideCustom kCustom = {
++    nullptr, custom_active, custom_draw, custom_crumb, custom_desc, custom_hints,
++};
++
++// "ctl.<what>.<player>[.<button>]" -> player (0 when unreadable).
++int key_player(const RecompRuntimeUiItem *item) {
++    const char *dot = item && item->key ? std::strchr(item->key + 4, '.') : nullptr;
++    const int p = dot ? std::atoi(dot + 1) : 0;
++    return p >= 0 && p < kPlayers ? p : 0;
++}
++int player_of(const RecompRuntimeUiItem *item, const char *prefix) {
++    const size_t n = std::strlen(prefix);
++    if (!item || !item->key || std::strncmp(item->key, prefix, n)) return -1;
++    const int p = std::atoi(item->key + n);
++    return p >= 0 && p < kPlayers ? p : -1;
++}
++
++}  // namespace
++
++// ---- entry points (psx_menu_provider_internal.h) ----------------------------------
++void ctl_attach(const PsxMenuHost *host, const char *keybinds_path) {
++    g_host = host;
++    g_keybinds = keybinds_path && keybinds_path[0] ? keybinds_path : "keybinds.ini";
++    char ini[1024];
++    rui_pad_binds_sibling_path(g_keybinds.c_str(), "input.ini", ini, sizeof ini);
++    g_input_ini = ini;
++    end_mode();
++    recomp_runtime_ui_imgui_set_side_custom(&kCustom);
++}
++void ctl_set_attack_fn(recomp_ui_psx_attack_button_fn fn) { g_attack_fn = fn; }
++
++void ctl_add_items(std::vector<RecompRuntimeUiItem> &items, const char *(*keep_fn)(const std::string &)) {
++    refresh_labels();
++    for (int p = 0; p < kPlayers; ++p) {
++        const std::string sec = "Controls/Player " + std::to_string(p + 1);
++        const std::string ps = std::to_string(p);
++        auto add = [&](const std::string &key, const char *label, const char *desc) {
++            RecompRuntimeUiItem it{};
++            it.key = keep_fn(key);
++            it.section = keep_fn(sec);
++            it.label = label;
++            it.description = desc;
++            it.type = RECOMP_RUNTIME_UI_ACTION;
++            items.push_back(it);
++        };
++        add("ctl.dev." + ps, "Device", "\xE2\x97\x80 \xE2\x96\xB6 or Cross: the controller for this player, keyboard or a "
++                                       "connected gamepad. Saved like the launcher's choice.");
++        add("ctl.quick." + ps, "Quick remap", "Press the six attacks in order: Light, Medium and Heavy Punch, then the kicks.");
++        add("ctl.test." + ps, "Test controller", "An arcade panel that lights up what the game receives.");
++        for (int r = 0; r < kRowCount; ++r)
++            add("ctl.btn." + ps + "." + std::to_string(kRowButtons[r]), g_labels[p][r],
++                "Cross, then press the new button. Nothing in 5 seconds keeps the current one; "
++                "a button already in use moves here.");
++        add("ctl.reset." + ps, "Reset to default", "Back to the default mapping of this device.");
++    }
++}
++
++void ctl_on_open() {
++    end_mode();
++    g_reset_armed = false;
++    rui_psx_binds_init(g_keybinds.c_str());
++    rui_psx_pad_binds_init(g_input_ini.c_str());
++    refresh_devices();
++    read_player_devices();
++    refresh_labels();
++}
++
++int ctl_get_text(const RecompRuntimeUiItem *item, char *buf, size_t size) {
++    int p;
++    if ((p = player_of(item, "ctl.dev.")) >= 0) { std::snprintf(buf, size, "%s", g_dev[p].name.c_str()); return 1; }
++    if (player_of(item, "ctl.quick.") >= 0 || player_of(item, "ctl.test.") >= 0) {
++        std::snprintf(buf, size, "\xE2\x80\xBA"); return 1;
++    }
++    if (player_of(item, "ctl.reset.") >= 0) { buf[0] = 0; return 1; }
++    if ((p = player_of(item, "ctl.btn.")) >= 0) {
++        const int b = std::atoi(std::strchr(item->key + 8, '.') + 1);
++        if (g_mode == M_CAPTURE && g_player == p && g_button == b) {
++            const Uint64 now = SDL_GetTicks();
++            const int secs = (int)((g_deadline > now ? g_deadline - now : 0) / 1000 + 1);
++            std::snprintf(buf, size, "Press a button\xE2\x80\xA6  %d", secs > 5 ? 5 : secs);
++        } else {
++            binding_text(p, b, buf, size);
++        }
++        return 1;
++    }
++    return 0;
++}
++
++int ctl_action(const RecompRuntimeUiItem *item) {
++    int p;
++    if (!item || !item->key || std::strncmp(item->key, "ctl.", 4)) return -1;
++    if ((p = player_of(item, "ctl.reset.")) < 0) g_reset_armed = false;
++    if ((p = player_of(item, "ctl.dev.")) >= 0) { step_device(p, 1); return 0; }
++    if (g_dev[key_player(item)].kind == 0) { menu_status("Choose a device for this player first."); return 0; }
++    if ((p = player_of(item, "ctl.quick.")) >= 0) {
++        g_player = p; g_mode = M_QUICK; g_quick_step = -1;
++        std::memset(g_quick_done, 0, sizeof g_quick_done);
++        quick_next();
++        return 0;
++    }
++    if ((p = player_of(item, "ctl.test.")) >= 0) {
++        g_player = p; g_mode = M_TEST;
++        std::memset(g_pad_btn, 0, sizeof g_pad_btn);
++        std::memset(g_pad_axis, 0, sizeof g_pad_axis);
++        std::memset(g_key, 0, sizeof g_key);
++        g_last_button = -1; g_back_since = 0; g_lit_prev = 0;
++        return 0;
++    }
++    if ((p = player_of(item, "ctl.btn.")) >= 0) {
++        g_player = p; g_mode = M_CAPTURE;
++        g_button = std::atoi(std::strchr(item->key + 8, '.') + 1);
++        g_deadline = SDL_GetTicks() + kCaptureMs;
++        return 0;
++    }
++    if ((p = player_of(item, "ctl.reset.")) >= 0) {
++        if (!g_reset_armed) { g_reset_armed = true; menu_status("Press again to reset this player's buttons."); return 0; }
++        g_reset_armed = false;
++        if (g_dev[p].kind == 2) rui_psx_pad_binds_reset(g_input_ini.c_str(), g_dev[p].guid.c_str());
++        else for (int b = 0; b < kButtons; ++b)
++            rui_psx_binds_set(g_keybinds.c_str(), p, b, rui_psx_binds_default_key(p, b, 0));
++        reload();
++        menu_status("Buttons reset.");
++        return 0;
++    }
++    return 0;
++}
++
++int ctl_nav(const RecompRuntimeUiItem *item, int input) {
++    int p;
++    if ((p = player_of(item, "ctl.dev.")) >= 0 &&
++        (input == RECOMP_RUNTIME_UI_INPUT_LEFT || input == RECOMP_RUNTIME_UI_INPUT_RIGHT)) {
++        step_device(p, input == RECOMP_RUNTIME_UI_INPUT_LEFT ? -1 : 1);
++        return 1;
++    }
++    return 0;
++}
++
++int ctl_busy() { return g_mode != M_NONE; }
++
++int ctl_event(const void *ev) {
++    if (g_mode == M_NONE) return 0;
++    const SDL_Event &e = *static_cast<const SDL_Event *>(ev);
++    const bool keyboard = g_dev[g_player].kind == 1;
++    if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP) {
++        const bool down = e.type == SDL_EVENT_KEY_DOWN;
++        if (down && e.key.key == SDLK_F10) return 0;           // the menu's own toggle
++        const SDL_Scancode sc = e.key.scancode;
++        if (sc < SDL_SCANCODE_COUNT) g_key[sc] = down;
++        if (!down || e.key.repeat) return 1;
++        if (sc == SDL_SCANCODE_ESCAPE) {                       // stop, keep what is set
++            if (g_mode == M_QUICK) menu_status("Quick remap stopped.");
++            end_mode();
++            return 1;
++        }
++        if ((g_mode == M_CAPTURE || g_mode == M_QUICK) && keyboard) captured(nullptr, (int)sc);
++        return 1;
++    }
++    if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
++        if (!event_is_players(g_player, e.gbutton.which)) return 1;
++        const bool down = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
++        if (e.gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) g_pad_btn[e.gbutton.button] = down;
++        if (down && (g_mode == M_CAPTURE || g_mode == M_QUICK)) {
++            Source s; s.kind = 1; s.code = e.gbutton.button;
++            captured(&s, 0);
++        }
++        return 1;
++    }
++    if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
++        if (!event_is_players(g_player, e.gaxis.which)) return 1;
++        const int ax = e.gaxis.axis;
++        const Sint16 before = ax < SDL_GAMEPAD_AXIS_COUNT ? g_pad_axis[ax] : 0;
++        if (ax < SDL_GAMEPAD_AXIS_COUNT) g_pad_axis[ax] = e.gaxis.value;
++        const bool crossed = (e.gaxis.value > 20000 && before <= 20000) || (e.gaxis.value < -20000 && before >= -20000);
++        if (crossed && (g_mode == M_CAPTURE || g_mode == M_QUICK)) {
++            Source s; s.kind = 2; s.code = ax; s.dir = e.gaxis.value < 0 ? -1 : 1;
++            const bool trigger = ax == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || ax == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
++            if (!trigger || s.dir > 0) captured(&s, 0);
++        }
++        return 1;
++    }
++    return 0;
++}
++
++void ctl_tick() {
++    const Uint64 now = SDL_GetTicks();
++    if ((g_mode == M_CAPTURE || g_mode == M_QUICK) && now >= g_deadline) {
++        if (g_mode == M_QUICK) quick_next();   // nothing pressed: keep this one
++        else end_mode();
++    }
++    if (g_mode == M_TEST) {
++        const unsigned lit = lit_buttons(g_player);
++        const unsigned newly = lit & ~g_lit_prev;
++        for (int b = 0; b < kButtons; ++b)
++            if (newly & (1u << b) && b > B_RIGHT) g_last_button = b;
++        g_lit_prev = lit;
++        if (lit & (1u << B_CIR)) {
++            if (!g_back_since) g_back_since = now;
++            else if (now - g_back_since >= kHoldBackMs) end_mode();
++        } else {
++            g_back_since = 0;
++        }
++    }
++}
++
++}  // namespace rui_psx
++
++extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn fn) {
++    rui_psx::ctl_set_attack_fn(fn);
++}
++
++#endif
++
++#if defined(RUI_PSX_HAS_MENU_HOST) && !defined(LNG_SDL3)
++// SDL2 hosts: no Controls pages (the provider has no SDL2 input either).
++#include "psx_menu_provider_internal.h"
++namespace rui_psx {
++void ctl_attach(const PsxMenuHost *, const char *) {}
++void ctl_set_attack_fn(recomp_ui_psx_attack_button_fn) {}
++void ctl_add_items(std::vector<RecompRuntimeUiItem> &, const char *(*)(const std::string &)) {}
++void ctl_on_open() {}
++int ctl_get_text(const RecompRuntimeUiItem *, char *, size_t) { return 0; }
++int ctl_action(const RecompRuntimeUiItem *) { return -1; }
++int ctl_nav(const RecompRuntimeUiItem *, int) { return 0; }
++int ctl_busy() { return 0; }
++int ctl_event(const void *) { return 0; }
++void ctl_tick() {}
++}  // namespace rui_psx
++extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
++#endif
+diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
+index 41d8d8c..44a1b50 100644
+--- a/src/consoles/psx/psx_menu_provider.cpp
++++ b/src/consoles/psx/psx_menu_provider.cpp
+@@ -458,6 +458,7 @@ int dyn_set(DynRow &r, int v) {
+ }
+ int cb_get_text(void *, const RecompRuntimeUiItem *item, char *buf, size_t size) {
+     if (!buf || !size) return 0;
++    if (item && item->key && !std::strncmp(item->key, "ctl.", 4)) return ctl_get_text(item, buf, size);
+     if (item && item->key && !std::strncmp(item->key, "hotkey.", 7)) return hotkey_text(item, buf, size);
+     DynRow *r = dyn_of(item);
+     if (!r || !buf || !size) return 0;
+@@ -736,6 +737,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
+ 
+ int cb_action(void *, const RecompRuntimeUiItem *item) {
+     if (!g_host) return 0;
++    if (const int c = ctl_action(item); c >= 0) return c;   // 0012: Controls rows
+ #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
+     if (is(item, "system.restart_game")) {
+         if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
+@@ -810,6 +812,7 @@ void cb_visibility(void *, int open) {
+         // Every opening starts at the first section, so the menu reads the
+         // same way each time (and key-driven checks are deterministic).
+         recomp_runtime_ui_enter_section(g_ui, 0);   // 0009: one focus, in the list
++        ctl_on_open();
+         if (g_host->video_get) g_host->video_get(&g_video);
+         g_restart = 0;
+         g_restart_armed = false;
+@@ -898,6 +901,8 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+     g_all_items.clear();
+     g_dyn_text.clear();
+     g_dyn_choices.clear();
++    ctl_attach(host, gi.keybinds_path);
++    ctl_add_items(g_all_items, keep);    // 0012: Controls > Player 1 / 2 lead their tab
+     add_preset_row();                    // first row of Display
+     for (size_t i = 0; i < n; ++i) {
+         if (replaced_by_settings_row(g_items[i])) continue;
+@@ -981,8 +986,14 @@ void input(int in) {
+     }
+     nav(in, 0);
+ }
++void menu_status(const char *text) { status(text); }
+ void nav(int in, int repeat) {
+     if (!g_ui) return;
++    if (ctl_busy()) return;   // 0012: a capture or a Controls screen owns the input
++    if (recomp_runtime_ui_is_open(g_ui) && g_ui->in_section) {
++        const RecompRuntimeUiItem *cur = recomp_runtime_ui_page_entry(g_ui, g_ui->row_index, nullptr, 0);
++        if (cur && ctl_nav(cur, in)) return;
++    }
+     if (in == RECOMP_RUNTIME_UI_INPUT_BACK && recomp_runtime_ui_is_open(g_ui) && g_ui->in_section &&
+         !g_ui->page[0] && !g_ui->editing_text) {
+         if (!repeat) recomp_runtime_ui_close(g_ui);   // top of a section: resume
+@@ -991,6 +1002,7 @@ void nav(int in, int repeat) {
+     recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
+ }
+ void step_section(int delta) {
++    if (ctl_busy()) return;
+     if (!g_ui || !recomp_runtime_ui_is_open(g_ui) || g_ui->editing_text || !g_ui->section_count) return;
+     const size_t n = g_ui->section_count;
+     const size_t next = (g_ui->section_index + n + static_cast<size_t>(delta + static_cast<int>(n))) % n;
+diff --git a/src/consoles/psx/psx_menu_provider_imgui.cpp b/src/consoles/psx/psx_menu_provider_imgui.cpp
+index 39f4be1..d4f81ba 100644
+--- a/src/consoles/psx/psx_menu_provider_imgui.cpp
++++ b/src/consoles/psx/psx_menu_provider_imgui.cpp
+@@ -59,6 +59,7 @@ int sdl_event(const void *p) {
+     RecompRuntimeUi *ui = model();
+     if (!ui) return 0;
+     const bool open = recomp_runtime_ui_is_open(ui) != 0;
++    if (open && ctl_event(p)) return 1;   // 0012: capture / quick remap / test
+ #if defined(LNG_SDL3)
+     if (e.type == SDL_EVENT_KEY_DOWN) {
+         const SDL_Keycode k = e.key.key;
+@@ -144,6 +145,21 @@ void build_fonts(float k) {
+         ImFontConfig cfg;
+         cfg.OversampleH = 2; cfg.OversampleV = 1;
+         fonts[f.slot] = atlas->AddFontFromFileTTF(path, f.px * k, &cfg, kRanges);
++        // 0012: PlayStation button shapes (and the arrow triangles) from the
++        // bundled Noto Sans Symbols 2, merged into each size.
++        char sym[1024];
++        std::snprintf(sym, sizeof sym, "%s/fonts/NotoSansSymbols2-Regular.ttf", dir);
++        if (FILE *sf = std::fopen(sym, "rb")) {
++            std::fclose(sf);
++            static const ImWchar kSymRanges[] = {0x25A0, 0x25FF, 0x2715, 0x2715, 0};
++            ImFontConfig m;
++            m.MergeMode = true; m.OversampleH = 2; m.OversampleV = 1;
++            // Its shapes are drawn small for their size: rasterize them larger
++            // and lift them back onto the text's line.
++            m.GlyphOffset = ImVec2(0.0f, -f.px * k * 0.06f);
++            m.GlyphMinAdvanceX = f.px * k * 0.9f;
++            atlas->AddFontFromFileTTF(sym, f.px * k * 1.45f, &m, kSymRanges);
++        }
+     }
+     if (!fonts[SIDE_FONT_ROW]) atlas->AddFontDefault();
+     recomp_runtime_ui_imgui_set_side_fonts(fonts);   // any NULL: two-column layout
+@@ -185,6 +201,7 @@ void draw(int w, int h) {
+     io.DeltaTime = g_last_ns && now > g_last_ns && frequency
+         ? (float)((double)(now - g_last_ns) / (double)frequency) : 1.0f / 60.0f;
+     g_last_ns = now;
++    ctl_tick();
+     ImGui_ImplOpenGL3_NewFrame();
+     ImGui::NewFrame();
+     recomp_runtime_ui_render_imgui(ui);
+diff --git a/src/consoles/psx/psx_menu_provider_internal.h b/src/consoles/psx/psx_menu_provider_internal.h
+index 0fc6019..9c95a06 100644
+--- a/src/consoles/psx/psx_menu_provider_internal.h
++++ b/src/consoles/psx/psx_menu_provider_internal.h
+@@ -4,8 +4,12 @@
+ #pragma once
+ 
+ #include "recomp_runtime_ui.h"
++#include "recomp_ui_psx_menu.h"
+ 
++#include <cstddef>
+ #include <mutex>
++#include <string>
++#include <vector>
+ 
+ struct PsxMenuHost;
+ 
+@@ -18,6 +22,20 @@ void input(int recomp_runtime_ui_input);  // caller holds lock()
+ // step_section moves to the previous / next section (L1 / R1).
+ void nav(int recomp_runtime_ui_input, int repeat);  // caller holds lock()
+ void step_section(int delta);                       // caller holds lock()
++void menu_status(const char *text);                 // footer / description message
++
++// sfex2p-port (0012): Controls pages (psx_menu_controls.cpp).
++void ctl_attach(const PsxMenuHost *host, const char *keybinds_path);
++void ctl_set_attack_fn(recomp_ui_psx_attack_button_fn fn);
++void ctl_add_items(std::vector<RecompRuntimeUiItem> &items,
++                   const char *(*keep_fn)(const std::string &));
++void ctl_on_open();
++int  ctl_get_text(const RecompRuntimeUiItem *item, char *buf, size_t size);  // 0: not ours
++int  ctl_action(const RecompRuntimeUiItem *item);   // -1: not a Controls row
++int  ctl_nav(const RecompRuntimeUiItem *item, int input);  // 1: handled
++int  ctl_busy();                                    // capture, quick remap or test running
++int  ctl_event(const void *sdl_event);              // 1: consumed
++void ctl_tick();                                    // per drawn frame
+ const char *assets_dir();           // exe's assets/ (fonts), NULL if unknown
+ 
+ // Presentation side (psx_menu_provider_imgui.cpp; tests stub these).
+diff --git a/src/recomp_ui_psx_menu.h b/src/recomp_ui_psx_menu.h
+index 308441a..ec3e1c6 100644
+--- a/src/recomp_ui_psx_menu.h
++++ b/src/recomp_ui_psx_menu.h
+@@ -44,6 +44,13 @@ void recomp_ui_psx_menu_input(int recomp_runtime_ui_input);
+ typedef const char *(*recomp_ui_psx_hotkey_label_fn)(int action, char *out, size_t cap);
+ void recomp_ui_psx_menu_set_hotkey_label(recomp_ui_psx_hotkey_label_fn fn);
+ 
++/* sfex2p-port (0012): the game's attack layout for the Controls pages.
++ * attack 0..5 = LP MP HP LK MK HK, 6..9 = Punch x3, Kick x3, Excel, Guard
++ * Break; returns the PSX button (kPsxPadButtons index: 4 triangle, 5 circle,
++ * 6 cross, 7 square, 8 L1, 9 L2, 10 R1, 11 R2) or -1. NULL = the default. */
++typedef int (*recomp_ui_psx_attack_button_fn)(int player, int attack);
++void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn fn);
++
+ #ifdef __cplusplus
+ }
+ #endif
