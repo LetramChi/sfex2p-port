@@ -35,9 +35,8 @@ CONTROLES
 - En el menu, pestana Controls: cambiar botones de Jugador 1 y 2,
   Quick remap (presionas los ataques en orden) y Test controller.
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
-- En Practice: tocar SELECT (o Backspace en el teclado) vuelve a poner a
-  los dos luchadores donde empezo el round. Mantener SELECT sigue abriendo
-  el menu.
+- En Practice, SELECT reinicia la posicion (es del juego). Mantenerlo para
+  abrir el menu tambien la reinicia.
 
 
 DONDE QUEDA TODO
