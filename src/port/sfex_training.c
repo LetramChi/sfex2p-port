@@ -29,8 +29,15 @@
 #define RAM_P1_X      (0x801E7FD0u + 0x12u)
 #define RAM_P2_X      (0x801E984Cu + 0x12u)
 #define RAM_BTN_CFG   0x801F54A0u
+#define RAM_LIFE_P1   (0x801E9768u + 0x14u)   /* bloque de estado + 0x14 */
+#define RAM_LIFE_P2   (0x801EAFE4u + 0x14u)
 #define MODE_PRACTICE 5
-#define SCENE_FIGHT   10
+/* escenas que no son pelea (0x801DDEBD); la pelea de Practice no es la 10
+ * que decia una nota vieja: el log de Practice muestra 4, 9, 5, 1 */
+#define SCENE_CONT    2
+#define SCENE_MENUS   4
+#define SCENE_TITLE   16
+#define LIFE_MAX      200
 
 /* botones PS1, activos en alto */
 #define B_SELECT 0x0001u
@@ -62,11 +69,18 @@ static uint32_t s_p1_prev;            /* para L3 / R3 recien presionados */
 static int s_source_on;
 static int s_want_rec, s_want_play;   /* pedidos (teclado / control) */
 static int s_hint_shown;
+static int s_was_fight;               /* para registrar la entrada a la pelea */
+static int s_logged_outside;          /* L3/R3 fuera de Practice, registrado */
 
+/* Pelea de Practice: el mismo criterio que sfex_wide.c (escena que no es
+ * menu, continue ni titulo) mas las dos vidas validas (0xFF fuera de pelea). */
 static int in_practice_fight(void)
 {
-    return psx_mod_read_byte(RAM_MODE) == MODE_PRACTICE &&
-           psx_mod_read_byte(RAM_SCENE_ID) == SCENE_FIGHT;
+    if (psx_mod_read_byte(RAM_MODE) != MODE_PRACTICE) return 0;
+    const uint8_t sc = psx_mod_read_byte(RAM_SCENE_ID);
+    if (sc == SCENE_MENUS || sc == SCENE_CONT || sc == SCENE_TITLE) return 0;
+    return psx_mod_read_byte(RAM_LIFE_P1) <= LIFE_MAX &&
+           psx_mod_read_byte(RAM_LIFE_P2) <= LIFE_MAX;
 }
 
 /* P2 mira a la izquierda si esta a la derecha de P1. */
@@ -232,9 +246,23 @@ void sfex_training_vblank(void)
     if (!in_practice_fight()) {
         if (s_mode != T_IDLE) stop("fuera de la pelea");
         source_attach(0);
+        if (s_was_fight) sfex_logf("sfex: dummy: fuera de la pelea de Practice\n");
+        s_was_fight = 0;
+        if ((want_rec || want_play) && !s_logged_outside) {
+            s_logged_outside = 1;
+            sfex_logf("sfex: dummy: %s fuera de una pelea de Practice (modo %u escena %u, vidas %u/%u)\n",
+                      want_rec ? "L3/F1" : "R3/F2",
+                      (unsigned)psx_mod_read_byte(RAM_MODE), (unsigned)psx_mod_read_byte(RAM_SCENE_ID),
+                      (unsigned)psx_mod_read_byte(RAM_LIFE_P1), (unsigned)psx_mod_read_byte(RAM_LIFE_P2));
+        }
         return;
     }
     source_attach(1);
+    if (!s_was_fight) {
+        s_was_fight = 1;
+        sfex_logf("sfex: dummy: en la pelea de Practice (escena %u); puerto de P2 %s\n",
+                  (unsigned)psx_mod_read_byte(RAM_SCENE_ID), s_source_on ? "tomado" : "NO tomado");
+    }
     if (!s_source_on) return;
 
     if (want_rec) {
@@ -266,6 +294,8 @@ void sfex_training_activate(void)
     s_pos = 0;
     s_p1_prev = 0;
     s_source_on = 0;
+    s_was_fight = 0;
+    s_logged_outside = 0;
     read_options();
     sfex_logf("sfex: dummy: L3/F1 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN)%s\n",
               s_loop ? ", en bucle" : "");
