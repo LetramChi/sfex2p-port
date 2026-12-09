@@ -31,9 +31,15 @@ static const Region k_regions[] = {
     { 0x801EEA00u, 0x200u },    /* modo 0x801EEAB0 */
     { 0x801F0000u, 0x43A0u },   /* globales hasta el marcador */
     { 0x801F43C0u, 0xE40u },    /* resto del marcador y ranking 0x801F5298 */
+    /* agregadas para buscar la tabla de botones que edita BUTTON CONFIG desde
+     * la pausa (0x801F54A0 no cambia): cursor del menu 0x801EB0CC y lo que
+     * sigue a la tabla de arranque */
+    { 0x801EB0C8u, 0x400u },
+    { 0x801F5200u, 0x800u },
 };
 #define N_REGIONS (sizeof(k_regions) / sizeof(k_regions[0]))
-#define TOTAL_LEN (0x30F8u + 0x40u + 0x20u + 0x200u + 0x660u + 0x200u + 0x43A0u + 0xE40u)
+#define TOTAL_LEN (0x30F8u + 0x40u + 0x20u + 0x200u + 0x660u + 0x200u + 0x43A0u + 0xE40u + \
+                   0x400u + 0x800u)
 
 static int s_checked, s_on;
 static FILE* s_f;
