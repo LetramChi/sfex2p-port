@@ -75,7 +75,7 @@ def main() -> int:
         print("aviso: el .cue tiene 1 sola pista. Para jugar en red conviene un "
               "dump Redump completo (todas las pistas).", file=sys.stderr)
 
-    text = toml_path.read_text(encoding="utf-8")
+    text = toml_path.read_text(encoding="utf-8").replace("\r\n", "\n")
     text = set_keys(text, "game", {"disc": f"disc/{probe['cue_name']}"})
     text = set_keys(text, "prepare_disc", {
         "bin_name": probe["bin_name"],
@@ -88,7 +88,10 @@ def main() -> int:
         "required_tracks": tracks,
         "required_disc_fp": probe["required_disc_fp"],
     })
-    toml_path.write_text(text, encoding="utf-8")
+    # Siempre LF (.gitattributes: *.toml eol=lf). En Windows write_text pasaria
+    # cada linea a CRLF y GitHub Desktop mostraria game.toml como modificado.
+    with open(toml_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
     print(f"game.toml actualizado ({serial}, {tracks} pista(s), "
           f"md5 {probe['data_track_md5']})")
     return 0
