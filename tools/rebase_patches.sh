@@ -37,7 +37,7 @@ start)
         git -C "$wt" add -A
         git -C "$wt" commit -q -m "$(basename "$p" .patch)"
     done
-    git -C "$wt" checkout -q -b sfex-topics
+    git -C "$wt" checkout -q -B sfex-topics
     echo "$target" > "$ROOT/.rebase/$sub.target"
     if git -C "$wt" rebase -q "$target"; then
         echo "Rebase sin conflictos. Revisa y luego: $0 export $sub"
@@ -62,6 +62,7 @@ export)
     done
     git add "patches/$sub/"*.patch
     git -C "$sub" worktree remove --force "$wt"
+    git -C "$sub" branch -q -D sfex-topics 2>/dev/null || true
     rm -f "$ROOT/.rebase/$sub.target"
     git update-index --cacheinfo "160000,$target,$sub"
     echo "Submodulo $sub fijado en ${target:0:8}. Ahora: python tools/apply_patches.py"
