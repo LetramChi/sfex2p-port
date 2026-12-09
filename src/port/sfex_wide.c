@@ -672,6 +672,7 @@ static void update_meter(void)
     int bw = gw * 96 / 100;
     int s = H / 360 > 0 ? H / 360 : 1;
     while (s > 1 && (34 + 2 + 13 + 4) * 8 * s > bw) s--;
+    bw = sfex_meter_fit_width(bw, s, SFEX_FM_CELLS);   /* sin hueco a la derecha */
     int bh = sfex_meter_box_height(s);
     int band = H * sfex_image_shift_rows() / FIELD_ROWS;     /* franja negra de abajo */
     int x = (W - bw) / 2;
