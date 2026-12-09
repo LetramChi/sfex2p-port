@@ -176,7 +176,7 @@ Copia para la barra de vida (W1..W5, Versus): `0x801F43A0` vida P1,
 retraso. Falta: contador de hits fuera de Practice (se puede calcular con la
 vida y la accion 1C), bloqueo y rounds ganados.
 
-## Posicion y reinicio en Practice (registros cuadro a cuadro, 9 dic 2026)
+## Posicion de los jugadores (registros cuadro a cuadro, 9 dic 2026)
 
 | Direccion | Tipo | Contenido |
 |---|---|---|
@@ -191,9 +191,11 @@ vida y la accion 1C), bloqueo y rounds ganados.
 - No aparecen paredes fijas: en un mismo registro x va de -22856 a 18616
   dentro de la pelea. Falta confirmar en el juego si los escenarios tienen
   esquina; hasta entonces el reinicio en esquinas no esta hecho.
-- El port (src/port/sfex_training.c) guarda un anchor en memoria en el
-  cuadro 100 del round de Practice si los dos siguen en -352 / +352, y tocar
-  SELECT o Backspace lo recarga.
+- El Practice del juego ya reinicia la posicion con SELECT ("SELECT BUTTON :
+  POSITION RESET"). El port tuvo un reinicio propio (commit 63db8b7) y se
+  quito por duplicado. Ojo: fuera de Practice el juego no usa SELECT, pero en
+  Practice si; mantener SELECT para abrir el menu F10 tambien reinicia la
+  posicion ahi.
 
 ## Round y tiempo (W1..W5, R1, R2)
 
