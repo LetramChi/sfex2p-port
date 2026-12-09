@@ -222,11 +222,14 @@ medidor) con modulo 3 y paso >= 4 con el digito en 0, o con modulo 6. El
 continue, el GAME OVER y el ranking comparten la escena 2.
 
 En la demostracion (attract mode) el ranking viene al terminar la pelea sin
-que cambie la escena y con los personajes aun validos en RAM. El port da la
-demo por terminada (sin nombres) cuando, en una pelea de modo 0 que nadie
-toca, el modulo estuvo en 1 y pasa a otro valor distinto de 3. Pendiente de
-confirmar el valor del modulo en ese ranking (el log registra cada cambio de
-modulo y paso: `sfex: modulo X paso Y`).
+que cambie la escena y con los personajes aun validos en RAM (registro de
+estado de dos demos, 8 dic). En la demo el modulo 0x801E6670 vale 0 (1 en el
+arcade jugado), el paso queda en 4 y el tiempo en 99 todo el rato. Al terminar
+la pelea la vida de ambos (+0x14 del bloque de estado) pasa a 0 por unos 6 s;
+despues, ya en el ranking, vuelve a 200 con la accion en 0x1E y la barra de
+vida del marcador 0x801F43A0 en 0 (200 durante la pelea). El port da la demo
+por terminada (sin nombres) cuando la pelea estuvo "viva" (barra != 0 y alguna
+vida != 0) y deja de estarlo.
 
 ## Modo, escena y peleas ganadas (paneles)
 

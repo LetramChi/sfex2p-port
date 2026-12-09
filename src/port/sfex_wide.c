@@ -409,6 +409,7 @@ static void count_match(int w, const char* how)
  * cuadros) y el 4 llega cuando la cuenta se acaba: GAME OVER. */
 #define RAM_ARC_MODULE 0x801E6670u
 #define RAM_ARC_STEP   0x801E6671u
+#define RAM_HUD_LIFE   0x801F43A0u   /* barra de vida de P1 en el marcador */
 #define RAM_CONT_DIGIT 0x801E667Au
 static int arcade_game_over(void)
 {
@@ -446,32 +447,30 @@ static void update_wins(void)
         if (s_touch[0] || s_touch[1]) s_match_played = 1;
     }
 
-    /* Demostracion: al terminar su pelea viene el ranking sin que cambie la
-     * escena y con los personajes aun validos en RAM, asi que los nombres se
-     * quedaban. Pelea que nadie toca (modo 0): si el modulo 0x801E6670 estuvo
-     * en 1 (pelea) y pasa a otro valor que no sea el continue, la demo
-     * termino. Se reinicia en el titulo y en cada pelea nueva. El cambio de
-     * modulo y paso queda en el log para confirmar los valores. */
+    /* Demostracion (attract mode): al terminar su pelea viene el ranking sin
+     * que cambie la escena, con el paso de la pelea en 4 y los personajes aun
+     * validos en RAM, asi que los nombres se quedaban. Registro de estado de
+     * dos demos: el modulo 0x801E6670 vale 0 (en el arcade jugado es 1); al
+     * terminar la pelea la vida de ambos pasa a 0 y luego, ya en el ranking,
+     * vuelve a 200 con la barra del marcador 0x801F43A0 en 0 (200 en la pelea).
+     * Pelea de demo "viva" = barra del marcador != 0 y alguna vida != 0; si lo
+     * estuvo y deja de estarlo, la demo termino. Se reinicia en el titulo, en
+     * cada pelea nueva y fuera del modo 0. */
     {
-        static uint8_t s_prev_mod = 0xFF, s_prev_step = 0xFF;
-        static int s_demo_mod1;
+        static int s_demo_alive;
         uint8_t mod = psx_mod_read_byte(RAM_ARC_MODULE);
-        uint8_t step = psx_mod_read_byte(RAM_ARC_STEP);
-        if (mod != s_prev_mod || step != s_prev_step) {
-            sfex_logf("sfex: modulo %u paso %u (escena %u%s)\n", mod, step, scene,
-                      fight ? ", pelea" : "");
-            s_prev_mod = mod;
-            s_prev_step = step;
-        }
         if (scene == SCENE_TITLE || (fight && !s_prev_fight) || mode != MODE_ARCADE) {
-            s_demo_mod1 = 0;
+            s_demo_alive = 0;
             s_demo_over = 0;
         }
-        if (mode == MODE_ARCADE && fight && !s_touch[0] && !s_touch[1]) {
-            if (mod == 1) s_demo_mod1 = 1;
-            else if (s_demo_mod1 && mod != 3 && !s_demo_over) {
+        if (mode == MODE_ARCADE && mod == 0 && fight && !s_touch[0] && !s_touch[1]) {
+            int alive = psx_mod_read_byte(RAM_HUD_LIFE) != 0 &&
+                        (psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE) != 0 ||
+                         psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE) != 0);
+            if (alive) s_demo_alive = 1;
+            else if (s_demo_alive && !s_demo_over) {
                 s_demo_over = 1;
-                sfex_logf("sfex: fin de la demostracion (modulo %u): sin nombres\n", mod);
+                sfex_logf("sfex: fin de la demostracion: sin nombres\n");
             }
         }
     }
