@@ -198,7 +198,7 @@ id = "sfex.wide-overlay"
 [[feature]]
 id = "dummy-record"
 name = "Practice: record dummy"
-description = "In Practice with PARTNER ACTION set to HUMAN: L3 (or F1) records the dummy with your controller, press again to stop; R3 (or F2) plays it back. Up to 20 seconds; directions follow the side the dummy is on."
+description = "In Practice with PARTNER ACTION set to HUMAN: L3 (or F1) records the dummy with your controller, press again to stop; R3 (or F2) plays it back. Directions follow the side the dummy is on."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
@@ -216,6 +216,26 @@ label = "Play once"
 [[option.choice]]
 value = "loop"
 label = "Loop"
+
+[[option]]
+feature = "dummy-record"
+id = "length"
+label = "Max recording"
+description = "Longest recording; L3 (or F1) stops it earlier."
+type = "choice"
+default = "30"
+
+[[option.choice]]
+value = "15"
+label = "15 s"
+
+[[option.choice]]
+value = "30"
+label = "30 s"
+
+[[option.choice]]
+value = "60"
+label = "60 s"
 
 [[plugin]]
 feature = "dummy-record"

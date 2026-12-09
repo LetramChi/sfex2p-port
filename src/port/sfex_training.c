@@ -22,6 +22,7 @@
 #include "psx_sdl.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define RAM_MODE      0x801EEAB0u
@@ -54,12 +55,13 @@
 #define R_FWD    B_RIGHT
 #define R_BACK   B_LEFT
 
-#define MAX_FRAMES (60 * 20)          /* 20 s */
+#define MAX_FRAMES (60 * 60)          /* opcion "length": 15 / 30 / 60 s */
 
 enum { T_IDLE = 0, T_REC, T_PLAY };
 
 static int s_enabled;
 static int s_loop;
+static int s_max = 60 * 30;          /* cuadros: opcion "length" */
 static int s_mode = T_IDLE;
 static uint16_t s_rec[MAX_FRAMES];
 static int s_len;                     /* cuadros grabados */
@@ -180,8 +182,8 @@ static int p2_source(PSXModControllerState* st)
 {
     uint32_t pressed = 0;
     if (s_mode == T_REC) {
-        if (s_pos >= MAX_FRAMES) {
-            stop("limite de 20 s");
+        if (s_pos >= s_max) {
+            stop("limite de tiempo");
         } else {
             const int left = p2_faces_left();
             const uint32_t dirs = s_p1_live & B_DIRS;
@@ -274,17 +276,26 @@ void sfex_training_vblank(void)
     }
 }
 
+static void set_length(const char* v)
+{
+    int sec = v ? atoi(v) : 30;
+    if (sec != 15 && sec != 30 && sec != 60) sec = 30;
+    s_max = 60 * sec;
+}
+
 static void read_options(void)
 {
     char v[32];
     s_loop = psx_mod_current_option_value("playback", v, sizeof v) && strcmp(v, "loop") == 0;
+    set_length(psx_mod_current_option_value("length", v, sizeof v) ? v : NULL);
 }
 
 int sfex_training_option_changed(const char* option_id, const char* value)
 {
-    if (!option_id || strcmp(option_id, "playback")) return 0;
-    s_loop = value && strcmp(value, "loop") == 0;
-    return 1;
+    if (!option_id) return 0;
+    if (!strcmp(option_id, "playback")) { s_loop = value && strcmp(value, "loop") == 0; return 1; }
+    if (!strcmp(option_id, "length")) { set_length(value); return 1; }
+    return 0;
 }
 
 void sfex_training_activate(void)
@@ -297,8 +308,8 @@ void sfex_training_activate(void)
     s_was_fight = 0;
     s_logged_outside = 0;
     read_options();
-    sfex_logf("sfex: dummy: L3/F1 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN)%s\n",
-              s_loop ? ", en bucle" : "");
+    sfex_logf("sfex: dummy: L3/F1 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN), "
+              "hasta %d s%s\n", s_max / 60, s_loop ? ", en bucle" : "");
 }
 
 void sfex_training_reset(void)

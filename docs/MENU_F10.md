@@ -50,7 +50,8 @@ Las opciones del mod del port se reparten por lo que son:
   una sola fila: Off apaga la funcion y un valor la enciende con esa velocidad.
 - **Extra**, sin carpetas: Window, Vertical position, Input history, Button
   style, Frame meter, Bottom band, Practice: record dummy (Off / Play once /
-  Loop), Everything unlocked y Secret challengers.
+  Loop; encendida suma debajo Max recording 15 / 30 / 60 s), Everything
+  unlocked y Secret challengers.
   Si el overlay 16:9 o Picture position se apagaron en el launcher, vuelven a
   aparecer como carpeta con su interruptor para poder encenderlos.
 
