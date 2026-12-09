@@ -33,3 +33,28 @@ https://claude.ai/artifact/4a8Xrx7iG8fV7P4UfpGJrT). Implementado en
 
 Game (System, Disc) · Picture (Display, PGXP como carpeta) · Sound · Controls ·
 EX2 Plus (mod del port) · More (General, Hotkeys, otros mods).
+
+## Abrir el menu
+
+F10 o Ctrl+L con teclado; en un control, **SELECT mantenido 1 segundo** (solo,
+sin otro boton; aparece una barra "HOLD SELECT: MENU"), en cualquier pantalla y
+con cualquier jugador. Sirve en sticks y hitbox sin L3. Select + L3 tambien
+abre el menu. Salir del juego: Game > Quit game (pide una segunda pulsacion) o
+Esc con teclado.
+
+## Controls (parche recomp-ui 0012)
+
+- Controls > Player 1 / Player 2: **Device** (◀ ▶ o ✕: teclado, cada control
+  conectado o ninguno; se guarda como en el launcher), **Quick remap**, **Test
+  controller**, una fila por boton (□ ✕ ○ △ L1 L2 R1 R2, direcciones, START,
+  SELECT) con la accion del juego (BUTTON CONFIG) y el boton fisico, y **Reset
+  to default** (pide una segunda pulsacion).
+- Remapear una fila: ✕ y presionar el boton nuevo; 5 s sin nada = queda el
+  anterior. Si el boton ya estaba en otra fila, se intercambian.
+- Quick remap: panel arcade, los 6 golpes en orden (LP MP HP LK MK HK); verde
+  asignado, naranja el siguiente con su cuenta, gris pendiente. Esc para.
+- Test controller: panel arcade (palanca, 6 golpes, L1, L2, SELECT, START) que se
+  ilumina con lo que recibe el juego segun el mapeo; ultimo boton y direccion
+  en notacion numerica. Mantener ○ 1 s para volver.
+- Archivos: teclado en keybinds.ini, controles en input.ini [mapping.<guid>]; el
+  runtime los recarga al momento.

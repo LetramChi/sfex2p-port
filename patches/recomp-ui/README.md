@@ -96,3 +96,22 @@ EX2 Plus: "Vertical position" queda directo en la pestaña, sin la carpeta
 Picture position ni su interruptor Enabled (apagarlo era lo mismo que elegir
 Bottom y pedía reiniciar). Si la funcion estaba apagada se muestra como antes,
 para poder volver a encenderla.
+
+## 0012-menu-controls.patch
+Pestana **Controls** del menu F10 (diseno del lienzo, docs/MENU_F10.md):
+- Controls > Player 1 / Player 2 con Device (teclado, cada control conectado o
+  ninguno, por PsxMenuHost.launcher_settings_apply, que tambien guarda
+  settings.toml), Quick remap, Test controller, una fila por boton y Reset to
+  default.
+- Las filas de golpes muestran la accion del juego: el port entrega su BUTTON
+  CONFIG con `recomp_ui_psx_menu_set_attack_buttons` (sin ella, la
+  distribucion de fabrica).
+- Remapeo: ✕ en la fila y el boton nuevo (5 s sin nada = queda el anterior);
+  un boton ya usado se intercambia. Teclado en keybinds.ini
+  (consoles/psx/psx_binds), controles en input.ini [mapping.<guid>]
+  (psx_pad_binds); el runtime recarga con PsxMenuHost.reload_bindings.
+- Quick remap y Test controller dibujan un panel arcade (palanca, LP MP HP / LK
+  MK HK, L1, L2, SELECT, START) dentro del panel lateral con un gancho nuevo
+  del renderer (`recomp_runtime_ui_imgui_set_side_custom`).
+- Simbolos ✕ ○ △ □ de Noto Sans Symbols 2 (ya incluida) mezclados en la letra.
+- Archivo nuevo: src/consoles/psx/psx_menu_controls.cpp (en recomp_ui.cmake).

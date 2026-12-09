@@ -13,7 +13,7 @@ game_id = "SLUS-01105"
 [[feature]]
 id = "exit-dialog"
 name = "Exit confirmation"
-description = "Esc pauses the game and asks EXIT GAME? NO / YES (NO by default). On MODE SELECT a short START press returns to the title as usual; holding START for about 1 second opens the same dialog."
+description = "Esc pauses the game and asks EXIT GAME? NO / YES (NO by default). On a controller, hold SELECT for 1 second to open the menu (it has Quit game)."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
