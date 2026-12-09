@@ -1,10 +1,8 @@
-sfex2p-port: tercer preset de imagen "Modern" en el launcher (ver patches/recomp-ui/README.md)
-
 diff --git a/src/common/backends/imgui/launcher_psx_settings.inc b/src/common/backends/imgui/launcher_psx_settings.inc
-index 2e60b81..4d44f6c 100644
+index 016de05..c454032 100644
 --- a/src/common/backends/imgui/launcher_psx_settings.inc
 +++ b/src/common/backends/imgui/launcher_psx_settings.inc
-@@ -49,26 +49,34 @@ static bool psx_choice_has(LauncherModel* m, const RecompLauncherCModFeature& f,
+@@ -49,51 +49,64 @@ static bool psx_choice_has(LauncherModel* m, const RecompLauncherCModFeature& f,
  }
  
  // ---- Picture presets -------------------------------------------------------
@@ -17,9 +15,9 @@ index 2e60b81..4d44f6c 100644
 +    return preset == PSX_PRESET_MODERN ? v.modern : preset == PSX_PRESET_BEST ? v.best : v.faithful;
 +}
  static const PsxPresetValue kPsxPreset[] = {
--    {"psx.enhancement.image-filtering", "image-filtering", "smoothing", "sharp", "smooth"},
--    {"psx.enhancement.image-filtering", "image-filtering", "texture_filtering", "nearest", "bilinear"},
--    {"psx.enhancement.image-filtering", "image-filtering", "fmv_filtering", "nearest", "bicubic"},
+-    {kPsxSettingsPackage, nullptr, "video.antialiasing", "false", "true"},
+-    {kPsxSettingsPackage, nullptr, "video.texture_filtering", "nearest", "bilinear"},
+-    {kPsxSettingsPackage, nullptr, "video.fmv_filter", "nearest", "bicubic"},
 -    {kPsxSettingsPackage, nullptr, "video.geometry_correction", "false", "true"},
 -    {kPsxSettingsPackage, nullptr, "video.perspective_texturing", "false", "true"},
 -    {kPsxSettingsPackage, nullptr, "video.antialiasing_mode", "off", "fxaa_hq"},
@@ -30,10 +28,12 @@ index 2e60b81..4d44f6c 100644
 -    {kPsxSettingsPackage, nullptr, "video.accurate_blending", "true", "true"},
 -    {kPsxSettingsPackage, nullptr, "video.bloom", "0", "0"},
 -    {kPsxSettingsPackage, nullptr, "video.post_shader", "", ""},
+-    {kPsxSettingsPackage, nullptr, "video.crt_filter", "raw", "raw"},
+-    {kPsxSettingsPackage, nullptr, "video.scanlines", "false", "false"},
 -    {kPsxSettingsPackage, nullptr, "video.supersample", "1", "1"},
-+    {"psx.enhancement.image-filtering", "image-filtering", "smoothing", "sharp", "smooth", "smooth"},
-+    {"psx.enhancement.image-filtering", "image-filtering", "texture_filtering", "nearest", "bilinear", "stable"},
-+    {"psx.enhancement.image-filtering", "image-filtering", "fmv_filtering", "nearest", "bicubic", "nearest"},
++    {kPsxSettingsPackage, nullptr, "video.antialiasing", "false", "true", "true"},
++    {kPsxSettingsPackage, nullptr, "video.texture_filtering", "nearest", "bilinear", "stable"},
++    {kPsxSettingsPackage, nullptr, "video.fmv_filter", "nearest", "bicubic", "nearest"},
 +    {kPsxSettingsPackage, nullptr, "video.geometry_correction", "false", "true", "true"},
 +    {kPsxSettingsPackage, nullptr, "video.perspective_texturing", "false", "true", "true"},
 +    {kPsxSettingsPackage, nullptr, "video.antialiasing_mode", "off", "fxaa_hq", "fxaa"},
@@ -44,18 +44,19 @@ index 2e60b81..4d44f6c 100644
 +    {kPsxSettingsPackage, nullptr, "video.accurate_blending", "true", "true", "true"},
 +    {kPsxSettingsPackage, nullptr, "video.bloom", "0", "0", "0"},
 +    {kPsxSettingsPackage, nullptr, "video.post_shader", "", "", ""},
++    {kPsxSettingsPackage, nullptr, "video.crt_filter", "raw", "raw", "raw"},
++    {kPsxSettingsPackage, nullptr, "video.scanlines", "false", "false", "false"},
 +    {kPsxSettingsPackage, nullptr, "video.supersample", "1", "1", "1"},
 +    {kPsxSettingsPackage, nullptr, "video.pgxp_color_correction", nullptr, nullptr, "true"},
 +    {kPsxSettingsPackage, nullptr, "video.pgxp_preserve_projection", nullptr, nullptr, "true"},
  };
  // The internal resolution when the host has no native resolution list.
- static const PsxPresetValue kPsxPresetModResolution =
--    {"psx.enhancement.internal-resolution", "internal-resolution", "resolution", "1x", "4x"};
-+    {"psx.enhancement.internal-resolution", "internal-resolution", "resolution", "1x", "4x", "4x"};
- // PGXP's explicit vertex/texture overrides are visual only. Keep the separate
- // package off in both presets so its saved precise-culling option cannot change
- // game math. Its CPU/culling options and the title's PGXP tuning are retained.
-@@ -84,23 +92,28 @@ static const PsxPresetSwitch kPsxPresetModResolutionSwitch =
+ static const PsxPresetValue kPsxPresetRuntimeResolution =
+-    {kPsxSettingsPackage, nullptr, "video.internal_resolution", "1x", "4x"};
++    {kPsxSettingsPackage, nullptr, "video.internal_resolution", "1x", "4x", "4x"};
+ // Presets change visual PGXP overrides only. The player's CPU propagation,
+ // precise culling and title-specific tuning remain untouched.
+ 
  /* The native resolution list's entry for a preset: native (1) for Faithful,
   * 1080 lines for Best (the list's nearest entry to the resolution package's 4x,
   * 960 lines). -1 when the host's list has no such entry. */
@@ -89,7 +90,7 @@ index 2e60b81..4d44f6c 100644
  }
  template <typename Fn> static int psx_preset_each(LauncherModel* m, Fn&& fn) {
      int count=0;
-@@ -125,36 +138,41 @@ static bool psx_preset_available(LauncherModel* m) {
+@@ -118,33 +131,37 @@ static bool psx_preset_available(LauncherModel* m) {
  }
  static int psx_current_preset(LauncherModel* m) {
      if (!psx_preset_available(m)) return -1;
@@ -113,14 +114,6 @@ index 2e60b81..4d44f6c 100644
 +        const int mi=psx_native_resolution_index(m,PSX_PRESET_MODERN);
 +        if (mi>=0) modern &= i==mi;
      }
-     auto check_switch=[&](const PsxPresetSwitch& item) {
-         RecompLauncherCModFeature f{};
-         if (!psx_feature(m,item.package,item.feature,f)) return;
-         faithful &= f.enabled==item.enabled; best &= f.enabled==item.enabled;
-+        modern &= f.enabled==item.enabled;
-     };
-     for (const auto& item:kPsxPresetSwitches) check_switch(item);
-     if (!launcher_model_internal_resolution_offered(m)) check_switch(kPsxPresetModResolutionSwitch);
      // Both are 4:3, with original motion and no adaptive widescreen or shader.
      if (m->s.renderer!=1 || m->s.aspect_index || m->s.widescreen ||
          m->s.frame_interp || m->s.frame_generation) return -1;
@@ -138,11 +131,6 @@ index 2e60b81..4d44f6c 100644
 +        return !v || p->feature_set_option(p->ctx,f.package_id,f.id,o.id,v)!=0;
      });
      if (written<0) { mod_note_error(m); return false; } // Never label a partial/rejected write as a preset.
-     auto set_switch=[&](const PsxPresetSwitch& item) {
-@@ -166,8 +184,8 @@ static bool psx_apply_preset(LauncherModel* m, bool best) {
-     if (!launcher_model_internal_resolution_offered(m) && !set_switch(kPsxPresetModResolutionSwitch)) {
-         mod_note_error(m); return false;
-     }
 -    if (psx_native_resolution_preset(m))
 -        launcher_model_set_internal_resolution(m,psx_native_resolution_index(m,best));
 +    if (psx_native_resolution_preset(m) && psx_native_resolution_index(m,preset)>=0)
@@ -150,7 +138,7 @@ index 2e60b81..4d44f6c 100644
      launcher_model_set_renderer(m,1); // PSX ABI: software=0, OpenGL=1.
      m->s.aspect_index=0; m->s.widescreen=0;
      m->s.frame_interp=0; m->s.frame_generation=0;
-@@ -177,16 +195,20 @@ static bool psx_apply_preset(LauncherModel* m, bool best) {
+@@ -154,17 +171,21 @@ static bool psx_apply_preset(LauncherModel* m, bool best) {
  static void draw_psx_presets(LauncherModel* m) {
      const int selected=psx_current_preset(m);
      ImGui::TextUnformatted(ui_text("Picture preset")); ImGui::SameLine();
@@ -170,7 +158,161 @@ index 2e60b81..4d44f6c 100644
          ImGui::BeginTooltip(); ImGui::PushTextWrapPos(px(360));
          ImGui::TextUnformatted("Faithful: native resolution, 4:3, original geometry, nearest filtering and PS1 dithering.\n"
              "Best: high resolution, corrected geometry/textures and higher-quality filtering. More GPU work; hardware may limit resolution.\n"
+-            "Both use 4:3 and keep original game timing and motion. A preset sets only the settings this game offers. "
 +            "Modern: 4x, sharp 2D with filtered 3D (stable), corrected geometry, no dithering and light FXAA. Tuned for competitive play.\n"
-             "Both use 4:3 and keep original game timing and motion. A preset sets only the settings this game offers. "
++            "All presets use 4:3 and keep original game timing and motion. A preset sets only the settings this game offers. "
              "Audio, bindings, cards and game-specific tuning are retained. "
              "Applies next launch; explicit command-line and environment overrides still win.");
+         ImGui::PopTextWrapPos(); ImGui::EndTooltip();
+diff --git a/src/common/launcher_platform_sdl2.c b/src/common/launcher_platform_sdl2.c
+index b6a1e54..0947861 100644
+--- a/src/common/launcher_platform_sdl2.c
++++ b/src/common/launcher_platform_sdl2.c
+@@ -20,6 +20,11 @@
+ #include <stdio.h>
+ #include <string.h>
+ 
++/* sfex2p-port: la ventana se crea oculta y se muestra recien despues de los
++ * primeros cuadros dibujados, para que Windows no pinte de blanco el fondo de
++ * la ventana nueva mientras el launcher arranca. */
++static int s_defer_show_frames;
++
+ #if defined(__unix__) && !defined(__ANDROID__) && !defined(__APPLE__)
+ #define LNG_X11_DESKTOP_SCALE 1
+ #endif
+@@ -289,6 +294,10 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
+     /* Automated launcher checks must not steal the user's desktop/focus. */
+     const bool test_hidden = getenv("LNG_SCRIPT") && getenv("LNG_TEST_HIDDEN");
+     if (s_hidden_window || test_hidden) window_flags |= SDL_WINDOW_HIDDEN;
++    const bool defer_show = !(window_flags & SDL_WINDOW_HIDDEN);
++#if !defined(__ANDROID__)
++    if (defer_show) window_flags |= SDL_WINDOW_HIDDEN;
++#endif
+ #if defined(__ANDROID__)
+     window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_BORDERLESS;
+ #endif
+@@ -314,8 +323,11 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
+     SDL_GL_MakeCurrent(p->window, p->gl);
+     SDL_GL_SetSwapInterval(1);
+ 
+-    if (!test_hidden)
++    if (!test_hidden && !defer_show)
+         SDL_RaiseWindow(p->window);   // foreground + keyboard focus (gamepad/kbd nav)
++#if !defined(__ANDROID__)
++    s_defer_show_frames = defer_show ? 2 : 0;
++#endif
+ 
+     launcher_platform_refresh_metrics(p);
+ 
+@@ -493,8 +505,36 @@ void launcher_platform_refresh_metrics(LauncherPlatform* p) {
+         p->input_scale = (float)win_w / (float)p->logical_w;
+ }
+ 
++/* Muestra la ventana creada oculta. Si el launcher pidio maximizarla, Windows
++ * recien la maximiza al mostrarla: se leen las medidas nuevas y se pinta un
++ * cuadro del color de fondo a tamano completo, para que no se vea el ultimo
++ * cuadro (dibujado al tamano anterior) sobre el fondo blanco de la ventana. */
++static void show_deferred_window(LauncherPlatform* p)
++{
++    SDL_ShowWindow(p->window);
++    SDL_PumpEvents();
++    launcher_platform_refresh_metrics(p);
++    typedef void (*ViewportFn)(int, int, int, int);
++    typedef void (*ClearColorFn)(float, float, float, float);
++    typedef void (*ClearFn)(unsigned int);
++    ViewportFn vp = (ViewportFn)SDL_GL_GetProcAddress("glViewport");
++    ClearColorFn cc = (ClearColorFn)SDL_GL_GetProcAddress("glClearColor");
++    ClearFn cl = (ClearFn)SDL_GL_GetProcAddress("glClear");
++    if (vp && cc && cl && p->pixel_w > 0 && p->pixel_h > 0) {
++        vp(0, 0, p->pixel_w, p->pixel_h);
++        cc(0.035f, 0.043f, 0.07f, 1.0f);
++        cl(0x00004000u); /* GL_COLOR_BUFFER_BIT */
++        SDL_GL_SwapWindow(p->window);
++    }
++    SDL_RaiseWindow(p->window);   /* foco para teclado/control */
++}
++
+ void launcher_platform_present(LauncherPlatform* p) {
+-    if (p && p->window) SDL_GL_SwapWindow(p->window);
++    if (p && p->window) {
++        SDL_GL_SwapWindow(p->window);
++        if (s_defer_show_frames > 0 && --s_defer_show_frames == 0)
++            show_deferred_window(p);
++    }
+ }
+ 
+ void launcher_platform_close(LauncherPlatform* p) {
+diff --git a/src/common/launcher_platform_sdl3.c b/src/common/launcher_platform_sdl3.c
+index 0136e8c..c6610ed 100644
+--- a/src/common/launcher_platform_sdl3.c
++++ b/src/common/launcher_platform_sdl3.c
+@@ -7,6 +7,11 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ 
++/* sfex2p-port: la ventana se crea oculta y se muestra recien despues de los
++ * primeros cuadros dibujados, para que Windows no pinte de blanco el fondo de
++ * la ventana nueva mientras el launcher arranca. */
++static int s_defer_show_frames;
++
+ static bool s_quit_sdl = true;
+ static bool s_hidden_window = false;
+ 
+@@ -224,6 +229,8 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
+     /* Automated launcher checks (LNG_SCRIPT + LNG_TEST_HIDDEN, as on SDL2)
+      * must not steal the user's desktop/focus. */
+     if (s_hidden_window || (getenv("LNG_SCRIPT") && getenv("LNG_TEST_HIDDEN"))) flags |= SDL_WINDOW_HIDDEN;
++    const bool defer_show = !(flags & SDL_WINDOW_HIDDEN);
++    if (defer_show) flags |= SDL_WINDOW_HIDDEN;
+ 
+     int win_w = logical_w;
+     int win_h = logical_h;
+@@ -257,7 +264,8 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
+     // narrow one-column breakpoint on a 150% desktop — so this asks for the
+     // pixels the requested logical size really needs, and keeps the result
+     // reachable on displays that cannot show them all.
+-    if (!(flags & SDL_WINDOW_HIDDEN)) fit_window_to_display(p, logical_w, logical_h);
++    if (!(flags & SDL_WINDOW_HIDDEN) || defer_show) fit_window_to_display(p, logical_w, logical_h);
++    s_defer_show_frames = defer_show ? 2 : 0;
+     launcher_boot_timing_mark("rui:platform_open:window+gl_ready");
+     return true;
+ }
+@@ -321,8 +329,37 @@ void launcher_platform_refresh_metrics(LauncherPlatform* p) {
+         p->input_scale = (float)win_w / (float)p->logical_w;
+ }
+ 
++/* Muestra la ventana creada oculta. Si el launcher pidio maximizarla, Windows
++ * recien la maximiza al mostrarla: se leen las medidas nuevas y se pinta un
++ * cuadro del color de fondo a tamano completo, para que no se vea el ultimo
++ * cuadro (dibujado al tamano anterior) sobre el fondo blanco de la ventana. */
++static void show_deferred_window(LauncherPlatform* p)
++{
++    SDL_ShowWindow(p->window);
++    SDL_SyncWindow(p->window);
++    SDL_PumpEvents();
++    launcher_platform_refresh_metrics(p);
++    typedef void (*ViewportFn)(int, int, int, int);
++    typedef void (*ClearColorFn)(float, float, float, float);
++    typedef void (*ClearFn)(unsigned int);
++    ViewportFn vp = (ViewportFn)SDL_GL_GetProcAddress("glViewport");
++    ClearColorFn cc = (ClearColorFn)SDL_GL_GetProcAddress("glClearColor");
++    ClearFn cl = (ClearFn)SDL_GL_GetProcAddress("glClear");
++    if (vp && cc && cl && p->pixel_w > 0 && p->pixel_h > 0) {
++        vp(0, 0, p->pixel_w, p->pixel_h);
++        cc(0.035f, 0.043f, 0.07f, 1.0f);
++        cl(0x00004000u); /* GL_COLOR_BUFFER_BIT */
++        SDL_GL_SwapWindow(p->window);
++    }
++    SDL_RaiseWindow(p->window);   /* foco para teclado/control */
++}
++
+ void launcher_platform_present(LauncherPlatform* p) {
+-    if (p && p->window) SDL_GL_SwapWindow(p->window);
++    if (p && p->window) {
++        SDL_GL_SwapWindow(p->window);
++        if (s_defer_show_frames > 0 && --s_defer_show_frames == 0)
++            show_deferred_window(p);
++    }
+ }
+ 
+ void launcher_platform_close(LauncherPlatform* p) {

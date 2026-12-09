@@ -13,55 +13,22 @@ project(SFEX2P_Port LANGUAGES C CXX)
 
 # --- Parches propios sobre los submodulos (patches/<submodulo>/*.patch) -----
 # Se aplican al configurar, asi un "cmake --build" despues de git pull los
-# toma sin volver a correr build.sh. Si ya estan aplicados no se tocan.
-find_package(Git QUIET)
-if(NOT GIT_FOUND)
-    message(WARNING "git no esta disponible: no se aplican los parches de patches/")
-else()
-    foreach(_sub psxrecomp recomp-ui)
-        file(GLOB _patches "${CMAKE_CURRENT_SOURCE_DIR}/patches/${_sub}/*.patch")
-        list(SORT _patches)
-        list(LENGTH _patches _n)
-        if(_n EQUAL 0)
-            continue()
-        endif()
-        # Los parches van en serie: cada uno puede tocar lo que dejo el anterior,
-        # asi que solo el ultimo aplicado se puede comprobar al reves. Se busca
-        # desde el final el ultimo que ya esta aplicado; los anteriores lo estan
-        # tambien y solo se aplican los que vienen despues.
-        set(_start 0)
-        math(EXPR _i "${_n} - 1")
-        while(_i GREATER_EQUAL 0)
-            list(GET _patches ${_i} _p)
-            execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                    apply --reverse --check --ignore-whitespace "${_p}"
-                            RESULT_VARIABLE _was OUTPUT_QUIET ERROR_QUIET)
-            if(_was EQUAL 0)
-                math(EXPR _start "${_i} + 1")
-                break()
-            endif()
-            math(EXPR _i "${_i} - 1")
-        endwhile()
-        if(_start GREATER 0)
-            message(STATUS "${_sub}: ${_start} de ${_n} parches ya aplicados")
-        endif()
-        math(EXPR _last "${_n} - 1")
-        if(_start LESS_EQUAL _last)
-            foreach(_i RANGE ${_start} ${_last})
-                list(GET _patches ${_i} _p)
-                get_filename_component(_name "${_p}" NAME)
-                execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}/${_sub}"
-                                        apply --ignore-whitespace "${_p}" RESULT_VARIABLE _ok)
-                if(_ok EQUAL 0)
-                    message(STATUS "Parche aplicado: ${_sub}/${_name}")
-                else()
-                    message(WARNING "El parche ${_sub}/${_name} no calza; los siguientes no se aplican")
-                    break()
-                endif()
-            endforeach()
-        endif()
-    endforeach()
+# toma sin volver a correr build.sh. tools/apply_patches.py no toca nada si
+# la serie ya esta aplicada; si cambio el commit fijado o algun parche,
+# restaura el submodulo y aplica la serie entera.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(NOT Python3_FOUND)
+    message(FATAL_ERROR "Hace falta Python 3 para aplicar los parches de patches/")
 endif()
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_patches.py"
+                WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+                RESULT_VARIABLE _sfex_patches_rc)
+if(NOT _sfex_patches_rc EQUAL 0)
+    message(FATAL_ERROR "No se pudieron aplicar los parches de patches/ (ver arriba)")
+endif()
+# Volver a configurar si cambia un parche.
+file(GLOB _sfex_patch_files "${CMAKE_CURRENT_SOURCE_DIR}/patches/*/*.patch")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_sfex_patch_files})
 
 # --- Opt-in product surfaces (OFF by default in the framework) -------------
 # Scaffold prompts / flags fill these. Without recomp-ui, PSX_RECOMP_UI is OFF.
