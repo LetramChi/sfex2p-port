@@ -1,0 +1,69 @@
+Street Fighter EX2 Plus - port nativo (version de prueba)
+Version @VERSION@ (@COMMIT@)
+==========================================================
+
+Gracias por probar. Esta es una version para testers: puede tener errores.
+
+
+QUE NECESITAS
+-------------
+- Windows 10 u 11 de 64 bits y una tarjeta de video con OpenGL.
+- Tu propio disco del juego: Street Fighter EX2 Plus (USA), SLUS-01105,
+  como .cue con su .bin al lado (una copia tipo Redump).
+- Tu propia BIOS de PlayStation: SCPH1001.BIN (version 2.2).
+
+El paquete NO trae el juego ni la BIOS.
+
+
+PRIMER ARRANQUE
+---------------
+1. Descomprime la carpeta SFEX2Plus donde quieras (Escritorio, Documentos,
+   un pendrive). No saques el .exe de la carpeta.
+2. Abre @EXE@.
+3. En el launcher, entra a Settings y elige tu BIOS (SCPH1001.BIN).
+4. En la pantalla principal elige tu disco (.cue) y presiona Play.
+
+Si Windows muestra "Windows protegio su PC", presiona "Mas informacion" y
+luego "Ejecutar de todas formas" (el .exe no esta firmado).
+
+
+CONTROLES
+---------
+- Menu del juego (opciones, controles, salir): F10, o mantener SELECT
+  1 segundo en el control.
+- Salir: Esc (pregunta EXIT GAME? NO / YES).
+- En el menu, pestana Controls: cambiar botones de Jugador 1 y 2,
+  Quick remap (presionas los ataques en orden) y Test controller.
+- F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
+
+
+DONDE QUEDA TODO
+----------------
+Todo se guarda dentro de esta misma carpeta:
+- saves\            memory cards y opciones del juego
+- settings.toml     ajustes del launcher y del menu
+- input.ini         botones del control
+- keybinds.ini      teclas del teclado
+- sfex_port.log     registro de la ultima partida (y sfex_port.old.log)
+
+Para pasar a una version nueva: copia saves\, settings.toml, input.ini,
+keybinds.ini, bios.cfg y disc.cfg a la carpeta nueva.
+
+
+SI ALGO FALLA
+-------------
+Envia:
+1. Que estabas haciendo y que paso (modo de juego, personajes, momento).
+2. Una captura o video si puedes.
+3. Los archivos sfex_port.log y sfex_port.old.log de esta carpeta.
+   Si el juego se cerro solo, tambien psx_crash.txt si aparece.
+
+
+----------------------------------------------------------
+English: you need your own Street Fighter EX2 Plus (USA) disc dump
+(.cue + .bin) and your own SCPH1001.BIN BIOS. Open @EXE@, pick the BIOS in
+Settings, pick the .cue on the home screen and press Play. F10 or holding
+SELECT opens the menu. Saves and settings stay inside this folder. To report
+a problem, send sfex_port.log and sfex_port.old.log with a short description.
+
+Licencias de terceros en la carpeta licenses\.
