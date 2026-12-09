@@ -324,7 +324,8 @@ fuera de las listas de dibujo de la GPU (0x801EEDxx / 0x801EF5xx).
 
 ## Registro cuadro a cuadro (medidor de cuadros)
 
-Con `SFEX_STATE_LOG=1` en el entorno, el port escribe `sfex_state_log.bin`
+Con `SFEX_STATE_LOG=1` en el entorno, o un archivo vacio `sfex_state_log.on`
+junto al exe, el port escribe `sfex_state_log.bin`
 junto al exe durante las peleas: las dos estructuras de jugador completas,
 round/tiempo y barras, guardando solo los bytes que cambian en cada cuadro,
 mas los botones de cada jugador. `tools/statelog.py` lo lee
