@@ -115,3 +115,11 @@ Pestana **Controls** del menu F10 (diseno del lienzo, docs/MENU_F10.md):
   del renderer (`recomp_runtime_ui_imgui_set_side_custom`).
 - Simbolos ✕ ○ △ □ de Noto Sans Symbols 2 (ya incluida) mezclados en la letra.
 - Archivo nuevo: src/consoles/psx/psx_menu_controls.cpp (en recomp_ui.cmake).
+
+## 0013-menu-nav-keyboard-tabs.patch
+Navegacion del menu F10:
+- La ayuda de abajo (y las teclas junto a las pestanas) sigue al ultimo
+  dispositivo usado: Enter / Esc / Q E con teclado, ✕ ○ L1 R1 con control.
+- ▲ desde la primera fila pone el cursor en las pestanas (contorno blanco):
+  ◀ ▶ cambian de seccion, ▼ o ✕ vuelven a la lista, ○ / Esc cierra.
+- L2 / R2 tambien cambian de seccion y la palanca izquierda mueve como la cruz.
