@@ -92,3 +92,13 @@ starvation_dump.jsonl
 
 # tools/rebase_patches.sh (worktrees temporales)
 /.rebase/
+
+# Salidas de pruebas guardadas en la raiz (logs del build, del selfcheck,
+# del perfil, trazas): son de cada maquina, no del repo.
+/build*.txt
+/salida*.txt
+/selfcheck*.txt
+/sc_trace_*.txt
+/sfex_*.txt
+/sfex_*.log
+/sfex_state_log.bin
