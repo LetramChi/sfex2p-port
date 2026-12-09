@@ -1438,7 +1438,7 @@ index 0000000..f085320
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..0e1f7b7 100644
+index a8f9032..d0700f5 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -2094,7 +2094,12 @@ index a8f9032..0e1f7b7 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -227,6 +845,7 @@ void close_menu() { recomp_runtime_ui_close(g_ui); }
+@@ -223,10 +841,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
+     return 1;
+ }
+ 
+-void close_menu() { recomp_runtime_ui_close(g_ui); }
++void close_menu() { menu_remember_spot(); recomp_runtime_ui_close(g_ui); }
  
  int cb_action(void *, const RecompRuntimeUiItem *item) {
      if (!g_host) return 0;
@@ -2113,7 +2118,7 @@ index a8f9032..0e1f7b7 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -279,7 +902,15 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -279,7 +902,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      return 0;  // keep our own status instead of the generic "Done"
  }
  
@@ -2123,18 +2128,33 @@ index a8f9032..0e1f7b7 100644
 +        if (m.type == -2 && m.pkg == opt.pkg && m.feat == opt.feat) return m.value != "off";
 +    return true;
 +}
++// Input history and Button style belong to the 16:9 side panels: grey while
++// Window is 4:3 classic.
++bool side_panel_option_off(const DynRow &r) {
++    if (r.pkg != "sfex.port" || r.feat != "wide-overlay" ||
++        (r.opt != "input-history" && r.opt != "buttons"))
++        return false;
++    for (const DynRow &w : g_dyn)
++        if (w.pkg == r.pkg && w.feat == r.feat && w.opt == "layout") return w.value == "4:3";
++    return false;
++}
  int cb_enabled(void *, const RecompRuntimeUiItem *item) {
 +    if (const DynRow *r = dyn_of(item))
-+        return !r->disabled && !netplay() && (!r->follows_merged || merged_row_on(*r));
++        return !r->disabled && !netplay() && (!r->follows_merged || merged_row_on(*r)) &&
++               !side_panel_option_off(*r);
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
-@@ -295,15 +926,17 @@ void cb_visibility(void *, int open) {
+@@ -293,17 +935,19 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
+ void cb_visibility(void *, int open) {
+     if (!g_host) return;
      if (open) {
-         // Every opening starts at the first section, so the menu reads the
-         // same way each time (and key-driven checks are deterministic).
+-        // Every opening starts at the first section, so the menu reads the
+-        // same way each time (and key-driven checks are deterministic).
 -        recomp_runtime_ui_enter_section(g_ui, 0);
 -        recomp_runtime_ui_leave_section(g_ui);
++        // First section, in the list; open_menu() then puts the player back
++        // where they left it (MenuSpot).
 +        recomp_runtime_ui_enter_section(g_ui, 0);   // 0009: one focus, in the list
 +        g_tab_focus = 0;
 +        ctl_on_open();
@@ -2151,7 +2171,7 @@ index a8f9032..0e1f7b7 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +984,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +995,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2160,7 +2180,7 @@ index a8f9032..0e1f7b7 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -380,9 +1013,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -380,9 +1024,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
  #endif
      }
@@ -2207,7 +2227,48 @@ index a8f9032..0e1f7b7 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -410,6 +1078,9 @@ void p_detach(void *) {
+@@ -392,11 +1071,38 @@ int p_is_open(void *) {
+     std::lock_guard<std::mutex> lk(lock());
+     return g_ui && recomp_runtime_ui_is_open(g_ui);
+ }
++// The menu opens where the player left it: same section (kept by the model),
++// same folder and row. Opening resets folder and row, so they are put back.
++struct MenuSpot {
++    bool valid = false;
++    size_t section = 0, row = 0, depth = 0;
++    int in_section = 0;
++    char page[sizeof(((RecompRuntimeUi *)nullptr)->page)] = {0};
++    size_t stack[RECOMP_RUNTIME_UI_MAX_DEPTH] = {0};
++};
++MenuSpot g_spot;
++void open_menu() {
++    recomp_runtime_ui_open(g_ui);   // cb_visibility puts it on the first section
++    if (!g_spot.valid || g_spot.section >= g_ui->section_count) return;
++    recomp_runtime_ui_enter_section(g_ui, g_spot.section);
++    std::memcpy(g_ui->page, g_spot.page, sizeof g_ui->page);
++    g_ui->page_depth = g_spot.depth;
++    std::memcpy(g_ui->row_stack, g_spot.stack, sizeof g_ui->row_stack);
++    g_ui->in_section = g_spot.in_section;
++    const size_t count = recomp_runtime_ui_page_entry_count(g_ui);
++    if (!count) {   // that folder is gone (a mod switched off): section root
++        g_ui->page[0] = 0;
++        g_ui->page_depth = 0;
++        g_ui->row_index = 0;
++        return;
++    }
++    g_ui->row_index = g_spot.row < count ? g_spot.row : count - 1;
++}
+ void p_set_open(void *, int open) {
+     std::lock_guard<std::mutex> lk(lock());
+     if (!g_ui) return;
+-    if (open) recomp_runtime_ui_open(g_ui);
+-    else recomp_runtime_ui_close(g_ui);
++    if (open) open_menu();
++    else close_menu();
+ }
+ void p_draw(void *, int w, int h) { draw(w, h); }
+ void p_detach(void *) {
+@@ -410,6 +1116,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2217,14 +2278,29 @@ index a8f9032..0e1f7b7 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -429,12 +1100,71 @@ void input(int in) {
-         else recomp_runtime_ui_open(g_ui);
-         return;
-     }
--    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
+@@ -425,16 +1134,85 @@ RecompRuntimeUi *model() { return g_ui; }
+ void input(int in) {
+     if (!g_ui) return;
+     if (in == RECOMP_RUNTIME_UI_INPUT_TOGGLE) {
+-        if (recomp_runtime_ui_is_open(g_ui)) recomp_runtime_ui_close(g_ui);
+-        else recomp_runtime_ui_open(g_ui);
++        if (recomp_runtime_ui_is_open(g_ui)) close_menu();
++        else open_menu();
++        return;
++    }
 +    nav(in, 0);
 +}
 +void menu_status(const char *text) { status(text); }
++void menu_remember_spot() {
++    if (!g_ui || !recomp_runtime_ui_is_open(g_ui)) return;
++    g_spot.valid = true;
++    g_spot.section = g_ui->section_index;
++    g_spot.row = g_ui->row_index;
++    g_spot.in_section = g_ui->in_section;
++    g_spot.depth = g_ui->page_depth;
++    std::memcpy(g_spot.page, g_ui->page, sizeof g_spot.page);
++    std::memcpy(g_spot.stack, g_ui->row_stack, sizeof g_spot.stack);
++}
 +// 0013: Up from a page's first row puts the cursor on the section tabs: Left /
 +// Right change the section, Down or Accept go back to the list, Back closes.
 +static int g_keyboard = 0;
@@ -2253,7 +2329,7 @@ index a8f9032..0e1f7b7 100644
 +        case RECOMP_RUNTIME_UI_INPUT_RIGHT: step_section(1); return;
 +        case RECOMP_RUNTIME_UI_INPUT_DOWN:
 +        case RECOMP_RUNTIME_UI_INPUT_ACCEPT: g_tab_focus = 0; g_ui->row_index = 0; return;
-+        case RECOMP_RUNTIME_UI_INPUT_BACK: if (!repeat) { g_tab_focus = 0; recomp_runtime_ui_close(g_ui); } return;
++        case RECOMP_RUNTIME_UI_INPUT_BACK: if (!repeat) { g_tab_focus = 0; close_menu(); } return;
 +        default: return;
 +        }
 +    }
@@ -2268,9 +2344,10 @@ index a8f9032..0e1f7b7 100644
 +    }
 +    if (in == RECOMP_RUNTIME_UI_INPUT_BACK && recomp_runtime_ui_is_open(g_ui) && g_ui->in_section &&
 +        !g_ui->page[0] && !g_ui->editing_text) {
-+        if (!repeat) recomp_runtime_ui_close(g_ui);   // top of a section: resume
-+        return;
-+    }
++        if (!repeat) close_menu();   // top of a section: resume
+         return;
+     }
+-    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
 +    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
 +}
 +void step_section(int delta) {
@@ -2291,7 +2368,7 @@ index a8f9032..0e1f7b7 100644
      std::lock_guard<std::mutex> lk(rui_psx::lock());
      rui_psx::input(in);
 diff --git a/src/consoles/psx/psx_menu_provider_imgui.cpp b/src/consoles/psx/psx_menu_provider_imgui.cpp
-index cbcf214..7abc5a4 100644
+index cbcf214..5675032 100644
 --- a/src/consoles/psx/psx_menu_provider_imgui.cpp
 +++ b/src/consoles/psx/psx_menu_provider_imgui.cpp
 @@ -9,9 +9,11 @@
@@ -2450,7 +2527,7 @@ index cbcf214..7abc5a4 100644
      if (!g_gl_ready) g_gl_ready = ImGui_ImplOpenGL3_Init(nullptr);
      if (!g_gl_ready) { ImGui::SetCurrentContext(prev); return; }
      ImGuiIO &io = ImGui::GetIO();
-@@ -132,6 +225,8 @@ void draw(int w, int h) {
+@@ -132,9 +225,12 @@ void draw(int w, int h) {
      io.DeltaTime = g_last_ns && now > g_last_ns && frequency
          ? (float)((double)(now - g_last_ns) / (double)frequency) : 1.0f / 60.0f;
      g_last_ns = now;
@@ -2459,7 +2536,11 @@ index cbcf214..7abc5a4 100644
      ImGui_ImplOpenGL3_NewFrame();
      ImGui::NewFrame();
      recomp_runtime_ui_render_imgui(ui);
-@@ -150,6 +245,7 @@ void release_gl() {
++    menu_remember_spot();
+     ImGui::Render();
+     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+     ImGui::SetCurrentContext(prev);
+@@ -150,6 +246,7 @@ void release_gl() {
      ImGui::SetCurrentContext(prev == g_ctx ? nullptr : prev);
      g_ctx = nullptr;
      g_gl_ready = false;
@@ -2468,7 +2549,7 @@ index cbcf214..7abc5a4 100644
  }
  
 diff --git a/src/consoles/psx/psx_menu_provider_internal.h b/src/consoles/psx/psx_menu_provider_internal.h
-index 9b06bb4..ec7942f 100644
+index 9b06bb4..0be0dec 100644
 --- a/src/consoles/psx/psx_menu_provider_internal.h
 +++ b/src/consoles/psx/psx_menu_provider_internal.h
 @@ -4,8 +4,12 @@
@@ -2484,7 +2565,7 @@ index 9b06bb4..ec7942f 100644
  
  struct PsxMenuHost;
  
-@@ -14,6 +18,32 @@ namespace rui_psx {
+@@ -14,6 +18,35 @@ namespace rui_psx {
  std::mutex &lock();
  RecompRuntimeUi *model();           // NULL when not attached
  void input(int recomp_runtime_ui_input);  // caller holds lock()
@@ -2500,6 +2581,9 @@ index 9b06bb4..ec7942f 100644
 +// The side panel draws a divider above this row (Game: the first of Restart
 +// game / Return to launcher / Quit game, the actions that end the session).
 +int  menu_separator_before(const RecompRuntimeUiItem *item);
++// Where the player was (section, folder, row): saved every drawn frame and
++// restored when the menu opens again (caller holds lock()).
++void menu_remember_spot();
 +
 +// sfex2p-port (0012): Controls pages (psx_menu_controls.cpp).
 +void ctl_attach(const PsxMenuHost *host, const char *keybinds_path);
