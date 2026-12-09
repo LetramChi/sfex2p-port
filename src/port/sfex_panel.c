@@ -465,19 +465,14 @@ static void translate(const uint8_t* cfg, uint16_t phys, unsigned* game, uint16_
         if (!(phys & bit)) continue;
         uint8_t code = cfg_code(bit);
         if (!code) continue;
-        /* Un boton sin asignar ("--") guarda el codigo de otro: los 4 atajos
-         * se repiten entre si (fabrica 04 01 04 01) y un boton normal que
-         * perdio su boton toma el codigo del atajo que se lo quito (H.PUNCH
-         * "--" con GUARD BREAK en L2 guarda L2). Por eso primero cuenta el
-         * atajo que es unico entre los 4 y despues el primer boton normal. */
+        /* Un boton sin asignar ("--") guarda el codigo de otro. Entre los 4
+         * atajos repetidos gana el primero: fabrica 04 01 04 01 es PUNCHx3 L1,
+         * KICKx3 L2, EXCEL y GUARD BREAK "--". Un boton normal que perdio su
+         * boton toma el codigo del atajo que se lo quito (H.PUNCH "--" con
+         * GUARD BREAK en L2 guarda L2), asi que los atajos van primero. */
         int found = -1;
-        for (int a = 6; a < 10 && found < 0; a++) {
-            if (cfg[a] != code) continue;
-            int dup = 0;
-            for (int o = 6; o < 10; o++)
-                if (o != a && cfg[o] == code) dup = 1;
-            if (!dup) found = a;
-        }
+        for (int a = 6; a < 10 && found < 0; a++)
+            if (cfg[a] == code) found = a;
         for (int a = 0; a < 6 && found < 0; a++)
             if (cfg[a] == code) found = a;
         if (found >= 0) *game |= k_action_mask[found];

@@ -70,5 +70,6 @@ void sfex_logf(const char* fmt, ...)
         va_start(ap, fmt);
         vfprintf(s_log, fmt, ap);
         va_end(ap);
+        fflush(s_log);   /* el log se lee con el juego abierto */
     }
 }
