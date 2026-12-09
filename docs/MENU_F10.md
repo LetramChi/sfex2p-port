@@ -27,7 +27,13 @@ https://claude.ai/artifact/4a8Xrx7iG8fV7P4UfpGJrT). Implementado en
 ## Navegación
 
 - ▲ ▼ filas, ◀ ▶ valor, ✕ / Enter entrar o ejecutar, ○ / Esc volver
-  (en la raíz de una sección cierra el menú), L1 / R1 (Q / E) sección, F10 cerrar.
+  (en la raíz de una sección cierra el menú), F10 cerrar.
+- Sección: L1 / R1 o L2 / R2 (teclado: Q / E, Re Pág / Av Pág, Tab / Shift+Tab).
+- Con la palanca: ▲ desde la primera fila pone el cursor en las pestañas
+  (contorno blanco); ◀ ▶ cambian de sección y ▼ o ✕ vuelven a la lista.
+- La palanca izquierda tambien mueve (sticks en modo LS).
+- La ayuda de abajo muestra teclas (Enter, Esc, Q / E) si lo ultimo que se
+  uso fue el teclado, y botones del control si fue el control.
 
 ## Secciones
 
