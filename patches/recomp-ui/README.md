@@ -84,3 +84,9 @@ Menu F10 rediseñado como **panel lateral** (diseño A, ver docs/MENU_F10.md):
 - Ayuda con los botones dibujados (✕, ○, ◀▶, F10).
 Otro host (el launcher) sigue con el diseño de dos columnas: el panel se
 activa solo cuando el proveedor registra sus fuentes.
+
+## 0010-menu-side-panel-tweaks.patch
+Ajustes tras probar el panel en el juego:
+- El panel es casi opaco (97 %): antes se veia el juego a traves del texto.
+- Game parte con Resume game, Restart game, Return to launcher, Quit game y
+  despues Pause in menu (antes Restart game quedaba al final).
