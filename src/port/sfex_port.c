@@ -8,6 +8,8 @@
  *  sfex.unlock-all    todo desbloqueado.
  *  sfex.wide-overlay  ventana 16:9 con paneles laterales (sfex_wide.c).
  *  sfex.image-position imagen del juego centrada en vertical (opcional).
+ *  sfex.dummy-record  Practice: L3/F1 graba al dummy con el control de P1,
+ *                     R3/F2 lo reproduce (sfex_training.c).
  *
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
  */
@@ -22,6 +24,7 @@
 #include "psx_rewind.h"
 #include "psx_runtime_menu.h"
 #include "psx_savestate_menu.h"
+#include "sfex_training.h"
 #include "psx_menu_host.h"
 #include "host_keymap.h"
 #include "psx_sdl.h"
@@ -71,6 +74,7 @@ static int s_sel_cancel;        /* lo solto o apreto otro boton */
 static int s_sel_shown;         /* el indicador esta en pantalla */
 
 static int menu_is_open(void);
+static int training_key(const void* event);
 static int other_menu_open(void)
 {
     int ss_open = 0, sel = 0, unavail = 0;
@@ -235,8 +239,22 @@ static int sink(const void* event, void* ctx)
     (void)ctx;
     note_alt_enter(event);
     if (!sfex_dlg_is_open() && menu_is_open()) return forward_to_menu(event);
+    if (!sfex_dlg_is_open() && !other_menu_open() && training_key(event)) return 1;
     if (sink_inner(event)) return 1;
     return sfex_dlg_is_open() ? 0 : forward_to_menu(event);
+}
+
+/* F1 / F2 en una pelea de Practice: grabar / reproducir al dummy. */
+static int training_key(const void* event)
+{
+    const SDL_Event* e = (const SDL_Event*)event;
+#if defined(PSX_SDL3)
+    if (e->type != SDL_EVENT_KEY_DOWN && e->type != SDL_EVENT_KEY_UP) return 0;
+    return sfex_training_key((int)e->key.key, e->type == SDL_EVENT_KEY_DOWN, e->key.repeat);
+#else
+    if (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP) return 0;
+    return sfex_training_key((int)e->key.keysym.sym, e->type == SDL_KEYDOWN, e->key.repeat);
+#endif
 }
 
 /* Captura de eventos del host: ve todo antes que el runtime (hilo principal),
@@ -387,6 +405,15 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
             s_alt_enter_hold = 0;        /* el latch cae cuando se suelte START */
     }
     newly &= ~s_latch_mask[p];
+    /* Practice: grabando al dummy, el control de P1 maneja a P2
+     * (sfex_training.c) y P1 queda quieto; START sigue pausando. */
+    if (sfex_training_transform((int)p, ~out->buttons & PAD_ALL, pressed)) {
+        const uint32_t keep = pressed & PAD_START;
+        sfex_wide_feed(p, keep);
+        out->buttons = ~keep & PAD_ALL;
+        out->type = PSX_MOD_PAD_DIGITAL;
+        return 1;
+    }
     /* historial: lo que ve el juego (sin el START retenido) */
     sfex_wide_feed(p, pressed & ~(s_latch_mask[p] & PAD_START));
 
@@ -482,6 +509,22 @@ void sfex_select_hold_vblank(void)
         sfex_hud_publish(1);
         s_sel_shown = 1;
     }
+}
+
+/* Practice: grabar y reproducir al dummy (sfex_training.c). Necesita el
+ * transform de P1 (ahi se ven L3 / R3 y se deja quieto a P1 al grabar) y la
+ * captura de teclado (F1 / F2), como exit-dialog y wide-overlay. */
+static void training_activate(void)
+{
+    sfex_training_activate();
+    sfex_pad_transform_ensure(1);
+}
+
+static void training_vblank(void)
+{
+    sfex_hooks_ensure();
+    sfex_select_hold_vblank();
+    sfex_training_vblank();
 }
 
 static void exit_vblank(void)
@@ -796,6 +839,10 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_vblank_plugin("sfex.secret-challengers", challengers_vblank);
     psx_mod_register_activation_plugin("sfex.image-position", image_position_activate);
     psx_mod_register_vblank_plugin("sfex.image-position", image_position_vblank);
+    psx_mod_register_activation_plugin("sfex.dummy-record", training_activate);
+    psx_mod_register_vblank_plugin("sfex.dummy-record", training_vblank);
+    psx_mod_register_session_reset_plugin("sfex.dummy-record", sfex_training_reset);
+    psx_mod_register_option_changed_plugin("sfex.dummy-record", sfex_training_option_changed);
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);

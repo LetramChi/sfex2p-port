@@ -386,3 +386,13 @@ La opcion "Secret challengers always" (sfex.secret-challengers) mantiene
 F |= 0xFC0 y los contadores 5C / 5E en 9 durante las peleas de arcade del lado
 humano: el juego decide solo. Para Bison II, si tras vencer a Bison quedo
 0x2000 sin 4 / 0x20, lo cambia por 4 (Bison II pendiente).
+
+## Grabar y reproducir al dummy (src/port/sfex_training.c)
+
+- Con PARTNER ACTION = HUMAN el juego mueve al dummy con el puerto 2. El port
+  maneja ese puerto con `psx_mod_set_controller_source(1, ...)` (no hace falta
+  un segundo control; el runtime combina la fuente con uno fisico).
+- La fuente se muestrea una vez por cuadro, despues del transform de P1: es el
+  reloj de la grabacion.
+- Direcciones guardadas como adelante / atras segun el lado de P2 (x en
+  estructura + 0x12); botones traducidos de la BUTTON CONFIG de P1 a la de P2.
