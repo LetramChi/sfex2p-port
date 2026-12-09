@@ -448,13 +448,16 @@ static uint8_t cfg_code(int bit)
 }
 
 /* Salida de la traduccion: botones del juego (bits 0-5 = LP MP HP LK MK HK),
- * EXCEL (bit 6), GUARD BREAK (bit 7) y botones fisicos sin asignar. */
+ * EXCEL, GUARD BREAK, PUNCHx3 y KICKx3 (un bit cada uno) y botones fisicos
+ * sin asignar. */
 #define G_EXCEL 0x40u
 #define G_GB    0x80u
+#define G_PPP   0x100u
+#define G_KKK   0x200u
 static void translate(const uint8_t* cfg, uint16_t phys, unsigned* game, uint16_t* raw_left)
 {
-    static const uint8_t k_action_mask[10] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20,
-                                               0x07, 0x38, G_EXCEL, G_GB };
+    static const unsigned k_action_mask[10] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20,
+                                                G_PPP, G_KKK, G_EXCEL, G_GB };
     *game = 0;
     *raw_left = phys & (SFEX_BTN_START | SFEX_BTN_SELECT);
     for (int b = 0; b < SFEX_BTN_COUNT; b++) {
@@ -462,23 +465,23 @@ static void translate(const uint8_t* cfg, uint16_t phys, unsigned* game, uint16_
         if (!(phys & bit)) continue;
         uint8_t code = cfg_code(bit);
         if (!code) continue;
-        int found = 0;
-        for (int a = 0; a < 10; a++) {
+        /* Un boton sin asignar ("--") guarda el codigo de otro: los 4 atajos
+         * se repiten entre si (fabrica 04 01 04 01) y un boton normal que
+         * perdio su boton toma el codigo del atajo que se lo quito (H.PUNCH
+         * "--" con GUARD BREAK en L2 guarda L2). Por eso primero cuenta el
+         * atajo que es unico entre los 4 y despues el primer boton normal. */
+        int found = -1;
+        for (int a = 6; a < 10 && found < 0; a++) {
             if (cfg[a] != code) continue;
-            if (a >= 6) {
-                /* Los 4 atajos siempre guardan un boton; uno sin asignar ("--")
-                 * repite el de otro atajo. Solo cuenta el que es unico entre
-                 * los 4 (medido en savestates G-J de BUTTON CONFIG). */
-                int dup = 0;
-                for (int o = 6; o < 10; o++)
-                    if (o != a && cfg[o] == code) dup = 1;
-                if (dup) continue;
-            }
-            *game |= k_action_mask[a];
-            found = 1;
-            break;
+            int dup = 0;
+            for (int o = 6; o < 10; o++)
+                if (o != a && cfg[o] == code) dup = 1;
+            if (!dup) found = a;
         }
-        if (!found) *raw_left |= (uint16_t)bit;
+        for (int a = 0; a < 6 && found < 0; a++)
+            if (cfg[a] == code) found = a;
+        if (found >= 0) *game |= k_action_mask[found];
+        else *raw_left |= (uint16_t)bit;
     }
 }
 
@@ -486,6 +489,7 @@ typedef struct GameShow { unsigned bit; const char* label; const Rgba* col; } Ga
 static const GameShow GAME_ORDER[] = {
     { 0x01, "LP", &C_LIGHT }, { 0x02, "MP", &C_MED }, { 0x04, "HP", &C_HEAVY },
     { 0x08, "LK", &C_LIGHT }, { 0x10, "MK", &C_MED }, { 0x20, "HK", &C_HEAVY },
+    { G_PPP, "P3", &C_TEXT }, { G_KKK, "K3", &C_TEXT },
     { G_EXCEL, "EX", &C_TEXT }, { G_GB, "GB", &C_TEXT },
 };
 
