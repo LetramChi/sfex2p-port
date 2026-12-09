@@ -24,6 +24,7 @@ lo detecta por el hash y vuelve a aplicar la serie.
 import argparse
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -78,9 +79,21 @@ def initialized(sub):
     return (ROOT / sub / '.git').exists()
 
 
+def host_path(text):
+    """Una ruta que entrega git, como la entiende este Python.
+
+    En Windows el git de MSYS2 escribe /c/Users/... (o /cygdrive/c/...); el
+    Python de MinGW la leeria como C:/c/Users/... Se pasa a C:/Users/..."""
+    if os.name == 'nt':
+        m = re.match(r'^/(?:cygdrive/)?([A-Za-z])(/.*)?$', text)
+        if m:
+            return m.group(1).upper() + ':' + (m.group(2) or '/')
+    return text
+
+
 def stamp_path(sub):
-    rel = git('rev-parse', '--git-path', STAMP_NAME, cwd=ROOT / sub).stdout.strip()
-    return (ROOT / sub / rel).resolve()
+    rel = Path(host_path(git('rev-parse', '--git-path', STAMP_NAME, cwd=ROOT / sub).stdout.strip()))
+    return (rel if rel.is_absolute() else ROOT / sub / rel).resolve()
 
 
 def read_stamp(sub):
