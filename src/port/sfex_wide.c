@@ -49,6 +49,7 @@ static int s_history_on = 1;
 static int s_style = SFEX_STYLE_ARCADE;
 static int s_band = SFEX_BAND_INFO;
 static int s_meter_on;      /* medidor de cuadros (recuadro sobre la imagen) */
+static int s_meter_top;     /* opcion meter-position: 0 sobre el COMMAND DISPLAY, 1 bajo las barras de vida */
 static int s_resized;           /* ya se ensancho la ventana esta sesion */
 /* Se ensancha recien cuando el juego presenta cuadros seguido: si se hace en
  * el arranque (pantalla apagada, sin presents) Windows pinta de blanco la
@@ -674,7 +675,11 @@ static void update_meter(void)
     int bh = sfex_meter_box_height(s);
     int band = H * sfex_image_shift_rows() / FIELD_ROWS;     /* franja negra de abajo */
     int x = (W - bw) / 2;
-    int y = H - band - bh - 4 * s;                            /* a la altura de los pies */
+    /* Bottom: apoyado sobre la fila del COMMAND DISPLAY de Practice (sus
+     * flechas ocupan las ultimas ~32 filas de la imagen), sin taparla.
+     * Top: bajo las barras de vida (terminan cerca de la fila 37). */
+    int y = s_meter_top ? H * 38 / FIELD_ROWS
+                        : H - band - H * 32 / FIELD_ROWS - bh;
     if (y < 0) { hide_meter(); return; }
     if (bw != s_meter_w || bh != s_meter_h || s_meter_drawn != s_meter.version) {
         size_t need = (size_t)bw * bh * 4;
@@ -806,6 +811,9 @@ int sfex_wide_option_changed(const char* option_id, const char* value)
     else if (!strcmp(option_id, "frame-meter")) {
         s_meter_on = strcmp(value, "on") == 0;
         s_meter_w = s_meter_h = 0;
+    } else if (!strcmp(option_id, "meter-position")) {
+        s_meter_top = strcmp(value, "top") == 0;
+        s_meter_w = s_meter_h = 0;
     } else if (!strcmp(option_id, "bottom-band")) {
         /* "meter" era la franja con el medidor: ahora franja de info + medidor */
         if (!strcmp(value, "meter")) s_meter_on = 1;
@@ -840,6 +848,8 @@ void sfex_wide_activate(void)
     }
     if (psx_mod_current_option_value("frame-meter", v, sizeof(v)) && strcmp(v, "on") == 0)
         s_meter_on = 1;
+    s_meter_top = psx_mod_current_option_value("meter-position", v, sizeof(v)) &&
+                  strcmp(v, "top") == 0;
     s_resized = 0;
     s_steady = 0;
     s_last_presents = 0;

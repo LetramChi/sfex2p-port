@@ -156,7 +156,7 @@ id = "frame-meter"
 label = "Frame meter"
 type = "choice"
 default = "off"
-description = "SF6 / KOF XI style frame meter over the bottom of the picture: one row per player (startup, active, recovery, hit, block; darker cells = hit stop), the length of each segment, and each player's last move with ON HIT / ON BLOCK advantage."
+description = "SF6 / KOF XI style frame meter over the picture: one row per player (startup, active, recovery, hit, block; darker cells = hit stop), the length of each segment, and each player's last move with ON HIT / ON BLOCK advantage."
 
 [[option.choice]]
 value = "off"
@@ -165,6 +165,22 @@ label = "Off"
 [[option.choice]]
 value = "on"
 label = "On"
+
+[[option]]
+feature = "wide-overlay"
+id = "meter-position"
+label = "Frame meter position"
+type = "choice"
+default = "bottom"
+description = "Bottom: resting on the row of Practice's COMMAND DISPLAY, without covering it. Top: under the life bars."
+
+[[option.choice]]
+value = "bottom"
+label = "Bottom"
+
+[[option.choice]]
+value = "top"
+label = "Top"
 
 [[option]]
 feature = "wide-overlay"
