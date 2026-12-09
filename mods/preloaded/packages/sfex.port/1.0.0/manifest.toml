@@ -196,6 +196,32 @@ feature = "wide-overlay"
 id = "sfex.wide-overlay"
 
 [[feature]]
+id = "dummy-record"
+name = "Practice: record dummy"
+description = "In Practice with PARTNER ACTION set to HUMAN: L3 (or F1) records the dummy with your controller, press again to stop; R3 (or F2) plays it back. Up to 20 seconds; directions follow the side the dummy is on."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[option]]
+feature = "dummy-record"
+id = "playback"
+label = "Playback"
+type = "choice"
+default = "once"
+
+[[option.choice]]
+value = "once"
+label = "Play once"
+
+[[option.choice]]
+value = "loop"
+label = "Loop"
+
+[[plugin]]
+feature = "dummy-record"
+id = "sfex.dummy-record"
+
+[[feature]]
 id = "image-position"
 name = "Picture position"
 description = "Where the 12-line black band goes. Auto: Top when the bottom band shows the info line, otherwise Centered. Top: band below. Centered: 6 lines above and below. Bottom: as on the console. Nothing is cropped."

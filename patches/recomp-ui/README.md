@@ -27,7 +27,8 @@ El menu F10 completo (diseno en docs/MENU_F10.md):
   `recomp_ui_psx_menu_set_hotkey_label`), Game con Resume arriba, los ajustes
   y al final, bajo una linea (`recomp_runtime_ui_imgui_set_side_separator`),
   Restart / Return to launcher / Quit. Del mod del port, Exit confirmation, Fast loading y
-  Fast CD drive van a Game (los dos ultimos como una fila Off / velocidad) y
+  Fast CD drive van a Game (los dos ultimos como una fila Off / velocidad),
+  Practice: record dummy es una fila Off / Play once / Loop en Extra, y
   lo exclusivo del juego va a Extra sin carpetas (overlay 16:9 y Picture
   position planos mientras estan encendidos).
 - Controls: Player 1 / 2 con Device, Quick remap, Test controller (panel
