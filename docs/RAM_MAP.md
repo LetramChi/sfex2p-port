@@ -394,5 +394,8 @@ humano: el juego decide solo. Para Bison II, si tras vencer a Bison quedo
   un segundo control; el runtime combina la fuente con uno fisico).
 - La fuente se muestrea una vez por cuadro, despues del transform de P1: es el
   reloj de la grabacion.
+- La pelea de Practice NO es la escena 10 de 0x801DDEBD: el log de Practice
+  (9 dic) pasa por 4, 9, 5 y 1. El port usa el criterio de sfex_wide.c
+  (escena distinta de 2, 4 y 16) mas las dos vidas <= 200.
 - Direcciones guardadas como adelante / atras segun el lado de P2 (x en
   estructura + 0x12); botones traducidos de la BUTTON CONFIG de P1 a la de P2.
