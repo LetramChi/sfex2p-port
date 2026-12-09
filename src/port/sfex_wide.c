@@ -248,6 +248,15 @@ static void update_config(void)
             if (i < 6 && !cfg[i]) valid = 0;               /* tabla aun sin cargar */
         }
         sfex_panel_set_config(p, valid ? cfg : NULL);
+        /* cada cambio queda en el log: con eso se verifica como guarda el
+         * juego los atajos sin asignar ("--") */
+        static uint8_t s_logged[2][10];
+        if (valid && memcmp(cfg, s_logged[p], 10)) {
+            memcpy(s_logged[p], cfg, 10);
+            sfex_logf("sfex: botones P%d LP %02X MP %02X HP %02X LK %02X MK %02X HK %02X"
+                      " | P3 %02X K3 %02X EX %02X GB %02X\n", p + 1, cfg[0], cfg[1], cfg[2],
+                      cfg[3], cfg[4], cfg[5], cfg[6], cfg[7], cfg[8], cfg[9]);
+        }
     }
 }
 
