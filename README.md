@@ -84,8 +84,10 @@ src/net/               netplay GekkoNet (adaptador + puente con el runtime)
 tests/net/             prueba del adaptador con dos procesos por UDP
 tools/apply_probe.py   escribe la identidad del disco en game.toml
 tools/make_portable.py paquete portable para testers (dist/)
+tools/apply_patches.py aplica patches/ sobre los submodulos (build.sh y CMake)
+tools/rebase_patches.sh editar parches y actualizar submodulos (docs/MANTENIMIENTO.md)
 packaging/LEEME.txt    instrucciones que van dentro del paquete
-patches/psxrecomp/     parches propios sobre el framework (si hacen falta)
+patches/               parches propios por tema sobre psxrecomp y recomp-ui
 docs/                  diseno del netplay y hoja de ruta
 psxrecomp/             submodulo: framework (PolyForm Noncommercial + PERMISSIONS.md)
 recomp-ui/             submodulo: launcher

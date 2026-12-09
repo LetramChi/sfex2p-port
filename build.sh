@@ -24,27 +24,10 @@ command -v "$PY" >/dev/null || PY=python
 command -v cmake >/dev/null || die "falta cmake"
 command -v ninja >/dev/null || die "falta ninja"
 
-echo "== 1/6 submodulos"
-git submodule update --init --recursive
-
-echo "== 2/6 parches propios sobre psxrecomp"
-shopt -s nullglob
-for sub in psxrecomp recomp-ui; do
-    list=(patches/$sub/*.patch)
-    start=0
-    # en serie: el ultimo ya aplicado se reconoce al reves; los anteriores tambien
-    for ((i=${#list[@]}-1; i>=0; i--)); do
-        if git -C "$sub" apply --reverse --check --ignore-whitespace "../${list[i]}" 2>/dev/null; then
-            start=$((i+1)); break
-        fi
-    done
-    [ "$start" -gt 0 ] && echo "   $sub: $start de ${#list[@]} parches ya aplicados"
-    for ((i=start; i<${#list[@]}; i++)); do
-        git -C "$sub" apply --ignore-whitespace "../${list[i]}" && echo "   aplicado: ${list[i]}" \
-            || { echo "   no calza: ${list[i]} (los siguientes no se aplican)"; break; }
-    done
-done
-shopt -u nullglob
+echo "== 1-2/6 submodulos y parches propios (patches/)"
+# Restaura el submodulo y aplica la serie entera si cambio el commit fijado o
+# algun parche (tools/apply_patches.py); si no, no toca nada.
+"$PY" tools/apply_patches.py --update-submodules
 
 echo "== 3/6 identidad del disco"
 mkdir -p disc seeds

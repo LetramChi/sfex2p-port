@@ -89,3 +89,6 @@ starvation_dump.jsonl
 !/disc_probe.*.json
 !/disc_set.json
 !/.recomp.json
+
+# tools/rebase_patches.sh (worktrees temporales)
+/.rebase/

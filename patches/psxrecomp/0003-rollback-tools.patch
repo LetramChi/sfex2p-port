@@ -1,0 +1,468 @@
+diff --git a/runtime/include/psx_rewind.h b/runtime/include/psx_rewind.h
+index c6a119ff..ceed6706 100644
+--- a/runtime/include/psx_rewind.h
++++ b/runtime/include/psx_rewind.h
+@@ -31,6 +31,19 @@
+ extern "C" {
+ #endif
+ 
++/* sfex2p-port: hooks for a port-side snapshot benchmark (netplay spike).
++ * NULL unless the port installs them; the runtime only calls through. */
++typedef int (*PsxNetbenchAccept)(uint32_t pc);
++typedef struct PsxNetbenchHooks {
++    void (*configure)(uint32_t bios_checksum, uint32_t entry_pc);
++    void (*frame_begin)(void);
++    void (*frame_end)(void);
++    /* At a snapshot poll edge with the resolved resume PC; safe = a capture
++     * is allowed there. accept judges a restored resume PC (rewind's). */
++    void (*poll)(CPUState *cpu, uint32_t resume_pc, int safe, PsxNetbenchAccept accept);
++} PsxNetbenchHooks;
++extern const PsxNetbenchHooks *g_psx_netbench;
++
+ /* Snap count kept in the local rewind ring. UI values: 25 / 50 / 75 / 100. */
+ void psx_rewind_set_depth(uint32_t depth);
+ void psx_rewind_set_interval(uint32_t interval);
+diff --git a/runtime/src/interrupts.c b/runtime/src/interrupts.c
+index 46a35675..fe3774c0 100644
+--- a/runtime/src/interrupts.c
++++ b/runtime/src/interrupts.c
+@@ -213,6 +213,10 @@ extern int g_cosim_dirty_pump_site;
+ 
+ /* Reentrancy guard: prevent interrupt handler from triggering interrupts. */
+ static int in_exception;
++/* sfex2p-port: traza de chequeos de IRQ del selfcheck (psx_selfcheck.c) */
++extern int g_sc_trace_slot;
++void psx_sc_trace_note(CPUState *cpu, uint32_t rpc, uint32_t dpc,
++                       uint32_t istat, uint32_t imask, uint32_t flags);
+ /* Guest-cycle deadline: IRQ delivery is blocked while psx_get_cycle_count() is
+  * below this. 0 = no cooldown active. Counted in guest cycles (not calls) so both
+  * backends make the identical delivery decision — see the cooldown constants. */
+@@ -1257,6 +1261,10 @@ void psx_check_interrupts(CPUState* cpu) {
+      * check-boundary bookkeeping that the stock timeline would not do. */
+     if (g_psx_guest_time_frozen) return;
+     psx_cyc_batch_flush();
++    if (g_sc_trace_slot >= 0) /* sfex2p-port: PSX_SC_TRACE_WIN */
++        psx_sc_trace_note(cpu, s_compiled_interrupt_resume_pc,
++                          g_dirty_safe_resume_pc, i_stat, i_mask,
++                          in_exception ? 2u : 0u);
+     extern int g_ls_suppress_record;
+     extern int psx_netplay_active(void);
+     const int np_active = psx_netplay_active();
+@@ -1713,6 +1721,10 @@ irq_deliver_eval:
+         };
+         g_irqctx_seq++;
+     }
++    if (g_sc_trace_slot >= 0) /* sfex2p-port: entrega de IRQ */
++        psx_sc_trace_note(cpu, s_compiled_interrupt_resume_pc,
++                          g_dirty_safe_resume_pc, i_stat, i_mask,
++                          1u | (in_exception ? 2u : 0u));
+     ls_note_exception_entry();
+     /* Nested delivery: remember whether we interrupted an OUTER handler so
+      * the epilogue restores in_exception to the pre-delivery value instead
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index fdb7e446..bb566db6 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -5553,6 +5553,7 @@ static void unlocked_pacer_wait(void) {
+ }
+ 
+ static void runtime_perf_frame_begin() {
++    if (g_psx_netbench && g_psx_netbench->frame_begin) g_psx_netbench->frame_begin();
+     runtime_perf_init();
+     if (!g_runtime_perf.enabled) return;
+     uint64_t now = SDL_GetPerformanceCounter();
+@@ -5566,6 +5567,7 @@ static void runtime_perf_frame_begin() {
+ }
+ 
+ static void runtime_perf_frame_end() {
++    if (g_psx_netbench && g_psx_netbench->frame_end) g_psx_netbench->frame_end();
+     if (!g_runtime_perf.enabled) return;
+     g_runtime_perf.last_frame_exit_counter = SDL_GetPerformanceCounter();
+ }
+diff --git a/runtime/src/psx_rewind.c b/runtime/src/psx_rewind.c
+index 61ea24dd..2e44d8e6 100644
+--- a/runtime/src/psx_rewind.c
++++ b/runtime/src/psx_rewind.c
+@@ -26,6 +26,8 @@
+ #include "retcomm_rbengine/snap_ring.h"
+ #endif
+ 
++const PsxNetbenchHooks *g_psx_netbench;   /* sfex2p-port */
++
+ #define RW_THUMB_W     128
+ #define RW_THUMB_H      96
+ #define RW_MAX_DEPTH   200
+@@ -125,8 +127,8 @@ void psx_rewind_set_interval(uint32_t interval) { (void)interval; }
+ void psx_rewind_set_enabled(int enabled) { (void)enabled; }
+ void psx_rewind_configure(uint32_t bios_checksum, uint32_t entry_pc)
+ {
+-    (void)bios_checksum;
+-    (void)entry_pc;
++    if (g_psx_netbench && g_psx_netbench->configure)
++        g_psx_netbench->configure(bios_checksum, entry_pc);
+ }
+ void psx_rewind_shutdown(void) {}
+ uint32_t psx_rewind_discard_history(void) { return 0; }
+@@ -468,6 +470,8 @@ static void list_push(uint32_t tick, const uint32_t *thumb, uint8_t *hd, size_t
+ 
+ void psx_rewind_configure(uint32_t bios_checksum, uint32_t entry_pc)
+ {
++    if (g_psx_netbench && g_psx_netbench->configure)
++        g_psx_netbench->configure(bios_checksum, entry_pc);
+     if (!rewind_wanted())
+         return;
+     psx_rewind_shutdown();
+@@ -661,6 +665,12 @@ static int do_load(CPUState *cpu, uint32_t tick)
+ 
+ void psx_rewind_poll(CPUState *cpu, uint32_t resume_pc)
+ {
++    if (g_psx_netbench && g_psx_netbench->poll && psx_mod_snapshot_ready()) {
++        const uint32_t pc = rewind_resolve_resume_pc(cpu, resume_pc);
++        g_psx_netbench->poll(cpu, pc,
++                             psx_irq_resume_context_snapshot_safe_at(pc) && resume_pc_ok(pc),
++                             resume_pc_ok);
++    }
+     if (!psx_rewind_enabled())
+         return;
+     /* Keep capture/load requests staged until projected title callbacks have
+diff --git a/runtime/src/psx_selfcheck.c b/runtime/src/psx_selfcheck.c
+index 69cab707..950946f7 100644
+--- a/runtime/src/psx_selfcheck.c
++++ b/runtime/src/psx_selfcheck.c
+@@ -24,6 +24,7 @@
+ 
+ #include "psx_selfcheck.h"
+ #include "psx_memory.h"
++#include "psx_sdl.h"   /* sfex2p-port: tiempo de cada re-simulacion */
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -34,6 +35,7 @@
+ #include "dirty_ram_interp.h"
+ #include "gpu.h"
+ #include "interrupts.h"
++#include "mod_snapshot.h"
+ #include "netplay_state_digest.h"
+ #include "overlay_loader.h"
+ #include "psx_cycles.h"
+@@ -78,6 +80,10 @@ typedef struct {
+ } ScBoundary;
+ 
+ static int       s_phase = SC_OFF;
++/* sfex2p-port: costo de re-simular (pared, sin pacer ni audio) por pasada */
++static uint64_t  s_resim_t0;
++static double    s_resim_ms[4];
++static double    s_dig_ms[4];     /* parte de s_resim_ms que se va en digests */
+ static CPUState *s_cpu;
+ static uint32_t  s_bios_checksum;
+ static uint32_t  s_entry_pc;
+@@ -147,6 +153,10 @@ static void sc_free_blob(void)
+     s_blob_len = 0;
+ }
+ 
++extern int g_sc_trace_slot; /* sfex2p-port: traza, ver PSX_SC_TRACE_WIN */
++static void sc_tr_start(int slot);
++static void sc_tr_finish(void);
++
+ static void sc_schedule_next(void)
+ {
+     s_next_window = s_boundary + s_interval;
+@@ -159,6 +169,7 @@ static void sc_freeze_overlays(int on)
+ 
+ static void sc_cancel(const char *why)
+ {
++    g_sc_trace_slot = -1;
+     fprintf(stderr, "psxrecomp: selfcheck win#%u aborted (%s)\n",
+             (unsigned)s_window_no, why);
+     fflush(stderr);
+@@ -170,7 +181,153 @@ static void sc_cancel(const char *why)
+     sc_schedule_next();
+ }
+ 
++/* sfex2p-port: traza de chequeos de IRQ (PSX_SC_TRACE_WIN=N). Para la ventana
++ * N graba cada entrada a psx_check_interrupts y cada entrega de IRQ durante el
++ * RECORD en vivo y durante la re-simulacion #1, y al cargar para la pasada
++ * siguiente compara ambas y escribe el primer punto donde se separan
++ * (stderr + sc_trace_w<N>_live.txt / sc_trace_w<N>_r1.txt). */
++typedef struct {
++    uint64_t cyc;
++    uint32_t rpc, dpc, istat, imask, ghash, stores, flags, sr;
++} ScTrace;
++#define SC_TR_CAP (1u << 18)
++#define SC_TR_DELIVER 0x1u
++#define SC_TR_INEXC   0x2u
++#define SC_TR_INTERP  0x4u
++int g_sc_trace_slot = -1;            /* -1 apagado, 0 vivo, 1 resim#1 */
++static ScTrace *s_tr[2];
++static uint32_t s_tr_n[2];
++static long     s_tr_win = -2;       /* -2 sin leer, -1 apagado */
++static int      s_tr_done;
++
++static long sc_tr_win(void)
++{
++    if (s_tr_win == -2) {
++        const char *e = getenv("PSX_SC_TRACE_WIN");
++        s_tr_win = (e && *e) ? strtol(e, NULL, 10) : -1;
++    }
++    return s_tr_win;
++}
++
++static void sc_tr_start(int slot)
++{
++    if (s_tr_done || sc_tr_win() < 0 || (long)s_window_no != s_tr_win)
++        return;
++    if (!s_tr[slot]) {
++        s_tr[slot] = (ScTrace *)calloc(SC_TR_CAP, sizeof(ScTrace));
++        if (!s_tr[slot]) return;
++    }
++    s_tr_n[slot] = 0;
++    g_sc_trace_slot = slot;
++}
++
++void psx_sc_trace_note(struct CPUState *cpu, uint32_t rpc, uint32_t dpc,
++                       uint32_t istat, uint32_t imask, uint32_t flags)
++{
++    extern uint64_t g_guest_store_count;
++    extern int g_dirty_interp_active;
++    const int slot = g_sc_trace_slot;
++    ScTrace *t;
++    uint32_t h = 2166136261u;
++    int i;
++    if (slot < 0 || !s_tr[slot] || s_tr_n[slot] >= SC_TR_CAP)
++        return;
++    t = &s_tr[slot][s_tr_n[slot]++];
++    for (i = 1; i < 32; i++)
++        h = (h ^ cpu->gpr[i]) * 16777619u;
++    h = (h ^ cpu->hi) * 16777619u;
++    h = (h ^ cpu->lo) * 16777619u;
++    t->cyc = psx_get_cycle_count();
++    t->rpc = rpc;
++    t->dpc = dpc;
++    t->istat = istat;
++    t->imask = imask;
++    t->ghash = h;
++    t->stores = (uint32_t)g_guest_store_count;
++    t->sr = cpu->cop0[12];
++    t->flags = flags | (g_dirty_interp_active ? SC_TR_INTERP : 0u);
++}
++
++static int sc_tr_eq(const ScTrace *a, const ScTrace *b)
++{
++    /* stores es ambiente del host (cuenta escrituras); se muestra, no se compara */
++    return a->cyc == b->cyc && a->rpc == b->rpc && a->dpc == b->dpc &&
++           a->istat == b->istat && a->imask == b->imask &&
++           a->ghash == b->ghash && a->flags == b->flags && a->sr == b->sr;
++}
++
++static void sc_tr_line(FILE *f, uint32_t i, const ScTrace *t)
++{
++    fprintf(f, "%6u %c cyc=%llu rpc=%08x dpc=%08x is=%04x im=%04x sr=%08x "
++               "g=%08x st=%u%s%s\n",
++            (unsigned)i, (t->flags & SC_TR_DELIVER) ? 'D' : 'C',
++            (unsigned long long)t->cyc, (unsigned)t->rpc, (unsigned)t->dpc,
++            (unsigned)t->istat, (unsigned)t->imask, (unsigned)t->sr,
++            (unsigned)t->ghash, (unsigned)t->stores,
++            (t->flags & SC_TR_INEXC) ? " exc" : "",
++            (t->flags & SC_TR_INTERP) ? " interp" : "");
++}
++
++static void sc_tr_dump(int slot, uint32_t from, uint32_t to)
++{
++    char name[64];
++    FILE *f;
++    uint32_t i;
++    snprintf(name, sizeof(name), "sc_trace_w%ld_%s.txt", s_tr_win,
++             slot ? "r1" : "live");
++    f = fopen(name, "w");
++    if (!f) return;
++    for (i = from; i < to && i < s_tr_n[slot]; i++)
++        sc_tr_line(f, i, &s_tr[slot][i]);
++    fclose(f);
++}
++
++static void sc_tr_finish(void)
++{
++    uint32_t n, i, mm, from;
++    g_sc_trace_slot = -1;
++    if (s_tr_done || !s_tr[0] || !s_tr[1] || !s_tr_n[1])
++        return;
++    s_tr_done = 1;
++    n = s_tr_n[0] < s_tr_n[1] ? s_tr_n[0] : s_tr_n[1];
++    for (mm = 0; mm < n; mm++)
++        if (!sc_tr_eq(&s_tr[0][mm], &s_tr[1][mm]))
++            break;
++    fprintf(stderr, "psxrecomp: sc_trace win#%ld live=%u r1=%u %s idx=%u\n",
++            s_tr_win, (unsigned)s_tr_n[0], (unsigned)s_tr_n[1],
++            mm < n ? "PRIMERA_DIFERENCIA" : "IGUALES_HASTA", (unsigned)mm);
++    for (i = 0; i < 4u && i < n && mm > 9u; i++) { /* arranque, para alinear */
++        fprintf(stderr, "  live "); sc_tr_line(stderr, i, &s_tr[0][i]);
++        fprintf(stderr, "  r1   "); sc_tr_line(stderr, i, &s_tr[1][i]);
++    }
++    from = mm > 6u ? mm - 6u : 0u;
++    for (i = from; i < mm + 4u && i < n; i++) {
++        fprintf(stderr, "  live "); sc_tr_line(stderr, i, &s_tr[0][i]);
++        fprintf(stderr, "  r1   "); sc_tr_line(stderr, i, &s_tr[1][i]);
++    }
++    fflush(stderr);
++    from = mm > 3000u ? mm - 3000u : 0u;
++    sc_tr_dump(0, from, mm + 3000u);
++    sc_tr_dump(1, from, mm + 3000u);
++}
++
++static void sc_capture_digests_raw(ScBoundary *b);
++
++/* sfex2p-port: los digests (CRC de RAM, VRAM, SPU...) son del selfcheck, no de
++ * la re-simulacion; se miden aparte para dar el costo neto. */
+ static void sc_capture_digests(ScBoundary *b)
++{
++    if (s_phase == SC_REPLAY && !s_warming && s_pass >= 1 && s_pass <= 3) {
++        uint64_t t0 = SDL_GetPerformanceCounter();
++        sc_capture_digests_raw(b);
++        s_dig_ms[s_pass] += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 /
++                            (double)SDL_GetPerformanceFrequency();
++        return;
++    }
++    sc_capture_digests_raw(b);
++}
++
++static void sc_capture_digests_raw(ScBoundary *b)
+ {
+     /* Present-edge digest: clear PC (host parks cpu->pc=0 at present while a
+      * resim boundary may hold a live BB PC — the RB lesson). */
+@@ -486,6 +643,13 @@ static void sc_report(void)
+     }
+     if (s_mash)
+         fprintf(stderr, " mash_edges=%u", (unsigned)s_mash_edges);
++    if (s_span)
++        fprintf(stderr, " resim_ms_por_cuadro=%.2f/%.2f/%.2f",
++                s_resim_ms[1] / s_span, s_resim_ms[2] / s_span, s_resim_ms[3] / s_span);
++    if (s_span)
++        fprintf(stderr, " neto_sin_digests=%.2f/%.2f/%.2f",
++                (s_resim_ms[1] - s_dig_ms[1]) / s_span, (s_resim_ms[2] - s_dig_ms[2]) / s_span,
++                (s_resim_ms[3] - s_dig_ms[3]) / s_span);
+     fprintf(stderr, "\n");
+     fflush(stderr);
+     sc_freeze_overlays(0);
+@@ -701,6 +865,9 @@ void psx_selfcheck_finish_frame(int defer_window)
+         }
+         s_replay_idx++;
+         if (s_replay_idx >= s_span) {
++            if (s_pass >= 1 && s_pass <= 3 && s_resim_t0)
++                s_resim_ms[s_pass] = (double)(SDL_GetPerformanceCounter() - s_resim_t0) *
++                                     1000.0 / (double)SDL_GetPerformanceFrequency();
+             if (s_pass == 1) {
+                 if (s_fault) {
+                     uint32_t fi = s_span / 2u;
+@@ -744,6 +911,10 @@ static void sc_do_load(struct CPUState *cpu, const char *via)
+         sc_cancel("no snap blob");
+         return;
+     }
++    if (g_sc_trace_slot == 1)
++        sc_tr_finish();
++    else
++        g_sc_trace_slot = -1;
+     s_load_after_present = 0;
+     /* Host-only ambient from the PREVIOUS pass — sample before load. */
+     {
+@@ -829,6 +1000,11 @@ static void sc_do_load(struct CPUState *cpu, const char *via)
+     }
+     s_pass = (s_pass == 0) ? 1 : (s_pass + 1);
+     s_phase = SC_REPLAY;
++    if (s_pass == 1)
++        sc_tr_start(1);
++    s_resim_t0 = SDL_GetPerformanceCounter();
++    if (s_pass >= 1 && s_pass <= 3)
++        s_dig_ms[s_pass] = 0.0;
+     {
+         ScBoundary post;
+         memset(&post, 0, sizeof(post));
+@@ -932,7 +1108,20 @@ static int sc_resume_pc_ok(uint32_t pc)
+     return 0;
+ }
+ 
+-static uint32_t sc_pick_snap_pc(struct CPUState *cpu, uint32_t hint)
++/* sfex2p-port: el selfcheck tomaba el snapshot en cualquier borde con un PC
++ * despachable, aunque el contexto no se pudiera reanudar desde un PC (por
++ * ejemplo, codigo interpretado de RAM a medio llamar a una funcion nativa, con
++ * el PC de reanudacion publicado aun en la funcion de afuera). El rollback y el
++ * rewind rechazan esos puntos con psx_irq_resume_context_snapshot_safe_at();
++ * aqui se aplica el mismo criterio y el mismo orden de candidatos que
++ * pick_snap_resume_pc() de psx_netplay_rb.c. PSX_SC_SNAP_GATE=0 vuelve al
++ * criterio anterior, para comparar. */
++static int      s_snap_gate = -1;
++static uint32_t s_snap_refused;   /* veces que el criterio anterior habria tomado un punto inseguro */
++static int      s_snap_diag_site, s_snap_diag_cu, s_snap_diag_dd, s_snap_diag_safe;
++static uint32_t s_snap_diag_dpc, s_snap_diag_old;
++
++static uint32_t sc_pick_snap_pc_old(struct CPUState *cpu, uint32_t hint)
+ {
+     const uint32_t cands[5] = {
+         hint,
+@@ -949,6 +1138,44 @@ static uint32_t sc_pick_snap_pc(struct CPUState *cpu, uint32_t hint)
+     return 0;
+ }
+ 
++static uint32_t sc_pick_snap_pc(struct CPUState *cpu, uint32_t hint)
++{
++    extern int g_call_unit_depth;
++    extern int g_psx_dispatch_depth;
++    const uint32_t old = sc_pick_snap_pc_old(cpu, hint);
++    uint32_t cands[6];
++    uint32_t pick = 0;
++    int i;
++    if (s_snap_gate < 0) {
++        const char *e = getenv("PSX_SC_SNAP_GATE");
++        s_snap_gate = (e && e[0] == '0') ? 0 : 1;
++    }
++    s_snap_diag_site = psx_irq_resume_context_snapshot_site();
++    s_snap_diag_cu = g_call_unit_depth;
++    s_snap_diag_dd = g_psx_dispatch_depth;
++    s_snap_diag_dpc = psx_irq_resume_context_snapshot_pc();
++    s_snap_diag_old = old;
++    s_snap_diag_safe = old ? psx_irq_resume_context_snapshot_safe_at(old) : 0;
++    cands[0] = s_snap_diag_site != 0 ? psx_irq_resume_context_snapshot_pc() : 0u;
++    cands[1] = hint;
++    cands[2] = cpu ? cpu->pc : 0u;
++    cands[3] = psx_compiled_irq_resume_pc();
++    cands[4] = psx_last_irq_check_pc();
++    cands[5] = cpu ? cpu->gpr[31] : 0u;
++    if (psx_mod_snapshot_ready()) {
++        for (i = 0; i < 6; ++i) {
++            if (sc_resume_pc_ok(cands[i]) &&
++                psx_irq_resume_context_snapshot_safe_at(cands[i])) {
++                pick = cands[i];
++                break;
++            }
++        }
++    }
++    if (old && pick != old)
++        s_snap_refused++;
++    return s_snap_gate ? pick : old;
++}
++
+ void psx_selfcheck_poll(struct CPUState *cpu, uint32_t resume_pc)
+ {
+     if (s_phase != SC_SAVE_WAIT && s_phase != SC_LOAD_WAIT)
+@@ -973,13 +1200,20 @@ void psx_selfcheck_poll(struct CPUState *cpu, uint32_t resume_pc)
+         s_snap_csv = interrupts_get_cycles_since_vblank();
+         s_snap_host_frame = s_frame_count;
+         s_phase = SC_RECORD;
++        sc_tr_start(0);
+         fprintf(stderr,
+                 "psxrecomp: selfcheck win#%u snap boundary=%u pc=0x%08x "
+-                "bytes=%zu span=%u csv=%u host_f=%llu%s\n",
++                "bytes=%zu span=%u csv=%u host_f=%llu%s gate=%d "
++                "rechazados=%u old=%08x old_safe=%d site=%d cu=%d dd=%d "
++                "dpc=%08x\n",
+                 (unsigned)s_window_no, (unsigned)s_boundary,
+                 (unsigned)snap_pc, s_blob_len, (unsigned)s_span,
+                 (unsigned)s_snap_csv, (unsigned long long)s_snap_host_frame,
+-                (snap_pc != resume_pc) ? " (picked)" : "");
++                (snap_pc != resume_pc) ? " (picked)" : "", s_snap_gate,
++                (unsigned)s_snap_refused, (unsigned)s_snap_diag_old,
++                s_snap_diag_safe, s_snap_diag_site, s_snap_diag_cu,
++                s_snap_diag_dd, (unsigned)s_snap_diag_dpc);
++        s_snap_refused = 0;
+         fflush(stderr);
+         return;
+     }
