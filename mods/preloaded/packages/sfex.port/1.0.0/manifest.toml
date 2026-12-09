@@ -101,7 +101,7 @@ id = "sfex.secret-challengers"
 [[feature]]
 id = "wide-overlay"
 name = "16:9 window with overlay"
-description = "Widens the window to 16:9 keeping the game in its original 4:3 shape, with original side artwork and P1 / P2 panels (input history). Choose 4:3 for the classic window. Button style: Arcade shows LP MP HP LK MK HK (factory button layout), Console shows the PS1 symbols."
+description = "Widens the window to 16:9 keeping the game in its original 4:3 shape, with original side artwork and P1 / P2 panels (input history). Choose 4:3 for the classic window (no side panels; the frame meter and the bottom band stay). Changing the window applies after Restart game. Button style: Arcade shows LP MP HP LK MK HK (factory button layout), Console shows the PS1 symbols."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
