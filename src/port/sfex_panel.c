@@ -821,6 +821,16 @@ int sfex_meter_box_height(int s)
     return 2 * s + info_h + 12 * s + 3 * s + 12 * s + 4 * s + info_h;
 }
 
+int sfex_meter_fit_width(int avail, int s, int cols)
+{
+    if (s < 1) s = 1;
+    if (cols <= 0) return avail;
+    const int pad = 3 * s, label_w = 2 * 8 * s + 3 * s;
+    const int cw = (avail - pad - label_w - pad) / cols;
+    if (cw < 2) return avail;
+    return pad + label_w + cw * cols + pad;
+}
+
 static Rgba adv_color(int sign)
 {
     if (sign > 0) return (Rgba){ 96, 224, 96, 255 };

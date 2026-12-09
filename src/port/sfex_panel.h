@@ -99,6 +99,10 @@ int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* 
  * ultimo golpe de cada lado (P1 arriba, P2 abajo) con la ventaja a la derecha
  * (sign: verde > 0, rojo < 0). s = escala de la fuente (8 px). */
 int sfex_meter_box_height(int s);
+/* Ancho exacto del recuadro para un ancho disponible: las celdas miden un
+ * numero entero de pixeles, asi que sobra un resto; con este ancho no queda
+ * hueco a la derecha y el contenido se ve centrado. */
+int sfex_meter_fit_width(int avail, int s, int cols);
 int sfex_meter_render(uint8_t* rgba, int w, int h, int s, const uint8_t* cells0,
                       const uint8_t* cells1, int len, int cols,
                       const char* text0, const char* adv0, int sign0,
