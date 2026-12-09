@@ -5,6 +5,7 @@
  * (psx_mod_set_controller_source), asi que no hace falta un segundo control:
  *   L3 o F1  grabar / terminar: el control de P1 maneja a P2 (P1 queda quieto)
  *   R3 o F2  reproducir / parar: P2 repite lo grabado (una vez o en bucle)
+ * Largo maximo: opcion "length" (15 / 30 / 60 s).
  * Solo en peleas de Practice.
  */
 #ifndef SFEX_TRAINING_H
