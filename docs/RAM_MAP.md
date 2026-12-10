@@ -129,20 +129,24 @@ IDs de personaje = indice/2 de la tabla de nombres del juego (0x80100468):
 0x801F54A0 = P1, 0x801F54AA = P2 (10 bytes cada uno), orden:
 LP MP HP LK MK HK PUNCHx3 KICKx3 EXCEL GUARD-BREAK. Valor = boton PS1 con bytes
 invertidos (cuadrado 0x80, triangulo 0x10, R1 0x08, X 0x40, circulo 0x20,
-R2 0x02, L1 0x04, L2 0x01). Un boton sin asignar ("--") guarda el codigo de
-otro; entre atajos repetidos gana el primero.
+R2 0x02, L1 0x04, L2 0x01).
 
-| Estado | Bytes de los atajos | Pantalla |
+Que acciones tienen boton esta aparte: u16 en 0x801E5DB8 (P1) y 0x801E5DBA (P2),
+bit n = accion n (0-5 LP..HK, 6 PUNCHx3, 7 KICKx3, 8 EXCEL, 9 GUARD BREAK). Una
+accion en "--" deja su codigo viejo en la tabla, asi que la tabla sola no
+distingue PUNCHx3 en L1 de EXCEL en L1 (ambos 04). Savestates del 9 dic, todos
+con la misma tabla 04 01 04 01 salvo el ultimo:
+
+| Estado | Atajos | Asignados |
 |---|---|---|
-| Fabrica (DEFAULT, log 9 dic) | 04 01 04 01 | PUNCHx3 L1, KICKx3 L2, EXCEL --, GUARD BREAK -- |
-| H | 04 01 01 01 | L1 L2 -- -- |
-| I, J (6 dic) | 01 01 04 01 / 04 04 01 04 | anotado "-- -- L1 --" / "-- -- L2 --": a revisar, la regla da P3 L2 + EX L1 / P3 L1 + EX L2 |
+| DEFAULT | 04 01 04 01 | 03F (los 4 atajos en "--") |
+| PUNCHx3 L1, KICKx3 L2 | 04 01 04 01 | 0FF |
+| EXCEL L1, GUARD BREAK L2 | 04 01 04 01 | 33F |
+| PUNCHx3 L1, EXCEL L2 | 04 04 01 04 | 17F |
 
-Un boton normal que pierde su boton guarda el codigo del atajo que se lo quito
-(9 dic: PUNCHx3 R1, KICKx3 R2, EXCEL L1, GUARD BREAK L2 dejan H.PUNCH y H.KICK
-en "--", y L2 se leia como H.PUNCH). El historial busca primero en los atajos
-(el primero que calce) y despues en los botones normales. Se muestran como
-P3, K3, EX y GB. Pendiente: bytes de EXCEL L1 + GUARD BREAK L2 con P3/K3 "--".
+El historial traduce un boton fisico a la accion asignada que tiene su codigo
+(si la mascara no esta cargada, usa la tabla sola). Los atajos se muestran
+como P3, K3, EX y GB.
 
 ## Practice: contador HIT / DAMAGE / TOTAL / SCORE
 

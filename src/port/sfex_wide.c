@@ -238,6 +238,10 @@ static const char* char_name(uint8_t id)
 /* Configuracion de botones de cada jugador (RAM 0x801F54A0 / +10, ver
  * docs/RAM_MAP.md): el historial arcade traduce los atajos con ella. */
 #define RAM_BTN_CFG 0x801F54A0u
+/* u16 por jugador: bit n = la accion n tiene boton (bits 0-5 LP..HK, 6 PUNCHx3,
+ * 7 KICKx3, 8 EXCEL, 9 GUARD BREAK). Un atajo en "--" guarda el codigo de otro
+ * boton, asi que la tabla sola no basta. */
+#define RAM_BTN_ASSIGNED 0x801E5DB8u
 static void update_config(void)
 {
     for (int p = 0; p < 2; p++) {
@@ -247,15 +251,21 @@ static void update_config(void)
             cfg[i] = psx_mod_read_byte(RAM_BTN_CFG + (uint32_t)(p * 10 + i));
             if (i < 6 && !cfg[i]) valid = 0;               /* tabla aun sin cargar */
         }
-        sfex_panel_set_config(p, valid ? cfg : NULL);
+        uint16_t assigned = (uint16_t)(psx_mod_read_byte(RAM_BTN_ASSIGNED + (uint32_t)(p * 2)) |
+                                       psx_mod_read_byte(RAM_BTN_ASSIGNED + (uint32_t)(p * 2 + 1)) << 8);
+        if (assigned >= 0x400u) assigned = 0;                  /* sin cargar */
+        sfex_panel_set_config(p, valid ? cfg : NULL, assigned);
         /* cada cambio queda en el log: con eso se verifica como guarda el
          * juego los atajos sin asignar ("--") */
         static uint8_t s_logged[2][10];
-        if (valid && memcmp(cfg, s_logged[p], 10)) {
+        static uint16_t s_logged_mask[2];
+        if (valid && (memcmp(cfg, s_logged[p], 10) || assigned != s_logged_mask[p])) {
             memcpy(s_logged[p], cfg, 10);
+            s_logged_mask[p] = assigned;
             sfex_logf("sfex: botones P%d LP %02X MP %02X HP %02X LK %02X MK %02X HK %02X"
-                      " | P3 %02X K3 %02X EX %02X GB %02X\n", p + 1, cfg[0], cfg[1], cfg[2],
-                      cfg[3], cfg[4], cfg[5], cfg[6], cfg[7], cfg[8], cfg[9]);
+                      " | P3 %02X K3 %02X EX %02X GB %02X | asignados %03X\n", p + 1, cfg[0],
+                      cfg[1], cfg[2], cfg[3], cfg[4], cfg[5], cfg[6], cfg[7], cfg[8], cfg[9],
+                      assigned);
         }
     }
 }

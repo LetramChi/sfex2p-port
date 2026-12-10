@@ -72,7 +72,9 @@ void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
  * 0x08, X 0x40, circulo 0x20, R2 0x02, L1 0x04, L2 0x01). NULL = la de
  * fabrica. En estilo arcade el historial traduce cada boton con esta tabla:
  * los atajos se muestran como los botones que activan (PUNCHx3 = LP MP HP). */
-void sfex_panel_set_config(int side, const uint8_t cfg[10]);
+/* cfg: tabla de 10 codigos (NULL = fabrica). assigned: bits 0-9 de las acciones
+ * que tienen boton (0 = desconocido: se deduce de la tabla). */
+void sfex_panel_set_config(int side, const uint8_t cfg[10], uint16_t assigned);
 
 /* Nombre a mostrar sobre el panel de cada jugador (NULL = nada). */
 void sfex_panel_set_name(int side, const char* name);
