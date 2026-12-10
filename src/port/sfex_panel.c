@@ -1,5 +1,6 @@
 /* sfex_panel.c - historial de botones y dibujo de los paneles laterales. */
 #include "sfex_panel.h"
+#include "sfex_motion.h"
 #include "sfex_glyphs.h"
 #include "font8x8_basic.h"
 
@@ -418,6 +419,8 @@ static const char* s_name[2];
 void sfex_panel_set_name(int side, const char* name) { s_name[side ? 1 : 0] = name; }
 static int s_wins[2] = { -1, -1 };
 void sfex_panel_set_wins(int side, int wins) { s_wins[side ? 1 : 0] = wins; }
+static int s_motion[2];
+void sfex_panel_set_motion(int side, int frames) { s_motion[side ? 1 : 0] = frames; }
 
 /* --- traduccion a botones del juego ----------------------------------------- */
 static const uint8_t k_cfg_factory[10] = { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02,
@@ -750,6 +753,13 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     draw_header(&lc, side, cx, content_w, 0, si, hs, hx, hy, acc);
     int ly = hy + 8 * hs + 4 * si;
     draw_text(&lc, cx, ly, si, "INPUTS", C_DIM);
+    if (s_motion[side] > 0) {          /* ultimo super / Meteor, a la derecha */
+        char t[16];
+        snprintf(t, sizeof(t), "%df", s_motion[side] > 99 ? 99 : s_motion[side]);
+        Rgba col = s_motion[side] <= SFEX_MOTION_GOOD ? C_TRI
+                 : s_motion[side] <= SFEX_MOTION_EDGE ? C_MED : C_CIR;
+        draw_text(&lc, cx + content_w - (int)strlen(t) * 8 * si, ly, si, t, col);
+    }
     ly += 8 * si + 3 * si;
     fill(&lc, cx, ly, content_w, si, C_DIM);
     ly += si + 3 * si;

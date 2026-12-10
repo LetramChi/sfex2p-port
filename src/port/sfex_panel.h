@@ -76,6 +76,11 @@ void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
  * que tienen boton (0 = desconocido: se deduce de la tabla). */
 void sfex_panel_set_config(int side, const uint8_t cfg[10], uint16_t assigned);
 
+/* Duracion del ultimo super / Meteor (sfex_motion.h), junto a "INPUTS":
+ * verde hasta 20 cuadros, amarillo 21-22, rojo desde 23. frames <= 0 lo oculta.
+ * Llamar antes de sfex_panel_render (y forzar el redibujo). */
+void sfex_panel_set_motion(int side, int frames);
+
 /* Nombre a mostrar sobre el panel de cada jugador (NULL = nada). */
 void sfex_panel_set_name(int side, const char* name);
 
