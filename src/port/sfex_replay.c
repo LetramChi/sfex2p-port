@@ -31,6 +31,9 @@ static int s_enabled;                 /* funcion fight-replays activa */
 static int s_was_fight;
 static int s_hold;                    /* no grabar hasta que termine esta pelea */
 static int s_rec_played;
+static uint32_t s_rec_frames;         /* cuadros grabados, para la duracion */
+static int s_res_winner = -1;         /* resultado de la pelea grabada (-1 sin terminar) */
+static int s_res_rounds[2];
 static char s_rec_path[PATH_MAX_];
 static char s_play_path[PATH_MAX_];
 static int s_play_pending, s_stop_pending;
@@ -149,16 +152,21 @@ static int new_path(char* out, size_t cap, const SfexReplayFrame* f)
     return 1;
 }
 
-/* "sfex-20261210-123045-VS-RYU-KEN.psxrpl" -> "10/12 12:30  VS  RYU - KEN" */
+/* Al guardar se agrega al nombre la duracion en segundos y, si la pelea
+ * termino, los rounds de cada lado (como Fightcade: el marcador dice quien
+ * gano):
+ *   sfex-20261210-123045-VS-RYU-KEN-2-1-95s.psxrpl -> "10/12 12:30  VS  RYU 2-1 KEN  1:35"
+ *   sfex-20261210-123045-VS-RYU-KEN-95s.psxrpl     -> "10/12 12:30  VS  RYU - KEN  1:35"
+ * Los archivos sin esos datos (anteriores) se muestran sin ellos. */
 static void describe(const char* name, char* out, size_t cap)
 {
     char buf[NAME_MAX_];
     snprintf(buf, sizeof buf, "%s", name + strlen(PREFIX));
     char* dot = strstr(buf, EXT);
     if (dot) *dot = 0;
-    char* part[6] = { 0 };
+    char* part[8] = { 0 };
     int n = 0;
-    for (char* p = strtok(buf, "-"); p && n < 6; p = strtok(NULL, "-")) part[n++] = p;
+    for (char* p = strtok(buf, "-"); p && n < 8; p = strtok(NULL, "-")) part[n++] = p;
     if (n < 5 || strlen(part[0]) != 8 || strlen(part[1]) != 6) {
         snprintf(out, cap, "%s", name);
         return;
@@ -166,8 +174,39 @@ static void describe(const char* name, char* out, size_t cap)
     for (int i = 3; i < 5; i++)
         for (char* c = part[i]; *c; c++)
             if (*c == '_') *c = ' ';
-    snprintf(out, cap, "%.2s/%.2s %.2s:%.2s  %s  %s - %s", part[0] + 6, part[0] + 4, part[1], part[1] + 2,
-             part[2], part[3], part[4]);
+    char score[16] = "-", dur[16] = "";
+    const char* secs = n == 6 ? part[5] : n == 8 ? part[7] : NULL;
+    if (n == 8) snprintf(score, sizeof score, "%.2s-%.2s", part[5], part[6]);
+    if (secs) {
+        const int s = atoi(secs);
+        snprintf(dur, sizeof dur, "  %d:%02d", s / 60, s % 60);
+    }
+    snprintf(out, cap, "%.2s/%.2s %.2s:%.2s  %s  %s %s %s%s", part[0] + 6, part[0] + 4, part[1], part[1] + 2,
+             part[2], part[3], score, part[4], dur);
+}
+
+/* El archivo recien guardado pasa a llevar duracion y resultado en el nombre. */
+static void name_result(void)
+{
+    char to[PATH_MAX_ + 32], tail[40];
+    const size_t l = strlen(s_rec_path), e = strlen(EXT);
+    if (l <= e) return;
+    const unsigned secs = (unsigned)((s_rec_frames + 30u) / 60u);
+    if (s_res_winner >= 0)
+        snprintf(tail, sizeof tail, "-%d-%d-%us", s_res_rounds[0], s_res_rounds[1], secs);
+    else
+        snprintf(tail, sizeof tail, "-%us", secs);
+    snprintf(to, sizeof to, "%.*s%s" EXT, (int)(l - e), s_rec_path, tail);
+    if (rename(s_rec_path, to) == 0) snprintf(s_rec_path, sizeof s_rec_path, "%s", to);
+    else sfex_logf("sfex: no se pudo renombrar la repeticion a %s\n", to);
+}
+
+void sfex_replay_note_result(int winner, int rounds_p1, int rounds_p2)
+{
+    if (s_state != RP_RECORDING) return;
+    s_res_winner = winner;
+    s_res_rounds[0] = rounds_p1 < 0 ? 0 : rounds_p1 > 9 ? 9 : rounds_p1;
+    s_res_rounds[1] = rounds_p2 < 0 ? 0 : rounds_p2 > 9 ? 9 : rounds_p2;
 }
 
 /* --- menu F10 ---------------------------------------------------------------- */
@@ -219,6 +258,7 @@ static void finish_stop(void)
         remove(s_rec_path);
         sfex_logf("sfex: repeticion descartada (nadie jugo): %s\n", s_rec_path);
     } else {
+        name_result();
         sfex_logf("sfex: repeticion guardada: %s\n", s_rec_path);
     }
     refresh(1);
@@ -279,6 +319,8 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
                 sfex_logf("sfex: pelea sin grabar (el grabador la rechazo: ver el aviso)\n");
             } else {
                 s_rec_played = 0;
+                s_rec_frames = 0;
+                s_res_winner = -1;
                 s_state = RP_RECORDING;
                 sfex_logf("sfex: grabando repeticion %s\n", s_rec_path);
             }
@@ -286,6 +328,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
         break;
     case RP_RECORDING:
         if (f->played) s_rec_played = 1;
+        s_rec_frames++;
         if (rs == REPLAY_IDLE) {                               /* el grabador se detuvo solo */
             sfex_logf("sfex: el grabador se detuvo antes del fin de la pelea\n");
             finish_stop();

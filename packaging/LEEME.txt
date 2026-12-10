@@ -45,7 +45,9 @@ CONTROLES
   sola, con los botones de los dos jugadores (se guardan las 50 ultimas, en
   saves\replays). Para verlas: menu F10 > pestana Replays. Al terminar, o con
   Stop replay, vuelves a la lista (la partida queda donde estaba; cierra el
-  menu para seguir jugando). Se apaga ahi mismo con Save replays.
+  menu para seguir jugando). Se apaga ahi mismo con Save replays. La lista
+  muestra fecha, modo, personajes con los rounds de cada uno (2-1: gano el
+  de la izquierda) y la duracion. Ver una repeticion no suma victorias.
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.
 
 
