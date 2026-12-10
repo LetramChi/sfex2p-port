@@ -34,21 +34,23 @@ static uint8_t dir_at(const SfexMotion* m, int age)
 }
 
 /* Busca steps (del mas viejo al mas nuevo) hacia atras desde este cuadro.
- * Devuelve la duracion (cuadros desde el ultimo cuadro del primer paso hasta
- * ahora) o -1. */
+ * Devuelve el paso mas lento: los cuadros mas largos entre entrar a una
+ * direccion y entrar a la siguiente (o al boton), o -1. */
 static int match(const SfexMotion* m, const uint8_t* steps, int n)
 {
-    int age = 0, first_end = -1;
+    int age = 0, newer_start = 0, slowest = 0;
     for (int k = 0; k < n; k++) {
         uint8_t s = steps[n - 1 - k];
         int lim = age + (k == 0 ? LAST_STEP_WINDOW : STEP_WINDOW);
         while (age <= lim && age < m->count && dir_at(m, age) != s) age++;
         if (age > lim || age >= m->count) return -1;
-        first_end = age;                               /* cuadro mas nuevo del paso */
         while (age + 1 < m->count && dir_at(m, age + 1) == s) age++;
+        int step = age - newer_start;                  /* entra aqui .. entra al siguiente */
+        if (step > slowest) slowest = step;
+        newer_start = age;
         age++;
     }
-    return first_end;
+    return slowest;
 }
 
 int sfex_motion_step(SfexMotion* m, uint8_t rel_dir, uint16_t buttons)
