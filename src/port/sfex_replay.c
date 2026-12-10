@@ -71,13 +71,17 @@ static int is_ours(const char* n)
 static int newest_first(const void* a, const void* b) { return strcmp((const char*)b, (const char*)a); }
 
 /* Relee la carpeta; con prune borra las que pasan de KEEP. */
+static time_t s_scanned;              /* ultima lectura de la carpeta */
 static void refresh(int prune)
 {
     char dir[896];
     s_count = 0;
-    s_dirty = 0;
+    s_scanned = time(NULL);
+    /* El menu pide la lista apenas arranca, antes de que el runtime fije la
+     * carpeta de saves: entonces queda pendiente y se vuelve a leer. */
     if (!replay_dir(dir, sizeof dir)) {
-        sfex_logf("sfex: repeticiones: sin carpeta de saves todavia\n");
+        static int s_logged_none;
+        if (!s_logged_none++) sfex_logf("sfex: repeticiones: sin carpeta de saves todavia\n");
         return;
     }
     DIR* d = opendir(dir);
@@ -85,6 +89,7 @@ static void refresh(int prune)
         sfex_logf("sfex: repeticiones: no se pudo abrir %s\n", dir);
         return;
     }
+    s_dirty = 0;
     size_t cap = 64, n = 0;
     char (*all)[NAME_MAX_] = malloc(cap * NAME_MAX_);
     struct dirent* e;
@@ -212,9 +217,11 @@ void sfex_replay_note_result(int winner, int rounds_p1, int rounds_p2)
 }
 
 /* --- menu F10 ---------------------------------------------------------------- */
+/* La lista se relee si quedo pendiente y, con el menu abierto, cada pocos
+ * segundos (archivos copiados a mano a la carpeta aparecen solos). */
 static int m_count(void)
 {
-    if (s_dirty) refresh(0);
+    if (s_dirty || time(NULL) - s_scanned >= 3) refresh(0);
     return s_count;
 }
 
