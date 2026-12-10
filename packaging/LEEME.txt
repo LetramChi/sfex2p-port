@@ -51,6 +51,9 @@ CONTROLES
   menu para seguir jugando). Se apaga ahi mismo con Save replays. La lista
   muestra fecha, modo, personajes con los rounds de cada uno (2-1: gano el
   de la izquierda) y la duracion. Ver una repeticion no suma victorias.
+  Mientras ves una: START o Espacio pausa; derecha avanza un cuadro;
+  arriba / abajo cambian la velocidad (1/4x a 4x); R1 o N salta al siguiente
+  round; triangulo o Retroceso vuelve a la lista.
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.
 
 

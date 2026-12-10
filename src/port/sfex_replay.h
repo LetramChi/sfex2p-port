@@ -36,6 +36,20 @@ int sfex_replay_playing(void);
  * cada lado); va al nombre del archivo y a la lista del menu. Fuera de una
  * grabacion no hace nada. */
 void sfex_replay_note_result(int winner, int rounds_p1, int rounds_p2);
+/* Visor (fase 2): mientras se ve una repeticion el control y el teclado no
+ * llegan al juego, asi que manejan el visor. sfex_port.c traduce los eventos
+ * a estas acciones. */
+enum {
+    SFEX_RV_PAUSE,       /* START / Espacio: pausa y sigue */
+    SFEX_RV_STEP,        /* derecha: un cuadro (pausa si estaba corriendo) */
+    SFEX_RV_FASTER,      /* arriba: 1/4x 1/2x 1x 2x 4x */
+    SFEX_RV_SLOWER,      /* abajo */
+    SFEX_RV_NEXT_ROUND,  /* R1 / N: avanza rapido hasta el siguiente round */
+    SFEX_RV_STOP         /* triangulo / Retroceso: vuelve a la lista */
+};
+int sfex_replay_viewer_active(void);   /* la repeticion esta corriendo */
+int sfex_replay_viewer_paused(void);   /* pausada por el visor */
+void sfex_replay_viewer_action(int action);
 /* Detiene la repeticion y vuelve a la partida. */
 void sfex_replay_stop(void);
 

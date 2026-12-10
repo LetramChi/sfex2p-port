@@ -1,0 +1,151 @@
+diff --git a/runtime/include/host_overlay.h b/runtime/include/host_overlay.h
+index b8fb8cf3..f9ddb972 100644
+--- a/runtime/include/host_overlay.h
++++ b/runtime/include/host_overlay.h
+@@ -24,6 +24,16 @@ void psx_host_pause_pop(void);
+ int  psx_host_pause_depth(void);
+ const char *psx_host_pause_reason(void);
+ void psx_host_pause_set_refuse_probe(PsxHostPauseRefuseFn fn);
++/* sfex2p-port: while the host is paused, let exactly one guest frame run and
++ * hold again (a replay viewer's frame step). Main thread. */
++void psx_host_pause_step(void);
++int  psx_host_pause_take_step(void);   /* runtime side: 1 once per request */
++/* sfex2p-port: title speed in percent (100 = normal). Above 100 the host
++ * fast-forwards like the manual turbo (without its message); below 100 it
++ * holds each frame longer. Host audio output is dropped while it is not 100.
++ * Ignored in netplay. Any thread. */
++void psx_host_set_speed_percent(int percent);
++int  psx_host_speed_percent(void);
+ 
+ /* ---- P2: overlay draw callback ---------------------------------------------
+  * Called once per presented frame by the OpenGL backend after the game image
+diff --git a/runtime/src/host_overlay.c b/runtime/src/host_overlay.c
+index 33cf9534..5a3c5cfa 100644
+--- a/runtime/src/host_overlay.c
++++ b/runtime/src/host_overlay.c
+@@ -35,6 +35,18 @@ const char *psx_host_pause_reason(void) {
+ 
+ void psx_host_pause_set_refuse_probe(PsxHostPauseRefuseFn fn) { s_pause_refuse = fn; }
+ 
++/* sfex2p-port: frame step and title speed. */
++static atomic_int s_pause_step;
++static atomic_int s_speed_percent = 100;
++void psx_host_pause_step(void) { atomic_store(&s_pause_step, 1); }
++int psx_host_pause_take_step(void) { return atomic_exchange(&s_pause_step, 0); }
++void psx_host_set_speed_percent(int percent) {
++    if (percent < 10) percent = 10;
++    if (percent > 1600) percent = 1600;
++    atomic_store(&s_speed_percent, percent);
++}
++int psx_host_speed_percent(void) { return atomic_load(&s_speed_percent); }
++
+ /* ---- P2: overlay draw callback -------------------------------------------- */
+ /* Registered on the main thread, read on the render / present thread. The
+  * function and its context are published together as one immutable record
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 5f967c6c..187be4e0 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -10077,7 +10077,12 @@ static bool host_pause_event(const SDL_Event& ev) {
+     return psx_host_input_sink_dispatch(&ev) != 0;
+ }
+ 
++static uint64_t s_host_vblank_serial;          /* sfex2p-port: frame step */
++static uint64_t s_host_step_serial = ~0ull;
+ static void host_pause_loop(void) {
++    /* sfex2p-port: a frame step lets the rest of this vblank and the next
++     * guest frame run; the pause holds again at the next vblank. */
++    if (s_host_step_serial == s_host_vblank_serial) return;
+     psx_local_mouse_begin(sdl_window, false);
+     psx_local_mouse_reset();
+     freeze_heartbeat_set_paused(1);
+@@ -10102,6 +10107,10 @@ static void host_pause_loop(void) {
+             }
+         }
+         host_pause_service();
++        if (psx_host_pause_take_step() && psx_host_pause_depth() > 0) {
++            s_host_step_serial = s_host_vblank_serial;   /* sfex2p-port */
++            break;
++        }
+         if (!g_headless) rewind_pause_present();
+         starvation_watchdog_heartbeat();
+         SDL_Delay(g_headless ? 1 : 8);
+@@ -11048,8 +11057,35 @@ static void replay_record_sampled_input(void) {
+ 
+ static bool s_capture_load_pending;
+ 
++/* sfex2p-port: title speed below 100% (psx_host_set_speed_percent). Each
++ * frame is held for the extra time, the window still serviced; the pacer is
++ * re-anchored afterwards so it does not pay the hold back as a burst.
++ * Returns false when the window was closed. */
++static bool host_slow_hold(void) {
++    const int pct = psx_host_speed_percent();
++    if (pct >= 100 || psx_netplay_active() || psx_host_pause_depth() > 0 ||
++        g_frame_period_ms <= 0.0)
++        return true;
++    const double hold_ms = g_frame_period_ms * (100.0 / (double)pct - 1.0);
++    const uint64_t freq = SDL_GetPerformanceFrequency();
++    const uint64_t until = SDL_GetPerformanceCounter() + (uint64_t)((double)freq * hold_ms / 1000.0);
++    freeze_heartbeat_set_paused(1);
++    while (SDL_GetPerformanceCounter() < until && psx_host_pause_depth() == 0 &&
++           psx_host_speed_percent() < 100) {
++        if (!drain_host_events()) { freeze_heartbeat_set_paused(0); return false; }
++        host_pause_service();
++        starvation_watchdog_heartbeat();
++        SDL_Delay(1);
++    }
++    freeze_heartbeat_set_paused(0);
++    present_session_reset();
++    g_audio_cycle_resync = 1;
++    return true;
++}
++
+ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+     NetplayVblankEpilogue ep{};
++    ++s_host_vblank_serial;
+     if (s_capture_load_pending) {
+         if (savestate_take_load_failed())
+             replay_exit(2, "capture-state-load-failed");
+@@ -11314,6 +11350,7 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+             rewind_host_pause_loop();
+         if (psx_host_pause_depth() > 0)
+             host_pause_loop();
++        if (!host_slow_hold()) return ep;
+     } else if (g_headless && host_pad_layer(nullptr, nullptr, nullptr, nullptr)) {
+         /* Headless with the debug host layer: the host shortcuts that need no
+          * window (Rewind capture/open, fast-forward latch) poll as they would
+@@ -11485,6 +11522,8 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+     }
+ 
+     bool manual_turbo_requested = false;
++    /* sfex2p-port: title speed (replay viewer). */
++    const int title_speed = psx_netplay_active() ? 100 : psx_host_speed_percent();
+     {
+         const Uint8* keys = SDL_GetKeyboardState(NULL);
+         /* Keyboard ([KeyMap] Turbo, default Tab) or the controller host
+@@ -11515,7 +11554,7 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+         const int accelerated_audio_sink = (psx_audio_sync_enabled() &&
+             (psx_bios_hle_boot_turbo_active() ||
+              (manual_turbo_requested && manual_fast_forward_multiplier() != 1.0))) ||
+-            (turbo_loads_active && g_turbo_audio_sink_enabled);
++            (turbo_loads_active && g_turbo_audio_sink_enabled) || title_speed != 100;
+         const int catchup_audio_sink = sdl_audio_catchup_sink(
+             accelerated_audio_sink || fmv_skip_active);
+         sdl_audio_update(fmv_skip_active, accelerated_audio_sink || catchup_audio_sink);
+@@ -11586,12 +11625,13 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+          * Rewind / Save states so the launcher's binding editor covers it.
+          * g_manual_turbo_latched is the press-to-lock twin (TurboToggle /
+          * fast_forward_toggle_pad) and drives the same path. */
+-        if (manual_turbo_requested) {
+-            const double mult = manual_fast_forward_multiplier();
++        if (manual_turbo_requested || title_speed > 100) {
++            const double mult = manual_turbo_requested ? manual_fast_forward_multiplier()
++                                                       : (double)title_speed / 100.0;
+             const int present_every = psx_fast_forward_present_every(mult);
+             manual_turbo_active = true;
+             s_presentation_fast_forward = 1;
+-            if (!turbo_was_down && !g_manual_turbo_latched) {
++            if (manual_turbo_requested && !turbo_was_down && !g_manual_turbo_latched) {
+                 char msg[40];
+                 if (mult < 0)
+                     snprintf(msg, sizeof(msg), "Fast forward: max");
