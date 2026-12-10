@@ -268,7 +268,7 @@ Savestates F1-F6 (arcade), W/R (versus), V/C/E (practice):
 
 | Direccion | Valores |
 |---|---|
-| 0x801EEAB0 (modo) | 0 arcade (tambien la demostracion y el desafio de P2), 1 versus, 5 practice, 7 opciones |
+| 0x801EEAB0 (modo) | 0 arcade (tambien la demostracion y el desafio de P2), 1 versus (tambien VS Bison II de Bonus), 5 practice, 7 opciones, 9 bonus (Barrel, Excel Break, Satellite Fall), 10 director (Performance), 11 director (Camera Edit / Watch). En MODE SELECT y en el menu de Director el valor sigue al cursor (8 visto en el camino a Director). Log del 10 dic 2026 |
 | 0x801DDEBD (escena) | 4 menus y pantalla del ganador, 2 continue/ranking, 16 titulo; en pelea 5 o 10 en las savestates, pero no siempre (la pelea se reconoce por personajes validos fuera de esas tres) |
 
 La escena no cambia durante la pelea (tampoco entre rounds) y cambia al
