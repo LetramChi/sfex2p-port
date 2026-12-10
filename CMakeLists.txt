@@ -81,6 +81,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_panel.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_combo.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_frames.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_motion.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_statelog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_log.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"

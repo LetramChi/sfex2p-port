@@ -410,3 +410,30 @@ humano: el juego decide solo. Para Bison II, si tras vencer a Bison quedo
   (escena distinta de 2, 4 y 16) mas las dos vidas <= 200.
 - Direcciones guardadas como adelante / atras segun el lado de P2 (x en
   estructura + 0x12); botones traducidos de la BUTTON CONFIG de P1 a la de P2.
+
+## Duracion del movimiento de los super (historial, junto a INPUTS)
+
+Medido con sfex_state_log.bin en Practice con Ryu (10 dic, ~130 intentos de
+Shinkuu Hadouken, Shinkuu Tatsumaki y Shin Shoryuken). Un super "salio" si el
+rival queda congelado 10 cuadros o mas (la pausa del super). Duracion = cuadros
+desde el ultimo cuadro del primer abajo hasta el boton:
+
+| Duracion | Salieron |
+|---|---|
+| 20 o menos | 26 de 32 |
+| 21-22 | 11 de 33 |
+| 23 o mas | 4 de 105 |
+
+El boton casi siempre llego 0-2 cuadros despues de la ultima direccion: lo que
+cuenta es el movimiento completo. src/port/sfex_motion.c mide solo los dobles
+cuartos de circulo (236236 / 214214 relativos); verde hasta 20, amarillo 21-22,
+rojo desde 23.
+
+Otros tipos (medidos, no se muestran):
+- Especiales de Ryu: lo que cuenta es el boton tras la ultima direccion
+  (Hadoken hasta 8 cuadros, Shoryuken hasta ~11); el 6 inicial del Shoryuken
+  puede durar mucho.
+- Carga (Guile): carga minima 49 cuadros; Sonic Boom acepta el boton hasta ~15
+  cuadros despues de soltar atras, Somersault solo ~6.
+- 360 (Zangief): giro en 16 cuadros o menos sale, 26-30 no (sin datos entre
+  medio); si termina arriba, el boton debe llegar en ~3 cuadros o salta.

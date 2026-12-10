@@ -15,6 +15,7 @@
 #include "sfex_exit_dialog.h"
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
+#include "sfex_motion.h"
 #include "sfex_combo.h"
 #include "sfex_frames.h"
 #include "sfex_statelog.h"
@@ -61,6 +62,7 @@ static unsigned s_last_presents;
 static int s_steady;
 static uint32_t s_pressed[2];   /* ultimo estado visto por el transform */
 static SfexHistory s_hist[2];
+static SfexMotion s_motion[2];   /* duracion de los super (junto a INPUTS) */
 
 /* imagen de cada panel (tamano del margen) */
 static uint8_t* s_img[2];
@@ -318,7 +320,11 @@ static void update_characters(void)
         const char* now = char_name(id);
         s_char[p] = id;
         sfex_panel_set_name(p, now);
-        if (now && now != old) sfex_hist_clear(&s_hist[p]);   /* pelea nueva */
+        if (now && now != old) {                              /* pelea nueva */
+            sfex_hist_clear(&s_hist[p]);
+            sfex_motion_reset(&s_motion[p]);
+            sfex_panel_set_motion(p, 0);
+        }
         s_hist[p].version++;                                  /* redibujar */
     }
 }
@@ -798,6 +804,31 @@ static int resimulating(void)
     return psx_selfcheck_replay_input() || psx_netplay_is_resimulating();
 }
 
+/* Duracion de los super (sfex_motion.h): las direcciones se pasan a relativas
+ * (mirando a la derecha si esta a la izquierda del rival; x en estructura +
+ * 0x12, docs/RAM_MAP.md). Solo en pelea. */
+#define PLAYER_X 0x12u
+static int16_t player_x(uint32_t base)
+{
+    return (int16_t)(psx_mod_read_byte(base + PLAYER_X) |
+                     psx_mod_read_byte(base + PLAYER_X + 1) << 8);
+}
+static void update_motion(void)
+{
+    if (!chars_valid()) return;
+    int16_t x1 = player_x(RAM_PLAYER_P1), x2 = player_x(RAM_PLAYER_P2);
+    for (int p = 0; p < 2; p++) {
+        int right = p ? x2 < x1 : x1 < x2;
+        uint8_t rel = sfex_motion_relative(sfex_pad_dir(s_pressed[p]), right);
+        uint16_t atk = (uint16_t)(sfex_pad_buttons(s_pressed[p]) &
+                                  ~(SFEX_BTN_START | SFEX_BTN_SELECT));
+        if (sfex_motion_step(&s_motion[p], rel, atk)) {
+            sfex_panel_set_motion(p, s_motion[p].frames);
+            s_hist[p].version++;                          /* redibujar el panel */
+        }
+    }
+}
+
 void sfex_wide_vblank(void)
 {
     sfex_select_hold_vblank();   /* SELECT mantenido: menu F10 (sfex_port.c) */
@@ -814,6 +845,7 @@ void sfex_wide_vblank(void)
     update_config();
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
+    update_motion();
     update_wins();
     if (!s_classic) update_panels();
     update_band();
@@ -878,6 +910,10 @@ void sfex_wide_activate(void)
     memset(s_pressed, 0, sizeof(s_pressed));
     sfex_hist_clear(&s_hist[0]);
     sfex_hist_clear(&s_hist[1]);
+    for (int p = 0; p < 2; p++) {
+        sfex_motion_reset(&s_motion[p]);
+        sfex_panel_set_motion(p, 0);
+    }
     s_char[0] = s_char[1] = 0xFF;
     s_char_ok[0] = s_char_ok[1] = 0;
     s_char_raw[0] = s_char_raw[1] = s_char_alt[0] = s_char_alt[1] = 0xFF;
