@@ -235,6 +235,7 @@ static void restore_game(void)
     s_ret = NULL;
     host_osd_push("Replay: could not return to the game", 2600);
     s_state = RP_IDLE;
+    psx_menu_request_open();
 }
 
 static void set_result_status(void)
@@ -262,7 +263,10 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             s_play_pending = 0;
             if (!s_ret_cards) s_ret_cards = (uint8_t*)calloc(2, 128u * 1024u);
             if (s_ret_cards && rs == REPLAY_IDLE && savestate_request_anchor()) s_state = RP_SAVE_RETURN;
-            else host_osd_push("Replay: the game cannot be saved now", 2400);
+            else {
+                host_osd_push("Replay: the game cannot be saved now", 2400);
+                psx_menu_request_open();
+            }
             break;
         }
         if (s_enabled && f->fight && !s_was_fight) {
@@ -305,6 +309,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             free(data);
             host_osd_push("Replay: the game cannot be saved now", 2400);
             s_state = RP_IDLE;
+            psx_menu_request_open();
             break;
         }
         free(s_ret);
@@ -340,6 +345,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             s_hold = 1;                                /* la pelea a la que se volvio no se graba */
             replay_session_set_takeover(1);
             s_state = RP_IDLE;
+            psx_menu_request_open();                   /* de vuelta en la lista de repeticiones */
         }
         break;
     }

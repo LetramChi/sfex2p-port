@@ -6,9 +6,10 @@
  * comprobar al reproducir que todo va igual. Quedan en <saves>/replays como
  * sfex-AAAAMMDD-HHMMSS-MODO-P1-P2.psxrpl; se guardan las 50 mas recientes.
  *
- * El menu F10 (Extra > Replays, psx_menu_set_replay_menu) las lista y
+ * El menu F10 (pestana Replays, psx_menu_set_replay_menu) las lista y
  * reproduce. Antes de reproducir se guarda la partida en curso en memoria y
- * al terminar (o al detenerla) se vuelve a ese punto. */
+ * al terminar (o al detenerla) se vuelve a ese punto, con el menu abierto en
+ * la lista para elegir otra. */
 #ifndef SFEX_REPLAY_H
 #define SFEX_REPLAY_H
 

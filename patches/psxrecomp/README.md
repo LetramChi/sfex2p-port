@@ -79,5 +79,8 @@ Repeticiones de peleas con dos jugadores, sobre el grabador de psxrecomp
   repeticion guardaba la lectura temprana y se desincronizaba.
 - Menu: `PsxReplayMenu` (lista, reproducir, detener) registrado por el titulo
   con `psx_menu_set_replay_menu` y expuesto al proveedor del menu como
-  `PsxMenuHost.replay_menu` (recomp-ui 0002: Extra > Replays).
+  `PsxMenuHost.replay_menu` (recomp-ui 0002: pestana Replays).
+- `psx_menu_request_open`: el titulo pide que el menu se abra en el proximo
+  servicio del host (`host_pause_service`), donde el jugador lo dejo. Al
+  terminar una repeticion se vuelve asi a la lista.
 

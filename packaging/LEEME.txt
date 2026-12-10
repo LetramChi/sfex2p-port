@@ -44,7 +44,8 @@ CONTROLES
 - Repeticiones: cada pelea que juegas (Arcade, Versus, Practice) se graba
   sola, con los botones de los dos jugadores (se guardan las 50 ultimas, en
   saves\replays). Para verlas: menu F10 > pestana Replays. Al terminar, o con
-  Stop replay, vuelves a donde estabas. Se apaga ahi mismo con Save replays.
+  Stop replay, vuelves a la lista (la partida queda donde estaba; cierra el
+  menu para seguir jugando). Se apaga ahi mismo con Save replays.
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.
 
 
