@@ -426,9 +426,11 @@ static uint8_t s_cfg[2][10] = {
     { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02, 0x04, 0x01, 0x04, 0x01 },
     { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02, 0x04, 0x01, 0x04, 0x01 },
 };
-void sfex_panel_set_config(int side, const uint8_t cfg[10])
+static uint16_t s_assigned[2];
+void sfex_panel_set_config(int side, const uint8_t cfg[10], uint16_t assigned)
 {
     memcpy(s_cfg[side ? 1 : 0], cfg ? cfg : k_cfg_factory, 10);
+    s_assigned[side ? 1 : 0] = cfg ? assigned : 0;
 }
 
 /* Boton fisico (SFEX_BTN_*) -> codigo de la tabla de configuracion. */
@@ -454,7 +456,8 @@ static uint8_t cfg_code(int bit)
 #define G_GB    0x80u
 #define G_PPP   0x100u
 #define G_KKK   0x200u
-static void translate(const uint8_t* cfg, uint16_t phys, unsigned* game, uint16_t* raw_left)
+static void translate(const uint8_t* cfg, uint16_t assigned, uint16_t phys, unsigned* game,
+                      uint16_t* raw_left)
 {
     static const unsigned k_action_mask[10] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20,
                                                 G_PPP, G_KKK, G_EXCEL, G_GB };
@@ -471,10 +474,17 @@ static void translate(const uint8_t* cfg, uint16_t phys, unsigned* game, uint16_
          * boton toma el codigo del atajo que se lo quito (H.PUNCH "--" con
          * GUARD BREAK en L2 guarda L2), asi que los atajos van primero. */
         int found = -1;
-        for (int a = 6; a < 10 && found < 0; a++)
-            if (cfg[a] == code) found = a;
-        for (int a = 0; a < 6 && found < 0; a++)
-            if (cfg[a] == code) found = a;
+        if (assigned) {
+            /* el juego marca que acciones tienen boton (0x801E5DB8): solo
+             * esas cuentan, y un codigo es de una sola accion asignada */
+            for (int a = 0; a < 10 && found < 0; a++)
+                if (cfg[a] == code && (assigned & (1u << a))) found = a;
+        } else {
+            for (int a = 6; a < 10 && found < 0; a++)
+                if (cfg[a] == code) found = a;
+            for (int a = 0; a < 6 && found < 0; a++)
+                if (cfg[a] == code) found = a;
+        }
         if (found >= 0) *game |= k_action_mask[found];
         else *raw_left |= (uint16_t)bit;
     }
@@ -528,7 +538,7 @@ static void draw_row(Canvas* c, const SfexHistEntry* e, int i, int cx, int y, in
     if (style == SFEX_STYLE_ARCADE) {
         unsigned game;
         uint16_t raw;
-        translate(s_cfg[side], e->buttons, &game, &raw);
+        translate(s_cfg[side], s_assigned[side], e->buttons, &game, &raw);
         for (unsigned k = 0; k < sizeof(GAME_ORDER) / sizeof(GAME_ORDER[0]) &&
                              shown < max_shown; k++) {
             if (!(game & GAME_ORDER[k].bit)) continue;
