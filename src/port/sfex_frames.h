@@ -11,7 +11,10 @@
  *   En cadenas, cancelaciones y Excel la accion sigue en 0x12 / 0x13 y el
  *   contador vuelve a 0 o 1: eso marca un golpe nuevo.
  *   contador estructura + 0x17B9: cuadro dentro del golpe; no avanza durante
- *            la pausa del impacto (hitstop); bit 0x80 aparte
+ *            la pausa del impacto (hitstop) ni durante el destello de un super
+ *            (~35 cuadros con el rival congelado); bit 0x80 aparte. Esos
+ *            cuadros se dibujan oscuros y no cuentan (Shinkuu Hadouken
+ *            arranque 5 en vez de 39, Meteor 8 en vez de 52)
  *   golpe activo: estructura + 0x73, bit 0x08
  *   fase:    estructura + 0x05; en los especiales 1 arranque, 2 sale el golpe
  *            o el proyectil, 3 recuperacion (en los normales 1 todo el golpe)
