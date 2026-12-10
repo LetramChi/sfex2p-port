@@ -84,3 +84,11 @@ Repeticiones de peleas con dos jugadores, sobre el grabador de psxrecomp
   servicio del host (`host_pause_service`), donde el jugador lo dejo. Al
   terminar una repeticion se vuelve asi a la lista.
 
+
+## 0006-controller-owns-seat.patch
+Un jugador asignado a un control deja de recibir el teclado
+(`pad_sources_for`, `main.cpp`). Upstream deja las teclas de cada jugador
+siempre activas, y como todos los jugadores parten con el mismo mapa de
+teclado, con P1 en un control y P2 en teclado cada tecla movia a los dos.
+El teclado sigue activo para un jugador de teclado que adopto un control, y
+vuelve si se desconecta el control del jugador.

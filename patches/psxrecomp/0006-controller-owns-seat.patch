@@ -1,0 +1,17 @@
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index a09574ff..5f967c6c 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -7293,6 +7293,12 @@ static PadSources pad_sources_for(const PlayerInput& p, bool dev_here) {
+     (void)dev_here;
+     /* ...except Steam's desktop-layout echo of P1's own Valve pad. */
+     s.keybinds = !(&p == &g_players[0] && steam_desktop_echo_guard());
++    /* sfex2p-port: a seat set to a controller is that controller's alone.
++     * Every seat defaults to the same keyboard map, so with P1 on a pad and
++     * P2 on the keyboard each key drove both players. The keyboard stays
++     * live for a keyboard seat that adopted a pad, and comes back when the
++     * seat's controller is unplugged. */
++    if (p.kind == 2 && !p.adopted_pad && p.handle) s.keybinds = false;
+     s.all_pads = dev_here;
+     return s;
+ }
