@@ -136,14 +136,16 @@ static void token(char* out, size_t cap, const char* in)
     if (!j) snprintf(out, cap, "UNKNOWN");
 }
 
-/* Modos conocidos (0x801EEAB0); los demas (Bonus, Director: por medir) van
- * como MODE<n> para poder identificarlos en la lista y en el nombre. */
+/* Modos conocidos (0x801EEAB0, docs/RAM_MAP.md); los demas van como MODE<n>
+ * para poder identificarlos. VS Bison II (Bonus) corre en el modo 1: sale VS. */
 static const char* mode_token(int mode)
 {
     static char other[12];
     if (mode == 0) return "ARCADE";
     if (mode == 1) return "VS";
     if (mode == 5) return "PRACTICE";
+    if (mode == 9) return "BONUS";
+    if (mode == 10 || mode == 11) return "DIRECTOR";
     snprintf(other, sizeof other, "MODE%d", mode & 0xFF);
     return other;
 }
