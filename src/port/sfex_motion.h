@@ -22,6 +22,7 @@ typedef struct SfexMotion {
     uint8_t dir[SFEX_MOTION_HIST];   /* anillo: direccion relativa 1..9 */
     int pos, count;
     uint16_t prev_buttons;
+    int button_age;                  /* cuadros desde el ultimo boton (-1 = no se busca) */
     int frames;                      /* ultima medida: paso mas lento (0 = ninguna) */
     uint32_t version;                /* cambia con cada medida nueva */
 } SfexMotion;
