@@ -229,3 +229,20 @@ selfcheck y ver si desaparece la separacion en vivo/re-simulado.
   jugadores deben tener el mismo dump (`[netplay]` en game.toml).
 - **Personajes desbloqueables:** el contenido de la memory card debe ser
   igual en ambos lados (o forzar todo desbloqueado en red).
+
+## Inicio de una partida online (idea acordada, 10 dic 2026)
+
+Con rollback los dos juegos deben partir del mismo estado exacto. Plan:
+
+1. La primera vez que el juego llega a MODE SELECT, el port guarda ese
+   estado por su cuenta (uno por build, en `saves/netplay/`). No se incluye
+   un estado fijo en el paquete: los savestates dependen de la build.
+2. Al conectarse, el anfitrion carga ese estado y se lo envia al invitado
+   (~2 MB). Los dos parten en MODE SELECT en el mismo cuadro y desde ahi
+   corre GekkoNet.
+3. Roles: anfitrion = P1 (maneja MODE SELECT y los menus), invitado = P2
+   (elige personaje en VERSUS y pelea). Si el juego deja que P2 mueva
+   MODE SELECT, se filtran sus botones fuera de la seleccion y la pelea.
+4. Mismos requisitos que las repeticiones: la misma build y el mismo dump;
+   si no coinciden se avisa antes de conectar. El estado lleva todo
+   desbloqueado. Cada pelea online queda grabada (repeticiones con P2).
