@@ -228,6 +228,11 @@ static void restore_game(void)
 
 static void set_result_status(void)
 {
+    uint32_t frame = 0;
+    unsigned parts = 0;
+    const int div = replay_session_first_divergence(&frame, &parts);
+    sfex_logf("sfex: repeticion terminada: resultado %d%s (diverge en el cuadro %u, partes %x)\n",
+              (int)replay_session_last_result(), div ? "" : " sin divergencia", (unsigned)frame, parts);
     switch (replay_session_last_result()) {
     case REPLAY_RESULT_IN_SYNC:     snprintf(s_status, sizeof s_status, "Last replay: in sync"); break;
     case REPLAY_RESULT_OUT_OF_SYNC: snprintf(s_status, sizeof s_status, "Last replay: OUT OF SYNC"); break;
@@ -249,16 +254,28 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             else host_osd_push("Replay: the game cannot be saved now", 2400);
             break;
         }
-        if (s_enabled && f->fight && !s_was_fight && !s_hold && rs == REPLAY_IDLE &&
-            new_path(s_rec_path, sizeof s_rec_path, f) && replay_session_record_to(s_rec_path)) {
-            s_rec_played = 0;
-            s_state = RP_RECORDING;
-            sfex_logf("sfex: grabando repeticion %s\n", s_rec_path);
+        if (s_enabled && f->fight && !s_was_fight) {
+            if (s_hold || rs != REPLAY_IDLE) {
+                sfex_logf("sfex: pelea sin grabar (%s)\n", s_hold ? "se volvio de una repeticion"
+                                                                   : "el grabador esta ocupado");
+            } else if (!new_path(s_rec_path, sizeof s_rec_path, f)) {
+                sfex_logf("sfex: pelea sin grabar (sin carpeta de saves)\n");
+            } else if (!replay_session_record_to(s_rec_path)) {
+                sfex_logf("sfex: pelea sin grabar (el grabador la rechazo: ver el aviso)\n");
+            } else {
+                s_rec_played = 0;
+                s_state = RP_RECORDING;
+                sfex_logf("sfex: grabando repeticion %s\n", s_rec_path);
+            }
         }
         break;
     case RP_RECORDING:
         if (f->played) s_rec_played = 1;
-        if (rs == REPLAY_IDLE) { finish_stop(); break; }        /* el grabador se detuvo solo */
+        if (rs == REPLAY_IDLE) {                               /* el grabador se detuvo solo */
+            sfex_logf("sfex: el grabador se detuvo antes del fin de la pelea\n");
+            finish_stop();
+            break;
+        }
         if (!f->fight || s_play_pending || !s_enabled) {
             replay_session_stop_record();
             s_state = RP_STOPPING;
@@ -284,6 +301,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
         s_ret_size = size;
         s_stop_pending = 0;
         replay_session_set_takeover(0);
+        sfex_logf("sfex: reproduciendo %s\n", s_play_path);
         if (replay_session_play_file(s_play_path)) {
             s_state = RP_PLAYING;
             snprintf(s_status, sizeof s_status, "Playing a replay");
@@ -305,6 +323,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
         break;
     case RP_RESTORE:
         if (!savestate_pending()) {
+            sfex_logf("sfex: de vuelta en la partida\n");
             free(s_ret);
             s_ret = NULL;
             s_hold = 1;                                /* la pelea a la que se volvio no se graba */

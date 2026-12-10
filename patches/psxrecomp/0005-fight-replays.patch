@@ -80,10 +80,10 @@ index 228d7f3e..b1f9774b 100644
  const char *replay_file_write(FILE *f, const ReplayFileOut *out);
  
 diff --git a/runtime/include/replay_session.h b/runtime/include/replay_session.h
-index 171c5f5b..c0b71d4a 100644
+index 171c5f5b..e887fa3e 100644
 --- a/runtime/include/replay_session.h
 +++ b/runtime/include/replay_session.h
-@@ -61,6 +61,20 @@ void replay_session_prepare_record_boundary(void);
+@@ -61,6 +61,25 @@ void replay_session_prepare_record_boundary(void);
   * Other teardown paths keep the most recent complete checkpoint. */
  void replay_session_checkpoint_at_boundary(void);
  
@@ -100,12 +100,17 @@ index 171c5f5b..c0b71d4a 100644
 +/* While a playback with P2 runs: 1 and the P2 word of the frame it fed last. */
 +int replay_session_p2(uint16_t *buttons, uint8_t sticks[4]);
 +void replay_session_set_takeover(int on);
++/* The host sampled the pads again after this boundary's observation (the
++ * low-latency re-sample right before the guest runs): the guest reads these
++ * words, so the boundary just recorded keeps them instead. */
++void replay_session_amend_boundary(uint16_t p1, const uint8_t p1_sticks[4], uint16_t p2,
++                                   const uint8_t p2_sticks[4]);
 +
  /* 1 while playback drives P1. Recording never owns or changes input. */
  int replay_session_owns_p1(void);
  
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
-index bb566db6..8e5a8140 100644
+index bb566db6..730bbff5 100644
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
 @@ -8774,12 +8774,16 @@ static PadExtHooks pad_ext_main_hooks(void) {
@@ -139,7 +144,22 @@ index bb566db6..8e5a8140 100644
      sio_get_pad_sticks(0, sticks);
      replay_frontend_observe(sio_get_pad_buttons_slot(0), sticks);
  }
-@@ -19621,6 +19629,7 @@ PsxMenuHost g_menu_host = {
+@@ -11740,6 +11748,14 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+             sample_pad_into_sio(override);
+             apply_input_override_port2(override_p2);
+             env_pad_hold_apply();
++            /* sfex2p-port: the guest reads these words, not the early sample. */
++            {
++                uint8_t s1[4], s2[4];
++                sio_get_pad_sticks(0, s1);
++                sio_get_pad_sticks(1, s2);
++                replay_session_amend_boundary(sio_get_pad_buttons_slot(0), s1,
++                                              sio_get_pad_buttons_slot(1), s2);
++            }
+             latency_ring_restamp_input();
+         }
+     }
+@@ -19621,6 +19637,7 @@ PsxMenuHost g_menu_host = {
      0,
      mh_state_slot_count, mh_state_available, mh_state_info, mh_state_thumb, mh_state_save, mh_state_load,
      mh_session_get, mh_session_set, mh_session_enabled,
@@ -292,10 +312,10 @@ index f2c499ba..608f923a 100644
              const int axes_visible = sio_get_pad_analog(slot) != SIO_PAD_DIGITAL || sio_get_pad_config_mode(slot);
              if (sio_get_pad_buttons_slot(slot) != 0xFFFFu ||
 diff --git a/runtime/src/replay_session.c b/runtime/src/replay_session.c
-index cfa8e1c9..1e82b26f 100644
+index cfa8e1c9..36d6e732 100644
 --- a/runtime/src/replay_session.c
 +++ b/runtime/src/replay_session.c
-@@ -18,6 +18,11 @@
+@@ -18,6 +18,12 @@
  #define TAKEOVER_DEADZONE 0x30
  
  static ReplayState s_state = REPLAY_IDLE;
@@ -304,10 +324,11 @@ index cfa8e1c9..1e82b26f 100644
 +static ReplayStep *s_p2_steps;          /* playback: P2 runs, NULL = P1 only */
 +static uint32_t s_p2_count, s_p2_step, s_p2_left;
 +static ReplayWord s_p2_now;
++static int s_amend_ok;                  /* the last boundary may still be amended */
  static ReplayResult s_result = REPLAY_RESULT_NONE;
  
  static ReplayStep *s_steps;
-@@ -357,6 +362,9 @@ static void end_playback(ReplayResult result, const char *osd)
+@@ -357,6 +363,9 @@ static void end_playback(ReplayResult result, const char *osd)
      s_cards_installed = 0;
      free(s_steps);
      s_steps = NULL;
@@ -317,7 +338,7 @@ index cfa8e1c9..1e82b26f 100644
      free(s_digests);
      s_digests = NULL;
      s_digest_count = s_digest_next = 0;
-@@ -498,6 +506,13 @@ int replay_session_play_file(const char *path)
+@@ -498,6 +507,13 @@ int replay_session_play_file(const char *path)
                  error = "its code log is damaged";
          }
      }
@@ -331,7 +352,7 @@ index cfa8e1c9..1e82b26f 100644
      free(dig);
      fclose(f);
      if (!error && !replay_host_identity(&player, why, sizeof why)) error = why;
-@@ -578,6 +593,10 @@ int replay_session_play_file(const char *path)
+@@ -578,6 +594,10 @@ int replay_session_play_file(const char *path)
      s_play_frames = info->frames;
      s_play_step = 0;
      s_play_left = s_play_steps ? steps[0].frames : 0;
@@ -342,7 +363,7 @@ index cfa8e1c9..1e82b26f 100644
      s_takeover_armed = 0;
      s_digest_count = info->digest_count;
      s_digest_next = 0;
-@@ -698,7 +717,7 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
+@@ -698,7 +718,7 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
      }
      /* Live input takes over once the pad has been neutral after the start
       * (the press that started playback does not count). */
@@ -351,7 +372,7 @@ index cfa8e1c9..1e82b26f 100644
          if (s_takeover_armed) {
              end_playback(REPLAY_RESULT_TAKEN_OVER, "Playback stopped: you have control");
              return 0;
-@@ -713,6 +732,11 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
+@@ -713,6 +733,11 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
      out_sticks[1] = s->axes_ly_lx_ry_rx[0];
      out_sticks[2] = s->axes_ly_lx_ry_rx[3];
      out_sticks[3] = s->axes_ly_lx_ry_rx[2];
@@ -363,7 +384,7 @@ index cfa8e1c9..1e82b26f 100644
      s_play_frame++;
      if (--s_play_left == 0 && ++s_play_step < s_play_steps) s_play_left = s_steps[s_play_step].frames;
      return 1;
-@@ -726,6 +750,8 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
+@@ -726,6 +751,8 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
  static char s_rec_path[PATH_BYTES];
  static int s_stop_requested;
  static ReplayWord *s_words;
@@ -372,7 +393,7 @@ index cfa8e1c9..1e82b26f 100644
  static uint32_t s_frames, s_rec_steps;
  static ReplayIdentity s_rec_id;
  static char s_rec_settings[REPLAY_FILE_SETTINGS_MAX + 1];
-@@ -750,6 +776,7 @@ static int s_record_prepared;
+@@ -750,6 +777,7 @@ static int s_record_prepared;
  static void free_recording(void)
  {
      free(s_words); s_words = NULL;
@@ -380,7 +401,7 @@ index cfa8e1c9..1e82b26f 100644
      free(s_anchor); s_anchor = NULL; s_anchor_size = 0;
      free(s_rec_digests); s_rec_digests = NULL; s_rec_digest_count = 0;
      free(s_rec_cards); s_rec_cards = NULL; s_rec_cards_mask = 0;
-@@ -869,6 +896,12 @@ static int begin_recording(const char *path, int power_on)
+@@ -869,6 +897,12 @@ static int begin_recording(const char *path, int power_on)
      memset(&s_rec_id, 0, sizeof s_rec_id);
      if (!replay_host_identity(&s_rec_id, why, sizeof why)) return refuse_record(why);
      s_words = (ReplayWord *)malloc(REPLAY_FILE_MAX_FRAMES * sizeof *s_words);
@@ -393,7 +414,7 @@ index cfa8e1c9..1e82b26f 100644
      s_rec_digests = (uint32_t (*)[5])malloc(REC_DIGEST_CAP * sizeof *s_rec_digests);
      s_rec_cards = (uint8_t *)calloc(2, REPLAY_FILE_CARD_BYTES);
      if (!s_words || !s_rec_digests || !s_rec_cards) {
-@@ -921,6 +954,7 @@ static const char *write_recording(const char *path)
+@@ -921,6 +955,7 @@ static const char *write_recording(const char *path)
          memset(&o, 0, sizeof o);
          o.id = &s_rec_id;
          o.words = s_words;
@@ -401,7 +422,7 @@ index cfa8e1c9..1e82b26f 100644
          o.frames = s_record_end.frame;
          o.end = &s_record_end;
          o.anchor = s_anchor;
-@@ -951,7 +985,8 @@ static const char *write_recording(const char *path)
+@@ -951,7 +986,8 @@ static const char *write_recording(const char *path)
          if (!error && (info->frames != s_record_end.frame || info->anchor_length != s_anchor_size ||
                         info->digest_count != s_rec_digest_count || info->power_on != s_rec_power_on ||
                         info->cards_mask != s_rec_cards_mask || strcmp(info->code_set, s_rec_code_set) ||
@@ -411,15 +432,25 @@ index cfa8e1c9..1e82b26f 100644
              error = "the replay does not read back identically";
          free(info);
          free(steps);
-@@ -1049,6 +1084,7 @@ static void record_boundary(uint16_t b, const uint8_t sticks[4])
+@@ -1049,7 +1085,9 @@ static void record_boundary(uint16_t b, const uint8_t sticks[4])
          return;
      }
      s_rec_steps += (uint32_t)new_step;
 +    if (s_p2_words) s_p2_words[s_frames] = s_p2_note;
      s_words[s_frames++] = w;
++    s_amend_ok = 1;
      s_record_prepared = 0;
  }
-@@ -1146,3 +1182,25 @@ void replay_session_shutdown(void)
+ 
+@@ -1084,6 +1122,7 @@ static int arm_boundary(void)
+ 
+ void replay_session_prepare_record_boundary(void)
+ {
++    s_amend_ok = 0;
+     if (s_state == REPLAY_ARMING && !arm_boundary()) return;
+     if (s_state != REPLAY_RECORDING || s_record_prepared) return;
+     if (s_rec_code_log_full) {
+@@ -1146,3 +1185,55 @@ void replay_session_shutdown(void)
          end_playback(REPLAY_RESULT_NONE, NULL);
      }
  }
@@ -444,4 +475,34 @@ index cfa8e1c9..1e82b26f 100644
 +    sticks[0] = s_p2_now.axes_ly_lx_ry_rx[1]; sticks[1] = s_p2_now.axes_ly_lx_ry_rx[0];
 +    sticks[2] = s_p2_now.axes_ly_lx_ry_rx[3]; sticks[3] = s_p2_now.axes_ly_lx_ry_rx[2];
 +    return 1;
++}
++
++static void to_word(ReplayWord *w, uint16_t b, const uint8_t sticks[4])
++{
++    w->buttons = b;
++    w->axes_ly_lx_ry_rx[0] = sticks[1]; w->axes_ly_lx_ry_rx[1] = sticks[0];
++    w->axes_ly_lx_ry_rx[2] = sticks[3]; w->axes_ly_lx_ry_rx[3] = sticks[2];
++}
++
++static int same_word(const ReplayWord *a, const ReplayWord *b)
++{
++    return a->buttons == b->buttons && !memcmp(a->axes_ly_lx_ry_rx, b->axes_ly_lx_ry_rx, 4);
++}
++
++void replay_session_amend_boundary(uint16_t p1, const uint8_t p1_sticks[4], uint16_t p2,
++                                   const uint8_t p2_sticks[4])
++{
++    ReplayWord w;
++    if (s_state != REPLAY_RECORDING || !s_amend_ok || !s_frames) return;
++    to_word(&w, p1, p1_sticks);
++    if (!same_word(&w, &s_words[s_frames - 1])) {
++        /* keep the run count the step limit checks */
++        if (s_frames >= 2) {
++            const int was_new = !same_word(&s_words[s_frames - 1], &s_words[s_frames - 2]);
++            const int is_new = !same_word(&w, &s_words[s_frames - 2]);
++            s_rec_steps = s_rec_steps - (uint32_t)was_new + (uint32_t)is_new;
++        }
++        s_words[s_frames - 1] = w;
++    }
++    if (s_p2_words) to_word(&s_p2_words[s_frames - 1], p2, p2_sticks);
 +}
