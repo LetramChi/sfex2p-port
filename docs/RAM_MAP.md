@@ -411,23 +411,28 @@ humano: el juego decide solo. Para Bison II, si tras vencer a Bison quedo
 - Direcciones guardadas como adelante / atras segun el lado de P2 (x en
   estructura + 0x12); botones traducidos de la BUTTON CONFIG de P1 a la de P2.
 
-## Duracion del movimiento de los super (historial, junto a INPUTS)
+## Paso mas lento del movimiento de los super (historial, junto a INPUTS)
 
 Medido con sfex_state_log.bin en Practice con Ryu (10 dic, ~130 intentos de
 Shinkuu Hadouken, Shinkuu Tatsumaki y Shin Shoryuken). Un super "salio" si el
-rival queda congelado 10 cuadros o mas (la pausa del super). Duracion = cuadros
-desde el ultimo cuadro del primer abajo hasta el boton:
+rival queda congelado 10 cuadros o mas (la pausa del super).
 
-| Duracion | Salieron |
+Lo que decide no es el total sino cada paso: los cuadros entre entrar a una
+direccion del 236236 / 214214 y entrar a la siguiente (la ultima, hasta el
+boton). Con el paso mas lento:
+
+| Paso mas lento | Salieron |
 |---|---|
-| 20 o menos | 26 de 32 |
-| 21-22 | 11 de 33 |
-| 23 o mas | 4 de 105 |
+| 6-8 | 18 de 23 |
+| 9-10 | 21 de 35 |
+| 11 o mas | 1 de 83 (el 1 es un caso con mas de 40 cuadros entre pasos: otra lectura) |
 
-El boton casi siempre llego 0-2 cuadros despues de la ultima direccion: lo que
-cuenta es el movimiento completo. src/port/sfex_motion.c mide solo los dobles
-cuartos de circulo (236236 / 214214 relativos); verde hasta 20, amarillo 21-22,
-rojo desde 23.
+El paso lento casi siempre es volver del primer 6 al segundo 2 (6 5 4 1 2).
+Con el total la separacion era peor (20 o menos salia 26 de 32, pero hubo
+supers con 26 y 29 cuadros de total que salieron con todos los pasos en 10 o
+menos). Los fallos con pasos rapidos son por otras causas (barra, botones
+separados, pasar por arriba y saltar). src/port/sfex_motion.c: verde hasta 9,
+amarillo 10, rojo desde 11.
 
 Otros tipos (medidos, no se muestran):
 - Especiales de Ryu: lo que cuenta es el boton tras la ultima direccion
