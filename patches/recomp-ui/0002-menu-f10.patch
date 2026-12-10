@@ -1438,7 +1438,7 @@ index 0000000..f085320
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..d0700f5 100644
+index a8f9032..a6d7e83 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -1468,7 +1468,7 @@ index a8f9032..d0700f5 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +170,616 @@ void apply_video() {
+@@ -163,7 +170,674 @@ void apply_video() {
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1780,6 +1780,7 @@ index a8f9032..d0700f5 100644
 +        if (d->feat == "image-position") return 1;
 +        if (d->feat == "wide-overlay") return 2;
 +        if (d->feat == "dummy-record") return 3;
++        if (d->feat == "fight-replays") return 3;
 +        if (d->feat == "unlock-all") return 4;
 +        if (d->feat == "secret-challengers") return 5;
 +        return 6;
@@ -2079,22 +2080,88 @@ index a8f9032..d0700f5 100644
 +    g_all_items.push_back(it);
 +}
 +
++// ---- sfex2p-port: fight replays (Extra > Replays) ------------------------
++// The game's replay list (PsxReplayMenu, registered by the port): ten rows
++// per page, newest first. The row labels are buffers rewritten when the menu
++// opens or the page changes.
++constexpr int kReplayRows = 10;
++constexpr int kReplayPages = 5;
++char g_rp_label[kReplayRows][96];
++int g_rp_page = 0;
++const PsxReplayMenu *replays() { return g_host && g_host->replay_menu ? g_host->replay_menu() : nullptr; }
++int replay_row(const RecompRuntimeUiItem *item) {
++    if (!item || !item->key || std::strncmp(item->key, "replay.row.", 11)) return -1;
++    return std::atoi(item->key + 11);
++}
++int replay_count() { const PsxReplayMenu *m = replays(); return m ? m->count() : 0; }
++bool replay_playing() { const PsxReplayMenu *m = replays(); return m && m->playing(); }
++void replay_refresh() {
++    const PsxReplayMenu *m = replays();
++    const int n = m ? m->count() : 0;
++    for (int i = 0; i < kReplayRows; ++i) {
++        const int idx = g_rp_page * kReplayRows + i;
++        if (!m || idx >= n || !m->label(idx, g_rp_label[i], sizeof g_rp_label[i]))
++            std::snprintf(g_rp_label[i], sizeof g_rp_label[i], "%s",
++                          i == 0 && g_rp_page == 0 ? "No replays yet" : "-");
++    }
++}
++void add_replay_rows() {
++    // The port registers its list when its feature activates, which may be
++    // after the menu attaches: the rows exist whenever the host can say.
++    if (!g_host || !g_host->replay_menu) return;
++    replay_refresh();
++    RecompRuntimeUiItem it{};
++    it.key = "replay.stop";
++    it.section = "Extra/Replays";
++    it.label = "Stop replay";
++    it.description = "Back to the game, where you were before the replay.";
++    it.type = RECOMP_RUNTIME_UI_ACTION;
++    g_all_items.push_back(it);
++    it = RecompRuntimeUiItem{};
++    it.key = "replay.page";
++    it.section = "Extra/Replays";
++    it.label = "Page";
++    it.description = "Left / Right: newer or older fights (newest first, the last 50 are kept).";
++    it.type = RECOMP_RUNTIME_UI_INT;
++    it.minimum = 1; it.maximum = kReplayPages; it.step = 1;
++    g_all_items.push_back(it);
++    for (int i = 0; i < kReplayRows; ++i) {
++        it = RecompRuntimeUiItem{};
++        it.key = keep("replay.row." + std::to_string(i));
++        it.section = "Extra/Replays";
++        it.label = g_rp_label[i];
++        it.description = "Watch this fight. At the end (or with Stop replay) you are back where you were.";
++        it.type = RECOMP_RUNTIME_UI_ACTION;
++        g_all_items.push_back(it);
++    }
++}
++
  int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
 +    if (DynRow *r = dyn_of(item)) return dyn_get(*r, out);
++    if (is(item, "replay.page")) { *out = g_rp_page + 1; return 1; }
 +    if (is(item, kPresetKey)) { *out = preset_current(); return 1; }
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +797,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+@@ -181,6 +855,17 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
 +    if (DynRow *r = dyn_of(item)) return dyn_set(*r, v);
++    if (is(item, "replay.page")) {
++        g_rp_page = v < 1 ? 0 : (v > kReplayPages ? kReplayPages - 1 : v - 1);
++        replay_refresh();
++        const int n = replay_count();
++        char msg[64];
++        std::snprintf(msg, sizeof msg, "%d replay%s saved", n, n == 1 ? "" : "s");
++        status(msg);   // instead of the generic "Saved": nothing was saved
++        return 1;
++    }
 +    if (is(item, kPresetKey)) return preset_apply(v);
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -223,10 +841,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
+@@ -223,10 +908,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
      return 1;
  }
  
@@ -2107,10 +2174,26 @@ index a8f9032..d0700f5 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +871,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +938,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
++    if (const PsxReplayMenu *m = replays()) {
++        const int row = replay_row(item);
++        if (row >= 0) {
++            if (!m->play(g_rp_page * kReplayRows + row)) {
++                status("That replay cannot be played now.");
++                return 0;
++            }
++            close_menu();
++            return 0;
++        }
++        if (is(item, "replay.stop")) {
++            m->stop();
++            close_menu();
++            return 0;
++        }
++    }
 +    if (hotkey_of(item) >= 0) {
 +        status("Hotkeys are changed in the launcher (Settings > Hotkeys).");
 +        return 0;
@@ -2118,7 +2201,7 @@ index a8f9032..d0700f5 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -279,7 +902,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -279,10 +985,32 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      return 0;  // keep our own status instead of the generic "Done"
  }
  
@@ -2145,7 +2228,13 @@ index a8f9032..d0700f5 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
-@@ -293,17 +935,19 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
++    if (replay_row(item) >= 0)
++        return !replay_playing() && g_rp_page * kReplayRows + replay_row(item) < replay_count();
++    if (is(item, "replay.stop")) return replay_playing();
+     if (is(item, "graphics.render_thread")) return g_video.renderer == 1;
+     if (is(item, "graphics.present_thread")) return g_video.renderer == 1 && g_video.render_thread;
+     if (is(item, "graphics.vsync")) return !g_vsync_overridden;
+@@ -293,17 +1021,20 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
  void cb_visibility(void *, int open) {
      if (!g_host) return;
      if (open) {
@@ -2158,6 +2247,7 @@ index a8f9032..d0700f5 100644
 +        recomp_runtime_ui_enter_section(g_ui, 0);   // 0009: one focus, in the list
 +        g_tab_focus = 0;
 +        ctl_on_open();
++        replay_refresh();   // sfex2p-port: replays saved since the last opening
          if (g_host->video_get) g_host->video_get(&g_video);
          g_restart = 0;
          g_restart_armed = false;
@@ -2171,7 +2261,7 @@ index a8f9032..d0700f5 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +995,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +1082,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2180,7 +2270,7 @@ index a8f9032..d0700f5 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -380,9 +1024,44 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -380,9 +1111,45 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
  #endif
      }
@@ -2201,6 +2291,7 @@ index a8f9032..d0700f5 100644
 +    }
 +    dyn_build(gi.mods);
 +    add_hotkey_rows();                   // System > Hotkeys
++    add_replay_rows();                   // sfex2p-port: Extra > Replays
 +    cfg.menu.callbacks.get_text = cb_get_text;
 +    cfg.menu.callbacks.set_text = cb_set_text;
 +    cfg.extra_items = g_all_items.data();
@@ -2227,7 +2318,7 @@ index a8f9032..d0700f5 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -392,11 +1071,38 @@ int p_is_open(void *) {
+@@ -392,11 +1159,38 @@ int p_is_open(void *) {
      std::lock_guard<std::mutex> lk(lock());
      return g_ui && recomp_runtime_ui_is_open(g_ui);
  }
@@ -2268,7 +2359,7 @@ index a8f9032..d0700f5 100644
  }
  void p_draw(void *, int w, int h) { draw(w, h); }
  void p_detach(void *) {
-@@ -410,6 +1116,9 @@ void p_detach(void *) {
+@@ -410,6 +1204,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2278,7 +2369,7 @@ index a8f9032..d0700f5 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -425,16 +1134,85 @@ RecompRuntimeUi *model() { return g_ui; }
+@@ -425,16 +1222,85 @@ RecompRuntimeUi *model() { return g_ui; }
  void input(int in) {
      if (!g_ui) return;
      if (in == RECOMP_RUNTIME_UI_INPUT_TOGGLE) {
@@ -2286,8 +2377,9 @@ index a8f9032..d0700f5 100644
 -        else recomp_runtime_ui_open(g_ui);
 +        if (recomp_runtime_ui_is_open(g_ui)) close_menu();
 +        else open_menu();
-+        return;
-+    }
+         return;
+     }
+-    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
 +    nav(in, 0);
 +}
 +void menu_status(const char *text) { status(text); }
@@ -2345,9 +2437,8 @@ index a8f9032..d0700f5 100644
 +    if (in == RECOMP_RUNTIME_UI_INPUT_BACK && recomp_runtime_ui_is_open(g_ui) && g_ui->in_section &&
 +        !g_ui->page[0] && !g_ui->editing_text) {
 +        if (!repeat) close_menu();   // top of a section: resume
-         return;
-     }
--    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
++        return;
++    }
 +    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
 +}
 +void step_section(int delta) {

@@ -48,7 +48,7 @@ Las opciones del mod del port se reparten por lo que son:
   game, Return to launcher, Quit game (lejos de donde parte el cursor). El
   aviso de reinicio dice "(end of Game tab)". Fast loading y Fast CD drive son
   una sola fila: Off apaga la funcion y un valor la enciende con esa velocidad.
-- **Extra**, sin carpetas: Window, Vertical position, Input history, Button
+- **Extra** (carpeta Replays al final: repeticiones de peleas, ver src/port/sfex_replay.h): Window, Vertical position, Input history, Button
   style, Frame meter, Frame meter position (Bottom: sobre el COMMAND DISPLAY;
   Top: bajo las barras de vida), Bottom band, Practice: record dummy (Off / Play once /
   Loop; encendida suma debajo Max recording 15 / 30 / 60 s), Everything

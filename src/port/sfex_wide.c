@@ -16,6 +16,8 @@
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
 #include "sfex_motion.h"
+#include "sfex_replay.h"
+#include "sio.h"
 #include "sfex_combo.h"
 #include "sfex_frames.h"
 #include "sfex_statelog.h"
@@ -843,10 +845,21 @@ void sfex_wide_vblank(void)
     }
     update_characters();
     update_config();
+    if (sfex_replay_playing())          /* repeticion: lo que el juego recibe de ella */
+        for (int p = 0; p < 2; p++) s_pressed[p] = (uint16_t)~sio_get_pad_buttons_slot(p);
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
     update_motion();
     update_wins();
+    {
+        SfexReplayFrame rf;
+        rf.fight = s_booted && in_fight_now(psx_mod_read_byte(RAM_SCENE_ID));
+        rf.mode = psx_mod_read_byte(RAM_MODE);
+        rf.played = s_match_played;
+        rf.p1 = char_name(s_char[0]);
+        rf.p2 = char_name(s_char[1]);
+        sfex_replay_vblank(&rf);
+    }
     if (!s_classic) update_panels();
     update_band();
     update_meter();

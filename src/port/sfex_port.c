@@ -25,6 +25,7 @@
 #include "psx_runtime_menu.h"
 #include "psx_savestate_menu.h"
 #include "sfex_training.h"
+#include "sfex_replay.h"
 #include "psx_menu_host.h"
 #include "host_keymap.h"
 #include "psx_sdl.h"
@@ -843,6 +844,8 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_vblank_plugin("sfex.dummy-record", training_vblank);
     psx_mod_register_session_reset_plugin("sfex.dummy-record", sfex_training_reset);
     psx_mod_register_option_changed_plugin("sfex.dummy-record", sfex_training_option_changed);
+    psx_mod_register_activation_plugin("sfex.fight-replays", sfex_replay_init);
+    psx_mod_register_session_reset_plugin("sfex.fight-replays", sfex_replay_reset);
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);
