@@ -430,6 +430,7 @@ static void count_match(int w, const char* how)
         if (end) { s_end_pending = 1; s_end_scene = s_cur_scene; }
     }
     publish_wins();
+    sfex_replay_note_result(w, psx_mod_read_byte(RAM_ROUNDS_P1), psx_mod_read_byte(RAM_ROUNDS_P2));
     sfex_logf("sfex: pelea para P%d%s (%d-%d) [%s]\n", w + 1,
             s_cpu_won ? " (CPU)" : "", s_wins[0], s_wins[1], how);
 }
@@ -583,6 +584,33 @@ static void reset_wins(void)
     s_wins[0] = s_wins[1] = 0;
     s_session = 0;
     publish_wins();
+}
+
+/* Una repeticion corre la pelea grabada: el conteo de victorias la sigue
+ * (franja y medidor como en vivo), pero al volver a la partida queda como
+ * estaba antes de verla, sin la pelea repetida en el marcador. */
+typedef struct {
+    int wins[2], match_played, session, prev_fight, touch[2], counted, cpu_won;
+    int end_pending, arcade_over, demo_over;
+    uint8_t prev_scene, prev_mode, last_rounds[2], cur_scene, end_scene;
+} WinsSnap;
+static WinsSnap s_wsnap;
+static int s_wsnap_on;
+
+static void wins_snapshot(int save)
+{
+    WinsSnap* w = &s_wsnap;
+#define WS(field, var) do { if (save) w->field = var; else var = w->field; } while (0)
+    WS(wins[0], s_wins[0]); WS(wins[1], s_wins[1]);
+    WS(match_played, s_match_played); WS(session, s_session); WS(prev_fight, s_prev_fight);
+    WS(touch[0], s_touch[0]); WS(touch[1], s_touch[1]);
+    WS(counted, s_counted); WS(cpu_won, s_cpu_won);
+    WS(end_pending, s_end_pending); WS(arcade_over, s_arcade_over); WS(demo_over, s_demo_over);
+    WS(prev_scene, s_prev_scene); WS(prev_mode, s_prev_mode);
+    WS(last_rounds[0], s_last_rounds[0]); WS(last_rounds[1], s_last_rounds[1]);
+    WS(cur_scene, s_cur_scene); WS(end_scene, s_end_scene);
+#undef WS
+    if (!save) publish_wins();
 }
 
 /* --- franja inferior: linea de informacion -----------------------------------
@@ -845,7 +873,12 @@ void sfex_wide_vblank(void)
     }
     update_characters();
     update_config();
-    if (sfex_replay_playing())          /* repeticion: lo que el juego recibe de ella */
+    const int replaying = sfex_replay_playing();
+    if (replaying != s_wsnap_on) {      /* empieza o termina una repeticion */
+        wins_snapshot(replaying);
+        s_wsnap_on = replaying;
+    }
+    if (replaying)                      /* repeticion: lo que el juego recibe de ella */
         for (int p = 0; p < 2; p++) s_pressed[p] = (uint16_t)~sio_get_pad_buttons_slot(p);
     for (int p = 0; p < 2; p++)
         sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
