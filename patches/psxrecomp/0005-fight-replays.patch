@@ -1,0 +1,447 @@
+diff --git a/runtime/include/psx_menu_host.h b/runtime/include/psx_menu_host.h
+index 773b4035..0d608646 100644
+--- a/runtime/include/psx_menu_host.h
++++ b/runtime/include/psx_menu_host.h
+@@ -75,6 +75,23 @@ enum {
+ struct RecompLauncherCGameInfo;
+ struct RecompLauncherCSettings;
+ 
++/* sfex2p-port: the game's own replay list (a port registers it with
++ * psx_menu_set_replay_menu). count/label describe the saved replays, newest
++ * first; label fills a one-line description ("10/12 12:30  VS  RYU - KEN").
++ * play starts one (1 = accepted: the menu closes); status is a short line
++ * about the last result ("" when nothing); playing is 1 while one plays
++ * and stop ends it (back to where the game was). */
++typedef struct PsxReplayMenu {
++    int  (*count)(void);
++    int  (*label)(int index, char *out, size_t cap);
++    int  (*play)(int index);
++    void (*status)(char *out, size_t cap);
++    int  (*playing)(void);
++    void (*stop)(void);
++} PsxReplayMenu;
++void psx_menu_set_replay_menu(const PsxReplayMenu *menu);
++const PsxReplayMenu *psx_menu_replay_menu(void);
++
+ typedef struct PsxMenuHost {
+     int abi_version;                /* PSX_MENU_ABI_VERSION */
+     /* Pause the guest and audio (host_overlay.h P1). Returns 0 when refused
+@@ -136,6 +153,8 @@ typedef struct PsxMenuHost {
+     int  (*session_get)(int setting, int *value_out);
+     int  (*session_set)(int setting, int value);
+     int  (*session_enabled)(int setting);
++    /* sfex2p-port: the registered replay list, NULL when none. */
++    const PsxReplayMenu *(*replay_menu)(void);
+ } PsxMenuHost;
+ 
+ typedef struct PsxMenuProvider {
+diff --git a/runtime/include/replay_file.h b/runtime/include/replay_file.h
+index 228d7f3e..b1f9774b 100644
+--- a/runtime/include/replay_file.h
++++ b/runtime/include/replay_file.h
+@@ -96,6 +96,11 @@ extern "C" {
+ #define REPLAY_TAG_PRODUCT     0x80000308u
+ #define REPLAY_TAG_CODE_SET    0x80000309u
+ #define REPLAY_TAG_CODE_LOG    0x8000030Au
++/* Player 2 (sfex2p-port fight replays, skippable: a one-player reader plays
++ * P1 only). u32 run count, then per run u32 frames, u16 active-low buttons,
++ * u8 axes LY,LX,RY,RX, u16 0. The runs cover exactly the replay's frames. */
++#define REPLAY_TAG_P2_INPUT    0x8000030Bu
++#define REPLAY_FILE_P2_RUN_BYTES 12u
+ 
+ #define REPLAY_FILE_DIGEST_BYTES 20u
+ #define REPLAY_FILE_SETTINGS_MAX 4096u
+@@ -174,6 +179,8 @@ typedef struct {
+     char code_set[REPLAY_FILE_CODE_SET_MAX + 1];   /* "" when absent */
+     long code_log_offset;           /* CODE_LOG text; length 0 when absent */
+     uint32_t code_log_length;
++    uint32_t p2_runs;               /* 0 when the replay holds P1 only */
++    long p2_offset;                 /* the first run, after the count */
+ } ReplayFileInfo;
+ 
+ /* What replay_file_write writes. NULL or zero members are left out; exactly
+@@ -197,6 +204,7 @@ typedef struct {
+     const char *product;
+     const char *code_set;
+     const char *code_log;           /* CODE_LOG text, up to REPLAY_FILE_CODE_LOG_MAX */
++    const ReplayWord *p2_words;     /* one per frame, or NULL: P1 only */
+ } ReplayFileOut;
+ 
+ /* Reads a whole replay from the current position (the magic). Up to
+@@ -204,6 +212,10 @@ typedef struct {
+  * only when the whole file passes. Returns NULL, or the reason it was
+  * refused. */
+ const char *replay_file_read(FILE *f, ReplayFileInfo *info, ReplayStep *steps, uint32_t step_cap);
++/* The P2 runs of a replay read by replay_file_read (info->p2_runs of them,
++ * up to `cap`), from the file whose magic is at `start`. NULL or the reason. */
++const char *replay_file_read_p2(FILE *f, long start, const ReplayFileInfo *info, ReplayStep *steps,
++                                uint32_t cap);
+ /* Writes a replay; the reader's rules are checked first. NULL or the reason. */
+ const char *replay_file_write(FILE *f, const ReplayFileOut *out);
+ 
+diff --git a/runtime/include/replay_session.h b/runtime/include/replay_session.h
+index 171c5f5b..c0b71d4a 100644
+--- a/runtime/include/replay_session.h
++++ b/runtime/include/replay_session.h
+@@ -61,6 +61,20 @@ void replay_session_prepare_record_boundary(void);
+  * Other teardown paths keep the most recent complete checkpoint. */
+ void replay_session_checkpoint_at_boundary(void);
+ 
++/* ---- sfex2p-port: two-player fight replays ----
++ * With two_players on, a recording also keeps the word P2 gets at each
++ * boundary (replay_session_note_p2, called by the host just before the
++ * P1 observation) in a skippable REPLAY_TAG_P2_INPUT entry, and a P2 that
++ * is plugged in or pressing no longer stops it. Playback of a file with that
++ * entry feeds P2 too (replay_session_p2). takeover 0: live input never stops
++ * a playback (a viewer that ends it itself). Defaults: off, takeover on. */
++void replay_session_set_two_players(int on);
++int replay_session_two_players(void);
++void replay_session_note_p2(uint16_t buttons, const uint8_t sticks[4]);
++/* While a playback with P2 runs: 1 and the P2 word of the frame it fed last. */
++int replay_session_p2(uint16_t *buttons, uint8_t sticks[4]);
++void replay_session_set_takeover(int on);
++
+ /* 1 while playback drives P1. Recording never owns or changes input. */
+ int replay_session_owns_p1(void);
+ 
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index bb566db6..8e5a8140 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -8774,12 +8774,16 @@ static PadExtHooks pad_ext_main_hooks(void) {
+ }
+ 
+ /* While a replay plays, P1 is the replay's word; P2 stays plugged as it
+- * was, neutral (a replay holds P1 only). */
++ * was, neutral (a replay holds P1 only) unless the replay holds P2 too
++ * (sfex2p-port fight replays: replay_session_p2). */
+ static uint16_t g_replay_p1_buttons = 0xFFFFu;
+ static uint8_t g_replay_p1_sticks[4] = {0x80, 0x80, 0x80, 0x80};
+ static void apply_replay_p1_to_sio(void) {
+-    sio_set_pad_state_slot(1, 0xFFFFu);
+-    sio_set_pad_sticks(1, 0x80, 0x80, 0x80, 0x80);
++    uint16_t p2 = 0xFFFFu;
++    uint8_t p2s[4] = {0x80, 0x80, 0x80, 0x80};
++    replay_session_p2(&p2, p2s);
++    sio_set_pad_state_slot(1, p2);
++    sio_set_pad_sticks(1, p2s[0], p2s[1], p2s[2], p2s[3]);
+     sio_set_pad_state_slot(0, g_replay_p1_buttons);
+     sio_set_pad_sticks(0, g_replay_p1_sticks[0], g_replay_p1_sticks[1], g_replay_p1_sticks[2],
+                        g_replay_p1_sticks[3]);
+@@ -11028,6 +11032,10 @@ static void replay_frame_boundary(int override) {
+ 
+ static void replay_record_sampled_input(void) {
+     uint8_t sticks[4];
++    if (replay_session_two_players()) {      /* sfex2p-port: P2 of this boundary */
++        sio_get_pad_sticks(1, sticks);
++        replay_session_note_p2(sio_get_pad_buttons_slot(1), sticks);
++    }
+     sio_get_pad_sticks(0, sticks);
+     replay_frontend_observe(sio_get_pad_buttons_slot(0), sticks);
+ }
+@@ -19621,6 +19629,7 @@ PsxMenuHost g_menu_host = {
+     0,
+     mh_state_slot_count, mh_state_available, mh_state_info, mh_state_thumb, mh_state_save, mh_state_load,
+     mh_session_get, mh_session_set, mh_session_enabled,
++    psx_menu_replay_menu,
+ };
+ 
+ int ovl_sink(const void* ev, void*) { return g_ovl && g_ovl->event ? g_ovl->event(g_ovl->ctx, ev) : 0; }
+diff --git a/runtime/src/psx_menu_host.c b/runtime/src/psx_menu_host.c
+index 98ec98a1..adec4846 100644
+--- a/runtime/src/psx_menu_host.c
++++ b/runtime/src/psx_menu_host.c
+@@ -15,4 +15,8 @@ int psx_menu_set_provider(const PsxMenuProvider *provider) {
+ const PsxMenuProvider *psx_menu_provider(void) { return s_provider; }
+ 
+ void psx_menu_set_disc_ops(const PsxMenuDiscOps *ops) { s_disc = ops; }
++
++static const PsxReplayMenu *s_replays = NULL;   /* sfex2p-port */
++void psx_menu_set_replay_menu(const PsxReplayMenu *menu) { s_replays = menu; }
++const PsxReplayMenu *psx_menu_replay_menu(void) { return s_replays; }
+ const PsxMenuDiscOps *psx_menu_disc_ops(void) { return s_disc; }
+diff --git a/runtime/src/replay_file.c b/runtime/src/replay_file.c
+index 77803095..3c841722 100644
+--- a/runtime/src/replay_file.c
++++ b/runtime/src/replay_file.c
+@@ -216,6 +216,16 @@ const char *replay_file_read(FILE *f, ReplayFileInfo *info, ReplayStep *steps, u
+         case REPLAY_TAG_CODE_SET:
+             error = read_lines(f, length, s->code_set, REPLAY_FILE_CODE_SET_MAX, "replay code set");
+             break;
++        case REPLAY_TAG_P2_INPUT:
++            if (s->p2_runs) { error = "duplicate replay P2 input"; break; }
++            if (length < 4 || fread(small, 1, 4, f) != 4) { error = "replay P2 input length"; break; }
++            s->p2_runs = replay_file_le32(small);
++            if (!s->p2_runs || s->p2_runs > REPLAY_FILE_MAX_STEPS ||
++                length != 4u + s->p2_runs * REPLAY_FILE_P2_RUN_BYTES)
++                { s->p2_runs = 0; error = "replay P2 input length"; break; }
++            s->p2_offset = ftell(f) - start;
++            error = skip(f, length - 4u, "short replay P2 input");
++            break;
+         case REPLAY_TAG_CODE_LOG:
+             if (s->code_log_length) { error = "duplicate replay code log"; break; }
+             if (!length || length > REPLAY_FILE_CODE_LOG_MAX) { error = "replay code log length"; break; }
+@@ -266,6 +276,62 @@ const char *replay_file_read(FILE *f, ReplayFileInfo *info, ReplayStep *steps, u
+     return error;
+ }
+ 
++const char *replay_file_read_p2(FILE *f, long start, const ReplayFileInfo *info, ReplayStep *steps,
++                                uint32_t cap)
++{
++    uint64_t total = 0;
++    if (!f || !info || !info->p2_runs) return "replay holds no P2 input";
++    if (info->p2_runs > cap) return "P2 step capacity";
++    if (fseek(f, start + info->p2_offset, SEEK_SET) != 0) return "seek P2 input";
++    for (uint32_t i = 0; i < info->p2_runs; ++i) {
++        unsigned char r[REPLAY_FILE_P2_RUN_BYTES];
++        if (fread(r, 1, sizeof r, f) != sizeof r) return "short P2 input";
++        steps[i].frames = replay_file_le32(r);
++        steps[i].buttons = (uint16_t)(r[4] | (r[5] << 8));
++        memcpy(steps[i].axes_ly_lx_ry_rx, r + 6, 4);
++        steps[i].analog_button = 0;
++        if (!steps[i].frames || r[10] || r[11]) return "P2 run frames/reserved";
++        total += steps[i].frames;
++    }
++    return total == info->frames ? NULL : "P2 input does not cover the replay";
++}
++
++/* Runs of identical P2 words (0 when there are none or too many). */
++static uint32_t p2_run_count(const ReplayFileOut *o)
++{
++    uint32_t runs = 0;
++    if (!o->p2_words) return 0;
++    for (uint32_t i = 0; i < o->frames; ++i)
++        if (!i || o->p2_words[i].buttons != o->p2_words[i - 1].buttons ||
++            memcmp(o->p2_words[i].axes_ly_lx_ry_rx, o->p2_words[i - 1].axes_ly_lx_ry_rx, 4))
++            ++runs;
++    return runs <= REPLAY_FILE_MAX_STEPS ? runs : 0;
++}
++
++static int put_p2(FILE *f, const ReplayFileOut *o, uint32_t runs)
++{
++    unsigned char e[12];
++    put32(e, REPLAY_TAG_P2_INPUT);
++    put32(e + 4, 4u + runs * REPLAY_FILE_P2_RUN_BYTES);
++    put32(e + 8, runs);
++    if (fwrite(e, 1, 12, f) != 12) return 0;
++    for (uint32_t i = 0; i < o->frames;) {
++        uint32_t n = 1;
++        while (i + n < o->frames && o->p2_words[i + n].buttons == o->p2_words[i].buttons &&
++               !memcmp(o->p2_words[i + n].axes_ly_lx_ry_rx, o->p2_words[i].axes_ly_lx_ry_rx, 4))
++            ++n;
++        unsigned char r[REPLAY_FILE_P2_RUN_BYTES];
++        put32(r, n);
++        r[4] = (unsigned char)o->p2_words[i].buttons;
++        r[5] = (unsigned char)(o->p2_words[i].buttons >> 8);
++        memcpy(r + 6, o->p2_words[i].axes_ly_lx_ry_rx, 4);
++        r[10] = r[11] = 0;
++        if (fwrite(r, 1, sizeof r, f) != sizeof r) return 0;
++        i += n;
++    }
++    return 1;
++}
++
+ static int put_entry(FILE *f, uint32_t tag, const void *payload, uint32_t length)
+ {
+     static const unsigned char zero[4] = {0, 0, 0, 0};
+@@ -344,6 +410,9 @@ const char *replay_file_write(FILE *f, const ReplayFileOut *o)
+     if (o->digest_count) ext += entry_bytes(4u + (uint64_t)o->digest_count * REPLAY_FILE_DIGEST_BYTES);
+     if (thumb_px) ext += entry_bytes(4u + 4u * (uint64_t)thumb_px);
+     if (name_len) ext += entry_bytes(name_len);
++    const uint32_t p2_runs = p2_run_count(o);
++    if (o->p2_words && !p2_runs) return "replay P2 input";
++    if (p2_runs) ext += entry_bytes(4u + (uint64_t)p2_runs * REPLAY_FILE_P2_RUN_BYTES);
+     ext += entry_bytes(8) + entry_bytes(REPLAY_FILE_CHECKPOINT_BYTES);
+     if (ext > REPLAY_FILE_MAX_EXT) return "extension size";
+ 
+@@ -401,6 +470,7 @@ const char *replay_file_write(FILE *f, const ReplayFileOut *o)
+         }
+     }
+     if (name_len && !put_entry(f, REPLAY_TAG_NAME, o->name, (uint32_t)name_len)) return "write replay name";
++    if (p2_runs && !put_p2(f, o, p2_runs)) return "write replay P2 input";
+     memset(small, 0, 8);
+     put32(small, o->frames);
+     small[4] = REPLAY_MARKER_END;
+diff --git a/runtime/src/replay_input_scope.c b/runtime/src/replay_input_scope.c
+index f2c499ba..608f923a 100644
+--- a/runtime/src/replay_input_scope.c
++++ b/runtime/src/replay_input_scope.c
+@@ -1,4 +1,5 @@
+ #include "replay_input_scope.h"
++#include "replay_session.h"
+ #include "sio.h"
+ #include "psx_board_config.h"
+ #include <stdio.h>
+@@ -7,7 +8,7 @@ int replay_sio_input_contract(uint64_t *profile, char *why, size_t cap) {
+ #if PSX_BOARD_EXTERNAL
+     /* Arcade input is a fixed digital latch, independent of PS1 serial pad
+      * types/negotiation. The current replay format represents P1 only. */
+-    if (sio_get_pad_buttons_slot(1)!=0xFFFFu) {
++    if (!replay_session_two_players() && sio_get_pad_buttons_slot(1)!=0xFFFFu) {
+         snprintf(why,cap,"Player 2 input is not recorded");return 0;
+     }
+     *profile=0x5a4e320000000001ull;
+@@ -26,7 +27,8 @@ int replay_sio_input_contract(uint64_t *profile, char *why, size_t cap) {
+             return 0;
+         }
+         config |= (uint64_t)(connected | (capable << 1)) << (slot * 2);
+-        if (slot == 1 && connected) {
++        /* sfex2p-port: a two-player recording keeps P2's word itself. */
++        if (slot == 1 && connected && !replay_session_two_players()) {
+             uint8_t axes[4]; sio_get_pad_sticks(slot, axes);
+             const int axes_visible = sio_get_pad_analog(slot) != SIO_PAD_DIGITAL || sio_get_pad_config_mode(slot);
+             if (sio_get_pad_buttons_slot(slot) != 0xFFFFu ||
+diff --git a/runtime/src/replay_session.c b/runtime/src/replay_session.c
+index cfa8e1c9..1e82b26f 100644
+--- a/runtime/src/replay_session.c
++++ b/runtime/src/replay_session.c
+@@ -18,6 +18,11 @@
+ #define TAKEOVER_DEADZONE 0x30
+ 
+ static ReplayState s_state = REPLAY_IDLE;
++static int s_two_players;              /* sfex2p-port: record and play P2 too */
++static int s_takeover_enabled = 1;
++static ReplayStep *s_p2_steps;          /* playback: P2 runs, NULL = P1 only */
++static uint32_t s_p2_count, s_p2_step, s_p2_left;
++static ReplayWord s_p2_now;
+ static ReplayResult s_result = REPLAY_RESULT_NONE;
+ 
+ static ReplayStep *s_steps;
+@@ -357,6 +362,9 @@ static void end_playback(ReplayResult result, const char *osd)
+     s_cards_installed = 0;
+     free(s_steps);
+     s_steps = NULL;
++    free(s_p2_steps);
++    s_p2_steps = NULL;
++    s_p2_count = 0;
+     free(s_digests);
+     s_digests = NULL;
+     s_digest_count = s_digest_next = 0;
+@@ -498,6 +506,13 @@ int replay_session_play_file(const char *path)
+                 error = "its code log is damaged";
+         }
+     }
++    free(s_p2_steps); s_p2_steps = NULL; s_p2_count = 0;
++    if (!error && info->p2_runs) {
++        s_p2_steps = (ReplayStep *)malloc(info->p2_runs * sizeof *s_p2_steps);
++        if (!s_p2_steps) error = "out of memory";
++        else if (replay_file_read_p2(f, 0, info, s_p2_steps, info->p2_runs)) error = "its P2 input is damaged";
++        else s_p2_count = info->p2_runs;
++    }
+     free(dig);
+     fclose(f);
+     if (!error && !replay_host_identity(&player, why, sizeof why)) error = why;
+@@ -578,6 +593,10 @@ int replay_session_play_file(const char *path)
+     s_play_frames = info->frames;
+     s_play_step = 0;
+     s_play_left = s_play_steps ? steps[0].frames : 0;
++    s_p2_step = 0;
++    s_p2_left = s_p2_count ? s_p2_steps[0].frames : 0;
++    s_p2_now.buttons = 0xFFFFu;
++    memset(s_p2_now.axes_ly_lx_ry_rx, 0x80, 4);
+     s_takeover_armed = 0;
+     s_digest_count = info->digest_count;
+     s_digest_next = 0;
+@@ -698,7 +717,7 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
+     }
+     /* Live input takes over once the pad has been neutral after the start
+      * (the press that started playback does not count). */
+-    if (live_input(live, live_sticks)) {
++    if (s_takeover_enabled && live_input(live, live_sticks)) {
+         if (s_takeover_armed) {
+             end_playback(REPLAY_RESULT_TAKEN_OVER, "Playback stopped: you have control");
+             return 0;
+@@ -713,6 +732,11 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
+     out_sticks[1] = s->axes_ly_lx_ry_rx[0];
+     out_sticks[2] = s->axes_ly_lx_ry_rx[3];
+     out_sticks[3] = s->axes_ly_lx_ry_rx[2];
++    if (s_p2_steps && s_p2_step < s_p2_count) {
++        s_p2_now.buttons = s_p2_steps[s_p2_step].buttons;
++        memcpy(s_p2_now.axes_ly_lx_ry_rx, s_p2_steps[s_p2_step].axes_ly_lx_ry_rx, 4);
++        if (--s_p2_left == 0 && ++s_p2_step < s_p2_count) s_p2_left = s_p2_steps[s_p2_step].frames;
++    }
+     s_play_frame++;
+     if (--s_play_left == 0 && ++s_play_step < s_play_steps) s_play_left = s_steps[s_play_step].frames;
+     return 1;
+@@ -726,6 +750,8 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
+ static char s_rec_path[PATH_BYTES];
+ static int s_stop_requested;
+ static ReplayWord *s_words;
++static ReplayWord *s_p2_words;          /* two_players: P2 at each recorded boundary */
++static ReplayWord s_p2_note;
+ static uint32_t s_frames, s_rec_steps;
+ static ReplayIdentity s_rec_id;
+ static char s_rec_settings[REPLAY_FILE_SETTINGS_MAX + 1];
+@@ -750,6 +776,7 @@ static int s_record_prepared;
+ static void free_recording(void)
+ {
+     free(s_words); s_words = NULL;
++    free(s_p2_words); s_p2_words = NULL;
+     free(s_anchor); s_anchor = NULL; s_anchor_size = 0;
+     free(s_rec_digests); s_rec_digests = NULL; s_rec_digest_count = 0;
+     free(s_rec_cards); s_rec_cards = NULL; s_rec_cards_mask = 0;
+@@ -869,6 +896,12 @@ static int begin_recording(const char *path, int power_on)
+     memset(&s_rec_id, 0, sizeof s_rec_id);
+     if (!replay_host_identity(&s_rec_id, why, sizeof why)) return refuse_record(why);
+     s_words = (ReplayWord *)malloc(REPLAY_FILE_MAX_FRAMES * sizeof *s_words);
++    if (s_two_players && s_words) {
++        s_p2_words = (ReplayWord *)malloc(REPLAY_FILE_MAX_FRAMES * sizeof *s_p2_words);
++        if (!s_p2_words) { free(s_words); s_words = NULL; }
++    }
++    s_p2_note.buttons = 0xFFFFu;
++    memset(s_p2_note.axes_ly_lx_ry_rx, 0x80, 4);
+     s_rec_digests = (uint32_t (*)[5])malloc(REC_DIGEST_CAP * sizeof *s_rec_digests);
+     s_rec_cards = (uint8_t *)calloc(2, REPLAY_FILE_CARD_BYTES);
+     if (!s_words || !s_rec_digests || !s_rec_cards) {
+@@ -921,6 +954,7 @@ static const char *write_recording(const char *path)
+         memset(&o, 0, sizeof o);
+         o.id = &s_rec_id;
+         o.words = s_words;
++        o.p2_words = s_p2_words;
+         o.frames = s_record_end.frame;
+         o.end = &s_record_end;
+         o.anchor = s_anchor;
+@@ -951,7 +985,8 @@ static const char *write_recording(const char *path)
+         if (!error && (info->frames != s_record_end.frame || info->anchor_length != s_anchor_size ||
+                        info->digest_count != s_rec_digest_count || info->power_on != s_rec_power_on ||
+                        info->cards_mask != s_rec_cards_mask || strcmp(info->code_set, s_rec_code_set) ||
+-                       info->code_log_length != s_rec_code_log_committed))
++                       info->code_log_length != s_rec_code_log_committed ||
++                       (s_p2_words != NULL) != (info->p2_runs != 0)))
+             error = "the replay does not read back identically";
+         free(info);
+         free(steps);
+@@ -1049,6 +1084,7 @@ static void record_boundary(uint16_t b, const uint8_t sticks[4])
+         return;
+     }
+     s_rec_steps += (uint32_t)new_step;
++    if (s_p2_words) s_p2_words[s_frames] = s_p2_note;
+     s_words[s_frames++] = w;
+     s_record_prepared = 0;
+ }
+@@ -1146,3 +1182,25 @@ void replay_session_shutdown(void)
+         end_playback(REPLAY_RESULT_NONE, NULL);
+     }
+ }
++
++/* ---- sfex2p-port: two-player fight replays (replay_session.h) ---- */
++void replay_session_set_two_players(int on) { s_two_players = on != 0; }
++int replay_session_two_players(void) { return s_two_players; }
++void replay_session_set_takeover(int on) { s_takeover_enabled = on != 0; }
++
++void replay_session_note_p2(uint16_t buttons, const uint8_t sticks[4])
++{
++    s_p2_note.buttons = buttons;
++    /* File order LY,LX,RY,RX; host order LX,LY,RX,RY. */
++    s_p2_note.axes_ly_lx_ry_rx[0] = sticks[1]; s_p2_note.axes_ly_lx_ry_rx[1] = sticks[0];
++    s_p2_note.axes_ly_lx_ry_rx[2] = sticks[3]; s_p2_note.axes_ly_lx_ry_rx[3] = sticks[2];
++}
++
++int replay_session_p2(uint16_t *buttons, uint8_t sticks[4])
++{
++    if (!s_p2_steps || (s_state != REPLAY_PLAYING && s_state != REPLAY_LOADING)) return 0;
++    *buttons = s_p2_now.buttons;
++    sticks[0] = s_p2_now.axes_ly_lx_ry_rx[1]; sticks[1] = s_p2_now.axes_ly_lx_ry_rx[0];
++    sticks[2] = s_p2_now.axes_ly_lx_ry_rx[3]; sticks[3] = s_p2_now.axes_ly_lx_ry_rx[2];
++    return 1;
++}

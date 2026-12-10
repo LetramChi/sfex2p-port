@@ -60,3 +60,20 @@ entorno el runtime no cambia.
   proceso viejo termina con `TerminateProcess` despues de crear el nuevo.
   Con `_exit` la limpieza de DLL de ExitProcess (driver de video, audio) podia
   quedarse esperando y dejaba la ventana vieja junto a la nueva.
+
+## 0005-fight-replays.patch
+Repeticiones de peleas con dos jugadores, sobre el grabador de psxrecomp
+(replay_session / replay_file, que solo guardaba P1):
+- `replay_session_set_two_players(1)`: en cada cuadro tambien se guarda la
+  palabra que recibe P2 (`replay_session_note_p2`, desde main.cpp justo antes
+  de observar P1) en una entrada nueva, saltable, `REPLAY_TAG_P2_INPUT`
+  (tramos de palabras iguales); un P2 conectado o apretando ya no corta la
+  grabacion (`replay_input_scope.c`). Un lector antiguo la ignora.
+- Al reproducir un archivo con esa entrada P2 recibe su palabra
+  (`replay_session_p2`, `apply_replay_p1_to_sio`).
+- `replay_session_set_takeover(0)`: el control en vivo no corta la
+  reproduccion (el visor la termina el mismo).
+- Menu: `PsxReplayMenu` (lista, reproducir, detener) registrado por el titulo
+  con `psx_menu_set_replay_menu` y expuesto al proveedor del menu como
+  `PsxMenuHost.replay_menu` (recomp-ui 0002: Extra > Replays).
+

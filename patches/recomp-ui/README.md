@@ -16,6 +16,10 @@ Serie consolidada el 9 dic 2026 desde 13 parches.
 
 ## 0002-menu-f10.patch
 El menu F10 completo (diseno en docs/MENU_F10.md):
+- Extra > Replays (sfex2p-port): las repeticiones de peleas que lista el
+  titulo (`PsxMenuHost.replay_menu`, psxrecomp 0005): Stop replay, Page
+  (10 por pagina, 5 paginas) y una fila por pelea; elegir una la reproduce y
+  cierra el menu.
 - Filas del catalogo del launcher: paginas de Settings y cada mod con su
   interruptor y opciones; aviso de reinicio (etiqueta RESTART, franja "N
   changes wait for Restart game") y "Applies after Restart game".

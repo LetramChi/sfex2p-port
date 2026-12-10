@@ -1,0 +1,327 @@
+/* sfex_replay.c - repeticiones de peleas (ver sfex_replay.h). */
+#include "sfex_replay.h"
+#include "sfex_log.h"
+
+#include "replay_session.h"
+#include "savestate.h"
+#include "psx_menu_host.h"
+#include "host_osd.h"
+
+#include <dirent.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
+
+#define KEEP       50                 /* repeticiones que se conservan */
+#define LIST_MAX   KEEP
+#define NAME_MAX_  128
+#define PATH_MAX_  1024
+#define PREFIX     "sfex-"
+#define EXT        ".psxrpl"
+
+enum { RP_IDLE, RP_RECORDING, RP_STOPPING, RP_SAVE_RETURN, RP_PLAYING, RP_RESTORE };
+static int s_state = RP_IDLE;
+static int s_enabled;                 /* funcion fight-replays activa */
+static int s_was_fight;
+static int s_hold;                    /* no grabar hasta que termine esta pelea */
+static int s_rec_played;
+static char s_rec_path[PATH_MAX_];
+static char s_play_path[PATH_MAX_];
+static int s_play_pending, s_stop_pending;
+static uint8_t* s_ret;                /* la partida en curso, para volver */
+static size_t s_ret_size;
+static uint8_t* s_ret_cards;
+static char s_status[96];
+
+static char s_list[LIST_MAX][NAME_MAX_];
+static int s_count;
+static int s_dirty = 1;
+
+/* --- carpeta y lista --------------------------------------------------------- */
+static int replay_dir(char* out, size_t cap)
+{
+    const char* root = savestate_root_dir();
+    if (!root || !root[0]) return 0;
+    snprintf(out, cap, "%s/replays", root);
+#ifdef _WIN32
+    _mkdir(out);
+#else
+    mkdir(out, 0755);
+#endif
+    return 1;
+}
+
+static int is_ours(const char* n)
+{
+    size_t l = strlen(n), e = strlen(EXT);
+    return l > strlen(PREFIX) + e && !strncmp(n, PREFIX, strlen(PREFIX)) && !strcmp(n + l - e, EXT);
+}
+
+static int newest_first(const void* a, const void* b) { return strcmp((const char*)b, (const char*)a); }
+
+/* Relee la carpeta; con prune borra las que pasan de KEEP. */
+static void refresh(int prune)
+{
+    char dir[896];
+    s_count = 0;
+    s_dirty = 0;
+    if (!replay_dir(dir, sizeof dir)) return;
+    DIR* d = opendir(dir);
+    if (!d) return;
+    size_t cap = 64, n = 0;
+    char (*all)[NAME_MAX_] = malloc(cap * NAME_MAX_);
+    struct dirent* e;
+    while (all && (e = readdir(d))) {
+        if (!is_ours(e->d_name) || strlen(e->d_name) >= NAME_MAX_) continue;
+        if (n == cap) {
+            char (*g)[NAME_MAX_] = realloc(all, cap * 2 * NAME_MAX_);
+            if (!g) break;
+            all = g;
+            cap *= 2;
+        }
+        snprintf(all[n++], NAME_MAX_, "%s", e->d_name);
+    }
+    closedir(d);
+    if (!all) return;
+    qsort(all, n, NAME_MAX_, newest_first);
+    for (size_t i = 0; i < n; i++) {
+        if (i < LIST_MAX) {
+            snprintf(s_list[s_count++], NAME_MAX_, "%s", all[i]);
+        } else if (prune) {
+            char p[PATH_MAX_ + NAME_MAX_];
+            snprintf(p, sizeof p, "%s/%s", dir, all[i]);
+            remove(p);
+        }
+    }
+    free(all);
+}
+
+/* Nombre para el archivo: letras y digitos; lo demas, '_'. */
+static void token(char* out, size_t cap, const char* in)
+{
+    size_t j = 0;
+    for (const char* c = in ? in : "UNKNOWN"; *c && j + 1 < cap; c++) {
+        char ch = *c;
+        int ok = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
+        out[j++] = ok ? ch : '_';
+    }
+    out[j] = 0;
+    if (!j) snprintf(out, cap, "UNKNOWN");
+}
+
+static const char* mode_token(int mode)
+{
+    return mode == 1 ? "VS" : mode == 5 ? "PRACTICE" : "ARCADE";
+}
+
+static int new_path(char* out, size_t cap, const SfexReplayFrame* f)
+{
+    char dir[896], a[40], b[40], stamp[32];
+    if (!replay_dir(dir, sizeof dir)) return 0;
+    time_t now = time(NULL);
+    struct tm lt;
+#ifdef _WIN32
+    localtime_s(&lt, &now);
+#else
+    localtime_r(&now, &lt);
+#endif
+    strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &lt);
+    token(a, sizeof a, f->p1);
+    token(b, sizeof b, f->p2);
+    snprintf(out, cap, "%s/" PREFIX "%s-%s-%s-%s" EXT, dir, stamp, mode_token(f->mode), a, b);
+    return 1;
+}
+
+/* "sfex-20261210-123045-VS-RYU-KEN.psxrpl" -> "10/12 12:30  VS  RYU - KEN" */
+static void describe(const char* name, char* out, size_t cap)
+{
+    char buf[NAME_MAX_];
+    snprintf(buf, sizeof buf, "%s", name + strlen(PREFIX));
+    char* dot = strstr(buf, EXT);
+    if (dot) *dot = 0;
+    char* part[6] = { 0 };
+    int n = 0;
+    for (char* p = strtok(buf, "-"); p && n < 6; p = strtok(NULL, "-")) part[n++] = p;
+    if (n < 5 || strlen(part[0]) != 8 || strlen(part[1]) != 6) {
+        snprintf(out, cap, "%s", name);
+        return;
+    }
+    for (int i = 3; i < 5; i++)
+        for (char* c = part[i]; *c; c++)
+            if (*c == '_') *c = ' ';
+    snprintf(out, cap, "%.2s/%.2s %.2s:%.2s  %s  %s - %s", part[0] + 6, part[0] + 4, part[1], part[1] + 2,
+             part[2], part[3], part[4]);
+}
+
+/* --- menu F10 ---------------------------------------------------------------- */
+static int m_count(void)
+{
+    if (s_dirty) refresh(0);
+    return s_count;
+}
+
+static int m_label(int i, char* out, size_t cap)
+{
+    if (s_dirty) refresh(0);
+    if (i < 0 || i >= s_count) return 0;
+    describe(s_list[i], out, cap);
+    return 1;
+}
+
+static int m_play(int i)
+{
+    char dir[896];
+    if (s_dirty) refresh(0);
+    if (i < 0 || i >= s_count || !replay_dir(dir, sizeof dir)) return 0;
+    if (s_state == RP_SAVE_RETURN || s_state == RP_PLAYING || s_state == RP_RESTORE) return 0;
+    snprintf(s_play_path, sizeof s_play_path, "%s/%s", dir, s_list[i]);
+    s_play_pending = 1;
+    return 1;
+}
+
+static void m_status(char* out, size_t cap) { snprintf(out, cap, "%s", s_status); }
+static int m_playing(void) { return sfex_replay_playing(); }
+static void m_stop(void) { sfex_replay_stop(); }
+
+static const PsxReplayMenu k_menu = { m_count, m_label, m_play, m_status, m_playing, m_stop };
+
+void sfex_replay_init(void)
+{
+    replay_session_set_two_players(1);
+    psx_menu_set_replay_menu(&k_menu);
+    s_enabled = 1;
+    s_dirty = 1;
+}
+
+void sfex_replay_reset(void) { s_enabled = 0; }
+
+/* --- grabacion y reproduccion ------------------------------------------------- */
+static void finish_stop(void)
+{
+    if (!s_rec_played) {           /* la demostracion: nadie jugo */
+        remove(s_rec_path);
+        sfex_logf("sfex: repeticion descartada (nadie jugo): %s\n", s_rec_path);
+    } else {
+        sfex_logf("sfex: repeticion guardada: %s\n", s_rec_path);
+    }
+    refresh(1);
+    s_state = RP_IDLE;
+}
+
+static void restore_game(void)
+{
+    if (s_ret && savestate_request_load_blob_quiet(s_ret, s_ret_size)) {
+        s_state = RP_RESTORE;
+        return;
+    }
+    free(s_ret);
+    s_ret = NULL;
+    host_osd_push("Replay: could not return to the game", 2600);
+    s_state = RP_IDLE;
+}
+
+static void set_result_status(void)
+{
+    switch (replay_session_last_result()) {
+    case REPLAY_RESULT_IN_SYNC:     snprintf(s_status, sizeof s_status, "Last replay: in sync"); break;
+    case REPLAY_RESULT_OUT_OF_SYNC: snprintf(s_status, sizeof s_status, "Last replay: OUT OF SYNC"); break;
+    case REPLAY_RESULT_FAILED:      snprintf(s_status, sizeof s_status, "Last replay: could not play"); break;
+    default:                        snprintf(s_status, sizeof s_status, "Last replay: stopped"); break;
+    }
+}
+
+void sfex_replay_vblank(const SfexReplayFrame* f)
+{
+    const ReplayState rs = replay_session_state();
+    if (!f->fight) s_hold = 0;
+    switch (s_state) {
+    case RP_IDLE:
+        if (s_play_pending) {
+            s_play_pending = 0;
+            if (!s_ret_cards) s_ret_cards = (uint8_t*)calloc(2, 128u * 1024u);
+            if (s_ret_cards && rs == REPLAY_IDLE && savestate_request_anchor()) s_state = RP_SAVE_RETURN;
+            else host_osd_push("Replay: the game cannot be saved now", 2400);
+            break;
+        }
+        if (s_enabled && f->fight && !s_was_fight && !s_hold && rs == REPLAY_IDLE &&
+            new_path(s_rec_path, sizeof s_rec_path, f) && replay_session_record_to(s_rec_path)) {
+            s_rec_played = 0;
+            s_state = RP_RECORDING;
+            sfex_logf("sfex: grabando repeticion %s\n", s_rec_path);
+        }
+        break;
+    case RP_RECORDING:
+        if (f->played) s_rec_played = 1;
+        if (rs == REPLAY_IDLE) { finish_stop(); break; }        /* el grabador se detuvo solo */
+        if (!f->fight || s_play_pending || !s_enabled) {
+            replay_session_stop_record();
+            s_state = RP_STOPPING;
+        }
+        break;
+    case RP_STOPPING:
+        if (rs == REPLAY_IDLE) finish_stop();
+        break;
+    case RP_SAVE_RETURN: {
+        uint32_t mask = 0;
+        uint8_t* data = NULL;
+        size_t size = 0;
+        int r = savestate_take_anchor(&data, &size, s_ret_cards, &mask);
+        if (r == 0) break;
+        if (r < 0 || !data) {
+            free(data);
+            host_osd_push("Replay: the game cannot be saved now", 2400);
+            s_state = RP_IDLE;
+            break;
+        }
+        free(s_ret);
+        s_ret = data;
+        s_ret_size = size;
+        s_stop_pending = 0;
+        replay_session_set_takeover(0);
+        if (replay_session_play_file(s_play_path)) {
+            s_state = RP_PLAYING;
+            snprintf(s_status, sizeof s_status, "Playing a replay");
+        } else {
+            set_result_status();
+            restore_game();
+        }
+        break;
+    }
+    case RP_PLAYING:
+        if (s_stop_pending && (rs == REPLAY_PLAYING || rs == REPLAY_LOADING)) {
+            s_stop_pending = 0;
+            replay_session_shutdown();                 /* termina la reproduccion */
+        }
+        if (replay_session_state() == REPLAY_IDLE) {
+            set_result_status();
+            restore_game();
+        }
+        break;
+    case RP_RESTORE:
+        if (!savestate_pending()) {
+            free(s_ret);
+            s_ret = NULL;
+            s_hold = 1;                                /* la pelea a la que se volvio no se graba */
+            replay_session_set_takeover(1);
+            s_state = RP_IDLE;
+        }
+        break;
+    }
+    s_was_fight = f->fight;
+}
+
+int sfex_replay_playing(void)
+{
+    return s_state == RP_SAVE_RETURN || s_state == RP_PLAYING || s_state == RP_RESTORE;
+}
+
+void sfex_replay_stop(void)
+{
+    if (s_state == RP_PLAYING) s_stop_pending = 1;
+}
