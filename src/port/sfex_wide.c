@@ -469,6 +469,11 @@ static void update_wins(void)
 
     if (fight && !s_prev_fight) {                   /* pelea nueva */
         s_match_played = 0;
+        /* Los toques son de cada pelea. Solo se borraban al contar o al
+         * volver los rounds a 0-0, asi que tras una pelea dejada a medias la
+         * siguiente (p. ej. la demostracion) partia como jugada: se grababa
+         * y podia sumar al marcador. */
+        s_touch[0] = s_touch[1] = 0;
         if (s_cpu_won && mode == MODE_ARCADE) clear_wins("la CPU gano la anterior");
         s_cpu_won = 0;
     }
@@ -886,7 +891,8 @@ void sfex_wide_vblank(void)
     update_wins();
     {
         SfexReplayFrame rf;
-        rf.fight = s_booted && in_fight_now(psx_mod_read_byte(RAM_SCENE_ID));
+        /* el ranking de la demostracion sigue en la escena de la pelea */
+        rf.fight = s_booted && in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)) && !s_demo_over;
         rf.mode = psx_mod_read_byte(RAM_MODE);
         rf.played = s_match_played;
         rf.p1 = char_name(s_char[0]);
