@@ -147,8 +147,12 @@ void sfex_fm_step(SfexFrameMeter* m, const SfexFmIn in[2])
     int frozen = 0;
     for (int p = 0; p < 2; p++) {
         const SfexFmPlayer* s = &m->p[p];
+        /* pausa del impacto: el golpe no avanza y el otro esta aturdido. En
+         * un especial el cuadro tampoco avanza durante la pausa de un super
+         * (el destello: ~35 cuadros con el rival congelado), sin aturdido */
         if (is_attack(in[p].action) && s->prev_action == in[p].action &&
-            s->prev_counter == (in[p].counter & 0x7F) && is_stun(in[p ^ 1].action))
+            s->prev_counter == (in[p].counter & 0x7F) &&
+            (is_stun(in[p ^ 1].action) || in[p].action == ACT_SPECIAL))
             frozen = 1;
         if (is_excel(in[p].action)) frozen = 1;
     }
