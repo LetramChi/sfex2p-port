@@ -136,9 +136,16 @@ static void token(char* out, size_t cap, const char* in)
     if (!j) snprintf(out, cap, "UNKNOWN");
 }
 
+/* Modos conocidos (0x801EEAB0); los demas (Bonus, Director: por medir) van
+ * como MODE<n> para poder identificarlos en la lista y en el nombre. */
 static const char* mode_token(int mode)
 {
-    return mode == 1 ? "VS" : mode == 5 ? "PRACTICE" : "ARCADE";
+    static char other[12];
+    if (mode == 0) return "ARCADE";
+    if (mode == 1) return "VS";
+    if (mode == 5) return "PRACTICE";
+    snprintf(other, sizeof other, "MODE%d", mode & 0xFF);
+    return other;
 }
 
 static int new_path(char* out, size_t cap, const SfexReplayFrame* f)
