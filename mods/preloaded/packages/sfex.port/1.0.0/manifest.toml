@@ -293,8 +293,8 @@ id = "sfex.image-position"
 
 [[feature]]
 id = "fight-replays"
-name = "Fight replays"
-description = "Every fight you play (Arcade, Versus, Practice) is saved by itself with both players' buttons; the last 50 are kept. Watch them in Extra > Replays: at the end, or with Stop replay, you are back where you were. Needs the 16:9 overlay (Window) on, in 16:9 or 4:3 classic."
+name = "Save replays"
+description = "Every fight you play (Arcade, Versus, Practice) is saved by itself with both players' buttons, in saves/replays next to the game; the last 50 are kept. Pick one below to watch it: at the end, or with Stop replay, you are back where you were."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 

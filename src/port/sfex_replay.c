@@ -71,9 +71,15 @@ static void refresh(int prune)
     char dir[896];
     s_count = 0;
     s_dirty = 0;
-    if (!replay_dir(dir, sizeof dir)) return;
+    if (!replay_dir(dir, sizeof dir)) {
+        sfex_logf("sfex: repeticiones: sin carpeta de saves todavia\n");
+        return;
+    }
     DIR* d = opendir(dir);
-    if (!d) return;
+    if (!d) {
+        sfex_logf("sfex: repeticiones: no se pudo abrir %s\n", dir);
+        return;
+    }
     size_t cap = 64, n = 0;
     char (*all)[NAME_MAX_] = malloc(cap * NAME_MAX_);
     struct dirent* e;
@@ -100,6 +106,11 @@ static void refresh(int prune)
         }
     }
     free(all);
+    static int s_logged = -1;
+    if ((int)n != s_logged) {            /* para saber donde se buscan */
+        s_logged = (int)n;
+        sfex_logf("sfex: repeticiones en %s: %u\n", dir, (unsigned)n);
+    }
 }
 
 /* Nombre para el archivo: letras y digitos; lo demas, '_'. */

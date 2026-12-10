@@ -16,7 +16,7 @@ Serie consolidada el 9 dic 2026 desde 13 parches.
 
 ## 0002-menu-f10.patch
 El menu F10 completo (diseno en docs/MENU_F10.md):
-- Extra > Replays (sfex2p-port): las repeticiones de peleas que lista el
+- Pestana Replays (sfex2p-port), con el interruptor Save replays arriba: las repeticiones de peleas que lista el
   titulo (`PsxMenuHost.replay_menu`, psxrecomp 0005): Stop replay, Page
   (10 por pagina, 5 paginas) y una fila por pelea; elegir una la reproduce y
   cierra el menu.
