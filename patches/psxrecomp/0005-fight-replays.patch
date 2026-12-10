@@ -1,8 +1,8 @@
 diff --git a/runtime/include/psx_menu_host.h b/runtime/include/psx_menu_host.h
-index 773b4035..0d608646 100644
+index 773b4035..5ecaed21 100644
 --- a/runtime/include/psx_menu_host.h
 +++ b/runtime/include/psx_menu_host.h
-@@ -75,6 +75,23 @@ enum {
+@@ -75,6 +75,29 @@ enum {
  struct RecompLauncherCGameInfo;
  struct RecompLauncherCSettings;
  
@@ -22,11 +22,17 @@ index 773b4035..0d608646 100644
 +} PsxReplayMenu;
 +void psx_menu_set_replay_menu(const PsxReplayMenu *menu);
 +const PsxReplayMenu *psx_menu_replay_menu(void);
++/* sfex2p-port: ask for the in-game menu to open at its next service, where
++ * the player left it (any thread). A replay that ends calls it so the
++ * player is back on the replay list. take_open_request (main thread, by the
++ * host) returns 1 once per request. */
++void psx_menu_request_open(void);
++int psx_menu_take_open_request(void);
 +
  typedef struct PsxMenuHost {
      int abi_version;                /* PSX_MENU_ABI_VERSION */
      /* Pause the guest and audio (host_overlay.h P1). Returns 0 when refused
-@@ -136,6 +153,8 @@ typedef struct PsxMenuHost {
+@@ -136,6 +159,8 @@ typedef struct PsxMenuHost {
      int  (*session_get)(int setting, int *value_out);
      int  (*session_set)(int setting, int value);
      int  (*session_enabled)(int setting);
@@ -110,7 +116,7 @@ index 171c5f5b..e887fa3e 100644
  int replay_session_owns_p1(void);
  
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
-index bb566db6..730bbff5 100644
+index bb566db6..a09574ff 100644
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
 @@ -8774,12 +8774,16 @@ static PadExtHooks pad_ext_main_hooks(void) {
@@ -167,11 +173,28 @@ index bb566db6..730bbff5 100644
  };
  
  int ovl_sink(const void* ev, void*) { return g_ovl && g_ovl->event ? g_ovl->event(g_ovl->ctx, ev) : 0; }
+@@ -19736,6 +19753,8 @@ static void host_pause_service(void) {
+     if (!g_ovl_on) return;
+     mh_refresh_snapshot();
+     ovl_session_service();
++    if (psx_menu_take_open_request() && !ovl_open() && g_ovl->set_open)
++        g_ovl->set_open(g_ovl->ctx, 1);      /* sfex2p-port: a replay ended */
+     if (const int disc = g_ovl_disc_req.exchange(0)) {
+         const int rc = disc_cycle_now(disc);
+         if (rc != PSX_DISC_TRAY_OK) {
 diff --git a/runtime/src/psx_menu_host.c b/runtime/src/psx_menu_host.c
-index 98ec98a1..adec4846 100644
+index 98ec98a1..e901a884 100644
 --- a/runtime/src/psx_menu_host.c
 +++ b/runtime/src/psx_menu_host.c
-@@ -15,4 +15,8 @@ int psx_menu_set_provider(const PsxMenuProvider *provider) {
+@@ -1,6 +1,7 @@
+ /* psx_menu_host.c -- provider and disc-op registration (psx_menu_host.h). */
+ #include "psx_menu_host.h"
+ 
++#include <stdatomic.h>
+ #include <stddef.h>
+ 
+ static const PsxMenuProvider *s_provider = NULL;
+@@ -15,4 +16,11 @@ int psx_menu_set_provider(const PsxMenuProvider *provider) {
  const PsxMenuProvider *psx_menu_provider(void) { return s_provider; }
  
  void psx_menu_set_disc_ops(const PsxMenuDiscOps *ops) { s_disc = ops; }
@@ -179,6 +202,9 @@ index 98ec98a1..adec4846 100644
 +static const PsxReplayMenu *s_replays = NULL;   /* sfex2p-port */
 +void psx_menu_set_replay_menu(const PsxReplayMenu *menu) { s_replays = menu; }
 +const PsxReplayMenu *psx_menu_replay_menu(void) { return s_replays; }
++static atomic_int s_open_request;               /* sfex2p-port */
++void psx_menu_request_open(void) { atomic_store(&s_open_request, 1); }
++int psx_menu_take_open_request(void) { return atomic_exchange(&s_open_request, 0); }
  const PsxMenuDiscOps *psx_menu_disc_ops(void) { return s_disc; }
 diff --git a/runtime/src/replay_file.c b/runtime/src/replay_file.c
 index 77803095..3c841722 100644
