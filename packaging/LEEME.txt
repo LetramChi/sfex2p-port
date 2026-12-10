@@ -43,8 +43,8 @@ CONTROLES
   dummy elige una vez o en bucle, y Max recording 15, 30 o 60 segundos).
 - Repeticiones: cada pelea que juegas (Arcade, Versus, Practice) se graba
   sola, con los botones de los dos jugadores (se guardan las 50 ultimas, en
-  saves\replays). Para verlas: menu F10 > Extra > Replays. Al terminar, o con
-  Stop replay, vuelves a donde estabas. Se apaga en Extra > Fight replays.
+  saves\replays). Para verlas: menu F10 > pestana Replays. Al terminar, o con
+  Stop replay, vuelves a donde estabas. Se apaga ahi mismo con Save replays.
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.
 
 
