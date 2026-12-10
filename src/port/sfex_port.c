@@ -235,11 +235,79 @@ static int alt_enter_live(void)
     return alt && enter_key_down();
 }
 
+/* Visor de repeticiones: mientras corre, el control y el teclado no llegan
+ * al juego, asi que sus botones manejan el visor (sfex_replay.h). Solo sin
+ * otro menu abierto; la unica pausa permitida es la del propio visor. */
+static int replay_viewer_event(const void* event)
+{
+    if (!sfex_replay_viewer_active() || sfex_dlg_is_open() || menu_is_open()) return 0;
+    int ss_open = 0, sel = 0, unavail = 0;
+    psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
+    if (ss_open || psx_runtime_menu_is_open() || psx_rewind_is_open()) return 0;
+    if (psx_host_pause_depth() != (sfex_replay_viewer_paused() ? 1 : 0)) return 0;
+    const SDL_Event* e = (const SDL_Event*)event;
+    int action = -1, down = 0;
+#if defined(PSX_SDL3)
+    if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) {
+        const SDL_Keycode key = e->key.key;
+        const int repeat = e->key.repeat;
+        down = e->type == SDL_EVENT_KEY_DOWN && (!repeat || key == SDLK_RIGHT);
+#else
+    if (e->type == SDL_KEYDOWN || e->type == SDL_KEYUP) {
+        const SDL_Keycode key = e->key.keysym.sym;
+        const int repeat = e->key.repeat;
+        down = e->type == SDL_KEYDOWN && (!repeat || key == SDLK_RIGHT);
+#endif
+        switch (key) {
+        case SDLK_SPACE: case SDLK_P: action = SFEX_RV_PAUSE; break;
+        case SDLK_RIGHT:              action = SFEX_RV_STEP; break;
+        case SDLK_UP:                 action = SFEX_RV_FASTER; break;
+        case SDLK_DOWN:               action = SFEX_RV_SLOWER; break;
+        case SDLK_N:                  action = SFEX_RV_NEXT_ROUND; break;
+        case SDLK_BACKSPACE:          action = SFEX_RV_STOP; break;
+        default: return 0;
+        }
+    }
+#if defined(PSX_SDL3)
+    else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+        down = e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+        switch (e->gbutton.button) {
+        case SDL_GAMEPAD_BUTTON_START:          action = SFEX_RV_PAUSE; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:     action = SFEX_RV_STEP; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP:        action = SFEX_RV_FASTER; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN:      action = SFEX_RV_SLOWER; break;
+        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: action = SFEX_RV_NEXT_ROUND; break;
+        case SDL_GAMEPAD_BUTTON_NORTH:          action = SFEX_RV_STOP; break;
+        default: return 0;
+        }
+    }
+#else
+    else if (e->type == SDL_CONTROLLERBUTTONDOWN || e->type == SDL_CONTROLLERBUTTONUP) {
+        down = e->type == SDL_CONTROLLERBUTTONDOWN;
+        switch (e->cbutton.button) {
+        case SDL_CONTROLLER_BUTTON_START:         action = SFEX_RV_PAUSE; break;
+        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:    action = SFEX_RV_STEP; break;
+        case SDL_CONTROLLER_BUTTON_DPAD_UP:       action = SFEX_RV_FASTER; break;
+        case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     action = SFEX_RV_SLOWER; break;
+        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: action = SFEX_RV_NEXT_ROUND; break;
+        case SDL_CONTROLLER_BUTTON_Y:             action = SFEX_RV_STOP; break;
+        default: return 0;
+        }
+    }
+#endif
+    else {
+        return 0;
+    }
+    if (down) sfex_replay_viewer_action(action);
+    return 1;                                  /* la tecla es del visor (tambien al soltarla) */
+}
+
 static int sink(const void* event, void* ctx)
 {
     (void)ctx;
     note_alt_enter(event);
     if (!sfex_dlg_is_open() && menu_is_open()) return forward_to_menu(event);
+    if (replay_viewer_event(event)) return 1;
     if (!sfex_dlg_is_open() && !other_menu_open() && training_key(event)) return 1;
     if (sink_inner(event)) return 1;
     return sfex_dlg_is_open() ? 0 : forward_to_menu(event);

@@ -92,3 +92,15 @@ siempre activas, y como todos los jugadores parten con el mismo mapa de
 teclado, con P1 en un control y P2 en teclado cada tecla movia a los dos.
 El teclado sigue activo para un jugador de teclado que adopto un control, y
 vuelve si se desconecta el control del jugador.
+
+## 0007-replay-viewer.patch
+Lo que el visor de repeticiones necesita del host (`host_overlay.h`):
+- `psx_host_pause_step`: con el host en pausa deja correr exactamente un
+  cuadro del juego y vuelve a pausar. `host_pause_loop` sale sin soltar la
+  pausa y no vuelve a entrar en ese mismo vblank (contador
+  `s_host_vblank_serial`), asi el paso es de un cuadro con o sin la entrada
+  de baja latencia.
+- `psx_host_set_speed_percent`: velocidad del titulo. Sobre 100 usa el camino
+  del avance rapido manual (sin su aviso); bajo 100 `host_slow_hold` retiene
+  cada cuadro el tiempo extra atendiendo la ventana y vuelve a anclar el
+  ritmo. Mientras no sea 100 se descarta el audio del host. En red no aplica.

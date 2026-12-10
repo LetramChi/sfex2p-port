@@ -6,6 +6,8 @@
 #include "savestate.h"
 #include "psx_menu_host.h"
 #include "host_osd.h"
+#include "host_overlay.h"
+#include "mod_plugins.h"
 
 #include <dirent.h>
 #include <stdint.h>
@@ -249,7 +251,12 @@ void sfex_replay_init(void)
     s_dirty = 1;
 }
 
-void sfex_replay_reset(void) { s_enabled = 0; }
+static void viewer_reset(void);
+void sfex_replay_reset(void)
+{
+    s_enabled = 0;
+    viewer_reset();                        /* sin pausa ni velocidad cambiada */
+}
 
 /* --- grabacion y reproduccion ------------------------------------------------- */
 static void finish_stop(void)
@@ -290,6 +297,120 @@ static void set_result_status(void)
     case REPLAY_RESULT_OUT_OF_SYNC: snprintf(s_status, sizeof s_status, "Last replay: OUT OF SYNC"); break;
     case REPLAY_RESULT_FAILED:      snprintf(s_status, sizeof s_status, "Last replay: could not play"); break;
     default:                        snprintf(s_status, sizeof s_status, "Last replay: stopped"); break;
+    }
+}
+
+/* --- visor --------------------------------------------------------------------- */
+#define RAM_ROUND 0x801E6679u          /* round actual; cambia al empezar cada round */
+static const int k_speeds[] = { 25, 50, 100, 200, 400 };
+#define SPEED_NORMAL 2
+#define SPEED_COUNT ((int)(sizeof k_speeds / sizeof k_speeds[0]))
+#define SKIP_SPEED 800                 /* avance hasta el siguiente round */
+static int s_vpaused;                  /* pausa del visor empujada al host */
+static int s_speed_i = SPEED_NORMAL;
+static int s_skip_round = -1;          /* round en que se pidio saltar; -1 sin salto */
+static int s_hint_shown;
+
+static void apply_speed(void)
+{
+    psx_host_set_speed_percent(s_skip_round >= 0 ? SKIP_SPEED : k_speeds[s_speed_i]);
+}
+
+static void speed_osd(void)
+{
+    char m[32];
+    const int s = k_speeds[s_speed_i];
+    if (s >= 100) snprintf(m, sizeof m, "Speed %dx", s / 100);
+    else snprintf(m, sizeof m, "Speed 1/%dx", 100 / s);
+    host_osd_push(m, 1200);
+}
+
+/* Al salir de la repeticion: sin pausa, velocidad normal. */
+static void viewer_reset(void)
+{
+    if (s_vpaused) {
+        psx_host_pause_pop();
+        s_vpaused = 0;
+    }
+    s_skip_round = -1;
+    s_speed_i = SPEED_NORMAL;
+    s_hint_shown = 0;
+    psx_host_set_speed_percent(100);
+}
+
+int sfex_replay_viewer_active(void)
+{
+    return s_state == RP_PLAYING && replay_session_state() == REPLAY_PLAYING;
+}
+
+int sfex_replay_viewer_paused(void) { return s_vpaused; }
+
+static void viewer_pause(int on)
+{
+    if (on && !s_vpaused) {
+        if (s_skip_round >= 0) {
+            s_skip_round = -1;
+            apply_speed();
+        }
+        if (!psx_host_pause_push("sfex_replay")) return;
+        s_vpaused = 1;
+        host_osd_push("Paused  -  RIGHT: next frame", 1600);
+    } else if (!on && s_vpaused) {
+        psx_host_pause_pop();
+        s_vpaused = 0;
+    }
+}
+
+void sfex_replay_viewer_action(int action)
+{
+    if (!sfex_replay_viewer_active()) return;
+    switch (action) {
+    case SFEX_RV_PAUSE:
+        viewer_pause(!s_vpaused);
+        break;
+    case SFEX_RV_STEP:
+        if (s_vpaused) psx_host_pause_step();
+        else viewer_pause(1);
+        break;
+    case SFEX_RV_FASTER:
+    case SFEX_RV_SLOWER: {
+        const int i = s_speed_i + (action == SFEX_RV_FASTER ? 1 : -1);
+        if (i < 0 || i >= SPEED_COUNT) break;
+        s_speed_i = i;
+        if (s_skip_round < 0) apply_speed();
+        speed_osd();
+        break;
+    }
+    case SFEX_RV_NEXT_ROUND:
+        s_skip_round = psx_mod_read_byte(RAM_ROUND);
+        viewer_pause(0);
+        apply_speed();
+        host_osd_push("Next round...", 1200);
+        sfex_logf("sfex: visor: siguiente round (desde el round %d)\n", s_skip_round);
+        break;
+    case SFEX_RV_STOP:
+        viewer_pause(0);
+        sfex_replay_stop();
+        break;
+    default:
+        break;
+    }
+}
+
+/* Una vez por cuadro de la repeticion. */
+static void viewer_vblank(void)
+{
+    if (replay_session_state() != REPLAY_PLAYING) return;
+    if (!s_hint_shown) {
+        s_hint_shown = 1;
+        host_osd_push("START pause | RIGHT frame | UP/DOWN speed | R1 next round", 5000);
+    }
+    if (s_skip_round >= 0 && psx_mod_read_byte(RAM_ROUND) != (uint8_t)s_skip_round) {
+        char m[24];
+        snprintf(m, sizeof m, "Round %u", (unsigned)psx_mod_read_byte(RAM_ROUND));
+        s_skip_round = -1;
+        apply_speed();
+        host_osd_push(m, 1200);
     }
 }
 
@@ -376,9 +497,12 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             replay_session_shutdown();                 /* termina la reproduccion */
         }
         if (replay_session_state() == REPLAY_IDLE) {
+            viewer_reset();
             set_result_status();
             restore_game();
+            break;
         }
+        viewer_vblank();
         break;
     case RP_RESTORE:
         if (!savestate_pending()) {
@@ -402,5 +526,6 @@ int sfex_replay_playing(void)
 
 void sfex_replay_stop(void)
 {
+    viewer_pause(0);                 /* pausada por el visor: sin esto no avanzaria a detenerse */
     if (s_state == RP_PLAYING) s_stop_pending = 1;
 }
