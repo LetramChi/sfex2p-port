@@ -73,6 +73,10 @@ Repeticiones de peleas con dos jugadores, sobre el grabador de psxrecomp
   (`replay_session_p2`, `apply_replay_p1_to_sio`).
 - `replay_session_set_takeover(0)`: el control en vivo no corta la
   reproduccion (el visor la termina el mismo).
+- `replay_session_amend_boundary`: con la entrada de baja latencia el host
+  vuelve a leer los controles justo antes de que corra el juego; el cuadro
+  recien grabado se corrige con esa lectura (la que el juego usa). Sin esto la
+  repeticion guardaba la lectura temprana y se desincronizaba.
 - Menu: `PsxReplayMenu` (lista, reproducir, detener) registrado por el titulo
   con `psx_menu_set_replay_menu` y expuesto al proveedor del menu como
   `PsxMenuHost.replay_menu` (recomp-ui 0002: Extra > Replays).
