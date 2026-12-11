@@ -217,6 +217,26 @@ CODEGEN_SETUP_SOURCES) quedo obsoleto arriba: se acepta pero no hace nada.
 Hay que regenerar el C del juego (build.ps1 completo). Objetivo: repetir el
 selfcheck y ver si desaparece la separacion en vivo/re-simulado.
 
+### Resultado 11: selfcheck con psxrecomp actualizado (11 dic 2026)
+
+Rama `psxrecomp-actualizado` (psxrecomp d5cab160 + parches 0001-0010), Fast
+loading apagado, ~13 min en Arcade (46.900 cuadros, 6 peleas, menu de pausa,
+repeticiones grabandose), OpenGL 4x, panel de 165 Hz:
+
+- **73 de 73 ventanas PASS**, sin cuelgue (cierre normal de la ventana).
+- **restore-drift solo en `aux` (SPU)**, 0-4 de 32 cuadros, siempre desde el
+  primer cuadro tras cargar y luego vuelve a coincidir. **Ninguna ventana con
+  cpu/ram/clk distintos** entre el cuadro en vivo y el re-simulado: la
+  separacion de los resultados 4-10 desaparecio con el psxrecomp nuevo.
+- `neto_sin_digests`: 3-5 ms en menus, 6-8,6 ms en pelea. El selfcheck
+  presenta cada cuadro re-simulado (con espera de vsync), asi que no es el
+  costo de un rollback real (resultado 8: ~2,2 ms sin presentar).
+- Pendiente: que la diferencia transitoria del SPU no llegue a la logica del
+  juego en red (la red compara digests sin `aux`, o se explica de donde sale).
+
+Siguiente paso: el puente GekkoNet <-> runtime (`src/net/sfex_psx_bridge.c`),
+primero con dos instancias en el mismo PC y luego en LAN.
+
 ## Riesgos conocidos
 
 - **Determinismo de la imagen:** la VRAM entra en el estado. El renderer que
