@@ -120,3 +120,9 @@ cuando se acaba). El control cuenta recien despues de soltarlo (el boton que
 lo pidio no llega al juego). Se dejan de comprobar los digests y la
 reproduccion ya no termina en el END grabado: sigue hasta
 `replay_session_shutdown`, que la cierra con `REPLAY_RESULT_TAKEN_OVER`.
+
+## 0010-osd-level.patch
+`host_osd_set_level`: que avisos muestra `host_osd_push`. Todos, solo los
+importantes (texto con failed, could not, out of sync, error, cannot...) o
+ninguno. La barra de volumen y la linea de estado no cambian. El port lo
+maneja con la opcion Notifications (menu F10 > Game).
