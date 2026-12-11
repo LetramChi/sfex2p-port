@@ -20,6 +20,7 @@
 #include "sfex_wide.h"
 
 #include "host_overlay.h"
+#include "host_osd.h"
 #include "mod_plugins.h"
 #include "psx_rewind.h"
 #include "psx_runtime_menu.h"
@@ -671,6 +672,32 @@ static void fast_loading_activate(void)
     sfex_logf("sfex: carga acelerada %s%u\n", mult ? "x" : "sin limite ", mult);
 }
 
+/* ========================================================================== *
+ *  Notificaciones (avisos arriba a la izquierda, host_osd_set_level)
+ * ========================================================================== */
+static void notifications_activate(void)
+{
+    char v[16];
+    int level = HOST_OSD_ALL;
+    if (psx_mod_current_option_value("show", v, sizeof(v))) {
+        if (strcmp(v, "important") == 0) level = HOST_OSD_IMPORTANT;
+        if (strcmp(v, "none") == 0)      level = HOST_OSD_NONE;
+    }
+    host_osd_set_level(level);
+    sfex_logf("sfex: notificaciones: %s\n", level == HOST_OSD_ALL ? "todas"
+                                         : level == HOST_OSD_IMPORTANT ? "solo importantes" : "ninguna");
+}
+
+static void notifications_reset(void) { host_osd_set_level(HOST_OSD_ALL); }
+
+static int notifications_option_changed(const char* option_id, const char* value)
+{
+    (void)value;
+    if (!option_id || strcmp(option_id, "show") != 0) return 0;
+    notifications_activate();
+    return 1;
+}
+
 static void cd_speed_activate(void)
 {
     char v[16];
@@ -924,6 +951,9 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_vblank_plugin("sfex.exit-dialog", exit_vblank);
     psx_mod_register_activation_plugin("sfex.fast-loading", fast_loading_activate);
     psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
+    psx_mod_register_activation_plugin("sfex.notifications", notifications_activate);
+    psx_mod_register_session_reset_plugin("sfex.notifications", notifications_reset);
+    psx_mod_register_option_changed_plugin("sfex.notifications", notifications_option_changed);
     psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
     psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
     psx_mod_register_activation_plugin("sfex.secret-challengers", challengers_activate);

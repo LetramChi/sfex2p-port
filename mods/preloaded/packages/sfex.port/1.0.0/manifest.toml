@@ -292,9 +292,39 @@ feature = "image-position"
 id = "sfex.image-position"
 
 [[feature]]
+id = "notifications"
+name = "Notifications"
+description = "The short messages at the top left (Replay saved, Speed 2x, State saved...). Important only keeps the ones about something that went wrong: a replay out of sync, something that could not be saved or played."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[option]]
+feature = "notifications"
+id = "show"
+label = "Show"
+type = "choice"
+default = "all"
+
+[[option.choice]]
+value = "all"
+label = "All"
+
+[[option.choice]]
+value = "important"
+label = "Important only"
+
+[[option.choice]]
+value = "none"
+label = "None"
+
+[[plugin]]
+feature = "notifications"
+id = "sfex.notifications"
+
+[[feature]]
 id = "fight-replays"
 name = "Save replays"
-description = "Every fight you play (Arcade, Versus, Practice) is saved by itself with both players' buttons, in saves/replays next to the game; the last 50 are kept. Pick one below to watch it: at the end, or with Stop replay, you are back where you were."
+description = "Every fight you play (Arcade, Versus, Practice, Bonus VS Bison II, Director) is saved by itself with both players' buttons, in saves/replays next to the game; the last 50 are kept. Pick one below to watch it: at the end, or with Stop replay, you are back where you were."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
