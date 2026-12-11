@@ -192,7 +192,12 @@ def main():
     out = (ROOT / args.out_dir).resolve()
     version = (ROOT / 'VERSION').read_text().strip()
     commit = git('rev-parse', '--short=8', 'HEAD') or 'local'
-    if git('status', '--porcelain', '--untracked-files=no', '--ignore-submodules=all'):
+    # Solo cambios reales de contenido. El build corre bajo MSYS2, cuyo git no
+    # comparte la configuracion de Git for Windows (core.autocrlf, filemode):
+    # con 'git status' veia como modificados los archivos con saltos de linea
+    # CRLF del checkout de Windows y el zip salia '-cambios' con el arbol limpio.
+    if git('-c', 'core.filemode=false', 'diff', 'HEAD', '--ignore-cr-at-eol',
+           '--ignore-submodules=all', '--numstat'):
         commit += '-cambios'
 
     stage = out / PRODUCT
