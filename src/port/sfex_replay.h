@@ -45,8 +45,13 @@ enum {
     SFEX_RV_FASTER,      /* arriba: 1/4x 1/2x 1x 2x 4x */
     SFEX_RV_SLOWER,      /* abajo */
     SFEX_RV_NEXT_ROUND,  /* R1 / N: avanza rapido hasta el siguiente round */
-    SFEX_RV_STOP         /* triangulo / Retroceso: vuelve a la lista */
+    SFEX_RV_STOP,        /* triangulo / Retroceso: vuelve a la lista */
+    SFEX_RV_TAKE_P1,     /* L1 / 1: TAKE OVER, tu control pasa a ser P1 */
+    SFEX_RV_TAKE_P2      /* L2 / 2: TAKE OVER como P2 */
 };
+/* Tras TAKE OVER el otro lado sigue la grabacion; el visor deja de tomar
+ * los botones (son del juego) y al terminar la pelea, o con Stop replay en
+ * F10, se vuelve a la lista como al terminar una repeticion. */
 int sfex_replay_viewer_active(void);   /* la repeticion esta corriendo */
 int sfex_replay_viewer_paused(void);   /* pausada por el visor */
 void sfex_replay_viewer_action(int action);

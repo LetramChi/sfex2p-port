@@ -112,3 +112,11 @@ del .cue o todos los sectores decodificados del .chd). Un .chd y el .cue/.bin
 del que salio comparten repeticiones, y renombrar archivos o editar el .cue
 ya no importa. Las repeticiones anteriores (tipo CUE/FILE) se siguen
 comprobando contra el digest antiguo del disco en uso.
+
+## 0009-replay-seat-takeover.patch
+TAKE OVER de un lado (`replay_session_take_seat`): durante una reproduccion
+el control P1 en vivo toma P1 o P2 y el otro lado sigue la grabacion (neutro
+cuando se acaba). El control cuenta recien despues de soltarlo (el boton que
+lo pidio no llega al juego). Se dejan de comprobar los digests y la
+reproduccion ya no termina en el END grabado: sigue hasta
+`replay_session_shutdown`, que la cierra con `REPLAY_RESULT_TAKEN_OVER`.

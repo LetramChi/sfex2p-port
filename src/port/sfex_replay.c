@@ -312,6 +312,7 @@ static void set_result_status(void)
     case REPLAY_RESULT_IN_SYNC:     snprintf(s_status, sizeof s_status, "Last replay: in sync"); break;
     case REPLAY_RESULT_OUT_OF_SYNC: snprintf(s_status, sizeof s_status, "Last replay: OUT OF SYNC"); break;
     case REPLAY_RESULT_FAILED:      snprintf(s_status, sizeof s_status, "Last replay: could not play"); break;
+    case REPLAY_RESULT_TAKEN_OVER:  snprintf(s_status, sizeof s_status, "Last replay: taken over"); break;
     default:                        snprintf(s_status, sizeof s_status, "Last replay: stopped"); break;
     }
 }
@@ -356,7 +357,8 @@ static void viewer_reset(void)
 
 int sfex_replay_viewer_active(void)
 {
-    return s_state == RP_PLAYING && replay_session_state() == REPLAY_PLAYING;
+    return s_state == RP_PLAYING && replay_session_state() == REPLAY_PLAYING &&
+           replay_session_seat() < 0;          /* tras TAKE OVER los botones son del juego */
 }
 
 int sfex_replay_viewer_paused(void) { return s_vpaused; }
@@ -408,6 +410,19 @@ void sfex_replay_viewer_action(int action)
         viewer_pause(0);
         sfex_replay_stop();
         break;
+    case SFEX_RV_TAKE_P1:
+    case SFEX_RV_TAKE_P2: {
+        const int side = action == SFEX_RV_TAKE_P2;
+        viewer_pause(0);
+        s_skip_round = -1;
+        s_speed_i = SPEED_NORMAL;
+        apply_speed();
+        if (!replay_session_take_seat(side)) break;
+        host_osd_push(side ? "TAKE OVER: you are P2  (F10 > Stop replay to leave)"
+                           : "TAKE OVER: you are P1  (F10 > Stop replay to leave)", 3000);
+        sfex_logf("sfex: visor: TAKE OVER como P%d\n", side + 1);
+        break;
+    }
     default:
         break;
     }
@@ -419,7 +434,7 @@ static void viewer_vblank(void)
     if (replay_session_state() != REPLAY_PLAYING) return;
     if (!s_hint_shown) {
         s_hint_shown = 1;
-        host_osd_push("START pause | RIGHT frame | UP/DOWN speed | R1 next round", 5000);
+        host_osd_push("START pause | RIGHT frame | UP/DOWN speed | R1 next round | L1/L2 take P1/P2", 5000);
     }
     if (s_skip_round >= 0 && psx_mod_read_byte(RAM_ROUND) != (uint8_t)s_skip_round) {
         char m[24];
@@ -516,6 +531,11 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             viewer_reset();
             set_result_status();
             restore_game();
+            break;
+        }
+        if (replay_session_seat() >= 0 && !f->fight) {  /* TAKE OVER: termino la pelea */
+            sfex_logf("sfex: visor: fin de la pelea tomada\n");
+            replay_session_shutdown();
             break;
         }
         viewer_vblank();
