@@ -360,6 +360,7 @@ static void update_characters(void)
 #define MODE_VERSUS   1
 #define MODE_PRACTICE 5
 #define MODE_OPTIONS  7
+#define MODE_BONUS    9     /* VS Bison II corre en el modo 1 y vuelve al 9 entre peleas */
 #define SCENE_MENUS   4
 #define SCENE_CONT    2
 #define SCENE_TITLE   16
@@ -387,8 +388,10 @@ static void publish_wins(void)
     }
 }
 
+static int s_bonus_vs;              /* serie de VS Bison II (Bonus) en curso */
 static void clear_wins(const char* why)
 {
+    s_bonus_vs = 0;
     if (s_wins[0] || s_wins[1] || s_session)
         sfex_logf("sfex: victorias a 0 (%s)\n", why);
     s_wins[0] = s_wins[1] = 0;
@@ -513,6 +516,7 @@ static void update_wins(void)
     }
 
     s_cur_scene = scene;
+    const int bonus_vs = s_bonus_vs || (s_prev_mode == MODE_BONUS && mode == MODE_VERSUS);
     /* reinicios */
     if ((scene == SCENE_TITLE || mode != MODE_ARCADE) && s_arcade_over) s_arcade_over = 0;
     if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE) {
@@ -531,8 +535,14 @@ static void update_wins(void)
     } else if (mode == MODE_ARCADE && s_cpu_won && s_prev_scene == SCENE_CONT && scene != SCENE_CONT) {
         clear_wins("fin del continue tras perder con la CPU");   /* continua o game over */
         s_cpu_won = 0;
-    } else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS)
+    } else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS &&
+               !(bonus_vs && mode == MODE_BONUS)) {
         clear_wins("fin de versus");
+    } else if (bonus_vs && mode != MODE_BONUS && mode != MODE_VERSUS) {
+        clear_wins("fin de VS Bison II");   /* entre peleas vuelve al menu de Bonus (modo 9) */
+    }
+    if (bonus_vs && (mode == MODE_BONUS || mode == MODE_VERSUS) && scene != SCENE_TITLE)
+        s_bonus_vs = 1;
 
     /* sesion: versus siempre; arcade cuando alguien juega */
     int session = s_session;
@@ -596,7 +606,7 @@ static void reset_wins(void)
  * estaba antes de verla, sin la pelea repetida en el marcador. */
 typedef struct {
     int wins[2], match_played, session, prev_fight, touch[2], counted, cpu_won;
-    int end_pending, arcade_over, demo_over;
+    int end_pending, arcade_over, demo_over, bonus_vs;
     uint8_t prev_scene, prev_mode, last_rounds[2], cur_scene, end_scene;
 } WinsSnap;
 static WinsSnap s_wsnap;
@@ -611,6 +621,7 @@ static void wins_snapshot(int save)
     WS(touch[0], s_touch[0]); WS(touch[1], s_touch[1]);
     WS(counted, s_counted); WS(cpu_won, s_cpu_won);
     WS(end_pending, s_end_pending); WS(arcade_over, s_arcade_over); WS(demo_over, s_demo_over);
+    WS(bonus_vs, s_bonus_vs);
     WS(prev_scene, s_prev_scene); WS(prev_mode, s_prev_mode);
     WS(last_rounds[0], s_last_rounds[0]); WS(last_rounds[1], s_last_rounds[1]);
     WS(cur_scene, s_cur_scene); WS(end_scene, s_end_scene);
