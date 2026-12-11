@@ -36,10 +36,20 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_sfex_patch_fil
 # picker; releases are compiled from the committed generated/ C, so it never
 # needs to generate or rebuild anything on a player's machine.
 # recomp-ui submodule present (PSX_RECOMP_UI defaults ON).
-# Netplay: este port usa GekkoNet (third_party/GekkoNet), NO recomp-net.
-# PSX_NETPLAY queda OFF a proposito. La opcion SFEX_GEKKONET activa el
-# adaptador propio (src/net/). Ver docs/NETPLAY_GEKKONET.md.
-option(SFEX_GEKKONET "Activar netplay GekkoNet (en desarrollo)" OFF)
+# Netplay: el de psxrecomp (recomp-net + rbengine, en psxrecomp/lib): rollback,
+# LAN, IP directa y lobby en linea. Tiene que quedar fijado ANTES de incluir
+# runtime.cmake (ahi se decide si el netplay compila de verdad o como stub).
+# SFEX_NETPLAY=OFF lo apaga. El adaptador GekkoNet propio (src/net/,
+# SFEX_GEKKONET) queda como alternativa en pausa. Ver docs/NETPLAY_GEKKONET.md.
+option(SFEX_NETPLAY "Netplay de psxrecomp (rollback, LAN, lobby)" ON)
+if(SFEX_NETPLAY AND EXISTS "${PSXRECOMP_ROOT}/lib/recomp-net/CMakeLists.txt"
+   AND EXISTS "${PSXRECOMP_ROOT}/lib/retcomm-rbengine/CMakeLists.txt")
+    set(PSX_NETPLAY ON CACHE BOOL "" FORCE)
+    set(RECOMP_NET_ROOT "${PSXRECOMP_ROOT}/lib/recomp-net" CACHE PATH "" FORCE)
+else()
+    set(PSX_NETPLAY OFF CACHE BOOL "" FORCE)
+endif()
+option(SFEX_GEKKONET "Activar netplay GekkoNet (en pausa)" OFF)
 set(PSX_SETUP_WIZARD ON CACHE BOOL
     "Advertise first-run setup wizard + Generate & rebuild in recomp-ui" FORCE)
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
@@ -58,7 +68,7 @@ endif()
 
 psxrecomp_add_game_runtime(psx-runtime
     PRELOADED_MODS_DIR "${PSX_PRELOADED_MODS}"
-    # ENABLE_NETPLAY_IF_PRESENT  (no se usa recomp-net)
+    ENABLE_NETPLAY_IF_PRESENT
 
     ENABLE_SETUP_WIZARD
     WINDOW_TITLE "Street Fighter EX2 Plus"

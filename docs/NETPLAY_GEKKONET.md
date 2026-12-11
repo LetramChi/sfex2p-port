@@ -1,5 +1,13 @@
 # Netplay con GekkoNet sobre psxrecomp
 
+> **Cambio de rumbo (11 dic 2026):** se prueba primero el netplay propio de
+> psxrecomp (recomp-net + rbengine, `psxrecomp/lib`), que ya trae el rollback
+> hecho para este runtime, LAN, IP directa, lobby en linea
+> (`ws://netplay.retcomm.net:8765`), delay ajustable y envio de las memory
+> cards del anfitrion. Se activa con `SFEX_NETPLAY=ON` (por defecto) en el
+> CMakeLists; el adaptador GekkoNet de abajo queda en pausa. Ver la seccion
+> "Netplay de psxrecomp" al final.
+
 ## Por que GekkoNet y no recomp-net
 
 psxrecomp trae su propio netplay (recomp-net + lobby). Este port usa
@@ -266,3 +274,22 @@ Con rollback los dos juegos deben partir del mismo estado exacto. Plan:
 4. Mismos requisitos que las repeticiones: la misma build y el mismo dump;
    si no coinciden se avisa antes de conectar. El estado lleva todo
    desbloqueado. Cada pelea online queda grabada (repeticiones con P2).
+
+## Netplay de psxrecomp (desde el 11 dic 2026)
+
+- `CMakeLists.txt`: `SFEX_NETPLAY` (ON) fija `PSX_NETPLAY=ON` y
+  `RECOMP_NET_ROOT` antes de incluir `runtime.cmake`, y el titulo pasa
+  `ENABLE_NETPLAY_IF_PRESENT`. El launcher muestra NETPLAY (`players = 2`).
+- `game.toml [netplay]`: `require_cue = false` para aceptar tambien `.chd`;
+  el disco se compara por `required_tracks` y `required_disc_fp` (tabla de
+  pistas).
+- Mods en una partida: sin `content_negotiation`, la partida corre el juego
+  sin mods (unlock-all, retadores, Fast loading, paneles: todos apagados). Los
+  personajes desbloqueados salen de las memory cards del anfitrion, que se
+  envian a los invitados. Los paneles (historial, wins, medidor) son
+  `vblank` y no corren en red: para tenerlos hay que pasarlos a
+  `netplay = "host_only"`/`local_view` sin hooks de vblank (pendiente).
+- Repeticiones del port: apagadas en red (`sfex_replay_vblank`), porque
+  grabar y reproducir usan savestates.
+- Primera prueba: LAN entre el PC principal (anfitrion) y el Acer, misma
+  build portable y mismo dump.

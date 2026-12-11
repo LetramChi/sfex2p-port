@@ -8,6 +8,7 @@
 #include "host_osd.h"
 #include "host_overlay.h"
 #include "mod_plugins.h"
+#include "psx_netplay.h"
 
 #include <dirent.h>
 #include <stdint.h>
@@ -447,6 +448,9 @@ static void viewer_vblank(void)
 
 void sfex_replay_vblank(const SfexReplayFrame* f)
 {
+    /* En red nada de esto: la grabacion arma un savestate (anclaje) y la
+     * reproduccion carga estados, y una partida en red no admite ninguno. */
+    if (psx_netplay_active()) return;
     const ReplayState rs = replay_session_state();
     if (!f->fight) s_hold = 0;
     switch (s_state) {
