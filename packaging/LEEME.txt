@@ -3,6 +3,7 @@ Version @VERSION@ (@COMMIT@)
 ==========================================================
 
 Gracias por probar. Esta es una version para testers: puede tener errores.
+(English version: README.txt)
 
 
 QUE NECESITAS
@@ -44,8 +45,8 @@ CONTROLES
   HUMAN. L3 (o F1) empieza a grabar: tu control mueve al rival; L3 de nuevo
   termina. R3 (o F2) lo reproduce (en el menu, Extra > Practice: record
   dummy elige una vez o en bucle, y Max recording 15, 30 o 60 segundos).
-- Repeticiones: cada pelea que juegas (Arcade, Versus, Practice) se graba
-  sola, con los botones de los dos jugadores (se guardan las 50 ultimas, en
+- Repeticiones: cada pelea que juegas (Arcade, Versus, Practice, VS Bison II
+  de Bonus y Director) se graba sola, con los botones de los dos jugadores (se guardan las 50 ultimas, en
   saves\replays). Para verlas: menu F10 > pestana Replays. Al terminar, o con
   Stop replay, vuelves a la lista (la partida queda donde estaba; cierra el
   menu para seguir jugando). Se apaga ahi mismo con Save replays. La lista
@@ -80,10 +81,4 @@ Envia:
 
 
 ----------------------------------------------------------
-English: you need your own Street Fighter EX2 Plus (USA) disc dump
-(.cue + .bin) and your own SCPH1001.BIN BIOS. Open @EXE@, pick the BIOS in
-Settings, pick the .cue on the home screen and press Play. F10 or holding
-SELECT opens the menu. Saves and settings stay inside this folder. To report
-a problem, send sfex_port.log and sfex_port.old.log with a short description.
-
 Licencias de terceros en la carpeta licenses\.

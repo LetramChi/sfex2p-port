@@ -137,13 +137,14 @@ def stage_payload(build, stage, version, commit):
         if notice.is_file():
             copy(notice, stage / 'assets' / sub / 'NOTICE.md')
 
-    text = (ROOT / 'packaging/LEEME.txt').read_text(encoding='utf-8')
-    if '@VERSION@' not in text:
-        die('packaging/LEEME.txt debe tener @VERSION@')
-    text = text.replace('@VERSION@', version).replace('@COMMIT@', commit)
-    text = text.replace('@EXE@', exe.name)
-    (stage / 'LEEME.txt').write_text(text.replace('\n', '\r\n') if windows else text,
-                                     encoding='utf-8', newline='')
+    for doc in ('LEEME.txt', 'README.txt'):          # espanol e ingles
+        text = (ROOT / 'packaging' / doc).read_text(encoding='utf-8')
+        if '@VERSION@' not in text:
+            die('packaging/%s debe tener @VERSION@' % doc)
+        text = text.replace('@VERSION@', version).replace('@COMMIT@', commit)
+        text = text.replace('@EXE@', exe.name)
+        (stage / doc).write_text(text.replace('\n', '\r\n') if windows else text,
+                                 encoding='utf-8', newline='')
     return exe, windows
 
 

@@ -53,5 +53,5 @@ echo "== 6/6 paquete portable para testers"
 
 echo
 echo "Listo. El ejecutable quedo en $BUILD_DIR/ (Street_Fighter_EX2_Plus)."
-echo "Para testers: el .zip de dist/ (carpeta SFEX2Plus con LEEME.txt)."
+echo "Para testers: el .zip de dist/ (carpeta SFEX2Plus con LEEME.txt y README.txt)."
 echo "Primer arranque: control en modo DIGITAL y multitap apagado."
