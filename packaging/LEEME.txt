@@ -56,6 +56,9 @@ CONTROLES
   Mientras ves una: START o Espacio pausa; derecha avanza un cuadro;
   arriba / abajo cambian la velocidad (1/4x a 4x); R1 o N salta al siguiente
   round; triangulo o Retroceso vuelve a la lista.
+  TAKE OVER: L1 (o 1) toma P1 y L2 (o 2) toma P2 desde ese momento; el otro
+  lado sigue haciendo lo que hizo en la pelea grabada. Al terminar esa pelea,
+  o con F10 > Stop replay, vuelves a la lista.
   Las repeticiones se pueden compartir entre jugadores con la misma version
   y el mismo dump del juego (da igual si uno usa .cue/.bin y otro .chd).
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.

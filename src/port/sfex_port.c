@@ -265,6 +265,8 @@ static int replay_viewer_event(const void* event)
         case SDLK_DOWN:               action = SFEX_RV_SLOWER; break;
         case SDLK_N:                  action = SFEX_RV_NEXT_ROUND; break;
         case SDLK_BACKSPACE:          action = SFEX_RV_STOP; break;
+        case SDLK_1:                  action = SFEX_RV_TAKE_P1; break;
+        case SDLK_2:                  action = SFEX_RV_TAKE_P2; break;
         default: return 0;
         }
     }
@@ -278,8 +280,18 @@ static int replay_viewer_event(const void* event)
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN:      action = SFEX_RV_SLOWER; break;
         case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: action = SFEX_RV_NEXT_ROUND; break;
         case SDL_GAMEPAD_BUTTON_NORTH:          action = SFEX_RV_STOP; break;
+        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:  action = SFEX_RV_TAKE_P1; break;
         default: return 0;
         }
+    }
+    else if (e->type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {   /* L2 es un eje */
+        if (e->gaxis.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER) return 0;
+        static int s_l2_down;
+        const int pressed = e->gaxis.value > 16000;
+        if (pressed == s_l2_down) return 1;
+        s_l2_down = pressed;
+        down = pressed;
+        action = SFEX_RV_TAKE_P2;
     }
 #else
     else if (e->type == SDL_CONTROLLERBUTTONDOWN || e->type == SDL_CONTROLLERBUTTONUP) {
@@ -291,8 +303,18 @@ static int replay_viewer_event(const void* event)
         case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     action = SFEX_RV_SLOWER; break;
         case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: action = SFEX_RV_NEXT_ROUND; break;
         case SDL_CONTROLLER_BUTTON_Y:             action = SFEX_RV_STOP; break;
+        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  action = SFEX_RV_TAKE_P1; break;
         default: return 0;
         }
+    }
+    else if (e->type == SDL_CONTROLLERAXISMOTION) {          /* L2 es un eje */
+        if (e->caxis.axis != SDL_CONTROLLER_AXIS_TRIGGERLEFT) return 0;
+        static int s_l2_down;
+        const int pressed = e->caxis.value > 16000;
+        if (pressed == s_l2_down) return 1;
+        s_l2_down = pressed;
+        down = pressed;
+        action = SFEX_RV_TAKE_P2;
     }
 #endif
     else {

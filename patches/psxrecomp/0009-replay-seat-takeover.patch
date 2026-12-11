@@ -1,0 +1,142 @@
+diff --git a/runtime/include/replay_session.h b/runtime/include/replay_session.h
+index e887fa3e..85cc086b 100644
+--- a/runtime/include/replay_session.h
++++ b/runtime/include/replay_session.h
+@@ -74,6 +74,15 @@ void replay_session_note_p2(uint16_t buttons, const uint8_t sticks[4]);
+ /* While a playback with P2 runs: 1 and the P2 word of the frame it fed last. */
+ int replay_session_p2(uint16_t *buttons, uint8_t sticks[4]);
+ void replay_session_set_takeover(int on);
++/* Seat takeover (sfex2p-port, replay viewer phase 3): while a playback runs,
++ * the live P1 pad takes one side (0 = P1, 1 = P2) and the other side keeps
++ * following the recording (neutral once it runs out). The live pad counts
++ * only after it has been released once (the press that asked for it does
++ * not reach the game). Digests stop being checked and the playback no
++ * longer ends at the recorded END: it runs until replay_session_shutdown.
++ * 1 when taken. replay_session_seat: the side taken, or -1. */
++int replay_session_take_seat(int side);
++int replay_session_seat(void);
+ /* The host sampled the pads again after this boundary's observation (the
+  * low-latency re-sample right before the guest runs): the guest reads these
+  * words, so the boundary just recorded keeps them instead. */
+diff --git a/runtime/src/replay_session.c b/runtime/src/replay_session.c
+index 36d6e732..cc769953 100644
+--- a/runtime/src/replay_session.c
++++ b/runtime/src/replay_session.c
+@@ -30,6 +30,8 @@ static ReplayStep *s_steps;
+ static uint32_t s_play_steps, s_play_frames, s_play_step, s_play_left, s_play_frame;
+ static ReplayCheckpoint s_end;
+ static int s_takeover_armed;
++static int s_seat = -1;          /* sfex2p-port: side taken by the live pad */
++static int s_seat_wait;          /* live pad not released since the take */
+ static int s_settings_switched;
+ static uint32_t (*s_digests)[5];
+ static uint32_t s_digest_count, s_digest_next;
+@@ -369,6 +371,7 @@ static void end_playback(ReplayResult result, const char *osd)
+     free(s_digests);
+     s_digests = NULL;
+     s_digest_count = s_digest_next = 0;
++    s_seat = -1;
+     s_state = REPLAY_IDLE;
+     s_result = result;
+     if (osd) replay_host_osd(osd, 2400);
+@@ -599,6 +602,7 @@ int replay_session_play_file(const char *path)
+     s_p2_now.buttons = 0xFFFFu;
+     memset(s_p2_now.axes_ly_lx_ry_rx, 0x80, 4);
+     s_takeover_armed = 0;
++    s_seat = -1;
+     s_digest_count = info->digest_count;
+     s_digest_next = 0;
+     s_result = REPLAY_RESULT_NONE;
+@@ -702,6 +706,66 @@ static void finish(void)
+     }
+ }
+ 
++/* sfex2p-port: one side driven by the live pad, the other by the recording. */
++static int play_seat_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *out_buttons,
++                              uint8_t out_sticks[4])
++{
++    static const uint8_t neutral[4] = {0x80, 0x80, 0x80, 0x80};
++    uint16_t rec = 0xFFFFu;
++    uint8_t rec_sticks[4];
++    memcpy(rec_sticks, neutral, 4);
++    if (s_play_frame < s_play_frames && s_play_step < s_play_steps) {
++        const ReplayStep *s = &s_steps[s_play_step];
++        rec = s->buttons;
++        rec_sticks[0] = s->axes_ly_lx_ry_rx[1]; rec_sticks[1] = s->axes_ly_lx_ry_rx[0];
++        rec_sticks[2] = s->axes_ly_lx_ry_rx[3]; rec_sticks[3] = s->axes_ly_lx_ry_rx[2];
++    }
++    if (s_p2_steps && s_p2_step < s_p2_count) {
++        s_p2_now.buttons = s_p2_steps[s_p2_step].buttons;
++        memcpy(s_p2_now.axes_ly_lx_ry_rx, s_p2_steps[s_p2_step].axes_ly_lx_ry_rx, 4);
++        if (--s_p2_left == 0 && ++s_p2_step < s_p2_count) s_p2_left = s_p2_steps[s_p2_step].frames;
++    } else {
++        s_p2_now.buttons = 0xFFFFu;
++        memset(s_p2_now.axes_ly_lx_ry_rx, 0x80, 4);
++    }
++    if (s_seat_wait) {
++        if (live_input(live, live_sticks)) {
++            live = 0xFFFFu;
++            live_sticks = neutral;
++        } else {
++            s_seat_wait = 0;
++        }
++    }
++    if (s_seat == 0) {
++        *out_buttons = live;
++        memcpy(out_sticks, live_sticks, 4);
++    } else {
++        *out_buttons = rec;
++        memcpy(out_sticks, rec_sticks, 4);
++        s_p2_now.buttons = live;      /* host order LX,LY,RX,RY -> file order */
++        s_p2_now.axes_ly_lx_ry_rx[0] = live_sticks[1]; s_p2_now.axes_ly_lx_ry_rx[1] = live_sticks[0];
++        s_p2_now.axes_ly_lx_ry_rx[2] = live_sticks[3]; s_p2_now.axes_ly_lx_ry_rx[3] = live_sticks[2];
++    }
++    if (s_play_frame < s_play_frames) {
++        if (--s_play_left == 0 && ++s_play_step < s_play_steps) s_play_left = s_steps[s_play_step].frames;
++    }
++    s_play_frame++;
++    return 1;
++}
++
++int replay_session_take_seat(int side)
++{
++    if (s_state != REPLAY_PLAYING || (side != 0 && side != 1) || s_seat >= 0) return 0;
++    s_seat = side;
++    s_seat_wait = 1;
++    s_digest_next = s_digest_count;  /* the game leaves the recording: no more checks */
++    fprintf(stdout, "replay_seat_taken: side=%d frame=%u\n", side + 1, (unsigned)s_play_frame);
++    fflush(stdout);
++    return 1;
++}
++
++int replay_session_seat(void) { return s_state == REPLAY_PLAYING ? s_seat : -1; }
++
+ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *out_buttons,
+                          uint8_t out_sticks[4])
+ {
+@@ -711,6 +775,7 @@ static int play_boundary(uint16_t live, const uint8_t live_sticks[4], uint16_t *
+         end_playback(REPLAY_RESULT_FAILED, why);
+         return 0;
+     }
++    if (s_seat >= 0) return play_seat_boundary(live, live_sticks, out_buttons, out_sticks);
+     check_digest();
+     if (s_play_frame == s_play_frames) {
+         finish();
+@@ -1182,7 +1247,7 @@ void replay_session_shutdown(void)
+         free_recording();
+         s_state = REPLAY_IDLE;
+     } else if (s_state != REPLAY_IDLE) {
+-        end_playback(REPLAY_RESULT_NONE, NULL);
++        end_playback(s_seat >= 0 ? REPLAY_RESULT_TAKEN_OVER : REPLAY_RESULT_NONE, NULL);
+     }
+ }
+ 
+@@ -1201,7 +1266,7 @@ void replay_session_note_p2(uint16_t buttons, const uint8_t sticks[4])
+ 
+ int replay_session_p2(uint16_t *buttons, uint8_t sticks[4])
+ {
+-    if (!s_p2_steps || (s_state != REPLAY_PLAYING && s_state != REPLAY_LOADING)) return 0;
++    if ((!s_p2_steps && s_seat != 1) || (s_state != REPLAY_PLAYING && s_state != REPLAY_LOADING)) return 0;
+     *buttons = s_p2_now.buttons;
+     sticks[0] = s_p2_now.axes_ly_lx_ry_rx[1]; sticks[1] = s_p2_now.axes_ly_lx_ry_rx[0];
+     sticks[2] = s_p2_now.axes_ly_lx_ry_rx[3]; sticks[3] = s_p2_now.axes_ly_lx_ry_rx[2];
