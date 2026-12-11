@@ -2,6 +2,7 @@
 # build.sh - genera y compila Street Fighter EX2 Plus desde TU disco.
 #
 # Uso:  ./build.sh "/ruta/Street Fighter EX2 Plus (USA).cue" "/ruta/SCPH1001.BIN"
+#       (el disco tambien puede ser un .chd)
 # En Windows usa build.ps1 (llama a este script dentro de MSYS2 MinGW64).
 #
 # Pasos: submodulos -> parches -> identidad del disco -> generar C -> compilar
@@ -15,9 +16,12 @@ BUILD_DIR="${BUILD_DIR:-build-release}"
 GEKKONET="${SFEX_GEKKONET:-OFF}"
 
 die() { echo "error: $*" >&2; exit 1; }
-[ -n "$DISC" ] && [ -f "$DISC" ] || die "falta el .cue del disco (argumento 1)"
+[ -n "$DISC" ] && [ -f "$DISC" ] || die "falta el disco, .cue o .chd (argumento 1)"
 [ -n "$BIOS" ] && [ -f "$BIOS" ] || die "falta la BIOS SCPH1001.BIN (argumento 2)"
-case "$DISC" in *.cue|*.CUE) ;; *) die "el disco debe ser un .cue con sus .bin al lado";; esac
+case "$DISC" in
+    *.cue|*.CUE|*.chd|*.CHD) ;;
+    *) die "el disco debe ser un .cue con sus .bin al lado, o un .chd";;
+esac
 
 PY="${PYTHON:-python3}"
 command -v "$PY" >/dev/null || PY=python
@@ -31,6 +35,18 @@ echo "== 1-2/6 submodulos y parches propios (patches/)"
 
 echo "== 3/6 identidad del disco"
 mkdir -p disc seeds
+case "$DISC" in
+    *.chd|*.CHD)   # el lector de CHD (libchdr) se compila la primera vez
+        "$PY" - <<'PYEOF' || die "no se pudo preparar el lector de .chd"
+import sys
+from pathlib import Path
+sys.path[:0] = ["psxrecomp", "psxrecomp/tools"]
+import psxrecomp_cli as cli
+from sdk_progress import ProgressReporter
+sys.exit(0 if cli.ensure_chd_reader(Path(".").resolve(), ProgressReporter()) else 1)
+PYEOF
+        ;;
+esac
 "$PY" psxrecomp/tools/new_project_layout/probe_disc.py "$DISC" \
     --json-out disc/probe.json --out-dir disc --players 2 \
     $( [ -s seeds/ghidra_funcs.txt ] || echo "--write-seeds seeds/ghidra_funcs.txt" )

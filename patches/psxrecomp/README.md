@@ -104,3 +104,11 @@ Lo que el visor de repeticiones necesita del host (`host_overlay.h`):
   del avance rapido manual (sin su aviso); bajo 100 `host_slow_hold` retiene
   cada cuadro el tiempo extra atendiendo la ventana y vuelve a anclar el
   ritmo. Mientras no sea 100 se descarta el audio del host. En red no aplica.
+
+## 0008-replay-disc-content.patch
+Las repeticiones identifican el disco por su contenido
+(`REPLAY_DISC_DIGEST_CONTENT`, con `disc_content_sha256`: la pista de datos
+del .cue o todos los sectores decodificados del .chd). Un .chd y el .cue/.bin
+del que salio comparten repeticiones, y renombrar archivos o editar el .cue
+ya no importa. Las repeticiones anteriores (tipo CUE/FILE) se siguen
+comprobando contra el digest antiguo del disco en uso.
