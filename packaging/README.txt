@@ -1,0 +1,86 @@
+Street Fighter EX2 Plus - native port (test build)
+Version @VERSION@ (@COMMIT@)
+==========================================================
+
+Thanks for testing. This is a build for testers: it may have bugs.
+(Version en espanol: LEEME.txt)
+
+
+WHAT YOU NEED
+-------------
+- 64-bit Windows 10 or 11 and a graphics card with OpenGL.
+- Your own game disc: Street Fighter EX2 Plus (USA), SLUS-01105,
+  as a .cue with its .bin next to it (a Redump-style copy).
+- Your own PlayStation BIOS: SCPH1001.BIN (version 2.2).
+
+The package does NOT include the game or the BIOS.
+
+
+FIRST START
+-----------
+1. Unzip the SFEX2Plus folder wherever you like (Desktop, Documents, a USB
+   drive). Do not move the .exe out of the folder.
+2. Open @EXE@.
+3. In the launcher, go to Settings and pick your BIOS (SCPH1001.BIN).
+4. On the home screen pick your disc (.cue) and press Play.
+
+If Windows shows "Windows protected your PC", press "More info" and then
+"Run anyway" (the .exe is not signed).
+
+
+CONTROLS
+--------
+- Game menu (options, controls, quit): F10, or hold SELECT for 1 second
+  on the controller.
+- Quit: Esc (asks EXIT GAME? NO / YES).
+- In the menu, Controls tab: change the buttons of Player 1 and 2,
+  Quick remap (press the attacks in order) and Test controller.
+- A player with a controller assigned does not take keyboard input: with P1
+  on the controller and P2 on the keyboard, the keyboard moves only P2. If
+  the controller is unplugged, that player goes back to the keyboard.
+- F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
+- In Practice, SELECT resets the position (that is the game's own). Holding
+  it to open the menu also resets it.
+- Record the opponent in Practice: in TRAINING OPTION set PARTNER ACTION to
+  HUMAN. L3 (or F1) starts recording: your controller moves the opponent; L3
+  again stops. R3 (or F2) plays it back (in the menu, Extra > Practice:
+  record dummy plays once or in a loop, and Max recording 15, 30 or 60
+  seconds).
+- Replays: every fight you play (Arcade, Versus, Practice, Bonus VS Bison II
+  and Director) is recorded on its own, with the buttons of both players
+  (the last 50 are kept, in saves\replays). To watch them: F10 menu >
+  Replays tab. When it ends, or with Stop replay, you are back on the list
+  (your game stays where it was; close the menu to keep playing). Turn it
+  off there with Save replays. The list shows date, mode, characters with
+  the rounds each one won (2-1: the one on the left won) and the length.
+  Watching a replay does not add wins.
+  While watching: START or Space pauses; right steps one frame; up / down
+  change the speed (1/4x to 4x); R1 or N skips to the next round; triangle
+  or Backspace goes back to the list.
+  If a replay goes out of sync, "out of sync" shows at the end: let us know.
+
+
+WHERE EVERYTHING GOES
+---------------------
+Everything is saved inside this same folder:
+- saves\            memory cards and game options
+- settings.toml     launcher and menu settings
+- input.ini         controller buttons
+- keybinds.ini      keyboard keys
+- sfex_port.log     log of the last session (and sfex_port.old.log)
+
+To move to a new version: copy saves\, settings.toml, input.ini,
+keybinds.ini, bios.cfg and disc.cfg to the new folder.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+Send:
+1. What you were doing and what happened (game mode, characters, moment).
+2. A screenshot or video if you can.
+3. The sfex_port.log and sfex_port.old.log files from this folder.
+   If the game closed by itself, also psx_crash.txt if it shows up.
+
+
+----------------------------------------------------------
+Third-party licenses in the licenses\ folder.
