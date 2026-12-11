@@ -10,7 +10,8 @@ QUE NECESITAS
 -------------
 - Windows 10 u 11 de 64 bits y una tarjeta de video con OpenGL.
 - Tu propio disco del juego: Street Fighter EX2 Plus (USA), SLUS-01105,
-  como .cue con su .bin al lado (una copia tipo Redump).
+  como .cue con su .bin al lado (una copia tipo Redump), o un .chd hecho
+  desde esa copia.
 - Tu propia BIOS de PlayStation: SCPH1001.BIN (version 2.2).
 
 El paquete NO trae el juego ni la BIOS.
@@ -22,7 +23,7 @@ PRIMER ARRANQUE
    un pendrive). No saques el .exe de la carpeta.
 2. Abre @EXE@.
 3. En el launcher, entra a Settings y elige tu BIOS (SCPH1001.BIN).
-4. En la pantalla principal elige tu disco (.cue) y presiona Play.
+4. En la pantalla principal elige tu disco (.cue o .chd) y presiona Play.
 
 Si Windows muestra "Windows protegio su PC", presiona "Mas informacion" y
 luego "Ejecutar de todas formas" (el .exe no esta firmado).
@@ -55,6 +56,8 @@ CONTROLES
   Mientras ves una: START o Espacio pausa; derecha avanza un cuadro;
   arriba / abajo cambian la velocidad (1/4x a 4x); R1 o N salta al siguiente
   round; triangulo o Retroceso vuelve a la lista.
+  Las repeticiones se pueden compartir entre jugadores con la misma version
+  y el mismo dump del juego (da igual si uno usa .cue/.bin y otro .chd).
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.
 
 

@@ -10,7 +10,8 @@ WHAT YOU NEED
 -------------
 - 64-bit Windows 10 or 11 and a graphics card with OpenGL.
 - Your own game disc: Street Fighter EX2 Plus (USA), SLUS-01105,
-  as a .cue with its .bin next to it (a Redump-style copy).
+  as a .cue with its .bin next to it (a Redump-style copy), or a .chd made
+  from that copy.
 - Your own PlayStation BIOS: SCPH1001.BIN (version 2.2).
 
 The package does NOT include the game or the BIOS.
@@ -22,7 +23,7 @@ FIRST START
    drive). Do not move the .exe out of the folder.
 2. Open @EXE@.
 3. In the launcher, go to Settings and pick your BIOS (SCPH1001.BIN).
-4. On the home screen pick your disc (.cue) and press Play.
+4. On the home screen pick your disc (.cue or .chd) and press Play.
 
 If Windows shows "Windows protected your PC", press "More info" and then
 "Run anyway" (the .exe is not signed).
@@ -57,6 +58,8 @@ CONTROLS
   While watching: START or Space pauses; right steps one frame; up / down
   change the speed (1/4x to 4x); R1 or N skips to the next round; triangle
   or Backspace goes back to the list.
+  Replays can be shared between players with the same version and the same
+  game dump (one using .cue/.bin and the other .chd is fine).
   If a replay goes out of sync, "out of sync" shows at the end: let us know.
 
 

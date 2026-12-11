@@ -7,6 +7,7 @@
 
   Uso (PowerShell, en la carpeta del repo):
     .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue" -Bios "D:\PS1\SCPH1001.BIN"
+    (-Disc tambien acepta un .chd)
 
   Opcional: -GekkoNet para compilar con el netplay en desarrollo.
 #>

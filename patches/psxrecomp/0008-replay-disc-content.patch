@@ -1,0 +1,134 @@
+diff --git a/runtime/include/replay_file.h b/runtime/include/replay_file.h
+index b1f9774b..5de007bb 100644
+--- a/runtime/include/replay_file.h
++++ b/runtime/include/replay_file.h
+@@ -118,6 +118,11 @@ extern "C" {
+ #define REPLAY_DISC_DIGEST_FILE 2u
+ /* SHA-256 of the board provider's immutable original input set. */
+ #define REPLAY_DISC_DIGEST_ROM_BOARD 3u
++/* sfex2p-port: SHA-256 of the disc's content, the same for a .cue/.bin dump
++ * and a .chd made from it (disc_content_sha256: the CUE data-track file, or
++ * every decoded raw sector of the CHD). File names and cue text do not
++ * count. */
++#define REPLAY_DISC_DIGEST_CONTENT 4u
+ 
+ #define REPLAY_MARKER_MENU     1u
+ #define REPLAY_MARKER_GAMEPLAY 2u
+diff --git a/runtime/include/replay_identity.h b/runtime/include/replay_identity.h
+index 94cce837..3a97756d 100644
+--- a/runtime/include/replay_identity.h
++++ b/runtime/include/replay_identity.h
+@@ -21,6 +21,11 @@ int replay_identity_set_board(const char *board,const char *game,const char *bio
+ int replay_identity_current(ReplayIdentity *id, int call_hle, int boot_skip, char *why, size_t why_size);
+ /* The digest of one disc image path, CUE or FILE kind. NULL or the reason. */
+ const char *replay_identity_disc_digest(const char *path, uint32_t *kind, uint8_t out[32]);
++/* sfex2p-port: content digest of a disc path (REPLAY_DISC_DIGEST_CONTENT).
++ * Set by the host; when set, new replays record the content digest, and
++ * older CUE/FILE replays are still checked against the legacy digest. */
++typedef int (*ReplayContentHasher)(const char *path, uint8_t out[32]);
++void replay_identity_set_content_hasher(ReplayContentHasher fn);
+ /* "lle", "hle", "hle-calls" or "hle-boot". */
+ const char *replay_identity_boot_mode(int call_hle, int boot_skip);
+ 
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 187be4e0..7d678150 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -23486,6 +23486,18 @@ session_reboot:
+         /* The disc and BIOS a replay is played against. */
+         replay_identity_set_product(ident.detected_serial.c_str(), disc_path_str.c_str(),
+                                     bios_path_str.c_str());
++        /* sfex2p-port: by content, so a .chd and the .cue/.bin it came from
++         * share replays, and renaming files or editing the cue does not
++         * matter. */
++        replay_identity_set_content_hasher([](const char* path, uint8_t out[32]) -> int {
++            std::string hex_digest, error;
++            if (!PSXRecompV4::disc_content_sha256(std::filesystem::u8path(path), hex_digest, &error) ||
++                hex_digest.size() != 64)
++                return 0;
++            for (int i = 0; i < 32; ++i)
++                out[i] = (uint8_t)std::stoul(hex_digest.substr((size_t)i * 2, 2), nullptr, 16);
++            return 1;
++        });
+         s_replay_serial = ident.detected_serial;
+         s_replay_bios_file = bios_path_str;
+         s_replay_product_hashed = s_replay_bios_crc_ok = false;
+diff --git a/runtime/src/replay_file.c b/runtime/src/replay_file.c
+index 3c841722..c1e101e0 100644
+--- a/runtime/src/replay_file.c
++++ b/runtime/src/replay_file.c
+@@ -118,7 +118,8 @@ const char *replay_file_read(FILE *f, ReplayFileInfo *info, ReplayStep *steps, u
+             if (length != 36 || fread(small, 1, 36, f) != 36) { error = "disc digest length"; break; }
+             s->id.disc_digest_kind = small[0];
+             if ((small[0] != REPLAY_DISC_DIGEST_CUE && small[0] != REPLAY_DISC_DIGEST_FILE &&
+-                 small[0] != REPLAY_DISC_DIGEST_ROM_BOARD) ||
++                 small[0] != REPLAY_DISC_DIGEST_ROM_BOARD &&
++                 small[0] != REPLAY_DISC_DIGEST_CONTENT) ||
+                 small[1] || small[2] || small[3]) error = "disc digest kind";
+             memcpy(s->id.disc_digest, small + 4, 32);
+             identity |= 16u;
+diff --git a/runtime/src/replay_identity.c b/runtime/src/replay_identity.c
+index 20d4d871..ddcfcbac 100644
+--- a/runtime/src/replay_identity.c
++++ b/runtime/src/replay_identity.c
+@@ -15,6 +15,12 @@ static char s_serial[REPLAY_FILE_TEXT], s_disc[PATH_BYTES], s_bios_stem[REPLAY_F
+ static int s_digest_cached;
+ static uint32_t s_digest_kind;
+ static uint8_t s_digest[32];
++static ReplayContentHasher s_content_hasher;   /* sfex2p-port */
++static int s_legacy_cached;
++static uint32_t s_legacy_kind;
++static uint8_t s_legacy[32];
++
++void replay_identity_set_content_hasher(ReplayContentHasher fn) { s_content_hasher = fn; }
+ 
+ static void hex(const uint8_t *bytes, unsigned n, char *out)
+ {
+@@ -41,6 +47,7 @@ void replay_identity_set_product(const char *disc_serial, const char *disc_path,
+     copy_text(s_serial, sizeof s_serial, disc_serial);
+     copy_text(s_disc, sizeof s_disc, disc_path);
+     s_digest_cached = 0;
++    s_legacy_cached = 0;
+     for (const char *p = base; *p; ++p)
+         if (*p == '/' || *p == '\\') base = p + 1;
+     dot = strrchr(base, '.');
+@@ -218,8 +225,13 @@ int replay_identity_current(ReplayIdentity *id, int call_hle, int boot_skip, cha
+     const char *error = NULL;
+     if (!s_serial[0] || !s_bios_stem[0]) error = "a disc with a boot serial and a BIOS file are required";
+     else if (!s_digest_cached) {
+-        error = replay_identity_disc_digest(s_disc, &s_digest_kind, s_digest);
+-        s_digest_cached = !error;
++        if (s_content_hasher && s_content_hasher(s_disc, s_digest)) {
++            s_digest_kind = REPLAY_DISC_DIGEST_CONTENT;
++            s_digest_cached = 1;
++        } else {
++            error = replay_identity_disc_digest(s_disc, &s_digest_kind, s_digest);
++            s_digest_cached = !error;
++        }
+     }
+     if (error) {
+         snprintf(why, why_size, "%s", error);
+@@ -270,8 +282,21 @@ ReplayIdentityMatch replay_identity_check(const ReplayIdentity *rec, const char
+     replay_identity_line_value(player_product, "bios_crc32", player_crc, sizeof player_crc);
+     replay_identity_line_value(rec_product, "exe_sha256", rec_exe, sizeof rec_exe);
+     replay_identity_line_value(player_product, "exe_sha256", player_exe, sizeof player_exe);
+-    if (strcmp(rec->disc_serial, player->disc_serial) || rec->disc_digest_kind != player->disc_digest_kind ||
+-        memcmp(rec->disc_digest, player->disc_digest, 32))
++    int same_disc = !strcmp(rec->disc_serial, player->disc_serial) &&
++                    rec->disc_digest_kind == player->disc_digest_kind &&
++                    !memcmp(rec->disc_digest, player->disc_digest, 32);
++    /* sfex2p-port: a replay from before the content digest (CUE/FILE kind)
++     * is checked against the same legacy digest of the running disc. */
++    if (!same_disc && !strcmp(rec->disc_serial, player->disc_serial) &&
++        player->disc_digest_kind == REPLAY_DISC_DIGEST_CONTENT &&
++        (rec->disc_digest_kind == REPLAY_DISC_DIGEST_CUE ||
++         rec->disc_digest_kind == REPLAY_DISC_DIGEST_FILE)) {
++        if (!s_legacy_cached)
++            s_legacy_cached = !replay_identity_disc_digest(s_disc, &s_legacy_kind, s_legacy);
++        same_disc = s_legacy_cached && s_legacy_kind == rec->disc_digest_kind &&
++                    !memcmp(s_legacy, rec->disc_digest, 32);
++    }
++    if (!same_disc)
+         error = "it was recorded on a different game or disc image";
+     else if (rec_crc[0] && player_crc[0] ? !same_text_ci(rec_crc, player_crc)
+                                          : !same_text_ci(rec->bios_stem, player->bios_stem))
