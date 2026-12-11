@@ -88,9 +88,10 @@ default_mode = "digital"
 multitap_analog = false
 
 [netplay]
-# Puerta de identidad del disco para jugar en red (GekkoNet): los dos
-# jugadores deben tener el mismo dump. Preferir dump Redump completo (.cue
-# con todas sus pistas). Valores escritos por tools/apply_probe.py.
-require_cue = true
+# Puerta de identidad del disco para jugar en red (netplay de psxrecomp): los
+# dos jugadores deben tener el mismo dump; se compara la tabla de pistas del
+# disco (disc_fp), asi que vale un .cue/.bin o un .chd hecho desde el mismo
+# dump. Valores escritos por tools/apply_probe.py.
+require_cue = false
 required_tracks = 1
 required_disc_fp = "d43954de7382dc08eb10433b25c8a3d9d8622af8c4f15f456e4cdc721db476d5"
