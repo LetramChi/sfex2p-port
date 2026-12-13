@@ -65,6 +65,9 @@ uint16_t sfex_pad_buttons(uint32_t pressed);
  * estira a la ventana, como el bezel del runtime. NULL = arte propio
  * procedural. El puntero debe seguir valido mientras se use. */
 void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
+/* Arte de fabrica generado por el port (sin archivo): llena rgba (w x h) con
+ * el fondo de los paneles a los lados y el degradado al centro. */
+int sfex_panel_builtin_art(uint8_t* rgba, int w, int h);
 
 /* Configuracion de botones del juego para un jugador (10 bytes de la RAM, en
  * orden LP MP HP LK MK HK PUNCHx3 KICKx3 EXCEL GUARD-BREAK; cada valor es el

@@ -297,7 +297,7 @@ static void draw_arcade(Canvas* c, int x, int y, int s, const char* two, Rgba co
 }
 
 
-/* Fondo opaco del margen, igual al arte de tools/make_bezel.py (degradado,
+/* Fondo opaco del margen: el arte de fabrica generado por el port (degradado,
  * rejilla diagonal y lineas de acento junto al juego). Se dibuja aca y no solo
  * como bezel del runtime porque en las cargas (pantalla apagada) el runtime
  * limpia a negro sin bezel. Se guarda en cache por tamano y lado. */
@@ -396,6 +396,36 @@ static void build_background(uint8_t* p, int w, int h, int side)
         put(&c, ox + dx, y0 - i, half);
         put(&c, ox + dx, y1 + i, half);
     }
+}
+
+/* Arte de fabrica completo (16:9 o el tamano que se pida): el centro con el
+ * mismo degradado y los costados con el fondo de los paneles, asi el bezel
+ * del runtime (franjas sobre/bajo la imagen, cargas) y los paneles calzan. */
+int sfex_panel_builtin_art(uint8_t* p, int w, int h)
+{
+    if (!p || w < 16 || h < 16) return 0;
+    const int gw = h * 4 / 3;
+    const int m = (w - gw) / 2;
+    for (int y = 0; y < h; y++) {
+        float t = (float)y / (float)(h > 1 ? h - 1 : 1);
+        uint8_t r = (uint8_t)(16 + (6 - 16) * t), g = (uint8_t)(20 + (8 - 20) * t),
+                b = (uint8_t)(34 + (14 - 34) * t);
+        for (int x = 0; x < w; x++) {
+            uint8_t* o = p + ((size_t)y * w + x) * 4;
+            o[0] = r; o[1] = g; o[2] = b; o[3] = 255;
+        }
+    }
+    if (m < 8) return 1;
+    uint8_t* side_px = (uint8_t*)malloc((size_t)m * h * 4);
+    if (!side_px) return 1;
+    for (int side = 0; side < 2; side++) {
+        build_background(side_px, m, h, side);
+        const int x0 = side ? w - m : 0;
+        for (int y = 0; y < h; y++)
+            memcpy(p + ((size_t)y * w + x0) * 4, side_px + (size_t)y * m * 4, (size_t)m * 4);
+    }
+    free(side_px);
+    return 1;
 }
 
 static void draw_background(uint8_t* rgba, int w, int h, int side)

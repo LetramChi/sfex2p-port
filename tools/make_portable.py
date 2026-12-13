@@ -103,11 +103,10 @@ def stage_payload(build, stage, version, commit):
             die('falta %s junto al ejecutable' % name)
         copy(build / name, stage / name)
 
-    for tree in ('assets/fonts', 'assets/img', 'overlay'):
+    for tree in ('assets/fonts', 'assets/img'):
         if not (build / tree).is_dir():
             die('falta %s junto al ejecutable (el build no lo dejo)' % tree)
     shutil.copytree(build / 'assets', stage / 'assets')
-    shutil.copytree(build / 'overlay', stage / 'overlay')
     if (build / 'overlay_toolchain').is_dir():
         shutil.copytree(build / 'overlay_toolchain', stage / 'overlay_toolchain')
 
