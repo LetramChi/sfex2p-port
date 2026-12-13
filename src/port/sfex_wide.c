@@ -36,6 +36,9 @@ extern "C" {
 unsigned char* stbi_load_from_memory(const unsigned char* buffer, int len, int* x,
                                      int* y, int* comp, int req_comp);
 void stbi_image_free(void* retval_from_stbi_load);
+/* stb_image_write tambien va en el runtime (recomp-ui launcher_debug.c). */
+int stbi_write_png(const char* filename, int w, int h, int comp, const void* data,
+                   int stride_in_bytes);
 #ifdef __cplusplus
 }
 #endif
@@ -43,8 +46,12 @@ void stbi_image_free(void* retval_from_stbi_load);
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#if defined(_WIN32)
+#include <direct.h>
+#endif
 
-#define BEZEL_PATH "overlay/bezel_16x9.png"   /* relativo a la carpeta del exe */
+#include "savestate.h"
 #define MIN_MARGIN 64   /* px: con menos no hay paneles */
 
 static int s_enabled;           /* feature activa (16:9 o 4:3) */
@@ -82,9 +89,11 @@ void sfex_wide_feed(uint32_t player, uint32_t pressed)
 }
 
 /* --- arte lateral ------------------------------------------------------------
- * El jugador puede elegir su propia imagen en el launcher (recurso "artwork"
- * de la feature); si no, se usa la de fabrica. La misma imagen va al bezel del
- * runtime y a los paneles (que la dibujan opaca, tambien en las cargas). */
+ * De fabrica el arte lo genera el port (sfex_panel_builtin_art: degradado,
+ * rejilla diagonal y lineas de acento), sin archivo de imagen. El jugador
+ * puede elegir su propia imagen en el launcher (recurso "artwork" de la
+ * feature): esa va al bezel del runtime y a los paneles (que la dibujan
+ * opaca, tambien en las cargas). Igual que en el port de KOF XI PS2. */
 static unsigned char* s_art_px;
 static char s_art_path[1024];
 
@@ -113,21 +122,50 @@ static void load_art(const char* path)
     sfex_logf("sfex: arte lateral %s (%dx%d)\n", path, w, h);
 }
 
+/* El bezel del runtime solo lee archivos: el arte de fabrica se escribe una
+ * vez en saves/cache (se rehace si falta) y los paneles lo dibujan directo. */
+static int builtin_art_file(char* out, size_t cap)
+{
+    const char* root = savestate_root_dir();
+    if (!root || !root[0]) return 0;
+    char dir[900];
+    snprintf(dir, sizeof dir, "%s/cache", root);
+#if defined(_WIN32)
+    _mkdir(dir);
+#else
+    mkdir(dir, 0755);
+#endif
+    snprintf(out, cap, "%s/side_art_builtin_v1.png", dir);
+    FILE* f = fopen(out, "rb");
+    if (f) { fclose(f); return 1; }
+    const int w = 1920, h = 1080;
+    uint8_t* px = (uint8_t*)malloc((size_t)w * h * 4);
+    if (!px) return 0;
+    sfex_panel_builtin_art(px, w, h);
+    const int ok = stbi_write_png(out, w, h, 4, px, w * 4);
+    free(px);
+    if (!ok) sfex_logf("sfex: no se pudo escribir el arte de fabrica en %s\n", out);
+    return ok;
+}
+
 static void choose_art(void)
 {
     free_art();
     char chosen[1024] = "";
     if (psx_mod_current_resource_path("artwork", chosen, sizeof(chosen)) && chosen[0]) {
         snprintf(s_art_path, sizeof(s_art_path), "%s", chosen);
-    } else {
-        const char* base = SDL_GetBasePath();
-        snprintf(s_art_path, sizeof(s_art_path), "%s%s", base ? base : "", BEZEL_PATH);
-#if !defined(PSX_SDL3)
-        if (base) SDL_free((void*)base);
-#endif
+        psx_mod_set_bezel_artwork(s_art_path);
+        load_art(s_art_path);
+        return;
     }
-    psx_mod_set_bezel_artwork(s_art_path);
-    load_art(s_art_path);
+    sfex_panel_set_art(NULL, 0, 0);               /* paneles: arte generado */
+    if (builtin_art_file(s_art_path, sizeof(s_art_path))) {
+        psx_mod_set_bezel_artwork(s_art_path);
+        sfex_logf("sfex: arte lateral de fabrica (generado por el port)\n");
+    } else {
+        s_art_path[0] = 0;
+        psx_mod_set_bezel_artwork("");
+    }
 }
 
 /* --- ventana ---------------------------------------------------------------- */

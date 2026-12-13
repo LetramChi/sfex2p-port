@@ -108,13 +108,8 @@ if(MINGW)
     target_link_options(psx-runtime PRIVATE "-Wl,-Map=${CMAKE_BINARY_DIR}/${_sfex_exe}.map")
 endif()
 
-# Arte del overlay 16:9 (assets/overlay) junto al exe, en overlay/.
-add_custom_command(TARGET psx-runtime POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/overlay"
-        "$<TARGET_FILE_DIR:psx-runtime>/overlay"
-    COMMENT "Staging overlay art"
-    VERBATIM)
+# El arte lateral de fabrica lo genera el port (sfex_panel_builtin_art); no
+# se copia ninguna imagen junto al exe.
 
 # Stage runtime configs next to the exe for direct build/ launches. Only copy
 # files that exist — never fail POST_BUILD when game_options.toml is absent.
