@@ -35,26 +35,27 @@ https://claude.ai/artifact/4a8Xrx7iG8fV7P4UfpGJrT). Implementado en
 - La ayuda de abajo muestra teclas (Enter, Esc, Q / E) si lo ultimo que se
   uso fue el teclado, y botones del control si fue el control.
 
-## Secciones
+## Secciones (formato comun a los ports, 13 dic 2026)
 
-Game (System, Disc) · Picture (Display, PGXP como carpeta) · Sound · Controls ·
-Extra (lo exclusivo de este juego) · More (General, Hotkeys, otros mods).
+Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
+(transversal); lo exclusivo de este port va en su pestana o al final:
 
-Las opciones del mod del port se reparten por lo que son:
-- **Game**: Resume game; despues los ajustes del programa, primero las cargas
-  y luego el comportamiento del menu: Fast loading (Off / x4 / x8 / x16 / As
-  fast as possible), Fast CD drive (Off / x2 ... x8), Pause in menu, Exit
-  confirmation; y al final, bajo una linea, lo que termina la sesion: Restart
-  game, Return to launcher, Quit game (lejos de donde parte el cursor). El
-  aviso de reinicio dice "(end of Game tab)". Fast loading y Fast CD drive son
-  una sola fila: Off apaga la funcion y un valor la enciende con esa velocidad.
-- **Extra** (carpeta Replays al final: repeticiones de peleas, ver src/port/sfex_replay.h): Window, Vertical position, Input history, Button
-  style, Frame meter, Frame meter position (Bottom: sobre el COMMAND DISPLAY;
-  Top: bajo las barras de vida), Bottom band, Practice: record dummy (Off / Play once /
-  Loop; encendida suma debajo Max recording 15 / 30 / 60 s), Everything
-  unlocked y Secret challengers.
-  Si el overlay 16:9 o Picture position se apagaron en el launcher, vuelven a
-  aparecer como carpeta con su interruptor para poder encenderlos.
+| Pestana | Que tiene |
+|---|---|
+| MAIN | Resume game; bajo una linea Restart game, Return to launcher, Quit game. El menu abre aca |
+| VIDEO | Imagen del runtime (Display, preset, PGXP como carpeta); despues Window (16:9 / 4:3), Picture position y arte lateral |
+| ON-SCREEN INFO | Input history, Button style, Bottom band, Notifications |
+| TRAINING | Frame meter, Frame meter position, Practice: record dummy (+ Max recording) |
+| GAME | Everything unlocked, Secret challengers, Fast loading, Fast CD drive, disco |
+| CONTROLS | Player 1 / Player 2 (ver abajo) |
+| SYSTEM | Sonido y el resto del System del runtime; Pause in menu, Exit confirmation |
+| ADVANCED | Hotkeys, otros mods, General |
+| REPLAYS | Exclusiva de este port: Save replays, Stop replay, Page y la lista |
+
+NETPLAY va despues de REPLAYS cuando exista. Si no caben todas las pestanas,
+la tira se desliza para mantener la actual a la vista (runtime_ui_imgui.cpp).
+El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
+`port_option_tab`, `remap_section`, `kOrder`).
 
 ## Abrir el menu
 

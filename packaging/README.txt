@@ -34,25 +34,25 @@ CONTROLS
 - Game menu (options, controls, quit): F10, or hold SELECT for 1 second
   on the controller.
 - Quit: Esc (asks EXIT GAME? NO / YES).
-- In the menu, Controls tab: change the buttons of Player 1 and 2,
+- In the menu, CONTROLS tab: change the buttons of Player 1 and 2,
   Quick remap (press the attacks in order) and Test controller.
 - A player with a controller assigned does not take keyboard input: with P1
   on the controller and P2 on the keyboard, the keyboard moves only P2. If
   the controller is unplugged, that player goes back to the keyboard.
-- Messages at the top left: menu > Game > Notifications (All, Important
+- Messages at the top left: menu > ON-SCREEN INFO > Notifications (All, Important
   only: just when something goes wrong, or None).
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own). Holding
   it to open the menu also resets it.
 - Record the opponent in Practice: in TRAINING OPTION set PARTNER ACTION to
   HUMAN. L3 (or F1) starts recording: your controller moves the opponent; L3
-  again stops. R3 (or F2) plays it back (in the menu, Extra > Practice:
+  again stops. R3 (or F2) plays it back (in the menu, TRAINING > Practice:
   record dummy plays once or in a loop, and Max recording 15, 30 or 60
   seconds).
 - Replays: every fight you play (Arcade, Versus, Practice, Bonus VS Bison II
   and Director) is recorded on its own, with the buttons of both players
   (the last 50 are kept, in saves\replays). To watch them: F10 menu >
-  Replays tab. When it ends, or with Stop replay, you are back on the list
+  REPLAYS tab. When it ends, or with Stop replay, you are back on the list
   (your game stays where it was; close the menu to keep playing). Turn it
   off there with Save replays. The list shows date, mode, characters with
   the rounds each one won (2-1: the one on the left won) and the length.

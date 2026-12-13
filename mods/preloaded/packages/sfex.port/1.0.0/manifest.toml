@@ -301,7 +301,7 @@ default_enabled = true
 [[option]]
 feature = "notifications"
 id = "show"
-label = "Show"
+label = "Notifications"
 type = "choice"
 default = "all"
 

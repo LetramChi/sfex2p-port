@@ -11,7 +11,7 @@ index 9b9bf5b..caa8df5 100644
          ${RUI_SRC}/consoles/n64/n64_binds.c        # N64-native input.cfg bridge (keyboard table + mirror)
          ${RUI_SRC}/consoles/n64/n64_pad_binds.c    # N64 button table over common/pad_binds.c
 diff --git a/src/common/backends/imgui/runtime_ui_imgui.cpp b/src/common/backends/imgui/runtime_ui_imgui.cpp
-index d1b9c05..436a9e1 100644
+index d1b9c05..7ae2ed2 100644
 --- a/src/common/backends/imgui/runtime_ui_imgui.cpp
 +++ b/src/common/backends/imgui/runtime_ui_imgui.cpp
 @@ -2,14 +2,20 @@
@@ -99,7 +99,7 @@ index d1b9c05..436a9e1 100644
                            ImVec2(start.x + theme.spacing_md,
                                   start.y + theme.spacing_sm +
                                       ImGui::GetTextLineHeight() + 2.0f * desktop_scale),
-@@ -345,8 +365,419 @@ void draw_toast(RecompRuntimeUi *ui, const LauncherTheme &theme) {
+@@ -345,8 +365,435 @@ void draw_toast(RecompRuntimeUi *ui, const LauncherTheme &theme) {
      ImGui::PopStyleVar(3);
  }
  
@@ -268,9 +268,25 @@ index d1b9c05..436a9e1 100644
 +        float total = 0.0f;
 +        for (size_t i = 0; i < ui->section_count; ++i)
 +            total += f_tab->CalcTextSizeA(px_tab, FLT_MAX, 0.0f, ui->sections[i]).x + tab_pad_x * 2.0f;
-+        const float gap = ui->section_count > 1
++        /* sfex2p-port: more tabs than fit -> a fixed gap and the strip slides
++         * so the current tab stays in view (centred when it can). */
++        const float min_gap = 6.0f * k;
++        const bool overflow = ui->section_count > 1 &&
++            total + min_gap * static_cast<float>(ui->section_count - 1) > b - a;
++        const float gap = overflow ? min_gap : ui->section_count > 1
 +            ? std::max(0.0f, (b - a - total) / static_cast<float>(ui->section_count - 1)) : 0.0f;
 +        float x = a + (ui->section_count == 1 ? (b - a - total) * 0.5f : 0.0f);
++        if (overflow) {
++            float sel_x = 0.0f, sel_w = 0.0f, run = 0.0f;
++            for (size_t i = 0; i < ui->section_count; ++i) {
++                const float w = f_tab->CalcTextSizeA(px_tab, FLT_MAX, 0.0f, ui->sections[i]).x + tab_pad_x * 2.0f;
++                if (i == ui->section_index) { sel_x = run; sel_w = w; }
++                run += w + gap;
++            }
++            const float strip = run - gap, view = b - a;
++            const float shift = std::min(std::max(0.0f, sel_x + sel_w * 0.5f - view * 0.5f), strip - view);
++            x = a - shift;
++        }
 +        d->PushClipRect(ImVec2(a - 4.0f * k, y - 4.0f * k), ImVec2(b + 4.0f * k, y + tab_h + 4.0f * k), true);
 +        for (size_t i = 0; i < ui->section_count; ++i) {
 +            const float tw = f_tab->CalcTextSizeA(px_tab, FLT_MAX, 0.0f, ui->sections[i]).x;
@@ -290,7 +306,7 @@ index d1b9c05..436a9e1 100644
 +
 +    /* Changes that wait for Restart game. */
 +    if (restart_n > 0 && !custom) {
-+        std::snprintf(buf, sizeof buf, "%d change%s wait%s for Restart game (end of Game tab)", restart_n,
++        std::snprintf(buf, sizeof buf, "%d change%s wait%s for Restart game (MAIN tab)", restart_n,
 +                      restart_n == 1 ? "" : "s", restart_n == 1 ? "s" : "");
 +        const float bh = px_desc + 14.0f * k;
 +        d->AddRectFilled(ImVec2(x0 + 16.0f * k, y), ImVec2(disp.x - 16.0f * k, y + bh), rgba(0xF5, 0xB2, 0x3C, 0.12f), 8.0f * k);
@@ -519,7 +535,7 @@ index d1b9c05..436a9e1 100644
  extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
      if (!ui || ImGui::GetCurrentContext() == nullptr) return;
      if (!ui->open) {
-@@ -362,6 +793,11 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -362,6 +809,11 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
      const bool touch_friendly =
          (ui->config.presentation_flags &
           RECOMP_RUNTIME_UI_PRESENTATION_TOUCH_FRIENDLY) != 0;
@@ -531,7 +547,7 @@ index d1b9c05..436a9e1 100644
  
      ImGui::GetBackgroundDrawList()->AddRectFilled(
          ImVec2(0.0f, 0.0f), display,
-@@ -427,7 +863,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -427,7 +879,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
              // absolute value every frame so resizing cannot accumulate it.
              const float host_scale = io.FontGlobalScale > 0.0f
                  ? io.FontGlobalScale : 1.0f;
@@ -543,7 +559,7 @@ index d1b9c05..436a9e1 100644
          }
          ImGui::PushStyleColor(ImGuiCol_Text, col(theme.accent2));
          ImGui::TextUnformatted(ui->config.title ? ui->config.title : "Settings");
-@@ -455,14 +894,16 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -455,14 +910,16 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
          if (touch_friendly) {
              std::snprintf(hint, sizeof hint, "Tap a section or setting");
          } else {
@@ -563,7 +579,7 @@ index d1b9c05..436a9e1 100644
          const float footer_content_h = std::max(text_h,
              touch_friendly ? close_h : ImGui::GetFrameHeight());
          const float footer_h = footer_content_h + theme.spacing_lg + 2.0f;
-@@ -478,6 +919,15 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -478,6 +935,15 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
              ImGui::BeginChild("##items", ImVec2(0.0f, content_h), true);
              char page_title[256];
              recomp_runtime_ui_page_title(ui, page_title, sizeof(page_title));
@@ -579,7 +595,7 @@ index d1b9c05..436a9e1 100644
              if (ui->page[0]) {
                  if (ImGui::SmallButton("< Back")) recomp_runtime_ui_leave_folder(ui);
                  ImGui::SameLine();
-@@ -508,8 +958,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
+@@ -508,8 +974,10 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
  
          ImGui::Separator();
          // Text owns its own wrapping region; it cannot run behind Resume.
@@ -715,7 +731,7 @@ index a5279e0..4e6cb37 100644
      int *owned_view_values;
 diff --git a/src/consoles/psx/psx_menu_controls.cpp b/src/consoles/psx/psx_menu_controls.cpp
 new file mode 100644
-index 0000000..f085320
+index 0000000..214c19e
 --- /dev/null
 +++ b/src/consoles/psx/psx_menu_controls.cpp
 @@ -0,0 +1,718 @@
@@ -1180,7 +1196,7 @@ index 0000000..f085320
 +int custom_active(void *) { return g_mode == M_QUICK || g_mode == M_TEST; }
 +const char *custom_crumb(void *) {
 +    // The panel turns " > " into its separator.
-+    std::snprintf(g_crumb, sizeof g_crumb, "Controls > Player %d > %s", g_player + 1,
++    std::snprintf(g_crumb, sizeof g_crumb, "CONTROLS > Player %d > %s", g_player + 1,
 +                  g_mode == M_QUICK ? "Quick remap" : "Test controller");
 +    return g_crumb;
 +}
@@ -1438,7 +1454,7 @@ index 0000000..f085320
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..0a5c9c0 100644
+index a8f9032..a807a4b 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -1468,7 +1484,7 @@ index a8f9032..0a5c9c0 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +170,684 @@ void apply_video() {
+@@ -163,7 +170,728 @@ void apply_video() {
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1527,7 +1543,8 @@ index a8f9032..0a5c9c0 100644
 +// Bottom). Off, they keep their folder so the switch can turn them back on.
 +bool flat_port_feature(const RecompLauncherCModFeature &f) {
 +    return f.enabled && !std::strcmp(f.package_id, "sfex.port") &&
-+           (!std::strcmp(f.id, "image-position") || !std::strcmp(f.id, "wide-overlay"));
++           (!std::strcmp(f.id, "image-position") || !std::strcmp(f.id, "wide-overlay") ||
++            !std::strcmp(f.id, "notifications"));
 +}
 +// Port features whose switch and single option are one row (Off / values).
 +bool merged_port_feature(const RecompLauncherCModFeature &f) {
@@ -1535,11 +1552,28 @@ index a8f9032..0a5c9c0 100644
 +           (!std::strcmp(f.id, "fast-loading") || !std::strcmp(f.id, "cd-speed") ||
 +            !std::strcmp(f.id, "dummy-record"));
 +}
-+// The port's features that are about the program, not this game: in Game.
-+bool port_feature_in_game_tab(const RecompLauncherCModFeature &f) {
-+    return !std::strcmp(f.package_id, "sfex.port") &&
-+           (!std::strcmp(f.id, "exit-dialog") || !std::strcmp(f.id, "fast-loading") ||
-+            !std::strcmp(f.id, "cd-speed") || !std::strcmp(f.id, "notifications"));
++// sfex2p-port: the port's features in the tabs every port uses (the KOF XI
++// PS2 port's layout): MAIN, VIDEO, ON-SCREEN INFO, TRAINING, GAME, CONTROLS,
++// SYSTEM, ADVANCED, then this port's REPLAYS (and NETPLAY later).
++const char *port_feature_tab(const RecompLauncherCModFeature &f) {
++    const char *id = f.id;
++    if (!std::strcmp(id, "exit-dialog")) return "SYSTEM";
++    if (!std::strcmp(id, "notifications")) return "ON-SCREEN INFO";
++    if (!std::strcmp(id, "wide-overlay") || !std::strcmp(id, "image-position")) return "VIDEO";
++    if (!std::strcmp(id, "dummy-record")) return "TRAINING";
++    if (!std::strcmp(id, "fight-replays")) return "REPLAYS";
++    return "GAME";   // unlocks, secret challengers, fast loading, fast CD
++}
++// The 16:9 overlay's options, while it is on (no folder), go where they
++// belong: what the panels show to ON-SCREEN INFO, the frame meter to
++// TRAINING; the window and the art stay in VIDEO.
++const char *port_option_tab(const RecompLauncherCModFeature &f, const char *opt) {
++    if (std::strcmp(f.id, "wide-overlay") || !f.enabled) return nullptr;
++    if (!std::strcmp(opt, "input-history") || !std::strcmp(opt, "buttons") ||
++        !std::strcmp(opt, "bottom-band"))
++        return "ON-SCREEN INFO";
++    if (!std::strcmp(opt, "frame-meter") || !std::strcmp(opt, "meter-position")) return "TRAINING";
++    return nullptr;
 +}
 +
 +// Settings the menu already shows as live session rows (kept: they apply now).
@@ -1595,11 +1629,8 @@ index a8f9032..0a5c9c0 100644
 +        if (!player && f.hidden && !f.enabled) continue;
 +        std::string base = player ? std::string(f.group[0] ? f.group : "Settings")
 +                                  : std::string("Mods/") + (f.group[0] ? f.group : "Other");
-+        // sfex2p-port: the port's own options get a section of their own
-+        // (Extra), except the ones about the program, which go to Game.
-+        if (!player && !std::strcmp(f.package_id, "sfex.port"))
-+            base = port_feature_in_game_tab(f) ? "Game"
-+                 : !std::strcmp(f.id, "fight-replays") ? "Replays" : "Extra";
++        // sfex2p-port: the port's own options in the common tabs.
++        if (!player && !std::strcmp(f.package_id, "sfex.port")) base = port_feature_tab(f);
 +        // A merged feature's other options sit right under its row (no
 +        // folder), grey while it is Off: Practice record dummy -> Max recording.
 +        bool merged = false;
@@ -1681,6 +1712,8 @@ index a8f9032..0a5c9c0 100644
 +                if (o.group[0] && std::strcmp(o.group, f.group)) section += std::string("/") + o.group;
 +            } else if (!flat_port_feature(f) && !merged) {
 +                section += std::string("/") + f.name;
++            } else if (const char *tab = port_option_tab(f, o.id)) {
++                section = tab;
 +            }
 +            DynRow r; r.pkg = f.package_id; r.feat = f.id; r.opt = o.id; r.type = o.type;
 +            r.value = o.value[0] ? o.value : o.default_value;
@@ -1709,24 +1742,29 @@ index a8f9032..0a5c9c0 100644
 +        }
 +    }
 +}
-+// ---- sfex2p-port (0009): sections named for the player ------------------
-+// System -> Game (Hotkeys -> More), Display / Graphics -> Picture with PGXP as
-+// its folder, Audio -> Sound, Input -> Controls, the port's mod -> Extra
-+// (dyn_build), other mods -> More/Mods, General -> More.
++// ---- sfex2p-port: the tabs every port uses ------------------------------
++// MAIN (resume, restart, quit), VIDEO (Display / Graphics, PGXP as its
++// folder), ON-SCREEN INFO, TRAINING, GAME (Disc and the game's own options),
++// CONTROLS, SYSTEM (System and Audio), ADVANCED (Hotkeys, other mods,
++// General), REPLAYS. The port's options are placed in dyn_build.
 +std::string remap_section(const char *section) {
 +    const std::string p = section && *section ? section : "Settings";
 +    const size_t slash = p.find('/');
 +    const std::string first = p.substr(0, slash);
 +    const std::string rest = slash == std::string::npos ? std::string() : p.substr(slash);
-+    if (first == "System") return (rest.rfind("/Hotkeys", 0) == 0 ? "More" : "Game") + rest;
-+    if (first == "Disc") return "Game" + rest;
-+    if (first == "Display" || first == "Graphics") return "Picture" + rest;
-+    if (first == "PGXP") return "Picture/PGXP" + rest;
-+    if (first == "Audio") return "Sound" + rest;
-+    if (first == "Input") return "Controls" + rest;
-+    if (first == "Mods") return "More/Mods" + rest;
-+    if (first == "General" || first == "Settings" || first == "Other") return "More" + rest;
++    if (first == "System") return (rest.rfind("/Hotkeys", 0) == 0 ? "ADVANCED" : "SYSTEM") + rest;
++    if (first == "Disc") return "GAME" + rest;
++    if (first == "Display" || first == "Graphics") return "VIDEO" + rest;
++    if (first == "PGXP") return "VIDEO/PGXP" + rest;
++    if (first == "Audio") return "SYSTEM" + rest;
++    if (first == "Input" || first == "Controls") return "CONTROLS" + rest;
++    if (first == "Mods") return "ADVANCED/Mods" + rest;
++    if (first == "General" || first == "Settings" || first == "Other") return "ADVANCED" + rest;
 +    return p;
++}
++bool main_action(const RecompRuntimeUiItem &it) {
++    return is(&it, "system.resume") || is(&it, "system.restart_game") ||
++           is(&it, "system.return_to_launcher") || is(&it, "system.quit");
 +}
 +// Reorders the rows directly in one section (not its folders) by rank,
 +// keeping each row's confirm prompt with it and the order within a rank.
@@ -1753,43 +1791,65 @@ index a8f9032..0a5c9c0 100644
 +void remap_sections() {
 +    if (!g_ui || !g_ui->owned_items) return;
 +    const size_t n = g_ui->config.item_count;
-+    for (size_t i = 0; i < n; ++i)
-+        g_ui->owned_items[i].section = keep(remap_section(g_ui->owned_items[i].section));
-+    // Game: Resume first; then the settings, loading before menu behaviour;
-+    // the actions that end the session last, under a divider (side panel:
-+    // game_tab_separator), away from where the cursor starts.
-+    sort_section("Game", [](const RecompRuntimeUiItem &it) {
++    for (size_t i = 0; i < n; ++i) {
++        RecompRuntimeUiItem &it = g_ui->owned_items[i];
++        it.section = keep(main_action(it) ? std::string("MAIN") : remap_section(it.section));
++    }
++    // MAIN: Resume first; the actions that end the session under a divider
++    // (side panel: menu_separator_before), away from where the cursor starts.
++    sort_section("MAIN", [](const RecompRuntimeUiItem &it) {
 +        if (is(&it, "system.resume")) return 0;
-+        if (const DynRow *d = dyn_of(&it)) {
-+            if (d->feat == "fast-loading") return 1;
-+            if (d->feat == "cd-speed") return 2;
-+            if (d->feat == "notifications") return 3;
-+            if (d->feat == "exit-dialog") return 5;
-+        }
-+        if (is(&it, "system.pause_in_menu")) return 4;
 +        if (is(&it, "system.restart_game")) return 10;
 +        if (is(&it, "system.return_to_launcher")) return 11;
 +        if (is(&it, "system.quit")) return 12;
-+        return 6;   // other System / Disc rows: with the settings
++        return 5;
 +    });
-+    // Extra: what the screen shows first (window, position, overlay), then
-+    // training (record dummy), then what changes the game (unlocks,
-+    // challengers).
-+    sort_section("Extra", [](const RecompRuntimeUiItem &it) {
++    // VIDEO: the picture settings, then the port's window, position and art.
++    sort_section("VIDEO", [](const RecompRuntimeUiItem &it) {
++        const DynRow *d = dyn_of(&it);
++        if (!d || d->pkg != "sfex.port") return 0;
++        if (d->feat == "wide-overlay" && d->opt == "layout") return 5;
++        if (d->feat == "image-position") return 6;
++        return 7;
++    });
++    sort_section("ON-SCREEN INFO", [](const RecompRuntimeUiItem &it) {
 +        const DynRow *d = dyn_of(&it);
 +        if (!d) return 9;
-+        if (d->feat == "wide-overlay" && d->opt == "layout") return 0;
-+        if (d->feat == "image-position") return 1;
-+        if (d->feat == "wide-overlay") return 2;
-+        if (d->feat == "dummy-record") return 3;
-+        if (d->feat == "fight-replays") return 3;
-+        if (d->feat == "unlock-all") return 4;
-+        if (d->feat == "secret-challengers") return 5;
-+        return 6;
++        if (d->opt == "input-history") return 0;
++        if (d->opt == "buttons") return 1;
++        if (d->opt == "bottom-band") return 2;
++        if (d->feat == "notifications") return 3;
++        return 4;
 +    });
-+    // Replays (sfex2p-port): the Save replays switch, Stop replay, Page, then
++    sort_section("TRAINING", [](const RecompRuntimeUiItem &it) {
++        const DynRow *d = dyn_of(&it);
++        if (!d) return 9;
++        if (d->opt == "frame-meter") return 0;
++        if (d->opt == "meter-position") return 1;
++        if (d->feat == "dummy-record") return 2;
++        return 3;
++    });
++    // GAME: what changes the game first, then loading, then the disc.
++    sort_section("GAME", [](const RecompRuntimeUiItem &it) {
++        const DynRow *d = dyn_of(&it);
++        if (!d) return 9;
++        if (d->feat == "unlock-all") return 0;
++        if (d->feat == "secret-challengers") return 1;
++        if (d->feat == "fast-loading") return 2;
++        if (d->feat == "cd-speed") return 3;
++        return 4;
++    });
++    // SYSTEM: sound and the rest of the runtime's settings, then the menu's
++    // own behaviour.
++    sort_section("SYSTEM", [](const RecompRuntimeUiItem &it) {
++        if (is(&it, "system.pause_in_menu")) return 5;
++        if (const DynRow *d = dyn_of(&it))
++            if (d->feat == "exit-dialog") return 6;
++        return 0;
++    });
++    // REPLAYS (sfex2p-port): the Save replays switch, Stop replay, Page, then
 +    // the list.
-+    sort_section("Replays", [](const RecompRuntimeUiItem &it) {
++    sort_section("REPLAYS", [](const RecompRuntimeUiItem &it) {
 +        if (dyn_of(&it)) return 0;
 +        if (is(&it, "replay.stop")) return 1;
 +        if (is(&it, "replay.page")) return 2;
@@ -2122,14 +2182,14 @@ index a8f9032..0a5c9c0 100644
 +    replay_refresh();
 +    RecompRuntimeUiItem it{};
 +    it.key = "replay.stop";
-+    it.section = "Replays";
++    it.section = "REPLAYS";
 +    it.label = "Stop replay";
 +    it.description = "Back to the game, where you were before the replay.";
 +    it.type = RECOMP_RUNTIME_UI_ACTION;
 +    g_all_items.push_back(it);
 +    it = RecompRuntimeUiItem{};
 +    it.key = "replay.page";
-+    it.section = "Replays";
++    it.section = "REPLAYS";
 +    it.label = "Page";
 +    it.description = "Left / Right: newer or older fights (newest first, the last 50 are kept).";
 +    it.type = RECOMP_RUNTIME_UI_INT;
@@ -2138,7 +2198,7 @@ index a8f9032..0a5c9c0 100644
 +    for (int i = 0; i < kReplayRows; ++i) {
 +        it = RecompRuntimeUiItem{};
 +        it.key = keep("replay.row." + std::to_string(i));
-+        it.section = "Replays";
++        it.section = "REPLAYS";
 +        it.label = g_rp_label[i];
 +        it.description = "Watch this fight. At the end (or with Stop replay) you are back where you were.";
 +        it.type = RECOMP_RUNTIME_UI_ACTION;
@@ -2153,7 +2213,7 @@ index a8f9032..0a5c9c0 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +865,17 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+@@ -181,6 +909,17 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
@@ -2171,7 +2231,7 @@ index a8f9032..0a5c9c0 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -223,10 +918,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
+@@ -223,10 +962,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
      return 1;
  }
  
@@ -2184,7 +2244,7 @@ index a8f9032..0a5c9c0 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +948,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +992,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
@@ -2211,7 +2271,7 @@ index a8f9032..0a5c9c0 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -279,10 +995,32 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -279,10 +1039,32 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      return 0;  // keep our own status instead of the generic "Done"
  }
  
@@ -2244,7 +2304,7 @@ index a8f9032..0a5c9c0 100644
      if (is(item, "graphics.render_thread")) return g_video.renderer == 1;
      if (is(item, "graphics.present_thread")) return g_video.renderer == 1 && g_video.render_thread;
      if (is(item, "graphics.vsync")) return !g_vsync_overridden;
-@@ -293,17 +1031,20 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
+@@ -293,17 +1075,20 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
  void cb_visibility(void *, int open) {
      if (!g_host) return;
      if (open) {
@@ -2271,7 +2331,7 @@ index a8f9032..0a5c9c0 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +1092,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +1136,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2280,7 +2340,7 @@ index a8f9032..0a5c9c0 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -380,9 +1121,45 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -380,9 +1165,46 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
  #endif
      }
@@ -2310,8 +2370,9 @@ index a8f9032..0a5c9c0 100644
 +    // sfex2p-port: System first, General last (the rest as the launcher).
 +    if (g_ui) {
 +        remap_sections();
-+        static const char *const kOrder[] = {"Game", "Picture", "Sound", "Controls",
-+                                             "Extra", "Replays", "More"};
++        static const char *const kOrder[] = {"MAIN", "VIDEO", "ON-SCREEN INFO", "TRAINING",
++                                             "GAME", "CONTROLS", "SYSTEM", "ADVANCED",
++                                             "REPLAYS", "NETPLAY"};
 +        size_t next = 0;
 +        for (const char *want : kOrder)
 +            for (size_t i = next; i < g_ui->section_count; ++i)
@@ -2328,7 +2389,7 @@ index a8f9032..0a5c9c0 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -392,11 +1169,38 @@ int p_is_open(void *) {
+@@ -392,11 +1214,38 @@ int p_is_open(void *) {
      std::lock_guard<std::mutex> lk(lock());
      return g_ui && recomp_runtime_ui_is_open(g_ui);
  }
@@ -2369,7 +2430,7 @@ index a8f9032..0a5c9c0 100644
  }
  void p_draw(void *, int w, int h) { draw(w, h); }
  void p_detach(void *) {
-@@ -410,6 +1214,9 @@ void p_detach(void *) {
+@@ -410,6 +1259,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2379,7 +2440,7 @@ index a8f9032..0a5c9c0 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -425,16 +1232,85 @@ RecompRuntimeUi *model() { return g_ui; }
+@@ -425,16 +1277,85 @@ RecompRuntimeUi *model() { return g_ui; }
  void input(int in) {
      if (!g_ui) return;
      if (in == RECOMP_RUNTIME_UI_INPUT_TOGGLE) {
@@ -2387,9 +2448,8 @@ index a8f9032..0a5c9c0 100644
 -        else recomp_runtime_ui_open(g_ui);
 +        if (recomp_runtime_ui_is_open(g_ui)) close_menu();
 +        else open_menu();
-         return;
-     }
--    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
++        return;
++    }
 +    nav(in, 0);
 +}
 +void menu_status(const char *text) { status(text); }
@@ -2410,11 +2470,11 @@ index a8f9032..0a5c9c0 100644
 +int menu_keyboard() { return g_keyboard; }
 +int menu_tab_focus() { return g_tab_focus && g_ui && recomp_runtime_ui_is_open(g_ui); }
 +int menu_separator_before(const RecompRuntimeUiItem *item) {
-+    if (!g_ui || !g_ui->owned_items || !item || !item->section || std::strcmp(item->section, "Game"))
++    if (!g_ui || !g_ui->owned_items || !item || !item->section || std::strcmp(item->section, "MAIN"))
 +        return 0;
 +    for (size_t i = 0; i < g_ui->config.item_count; ++i) {
 +        const RecompRuntimeUiItem &it = g_ui->owned_items[i];
-+        if (std::strcmp(it.section, "Game")) continue;
++        if (std::strcmp(it.section, "MAIN")) continue;
 +        if (is(&it, "system.restart_game") || is(&it, "system.return_to_launcher") ||
 +            is(&it, "system.quit"))
 +            return it.key == item->key;
@@ -2438,8 +2498,9 @@ index a8f9032..0a5c9c0 100644
 +    if (in == RECOMP_RUNTIME_UI_INPUT_UP && !repeat && recomp_runtime_ui_is_open(g_ui) && g_ui->in_section &&
 +        g_ui->row_index == 0 && !g_ui->editing_text) {
 +        g_tab_focus = 1;
-+        return;
-+    }
+         return;
+     }
+-    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
 +    if (recomp_runtime_ui_is_open(g_ui) && g_ui->in_section) {
 +        const RecompRuntimeUiItem *cur = recomp_runtime_ui_page_entry(g_ui, g_ui->row_index, nullptr, 0);
 +        if (cur && ctl_nav(cur, in)) return;
