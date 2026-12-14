@@ -896,6 +896,7 @@ static void update_motion(void)
 void sfex_wide_vblank(void)
 {
     sfex_select_hold_vblank();   /* SELECT mantenido: menu F10 (sfex_port.c) */
+    sfex_wide_note_vblank();
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
     if (!s_enabled || resimulating()) return;
     sfex_hooks_ensure();
@@ -991,6 +992,7 @@ void sfex_wide_activate(void)
     s_steady = 0;
     s_last_presents = 0;
     sfex_hooks_session_start();
+    sfex_wide_loading_note(1);          /* tambien lo pide notifications */
     memset(s_pressed, 0, sizeof(s_pressed));
     sfex_hist_clear(&s_hist[0]);
     sfex_hist_clear(&s_hist[1]);
@@ -1040,37 +1042,51 @@ void sfex_wide_activate(void)
  * que el juego llega al titulo (o a una pelea); tope 30 s. Igual que KOF: el
  * juego enciende su pantalla en negro mucho antes de mostrar algo. Lo enciende la opcion Notifications > Loading
  * note (sfex_port.c). */
-static int s_note_on, s_note_frames, s_note_done;
+static int s_note_on, s_note_frames, s_note_done, s_note_off;  /* s_note_frames: SDL_GetTicks al mostrarlo */
 
 static void note_publish(int visible)
 {
-    static uint8_t px[64 * 9 * 4 + 64];
+    static uint8_t px[32 * 8 * 16 * 4];      /* hasta 31 letras de 8x9 */
     const char* text = "Loading...";
     int w = 0, h = 0;
     sfex_note_size(text, &w, &h);
+    if ((size_t)w * h * 4 > sizeof px) return;
     if (visible) sfex_note_render(px, w, h, text);
     sfex_hud_layer_publish(SFEX_HUD_LAYER_NOTE, visible, px, w, h, 1u, -2, 0, 0, 0);
 }
 
 void sfex_wide_loading_note(int on)
 {
-    if (on && !s_note_on && !s_note_done && !s_booted) {
+    if (on && !s_note_on && !s_note_done && !s_note_off && !s_booted) {
         s_note_on = 1;
-        s_note_frames = 0;
+        s_note_frames = (int)SDL_GetTicks();   /* inicio */
         note_publish(1);
         sfex_hooks_ensure();   /* la capa HUD se dibuja desde el primer cuadro */
+        sfex_logf("sfex: aviso Loading... visible\n");
     } else if (!on && s_note_on) {
         s_note_on = 0;
         note_publish(0);
     }
 }
 
+/* Opcion Notifications > Loading note (sfex_port.c). Apagada: no se muestra
+ * ni lo pide la activacion de la ventana 16:9. */
+void sfex_wide_loading_note_option(int enabled)
+{
+    s_note_off = !enabled;
+    sfex_wide_loading_note(enabled);
+}
+
+/* Lo llaman los vblank de notifications y de la ventana 16:9 (el que este
+ * activo, o los dos): el tope va en tiempo real, no en cuadros. */
 void sfex_wide_note_vblank(void)
 {
     if (!s_note_on) return;
-    if (s_booted || ++s_note_frames > 30 * 60) {
+    const uint32_t ms = SDL_GetTicks() - (uint32_t)s_note_frames;
+    if (s_booted || ms > 30000u) {
         s_note_done = 1;                /* solo al abrir, no en cada reinicio */
-        sfex_logf("sfex: aviso Loading... hasta el cuadro %d\n", s_note_frames);
+        sfex_logf("sfex: aviso Loading... oculto a los %u ms (%s)\n", ms,
+                  s_booted ? "titulo" : "tope");
         sfex_wide_loading_note(0);
     }
 }

@@ -40,6 +40,7 @@ void sfex_pad_transform_ensure(int players);
  * publica, el vblank del plugin de notificaciones lo apaga cuando el juego
  * muestra imagen o llega al titulo. */
 void sfex_wide_loading_note(int on);
+void sfex_wide_loading_note_option(int enabled);
 void sfex_wide_note_vblank(void);
 
 #ifdef __cplusplus

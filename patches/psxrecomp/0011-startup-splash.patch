@@ -43,7 +43,7 @@ index 41d057eb..a51adb33 100644
      hold_capture_drawable();
      latency_ring_mark(LAT_SWAP_BEGIN);
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
-index 7d678150..69aa5bb4 100644
+index 7d678150..d9fff5a2 100644
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
 @@ -1452,6 +1452,10 @@ static void apply_internal_resolution(int display_px_h) {
@@ -98,32 +98,33 @@ index 7d678150..69aa5bb4 100644
  extern "C" int psx_mod_set_load_acceleration(
      uint32_t wall_clock_multiplier, uint32_t release_frames) {
      /* Host pacing only changes how fast wall-clock time is fed to a load; every
-@@ -23824,7 +23849,23 @@ session_reboot:
-      * the image scales to fill the larger window with no further distortion. */
-     int game_w = g_video_win_w, game_h = 0;
-     clamp_window_aspect(&game_w, &game_h, g_video_aspect_num, g_video_aspect_den);
--    if (g_mod_window_aspect_num > 0 && game_h > 0 &&
+@@ -23834,6 +23859,25 @@ session_reboot:
+             game_h = (int)((int64_t)game_w * g_mod_window_aspect_den / g_mod_window_aspect_num);
+         }
+     }
 +    SDL_DisplayMode port_dm{};
-+    if (g_mod_window_aspect_num > 0 && g_video_win_w <= 0 &&
++    if (g_mod_window_aspect_num > 0 &&
 +        SDL_GetCurrentDisplayMode(0, &port_dm) == 0 && port_dm.w > 0 && port_dm.h > 0) {
-+        /* sfex2p-port: with no size chosen, the window the title asked for
-+         * (psx_mod_set_window_aspect) is three quarters of the screen's height
-+         * (a multiple of 8, at least 480), as in the KOF XI PS2 port; at most
-+         * 95% of the width and of the usable height. */
++        /* sfex2p-port: the window the title asked for (psx_mod_set_window_aspect)
++         * is at least three quarters of the screen's height (a multiple of 8,
++         * at least 480), as in the KOF XI PS2 port; at most 95% of the width and
++         * of the usable height. A larger size the player chose (launcher window
++         * size) is kept. */
 +        const int num = g_mod_window_aspect_num, den = g_mod_window_aspect_den;
-+        game_h = std::max(480, port_dm.h * 3 / 4 / 8 * 8);
-+        game_w = (int)((int64_t)game_h * num / den);
++        int kh = std::max(480, port_dm.h * 3 / 4 / 8 * 8);
++        int kw = (int)((int64_t)kh * num / den);
 +        SDL_Rect ub;
 +        const int have_ub = SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0;
 +        const int max_w = (have_ub ? ub.w : port_dm.w) * 95 / 100;
 +        const int max_h = have_ub ? ub.h - 48 : port_dm.h * 95 / 100;
-+        if (game_w > max_w) { game_w = max_w; game_h = (int)((int64_t)game_w * den / num); }
-+        if (game_h > max_h) { game_h = max_h; game_w = (int)((int64_t)game_h * num / den); }
-+    } else if (g_mod_window_aspect_num > 0 && game_h > 0 &&
-         (int64_t)game_w * g_mod_window_aspect_den < (int64_t)game_h * g_mod_window_aspect_num) {
-         /* Misma altura, ventana mas ancha; si no cabe, se achica entera. */
-         game_w = (int)((int64_t)game_h * g_mod_window_aspect_num / g_mod_window_aspect_den);
-@@ -23932,7 +23973,11 @@ session_reboot:
++        if (kw > max_w) { kw = max_w; kh = (int)((int64_t)kw * den / num); }
++        if (kh > max_h) { kh = max_h; kw = (int)((int64_t)kh * num / den); }
++        if (kh > game_h) { game_w = kw; game_h = kh; }
++    }
+     if (psx_capture_requested()) {
+         int cw = 0, ch = 0;
+         psx_capture_size(&cw, &ch);
+@@ -23932,7 +23976,11 @@ session_reboot:
          }
  
          /* Bezel artwork (Mods): load after the GL context exists. */
@@ -136,7 +137,7 @@ index 7d678150..69aa5bb4 100644
              /* A relative artwork path names a file shipped beside the
               * executable (e.g. a title's staged bezels/), so anchor it on the
               * exe directory -- never cwd (see exe_dir_from_argv). An absolute
-@@ -23967,6 +24012,10 @@ session_reboot:
+@@ -23967,6 +24015,10 @@ session_reboot:
                               bp.string().c_str());
              }
          }
