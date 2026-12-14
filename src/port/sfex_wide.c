@@ -25,6 +25,7 @@
 
 #include "mod_plugins.h"
 #include "psx_sdl.h"
+#include "gpu.h"
 #include "psx_selfcheck.h"
 #include "psx_netplay.h"
 
@@ -1039,8 +1040,8 @@ void sfex_wide_activate(void)
 /* --- aviso "Loading..." al abrir ------------------------------------------------
  * Como en el port de KOF XI PS2: desde que se abre la ventana (el runtime
  * presenta el bezel antes del primer cuadro, patches/psxrecomp/0011) hasta
- * que el juego llega al titulo (o a una pelea); tope 30 s. Igual que KOF: el
- * juego enciende su pantalla en negro mucho antes de mostrar algo. Lo enciende la opcion Notifications > Loading
+ * que el juego muestra su primera imagen (PLEASE WAIT); tope 30 s. Solo para
+ * que la ventana no quede en negro mientras arranca. Lo enciende la opcion Notifications > Loading
  * note (sfex_port.c). */
 static int s_note_on, s_note_frames, s_note_done, s_note_off;  /* s_note_frames: SDL_GetTicks al mostrarlo */
 
@@ -1083,10 +1084,22 @@ void sfex_wide_note_vblank(void)
 {
     if (!s_note_on) return;
     const uint32_t ms = SDL_GetTicks() - (uint32_t)s_note_frames;
-    if (s_booted || ms > 30000u) {
+    /* El juego muestra algo: pantalla encendida y dibujando (poligonos o
+     * sprites, no solo rellenos) 3 cuadros seguidos. Como KOF XI PS2, que
+     * mira las primitivas dibujadas: el juego enciende la pantalla en negro. */
+    static uint64_t s_last_draw;
+    static int s_drawing;
+    uint64_t nop, fill, draw, env, copy;
+    gpu_get_gp0_stats(&nop, &fill, &draw, &env, &copy);
+    GpuDisplayInfo di;
+    gpu_get_display_info(&di);
+    const int drew = s_last_draw && !di.disabled && draw - s_last_draw >= 3;
+    s_last_draw = draw;
+    s_drawing = drew ? s_drawing + 1 : 0;
+    if (s_drawing >= 3 || s_booted || ms > 30000u) {
         s_note_done = 1;                /* solo al abrir, no en cada reinicio */
         sfex_logf("sfex: aviso Loading... oculto a los %u ms (%s)\n", ms,
-                  s_booted ? "titulo" : "tope");
+                  s_drawing >= 3 ? "el juego muestra imagen" : s_booted ? "titulo" : "tope");
         sfex_wide_loading_note(0);
     }
 }
