@@ -1,0 +1,45 @@
+diff --git a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
+index 41d057eb..a51adb33 100644
+--- a/runtime/src/gpu_gl_renderer.c
++++ b/runtime/src/gpu_gl_renderer.c
+@@ -780,6 +780,7 @@ static int pass_refuse_write(const char *what, int x, int y, int w, int h) {
+     return 1;
+ }
+ static void present_bezel(int ww, int wh, int lx, int ly, int lw, int lh);
++static GLuint s_bezel_tex;   /* sfex2p-port: defined with the bezel code */
+ 
+ static int s_present_shift_y = 0;   /* sfex2p-port */
+ static int s_osd_in_game = 0;       /* sfex2p-port */
+@@ -7043,6 +7044,17 @@ void gl_renderer_present_blank(void) {
+     int ww = 0, wh = 0; SDL_GL_GetDrawableSize(s_win, &ww, &wh);
+     glDisable(GL_SCISSOR_TEST);
+     glViewport(0, 0, ww, wh); glClearColor(0.f,0.f,0.f,1.f); glClear(GL_COLOR_BUFFER_BIT);
++    /* sfex2p-port: the bezel stays around a black picture while the game
++     * keeps its display off (boot, loads), the same as around its frames. */
++    if (s_bezel_tex && s_present_prog) {
++        int lx, ly, lw, lh;
++        letterbox_rect(ww, wh, &lx, &ly, &lw, &lh);
++        present_bezel(ww, wh, lx, ly, lw, lh);
++        glEnable(GL_SCISSOR_TEST);
++        glScissor(lx, wh - ly - lh, lw, lh);
++        glClear(GL_COLOR_BUFFER_BIT);
++        glDisable(GL_SCISSOR_TEST);
++    }
+     pres_record(GL_PRES_BLANK, 0, 0, 0, 0, 0, 0, ww, wh);
+     hold_capture_drawable();
+     latency_ring_mark(LAT_SWAP_BEGIN);
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 7d678150..b4dd9182 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -23967,6 +23967,10 @@ session_reboot:
+                              bp.string().c_str());
+             }
+         }
++        /* sfex2p-port: the window shows the bezel (and the title's HUD layer,
++         * e.g. a "Loading..." note) from the start, not black until the
++         * game's first frame. */
++        if (g_gl_active) gl_renderer_present_blank();
+         if (!g_gl_active) {
+             gr_set_backend(GR_BACKEND_SOFTWARE);
+             gl_renderer_set_cpu_auth_dual(0);

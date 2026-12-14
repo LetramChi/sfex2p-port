@@ -40,7 +40,8 @@ CONTROLS
   on the controller and P2 on the keyboard, the keyboard moves only P2. If
   the controller is unplugged, that player goes back to the keyboard.
 - Messages at the top left: menu > ON-SCREEN INFO > Notifications (All, Important
-  only: just when something goes wrong, or None).
+  only: just when something goes wrong, or None). There too, Loading note:
+  the "Loading..." note when the game opens.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own). Holding
   it to open the menu also resets it.

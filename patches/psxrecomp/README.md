@@ -126,3 +126,11 @@ reproduccion ya no termina en el END grabado: sigue hasta
 importantes (texto con failed, could not, out of sync, error, cannot...) o
 ninguno. La barra de volumen y la linea de estado no cambian. El port lo
 maneja con la opcion Notifications (menu F10 > Game).
+
+## 0011-startup-splash.patch
+Al abrir la ventana se presenta enseguida un cuadro con el bezel (y la capa
+HUD del titulo: el aviso "Loading..." del port), en vez de quedar en negro
+hasta el primer cuadro del juego. `gl_renderer_present_blank` (pantalla
+apagada: arranque, cargas) tambien dibuja el bezel alrededor de la imagen
+negra, igual que alrededor de los cuadros del juego. Como en el port de
+KOF XI PS2 (09-loading-notice).

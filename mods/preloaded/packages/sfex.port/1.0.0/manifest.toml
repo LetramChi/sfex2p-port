@@ -317,6 +317,14 @@ label = "Important only"
 value = "none"
 label = "None"
 
+[[option]]
+feature = "notifications"
+id = "loading"
+label = "Loading note"
+type = "boolean"
+default = true
+description = "\"Loading...\" in the corner of the picture from the moment the window opens until the game shows its first picture."
+
 [[plugin]]
 feature = "notifications"
 id = "sfex.notifications"

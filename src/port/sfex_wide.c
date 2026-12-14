@@ -52,6 +52,7 @@ int stbi_write_png(const char* filename, int w, int h, int comp, const void* dat
 #endif
 
 #include "savestate.h"
+#include "gpu.h"
 #define MIN_MARGIN 64   /* px: con menos no hay paneles */
 
 static int s_enabled;           /* feature activa (16:9 o 4:3) */
@@ -1046,6 +1047,48 @@ void sfex_wide_activate(void)
     sfex_logf("sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola",
             s_band == SFEX_BAND_INFO ? "info" : "vacia");
+}
+
+/* --- aviso "Loading..." al abrir ------------------------------------------------
+ * Como en el port de KOF XI PS2: desde que se abre la ventana (el runtime
+ * presenta el bezel antes del primer cuadro, patches/psxrecomp/0011) hasta
+ * que el juego muestra imagen (pantalla encendida 3 cuadros seguidos) o
+ * llega al titulo; tope 30 s. Lo enciende la opcion Notifications > Loading
+ * note (sfex_port.c). */
+static int s_note_on, s_note_frames, s_note_lit;
+
+static void note_publish(int visible)
+{
+    static uint8_t px[64 * 9 * 4 + 64];
+    const char* text = "Loading...";
+    int w = 0, h = 0;
+    sfex_note_size(text, &w, &h);
+    if (visible) sfex_note_render(px, w, h, text);
+    sfex_hud_layer_publish(SFEX_HUD_LAYER_NOTE, visible, px, w, h, 1u, -2, 0, 0, 0);
+}
+
+void sfex_wide_loading_note(int on)
+{
+    if (on && !s_note_on && !s_booted) {
+        s_note_on = 1;
+        s_note_frames = s_note_lit = 0;
+        note_publish(1);
+    } else if (!on && s_note_on) {
+        s_note_on = 0;
+        note_publish(0);
+    }
+}
+
+void sfex_wide_note_vblank(void)
+{
+    if (!s_note_on) return;
+    GpuDisplayInfo di;
+    gpu_get_display_info(&di);
+    s_note_lit = di.disabled ? 0 : s_note_lit + 1;
+    if (s_note_lit >= 3 || s_booted || ++s_note_frames > 30 * 60) {
+        sfex_logf("sfex: aviso Loading... hasta el cuadro %d\n", s_note_frames);
+        sfex_wide_loading_note(0);
+    }
 }
 
 void sfex_wide_reset(void)

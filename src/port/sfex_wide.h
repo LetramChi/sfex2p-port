@@ -36,6 +36,12 @@ void sfex_hooks_session_start(void);
 /* Registra el transform de pad para los primeros `players` jugadores (1 o 2). */
 void sfex_pad_transform_ensure(int players);
 
+/* Aviso "Loading..." al abrir (opcion Notifications > Loading note): on lo
+ * publica, el vblank del plugin de notificaciones lo apaga cuando el juego
+ * muestra imagen o llega al titulo. */
+void sfex_wide_loading_note(int on);
+void sfex_wide_note_vblank(void);
+
 #ifdef __cplusplus
 }
 #endif

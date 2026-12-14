@@ -68,6 +68,9 @@ void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
 /* Arte de fabrica generado por el port (sin archivo): llena rgba (w x h) con
  * el fondo de los paneles a los lados y el degradado al centro. */
 int sfex_panel_builtin_art(uint8_t* rgba, int w, int h);
+/* Aviso de una linea (blanco con sombra, fondo transparente). */
+void sfex_note_size(const char* text, int* w, int* h);
+int sfex_note_render(uint8_t* rgba, int w, int h, const char* text);
 
 /* Configuracion de botones del juego para un jugador (10 bytes de la RAM, en
  * orden LP MP HP LK MK HK PUNCHx3 KICKx3 EXCEL GUARD-BREAK; cada valor es el

@@ -40,7 +40,8 @@ CONTROLES
   control y P2 en el teclado, el teclado mueve solo a P2. Si el control se
   desconecta, ese jugador vuelve a usar el teclado.
 - Avisos de arriba a la izquierda: menu > ON-SCREEN INFO > Notifications (All, Important
-  only: solo cuando algo falla, o None).
+  only: solo cuando algo falla, o None). Ahi mismo, Loading note: el aviso
+  "Loading..." al abrir el juego.
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
 - En Practice, SELECT reinicia la posicion (es del juego). Mantenerlo para
   abrir el menu tambien la reinicia.
