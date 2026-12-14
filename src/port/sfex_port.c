@@ -686,13 +686,11 @@ static void notifications_activate(void)
     host_osd_set_level(level);
     sfex_logf("sfex: notificaciones: %s\n", level == HOST_OSD_ALL ? "todas"
                                          : level == HOST_OSD_IMPORTANT ? "solo importantes" : "ninguna");
-    /* "Loading..." al abrir: solo en la primera activacion (al arrancar). */
-    static int s_started;
-    if (!s_started) {
-        s_started = 1;
-        const int note = !psx_mod_current_option_value("loading", v, sizeof(v)) || strcmp(v, "false") != 0;
-        sfex_wide_loading_note(note);
-    }
+    /* "Loading..." al abrir. Al arrancar la activacion corre mas de una vez
+     * (cada una precedida de su reset, que lo apaga): se vuelve a pedir en
+     * cada una; sfex_wide no lo muestra de nuevo una vez terminado. */
+    const int note = !psx_mod_current_option_value("loading", v, sizeof(v)) || strcmp(v, "false") != 0;
+    sfex_wide_loading_note(note);
 }
 
 static void notifications_reset(void)

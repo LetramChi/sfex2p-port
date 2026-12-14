@@ -914,8 +914,11 @@ void sfex_wide_vblank(void)
     }
     if (replaying)                      /* repeticion: lo que el juego recibe de ella */
         for (int p = 0; p < 2; p++) s_pressed[p] = (uint16_t)~sio_get_pad_buttons_slot(p);
-    for (int p = 0; p < 2; p++)
-        sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
+    /* El historial parte en el titulo: durante el arranque no hay nada que
+     * mirar y el contador de cuadros en neutro solo confunde. */
+    if (s_booted)
+        for (int p = 0; p < 2; p++)
+            sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
     update_motion();
     update_wins();
     {
@@ -1037,7 +1040,7 @@ void sfex_wide_activate(void)
  * que el juego llega al titulo (o a una pelea); tope 30 s. Igual que KOF: el
  * juego enciende su pantalla en negro mucho antes de mostrar algo. Lo enciende la opcion Notifications > Loading
  * note (sfex_port.c). */
-static int s_note_on, s_note_frames;
+static int s_note_on, s_note_frames, s_note_done;
 
 static void note_publish(int visible)
 {
@@ -1051,7 +1054,7 @@ static void note_publish(int visible)
 
 void sfex_wide_loading_note(int on)
 {
-    if (on && !s_note_on && !s_booted) {
+    if (on && !s_note_on && !s_note_done && !s_booted) {
         s_note_on = 1;
         s_note_frames = 0;
         note_publish(1);
@@ -1066,6 +1069,7 @@ void sfex_wide_note_vblank(void)
 {
     if (!s_note_on) return;
     if (s_booted || ++s_note_frames > 30 * 60) {
+        s_note_done = 1;                /* solo al abrir, no en cada reinicio */
         sfex_logf("sfex: aviso Loading... hasta el cuadro %d\n", s_note_frames);
         sfex_wide_loading_note(0);
     }
@@ -1079,4 +1083,8 @@ void sfex_wide_reset(void)
     reset_combos();
     reset_wins();
     s_booted = 0;                       /* reinicio del juego: de nuevo hasta el titulo */
+    for (int p = 0; p < 2; p++) {       /* el historial vuelve a partir en el titulo */
+        sfex_hist_clear(&s_hist[p]);
+        s_hist[p].version++;
+    }
 }
