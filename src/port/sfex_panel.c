@@ -808,6 +808,24 @@ static void draw_text_outlined(Canvas* c, int x, int y, int s, const char* t, Rg
     draw_text(c, x, y, s, t, col);
 }
 
+/* Aviso de una linea en blanco con sombra (p. ej. "Loading..."), fondo
+ * transparente. Tamano: sfex_note_size. */
+void sfex_note_size(const char* text, int* w, int* h)
+{
+    *w = (int)strlen(text) * 8 + 1;
+    *h = 9;
+}
+
+int sfex_note_render(uint8_t* rgba, int w, int h, const char* text)
+{
+    if (!rgba || w <= 0 || h <= 0) return 0;
+    memset(rgba, 0, (size_t)w * h * 4);
+    Canvas c = { rgba, w, h, 0 };
+    static const Rgba k_white = { 255, 255, 255, 255 };
+    draw_text_outlined(&c, 0, 0, 1, text, k_white);
+    return 1;
+}
+
 /* "5 HITS 34 DMG" en el color del jugador y el porcentaje en blanco: P1 a
  * la izquierda, P2 a la derecha. Letra de unos 2/3 de la franja; mas chica si
  * los dos lados no caben con un espacio de 3 letras entre ellos. */

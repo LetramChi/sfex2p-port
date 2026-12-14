@@ -686,13 +686,25 @@ static void notifications_activate(void)
     host_osd_set_level(level);
     sfex_logf("sfex: notificaciones: %s\n", level == HOST_OSD_ALL ? "todas"
                                          : level == HOST_OSD_IMPORTANT ? "solo importantes" : "ninguna");
+    /* "Loading..." al abrir: solo en la primera activacion (al arrancar). */
+    static int s_started;
+    if (!s_started) {
+        s_started = 1;
+        const int note = !psx_mod_current_option_value("loading", v, sizeof(v)) || strcmp(v, "false") != 0;
+        sfex_wide_loading_note(note);
+    }
 }
 
-static void notifications_reset(void) { host_osd_set_level(HOST_OSD_ALL); }
+static void notifications_reset(void)
+{
+    host_osd_set_level(HOST_OSD_ALL);
+    sfex_wide_loading_note(0);
+}
 
 static int notifications_option_changed(const char* option_id, const char* value)
 {
     (void)value;
+    if (option_id && strcmp(option_id, "loading") == 0) return 1;   /* vale al abrir */
     if (!option_id || strcmp(option_id, "show") != 0) return 0;
     notifications_activate();
     return 1;
@@ -954,6 +966,7 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.notifications", notifications_activate);
     psx_mod_register_session_reset_plugin("sfex.notifications", notifications_reset);
     psx_mod_register_option_changed_plugin("sfex.notifications", notifications_option_changed);
+    psx_mod_register_vblank_plugin("sfex.notifications", sfex_wide_note_vblank);
     psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
     psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
     psx_mod_register_activation_plugin("sfex.secret-challengers", challengers_activate);

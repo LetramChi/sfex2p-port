@@ -14,12 +14,14 @@ enum {
     SFEX_HUD_LAYER_BAND = 2,    /* franja inferior (linea de informacion) */
     SFEX_HUD_LAYER_METER = 3,   /* medidor de cuadros, sobre la imagen */
     SFEX_HUD_LAYER_DIALOG = 4,  /* dialogo de salida, encima de todo */
-    SFEX_HUD_LAYERS = 5
+    SFEX_HUD_LAYER_NOTE = 5,    /* "Loading..." al abrir (x = -2: esquina) */
+    SFEX_HUD_LAYERS = 6
 };
 
-/* Hilo principal: publica una capa RGBA. Si x < 0 la capa va centrada con
- * escala entera (dialogo); si no, se dibuja en el rect (x, y, dw, dh) en
- * pixeles de la ventana. La imagen se copia solo si cambio version o tamano. */
+/* Hilo principal: publica una capa RGBA. Si x == -2 va abajo a la derecha de
+ * la imagen 4:3 (aviso), con escala entera; si x < 0, centrada con escala
+ * entera (dialogo); si no, se dibuja en el rect (x, y, dw, dh) en pixeles de
+ * la ventana. La imagen se copia solo si cambio version o tamano. */
 void sfex_hud_layer_publish(int layer, int visible, const uint8_t* rgba, int w, int h,
                             uint32_t version, int x, int y, int dw, int dh);
 

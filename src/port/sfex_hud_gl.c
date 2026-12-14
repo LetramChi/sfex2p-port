@@ -167,6 +167,18 @@ static int init_gl(void)
 static void layer_rect(const HudLayer* L, int width, int height, int* x, int* y, int* w, int* h)
 {
     if (L->x >= 0) { *x = L->x; *y = L->y; *w = L->dw; *h = L->dh; return; }
+    if (L->x == -2) {   /* aviso: abajo a la derecha de la imagen 4:3 */
+        int s = height / (L->h * 30);
+        if (s < 1) s = 1;
+        int gw = height * 4 / 3;
+        if (gw > width) gw = width;
+        const int margin = height / 30;
+        *w = L->w * s; *h = L->h * s;
+        *x = (width + gw) / 2 - *w - margin;
+        *y = height - *h - margin;
+        if (*x < 0) *x = 0;
+        return;
+    }
     int scale = (width * 2 / 5) / L->w;
     if (scale < 1) scale = 1;
     if (L->h * scale > height * 3 / 5) scale = (height * 3 / 5) / L->h;
