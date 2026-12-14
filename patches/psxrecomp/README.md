@@ -134,3 +134,14 @@ hasta el primer cuadro del juego. `gl_renderer_present_blank` (pantalla
 apagada: arranque, cargas) tambien dibuja el bezel alrededor de la imagen
 negra, igual que alrededor de los cuadros del juego. Como en el port de
 KOF XI PS2 (09-loading-notice).
+
+Tambien en este parche:
+- `psx_mod_set_bezel_pixels(rgba, w, h)`: el bezel desde pixeles que dibuja el
+  titulo (sin archivo). La activacion de los plugins corre antes de abrir la
+  ventana y antes de configurar la carpeta saves, asi que el arte de fabrica
+  del port no podia escribirse a un PNG a tiempo: la ventana quedaba negra.
+- Tamano de la ventana: si el titulo pidio un aspecto
+  (`psx_mod_set_window_aspect`) y el jugador no eligio tamano, el alto es 3/4
+  del de la pantalla (multiplo de 8, minimo 480), como en KOF XI PS2; tope 95%
+  del ancho y el alto util. Antes: un multiplo de 240 lineas <= 2/3 del alto
+  (1280x720 en una pantalla de 1440).
