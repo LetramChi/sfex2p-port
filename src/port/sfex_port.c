@@ -690,7 +690,7 @@ static void notifications_activate(void)
      * (cada una precedida de su reset, que lo apaga): se vuelve a pedir en
      * cada una; sfex_wide no lo muestra de nuevo una vez terminado. */
     const int note = !psx_mod_current_option_value("loading", v, sizeof(v)) || strcmp(v, "false") != 0;
-    sfex_wide_loading_note(note);
+    sfex_wide_loading_note_option(note);
 }
 
 static void notifications_reset(void)

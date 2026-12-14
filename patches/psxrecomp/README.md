@@ -141,7 +141,7 @@ Tambien en este parche:
   ventana y antes de configurar la carpeta saves, asi que el arte de fabrica
   del port no podia escribirse a un PNG a tiempo: la ventana quedaba negra.
 - Tamano de la ventana: si el titulo pidio un aspecto
-  (`psx_mod_set_window_aspect`) y el jugador no eligio tamano, el alto es 3/4
-  del de la pantalla (multiplo de 8, minimo 480), como en KOF XI PS2; tope 95%
-  del ancho y el alto util. Antes: un multiplo de 240 lineas <= 2/3 del alto
-  (1280x720 en una pantalla de 1440).
+  (`psx_mod_set_window_aspect`), el alto es al menos 3/4 del de la pantalla
+  (multiplo de 8, minimo 480), como en KOF XI PS2; tope 95% del ancho y el alto
+  util. Un tamano mayor elegido en el launcher se respeta. Antes: el ancho del
+  launcher (3x = 960, 4:3) ensanchado a 16:9, 1280x720 en una pantalla de 1440.
