@@ -1084,22 +1084,30 @@ void sfex_wide_note_vblank(void)
 {
     if (!s_note_on) return;
     const uint32_t ms = SDL_GetTicks() - (uint32_t)s_note_frames;
-    /* El juego muestra algo: pantalla encendida y dibujando (poligonos o
-     * sprites, no solo rellenos) 3 cuadros seguidos. Como KOF XI PS2, que
-     * mira las primitivas dibujadas: el juego enciende la pantalla en negro. */
+    /* El juego muestra algo: pantalla encendida y dibujo de verdad desde que
+     * se abrio (poligonos o sprites, no solo rellenos), aunque sea una sola
+     * vez y aunque haya sido antes de encender: una pantalla fija como PLEASE
+     * WAIT se dibuja y queda quieta. Como KOF XI
+     * PS2, que mira las primitivas dibujadas: el juego enciende la pantalla
+     * en negro. */
     static uint64_t s_last_draw;
-    static int s_drawing;
+    static int s_was_on;
     uint64_t nop, fill, draw, env, copy;
     gpu_get_gp0_stats(&nop, &fill, &draw, &env, &copy);
     GpuDisplayInfo di;
     gpu_get_display_info(&di);
-    const int drew = s_last_draw && !di.disabled && draw - s_last_draw >= 3;
+    const uint64_t drawn = s_last_draw ? draw - s_last_draw : 0;
     s_last_draw = draw;
-    s_drawing = drew ? s_drawing + 1 : 0;
-    if (s_drawing >= 3 || s_booted || ms > 30000u) {
+    if (!di.disabled && !s_was_on)
+        sfex_logf("sfex: pantalla encendida a los %u ms\n", ms);
+    s_was_on = !di.disabled;
+    static uint64_t s_drawn_total;      /* dibujo desde que se mostro el aviso */
+    s_drawn_total += drawn;
+    const int shown = !di.disabled && s_drawn_total >= 3;
+    if (shown || s_booted || ms > 30000u) {
         s_note_done = 1;                /* solo al abrir, no en cada reinicio */
         sfex_logf("sfex: aviso Loading... oculto a los %u ms (%s)\n", ms,
-                  s_drawing >= 3 ? "el juego muestra imagen" : s_booted ? "titulo" : "tope");
+                  shown ? "el juego muestra imagen" : s_booted ? "titulo" : "tope");
         sfex_wide_loading_note(0);
     }
 }
