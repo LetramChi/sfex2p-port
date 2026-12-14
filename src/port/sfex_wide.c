@@ -36,9 +36,8 @@ extern "C" {
 unsigned char* stbi_load_from_memory(const unsigned char* buffer, int len, int* x,
                                      int* y, int* comp, int req_comp);
 void stbi_image_free(void* retval_from_stbi_load);
-/* stb_image_write tambien va en el runtime (recomp-ui launcher_debug.c). */
-int stbi_write_png(const char* filename, int w, int h, int comp, const void* data,
-                   int stride_in_bytes);
+/* patches/psxrecomp/0011: el bezel desde pixeles (sin archivo). */
+int psx_mod_set_bezel_pixels(const void* rgba, int w, int h);
 #ifdef __cplusplus
 }
 #endif
@@ -46,13 +45,7 @@ int stbi_write_png(const char* filename, int w, int h, int comp, const void* dat
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#if defined(_WIN32)
-#include <direct.h>
-#endif
 
-#include "savestate.h"
-#include "gpu.h"
 #define MIN_MARGIN 64   /* px: con menos no hay paneles */
 
 static int s_enabled;           /* feature activa (16:9 o 4:3) */
@@ -123,29 +116,17 @@ static void load_art(const char* path)
     sfex_logf("sfex: arte lateral %s (%dx%d)\n", path, w, h);
 }
 
-/* El bezel del runtime solo lee archivos: el arte de fabrica se escribe una
- * vez en saves/cache (se rehace si falta) y los paneles lo dibujan directo. */
-static int builtin_art_file(char* out, size_t cap)
+/* El arte de fabrica va al bezel del runtime como pixeles: listo desde el
+ * primer cuadro, antes de que exista la carpeta saves (la activacion corre
+ * antes de abrir la ventana y antes de configurar saves). */
+static int builtin_art_bezel(void)
 {
-    const char* root = savestate_root_dir();
-    if (!root || !root[0]) return 0;
-    char dir[900];
-    snprintf(dir, sizeof dir, "%s/cache", root);
-#if defined(_WIN32)
-    _mkdir(dir);
-#else
-    mkdir(dir, 0755);
-#endif
-    snprintf(out, cap, "%s/side_art_builtin_v1.png", dir);
-    FILE* f = fopen(out, "rb");
-    if (f) { fclose(f); return 1; }
     const int w = 1920, h = 1080;
     uint8_t* px = (uint8_t*)malloc((size_t)w * h * 4);
     if (!px) return 0;
     sfex_panel_builtin_art(px, w, h);
-    const int ok = stbi_write_png(out, w, h, 4, px, w * 4);
+    const int ok = psx_mod_set_bezel_pixels(px, w, h);
     free(px);
-    if (!ok) sfex_logf("sfex: no se pudo escribir el arte de fabrica en %s\n", out);
     return ok;
 }
 
@@ -160,13 +141,11 @@ static void choose_art(void)
         return;
     }
     sfex_panel_set_art(NULL, 0, 0);               /* paneles: arte generado */
-    if (builtin_art_file(s_art_path, sizeof(s_art_path))) {
-        psx_mod_set_bezel_artwork(s_art_path);
+    s_art_path[0] = 0;
+    if (builtin_art_bezel())
         sfex_logf("sfex: arte lateral de fabrica (generado por el port)\n");
-    } else {
-        s_art_path[0] = 0;
-        psx_mod_set_bezel_artwork("");
-    }
+    else
+        sfex_logf("sfex: no se pudo preparar el arte lateral de fabrica\n");
 }
 
 /* --- ventana ---------------------------------------------------------------- */
@@ -1034,6 +1013,9 @@ void sfex_wide_activate(void)
         return;
     }
     choose_art();
+    /* La capa HUD desde el primer cuadro (el aviso Loading... y el arte),
+     * no recien en el primer vblank. */
+    sfex_hooks_ensure();
     /* La ventana nace 16:9 (patches/psxrecomp/0001); widen_window() queda de
      * respaldo si el runtime la abriera igual en 4:3. */
     psx_mod_set_window_aspect(16, 9);
@@ -1052,10 +1034,10 @@ void sfex_wide_activate(void)
 /* --- aviso "Loading..." al abrir ------------------------------------------------
  * Como en el port de KOF XI PS2: desde que se abre la ventana (el runtime
  * presenta el bezel antes del primer cuadro, patches/psxrecomp/0011) hasta
- * que el juego muestra imagen (pantalla encendida 3 cuadros seguidos) o
- * llega al titulo; tope 30 s. Lo enciende la opcion Notifications > Loading
+ * que el juego llega al titulo (o a una pelea); tope 30 s. Igual que KOF: el
+ * juego enciende su pantalla en negro mucho antes de mostrar algo. Lo enciende la opcion Notifications > Loading
  * note (sfex_port.c). */
-static int s_note_on, s_note_frames, s_note_lit;
+static int s_note_on, s_note_frames;
 
 static void note_publish(int visible)
 {
@@ -1071,8 +1053,9 @@ void sfex_wide_loading_note(int on)
 {
     if (on && !s_note_on && !s_booted) {
         s_note_on = 1;
-        s_note_frames = s_note_lit = 0;
+        s_note_frames = 0;
         note_publish(1);
+        sfex_hooks_ensure();   /* la capa HUD se dibuja desde el primer cuadro */
     } else if (!on && s_note_on) {
         s_note_on = 0;
         note_publish(0);
@@ -1082,10 +1065,7 @@ void sfex_wide_loading_note(int on)
 void sfex_wide_note_vblank(void)
 {
     if (!s_note_on) return;
-    GpuDisplayInfo di;
-    gpu_get_display_info(&di);
-    s_note_lit = di.disabled ? 0 : s_note_lit + 1;
-    if (s_note_lit >= 3 || s_booted || ++s_note_frames > 30 * 60) {
+    if (s_booted || ++s_note_frames > 30 * 60) {
         sfex_logf("sfex: aviso Loading... hasta el cuadro %d\n", s_note_frames);
         sfex_wide_loading_note(0);
     }

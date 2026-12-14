@@ -1,3 +1,17 @@
+diff --git a/runtime/include/mod_plugins.h b/runtime/include/mod_plugins.h
+index 258a98f0..1d7d3050 100644
+--- a/runtime/include/mod_plugins.h
++++ b/runtime/include/mod_plugins.h
+@@ -1138,6 +1138,9 @@ int psx_mod_set_auto_skip_fmv(int enabled);
+  * artwork is loaded.
+  */
+ int psx_mod_set_bezel_artwork(const char* path);
++/* sfex2p-port: the same artwork as RGBA pixels the title drew itself (w*h*4
++ * bytes, copied); replaces a path and vice versa. Read when the window opens. */
++int psx_mod_set_bezel_pixels(const void* rgba, int w, int h);
+ 
+ /*
+  * sfex2p-port: open the game window at num:den (e.g. 16:9) while the game
 diff --git a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
 index 41d057eb..a51adb33 100644
 --- a/runtime/src/gpu_gl_renderer.c
@@ -29,10 +43,100 @@ index 41d057eb..a51adb33 100644
      hold_capture_drawable();
      latency_ring_mark(LAT_SWAP_BEGIN);
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
-index 7d678150..b4dd9182 100644
+index 7d678150..69aa5bb4 100644
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
-@@ -23967,6 +23967,10 @@ session_reboot:
+@@ -1452,6 +1452,10 @@ static void apply_internal_resolution(int display_px_h) {
+ }
+ 
+ static std::string   g_bezel_path;      /* mod-owned OpenGL margin artwork */
++/* sfex2p-port: margin artwork a title draws itself, handed over as pixels (no
++ * file): ready from the very first frame, before the saves folder exists. */
++static std::vector<unsigned char> g_bezel_pixels;
++static int           g_bezel_pixels_w = 0, g_bezel_pixels_h = 0;
+ /* sfex2p-port: aspecto de la VENTANA pedido por el mod (0 = el del juego). El
+  * juego sigue con su aspecto (pillarbox); solo la ventana nace mas ancha. */
+ static int           g_mod_window_aspect_num = 0, g_mod_window_aspect_den = 0;
+@@ -1905,6 +1909,8 @@ static void reset_mod_owned_presentation(void) {
+      * scale never carries into netplay). */
+     psx_mod_set_guest_cycle_scale_gate(0);
+     g_bezel_path.clear();
++    g_bezel_pixels.clear();
++    g_bezel_pixels_w = g_bezel_pixels_h = 0;
+     g_mod_window_aspect_num = g_mod_window_aspect_den = 0;
+     gl_renderer_set_present_shift_y(0);
+     gl_renderer_set_osd_in_game(0);
+@@ -2041,12 +2047,31 @@ extern "C" int psx_mod_set_bezel_artwork(const char* path) {
+         return 0;
+     }
+     g_bezel_path = path;
++    g_bezel_pixels.clear();
++    g_bezel_pixels_w = g_bezel_pixels_h = 0;
+     g_video_renderer = 1;
+     std::fprintf(stdout, "psxrecomp: mod selected bezel artwork %s\n",
+                  g_bezel_path.c_str());
+     return 1;
+ }
+ 
++/* sfex2p-port: the same as psx_mod_set_bezel_artwork, from RGBA pixels the
++ * title drew (copied). */
++extern "C" int psx_mod_set_bezel_pixels(const void* rgba, int w, int h) {
++    if (!rgba || w <= 0 || h <= 0 || w > 8192 || h > 8192) {
++        std::fprintf(stderr, "psxrecomp: mod rejected bezel pixels %dx%d\n", w, h);
++        return 0;
++    }
++    const unsigned char* p = static_cast<const unsigned char*>(rgba);
++    g_bezel_pixels.assign(p, p + (size_t)w * (size_t)h * 4u);
++    g_bezel_pixels_w = w;
++    g_bezel_pixels_h = h;
++    g_bezel_path.clear();
++    g_video_renderer = 1;
++    std::fprintf(stdout, "psxrecomp: mod selected bezel pixels %dx%d\n", w, h);
++    return 1;
++}
++
+ extern "C" int psx_mod_set_load_acceleration(
+     uint32_t wall_clock_multiplier, uint32_t release_frames) {
+     /* Host pacing only changes how fast wall-clock time is fed to a load; every
+@@ -23824,7 +23849,23 @@ session_reboot:
+      * the image scales to fill the larger window with no further distortion. */
+     int game_w = g_video_win_w, game_h = 0;
+     clamp_window_aspect(&game_w, &game_h, g_video_aspect_num, g_video_aspect_den);
+-    if (g_mod_window_aspect_num > 0 && game_h > 0 &&
++    SDL_DisplayMode port_dm{};
++    if (g_mod_window_aspect_num > 0 && g_video_win_w <= 0 &&
++        SDL_GetCurrentDisplayMode(0, &port_dm) == 0 && port_dm.w > 0 && port_dm.h > 0) {
++        /* sfex2p-port: with no size chosen, the window the title asked for
++         * (psx_mod_set_window_aspect) is three quarters of the screen's height
++         * (a multiple of 8, at least 480), as in the KOF XI PS2 port; at most
++         * 95% of the width and of the usable height. */
++        const int num = g_mod_window_aspect_num, den = g_mod_window_aspect_den;
++        game_h = std::max(480, port_dm.h * 3 / 4 / 8 * 8);
++        game_w = (int)((int64_t)game_h * num / den);
++        SDL_Rect ub;
++        const int have_ub = SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0;
++        const int max_w = (have_ub ? ub.w : port_dm.w) * 95 / 100;
++        const int max_h = have_ub ? ub.h - 48 : port_dm.h * 95 / 100;
++        if (game_w > max_w) { game_w = max_w; game_h = (int)((int64_t)game_w * den / num); }
++        if (game_h > max_h) { game_h = max_h; game_w = (int)((int64_t)game_h * num / den); }
++    } else if (g_mod_window_aspect_num > 0 && game_h > 0 &&
+         (int64_t)game_w * g_mod_window_aspect_den < (int64_t)game_h * g_mod_window_aspect_num) {
+         /* Misma altura, ventana mas ancha; si no cabe, se achica entera. */
+         game_w = (int)((int64_t)game_h * g_mod_window_aspect_num / g_mod_window_aspect_den);
+@@ -23932,7 +23973,11 @@ session_reboot:
+         }
+ 
+         /* Bezel artwork (Mods): load after the GL context exists. */
+-        if (!g_bezel_path.empty() && g_gl_active) {
++        if (!g_bezel_pixels.empty() && g_gl_active) {
++            gl_renderer_set_bezel(g_bezel_pixels.data(), g_bezel_pixels_w, g_bezel_pixels_h);
++            std::fprintf(stdout, "psxrecomp: bezel artwork %dx%d (title pixels)\n",
++                         g_bezel_pixels_w, g_bezel_pixels_h);
++        } else if (!g_bezel_path.empty() && g_gl_active) {
+             /* A relative artwork path names a file shipped beside the
+              * executable (e.g. a title's staged bezels/), so anchor it on the
+              * exe directory -- never cwd (see exe_dir_from_argv). An absolute
+@@ -23967,6 +24012,10 @@ session_reboot:
                               bp.string().c_str());
              }
          }
