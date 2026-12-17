@@ -28,6 +28,9 @@ known_sha1 = ["11fec42e8f588cac0f51461ea8a67969488f8f0b"]
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
+# Funciones que el port puede reemplazar (src/port/sfex_blood.c, sangre JP):
+# la chispa del golpe y el cuerpo vacio de la sangre chica (en JP 0x801670A8).
+mod_function_entry_funcs = ["0x801789D8", "0x801669A4"]
 
 [runtime]
 window_title = "Street Fighter EX2 Plus"

@@ -88,6 +88,17 @@ feature = "unlock-all"
 id = "sfex.unlock-all"
 
 [[feature]]
+id = "blood"
+name = "Blood (Japanese version)"
+description = "As in the Japanese release: attacks that make the opponent bleed (Garuda among others) show blood instead of the regular hit spark. The US release removed it."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "blood"
+id = "sfex.blood"
+
+[[feature]]
 id = "secret-challengers"
 name = "Secret challengers always"
 description = "Arcade only. Shadowgeist and Kairi always challenge you after your 2nd and 3rd wins, and Bison II appears after beating Bison, as if you had met the game's conditions (no lost rounds, special finishes...). Losing to a challenger or continuing cancels them, as in the original."
