@@ -24,9 +24,29 @@ con `tools/re/exe_diff.py` (17 dic 2026).
 
 ## Sangre
 
-No esta en los datos (graficos de efectos y overlay de Garuda iguales):
-la decision es codigo del ejecutable principal. Falta ubicarla con una
-traza en el port (efecto que se crea cuando pega Garuda).
+No esta en los datos (graficos de efectos y overlay de Garuda iguales): la
+quitaron en el codigo.
+
+- Dos funciones crean el efecto (objeto de tipo 7; su manejador, US
+  0x80157B88 / JP 0x8015828C, es identico en las dos versiones). US las dejo
+  vacias:
+  - JP 0x801670A8 (dueno, variante, duracion) -> US 0x801669A4. La siguen
+    llamando los overlays de Blanka (PL10) y Vulcano Rosso (PL18).
+  - JP 0x80167108 (jugador, x, y, z, h) -> US 0x801669B4. En JP la llaman
+    la funcion de golpe y el overlay de Hayate (PL1E, 8 llamadas que US
+    quito: por eso su overlay cambia de tamano).
+- Funcion de golpe (JP 0x8019E618 / US 0x8019DE40, a0 = jugador que recibe,
+  a1 = datos del golpe):
+  - JP: `if (hit[7] == 3) sangre(...); else if (!(hit[0xC] & 8)) chispa();`
+  - US: `if (hit[7] == 3 || !(hit[0xC] & 8)) chispa();`
+- Asignador de objetos por tipo: JP 0x8014428C, US 0x801442C0
+  (obj+2 = tipo, obj+0xB8 = area de trabajo); el pozo de US esta en
+  0x801E6730 (0xC4 bytes por objeto, tabla de manejadores 0x801D3920).
+
+El port (src/port/sfex_blood.c, opcion "Blood (Japanese version)") reemplaza
+la chispa cuando la llama la funcion de golpe con un golpe de tipo 3 y el
+cuerpo vacio de 0x801669A4. Hayate queda pendiente (habria que reponer las
+llamadas en su overlay).
 
 ## Auto save
 

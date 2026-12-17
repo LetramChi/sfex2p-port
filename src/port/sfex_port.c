@@ -947,6 +947,8 @@ static void challengers_vblank(void)
 /* ========================================================================== *
  *  Registro (constructor estatico: el paquete elige que se activa)
  * ========================================================================== */
+void sfex_blood_register(void);    /* sfex_blood.c */
+
 #if defined(_MSC_VER)
 #pragma section(".CRT$XCU", read)
 static void sfex_register(void);
@@ -983,6 +985,7 @@ __attribute__((constructor)) static void sfex_register(void)
     /* Opciones que el menu F10 cambia en vivo. */
     psx_mod_register_option_changed_plugin("sfex.image-position", image_position_option_changed);
     psx_mod_register_option_changed_plugin("sfex.wide-overlay", sfex_wide_option_changed);
+    sfex_blood_register();               /* sangre como en JP (sfex_blood.c) */
     sfex_netbench_install();             /* SFEX_NET_BENCH=1: prueba del rollback */
 #if defined(PSX_SDL3) && defined(__GNUC__)
     /* Menu F10 completo (recomp-ui): registrado por el titulo, se muestra
