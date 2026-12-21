@@ -63,6 +63,17 @@ static int replay_dir(char* out, size_t cap)
     return 1;
 }
 
+int sfex_blood_active(void);              /* sfex_blood.c */
+void sfex_blood_replay(int without_blood);
+static int s_rec_blood;                /* la pelea se graba con la sangre encendida */
+
+/* "-95sB.psxrpl": grabada con sangre. Sin la B, sin sangre. */
+static int has_blood_mark(const char* path)
+{
+    const size_t l = strlen(path), e = strlen(EXT);
+    return l > e + 2 && path[l - e - 1] == 'B' && path[l - e - 2] == 's';
+}
+
 static int is_ours(const char* n)
 {
     size_t l = strlen(n), e = strlen(EXT);
@@ -209,10 +220,11 @@ static void name_result(void)
     const size_t l = strlen(s_rec_path), e = strlen(EXT);
     if (l <= e) return;
     const unsigned secs = (unsigned)((s_rec_frames + 30u) / 60u);
+    const char* mark = s_rec_blood ? "B" : "";
     if (s_res_winner >= 0)
-        snprintf(tail, sizeof tail, "-%d-%d-%us", s_res_rounds[0], s_res_rounds[1], secs);
+        snprintf(tail, sizeof tail, "-%d-%d-%us%s", s_res_rounds[0], s_res_rounds[1], secs, mark);
     else
-        snprintf(tail, sizeof tail, "-%us", secs);
+        snprintf(tail, sizeof tail, "-%us%s", secs, mark);
     snprintf(to, sizeof to, "%.*s%s" EXT, (int)(l - e), s_rec_path, tail);
     if (rename(s_rec_path, to) == 0) snprintf(s_rec_path, sizeof s_rec_path, "%s", to);
     else sfex_logf("sfex: no se pudo renombrar la repeticion a %s\n", to);
@@ -272,6 +284,7 @@ static void viewer_reset(void);
 void sfex_replay_reset(void)
 {
     s_enabled = 0;
+    sfex_blood_replay(0);
     viewer_reset();                        /* sin pausa ni velocidad cambiada */
 }
 
@@ -291,6 +304,7 @@ static void finish_stop(void)
 
 static void restore_game(void)
 {
+    sfex_blood_replay(0);
     if (s_ret && savestate_request_load_blob_quiet(s_ret, s_ret_size)) {
         s_state = RP_RESTORE;
         return;
@@ -476,6 +490,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             } else {
                 s_rec_played = 0;
                 s_rec_frames = 0;
+                s_rec_blood = sfex_blood_active();
                 s_res_winner = -1;
                 s_state = RP_RECORDING;
                 sfex_logf("sfex: grabando repeticion %s\n", s_rec_path);
@@ -517,6 +532,9 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
         s_stop_pending = 0;
         replay_session_set_takeover(0);
         sfex_logf("sfex: reproduciendo %s\n", s_play_path);
+        if (has_blood_mark(s_play_path) && !sfex_blood_active())
+            sfex_logf("sfex: repeticion grabada con sangre y la opcion esta apagada: puede desincronizarse\n");
+        sfex_blood_replay(!has_blood_mark(s_play_path));
         if (replay_session_play_file(s_play_path)) {
             s_state = RP_PLAYING;
             snprintf(s_status, sizeof s_status, "Playing a replay");
@@ -558,6 +576,8 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
     }
     s_was_fight = f->fight;
 }
+
+int sfex_replay_idle(void) { return s_state == RP_IDLE; }
 
 int sfex_replay_playing(void)
 {

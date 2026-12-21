@@ -1,4 +1,5 @@
-/* sfex2p-port: voz de Sagat como en la version japonesa.
+/* sfex2p-port: Tiger Genocide de Sagat (voz y nombre) como en la version
+ * japonesa.
  *
  * En su super (OVL/PL16_1.OVL y copias, archivo +0x3D8C) JP pide el sonido 7
  * del personaje ("Tiger Genocide!") y US el 4 ("Tiger"). Es la unica
@@ -9,12 +10,18 @@
  * El overlay se carga y se reescribe en cada pelea; en vez de tocarlo, se
  * cambia el argumento al entrar a la funcion de sonido del ejecutable
  * (0x801B6488: a0 personaje, a1 lado, a2 sonido) cuando la llamada viene de
- * ese punto. game.toml: mod_function_entry_funcs. */
+ * ese punto. game.toml: mod_function_entry_funcs.
+ *
+ * Nombre: US escribe "Tiger Cyclone" donde JP dice "Tiger Genocide" (lista de
+ * movimientos y pruebas). Se cambia en RAM cuando el archivo esta cargado,
+ * comparando antes el texto completo. */
 #include <stdint.h>
+#include <string.h>
 
 #include "cpu_state.h"
 #include "mod_plugins.h"
 #include "sfex_log.h"
+#include "sfex_replay.h"
 
 #define US_VOICE      0x801B6488u
 #define RET_P1        0x0002FDA4u     /* retorno en el overlay de P1 (fisica) */
@@ -44,6 +51,29 @@ static void voice_entry(struct CPUState* cpu, uint32_t address)
     }
 }
 
+/* Mismo largo: el nombre nuevo tiene una letra mas y usa un espacio. */
+static const struct { uint32_t address; const char* us; const char* jp; } k_names[] = {
+    { 0x80112DC4u, "Tiger Cyclone ", "Tiger Genocide" },              /* ARCADE.OVL */
+    { 0x80128550u, "Tiger Cyclone ", "Tiger Genocide" },              /* QUES_DAT.PAC */
+    { 0x8005FD24u, "Tiger Cyclone ", "Tiger Genocide" },              /* QUESDAT1.PAC */
+    { 0x8005FAFAu, " Tiger Raid > Tiger Cyclone", "Tiger Raid > Tiger Genocide" },
+    { 0x8009FD24u, "Tiger Cyclone ", "Tiger Genocide" },              /* QUESDAT2.PAC */
+    { 0x8009FAFAu, " Tiger Raid > Tiger Cyclone", "Tiger Raid > Tiger Genocide" },
+};
+
+static void names_vblank(void)
+{
+    /* Una repeticion compara la RAM: no se toca mientras se graba o se ve. */
+    if (!sfex_replay_idle()) return;
+    for (unsigned i = 0; i < sizeof k_names / sizeof k_names[0]; i++) {
+        const size_t n = strlen(k_names[i].us);
+        size_t k = 0;
+        while (k < n && psx_mod_read_byte(k_names[i].address + (uint32_t)k) == (uint8_t)k_names[i].us[k]) k++;
+        if (k == n)
+            psx_mod_host_write_ram(k_names[i].address, (const uint8_t*)k_names[i].jp, (uint32_t)n);
+    }
+}
+
 static void voice_activate(void)
 {
     s_logged = 0;
@@ -52,6 +82,7 @@ static void voice_activate(void)
 void sfex_jp_voice_register(void)
 {
     psx_mod_register_activation_plugin("sfex.jp-voice", voice_activate);
+    psx_mod_register_vblank_plugin("sfex.jp-voice", names_vblank);
     if (!psx_mod_register_function_entry_plugin("sfex.jp-voice", US_VOICE, voice_entry))
         sfex_logf("sfex: voz de Sagat: no se pudo enganchar\n");
 }

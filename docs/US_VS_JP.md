@@ -50,6 +50,10 @@ cuerpo vacio de 0x801669A4, y corrige el color. Hayate sangra con sus golpes
 de tipo 3 (visto en el juego); quedan pendientes las 8 llamadas propias que
 US quito de su overlay.
 
+La sangre gasta numeros al azar del juego (0x801C0D58, semilla 0x801F59F0):
+una repeticion grabada con sangre lleva una B en el nombre ("-95sB.psxrpl") y
+las que no la llevan se reproducen sin sangre, para que no se desincronicen.
+
 ## Voz de Sagat ("Tiger Genocide!")
 
 PLSND/P16S.PAC y la tabla de sonidos son iguales. En el overlay de Sagat
@@ -57,6 +61,11 @@ PLSND/P16S.PAC y la tabla de sonidos son iguales. En el overlay de Sagat
 instruccion distinta. El port cambia el argumento al entrar a 0x801B6488
 (src/port/sfex_jp_voice.c). En los overlays que miden lo mismo en las dos
 versiones no hay otro cambio de este tipo.
+
+Nombre: JP escribe "Tiger Genocide" y US "Tiger Cyclone", en ARCADE.OVL
+(+0x12DC4, carga en 0x80100000), QUESDAT1/2.PAC (+0x3AFB y +0x3D24, cargan en
+0x8005C000 / 0x8009C000) y QUES_DAT.PAC (+0x550, carga en 0x80128000). El
+port lo cambia en RAM.
 
 ## Auto save
 
