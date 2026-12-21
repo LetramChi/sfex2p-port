@@ -491,6 +491,11 @@ static void update_wins(void)
 
     if (fight && !s_prev_fight) {                   /* pelea nueva */
         s_match_played = 0;
+        /* escenario = gs+8 (0x801E6678); para mapear escenarios US/JP
+         * (docs/US_VS_JP.md) */
+        sfex_logf("sfex: pelea: P1 0x%02X vs P2 0x%02X, escenario 0x%02X\n",
+                  psx_mod_read_byte(RAM_CHAR_P1), psx_mod_read_byte(RAM_CHAR_P2),
+                  psx_mod_read_byte(0x801E6678u));
         /* Los toques son de cada pelea. Solo se borraban al contar o al
          * volver los rounds a 0-0, asi que tras una pelea dejada a medias la
          * siguiente (p. ej. la demostracion) partia como jugada: se grababa

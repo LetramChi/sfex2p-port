@@ -57,3 +57,23 @@ Hay que ver si US la oculta (cantidad de entradas) y si la logica sigue.
 
 RAM: las opciones no estan en el mismo lugar (byte de opciones US
 0x801F5907, JP 0x801F519F).
+
+## Escenario que falta en US (19 en JP, 18 en US)
+
+Los datos de los escenarios son identicos en los dos discos (STG2/SxxD.PAC,
+STTEX/STxx.PD, OVL3/STxx.OVL): el que falta esta en el disco americano.
+Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Practice):
+
+- Carrusel de escenarios (cursor en +0xE11, 4 casillas en +0x942..):
+  - JP: 19 (avanza hasta 0x13 y vuelve; al retroceder desde 1 salta a 0x13;
+    las casillas vuelven a 0 al llegar a 0x13).
+  - US: 18 (0x13 -> 0x12 en esas tres comparaciones: US 0x8010E730,
+    0x8010E798, 0x8010E848).
+- Al empezar, US traduce el indice con una tabla en 0x80100488 (overlay):
+  `00..09, 0B..12, 16` -> el escenario 0x0A no se puede elegir. JP no
+  tiene tabla. El escenario va a gs+8 = 0x801E6678.
+- La tabla personaje -> escenario del ejecutable (US 0x801CFC94 / JP
+  0x801CFE38... en archivo 0x9FC94 / 0x9FE38) es igual en las dos.
+
+Falta confirmar cual es el escenario 0x0A en pantalla (el port anota
+"pelea: P1 .. vs P2 .., escenario 0x..") y si en Arcade/Versus aparece.
