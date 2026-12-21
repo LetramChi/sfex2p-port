@@ -72,8 +72,8 @@ Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Practice):
 - Al empezar, US traduce el indice con una tabla en 0x80100488 (overlay):
   `00..09, 0B..12, 16` -> el escenario 0x0A no se puede elegir. JP no
   tiene tabla. El escenario va a gs+8 = 0x801E6678.
-- La tabla personaje -> escenario del ejecutable (US 0x801CFC94 / JP
-  0x801CFE38... en archivo 0x9FC94 / 0x9FE38) es igual en las dos.
+- La tabla personaje -> escenario del ejecutable (US 0x801CF494 / JP
+  0x801CF638) es igual en las dos.
 
 Falta confirmar cual es el escenario 0x0A en pantalla (el port anota
 "pelea: P1 .. vs P2 .., escenario 0x..") y si en Arcade/Versus aparece.
