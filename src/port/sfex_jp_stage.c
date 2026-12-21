@@ -70,11 +70,15 @@ static void stage_vblank(void)
     sfex_logf("sfex: Director: 19 escenarios, como en la version japonesa\n");
 }
 
-static void stage_activate(void) {}
+static int s_active;
+int sfex_jp_stage_active(void) { return s_active; }     /* sfex_practice_stage.c */
+static void stage_activate(void) { s_active = 1; }
+static void stage_reset(void) { s_active = 0; }
 
 void sfex_jp_stage_register(void)
 {
     psx_mod_register_activation_plugin("sfex.jp-stage", stage_activate);
+    psx_mod_register_session_reset_plugin("sfex.jp-stage", stage_reset);
     psx_mod_register_vblank_plugin("sfex.jp-stage", stage_vblank);
     if (!psx_mod_register_instruction_plugin("sfex.jp-stage", US_STAGE_STORE, 0xA2220008u, stage_store_hook))
         sfex_logf("sfex: escenario japones: no se pudo enganchar\n");

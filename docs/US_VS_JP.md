@@ -110,6 +110,15 @@ preparar la pelea, ARCADE.OVL pone el 0x18 (fondo negro) si el modo es 5
 (US 0x80102644, JP 0x801025E0). El 0x17 y el 0x18 cargan por un camino aparte,
 sin las texturas de STTEX (0x801BA4D4).
 
+El port agrega la opcion "Practice stage" (src/port/sfex_practice_stage.c).
+En Practice el juego carga QUES.OVL en 0x80118000, donde va el codigo animado
+del escenario (9 de los 19 lo tienen; tabla en 0x801D9468), y al dibujar se
+salta el decorado (0x801377D0) y ese codigo (0x80140CF8). El port pone el
+codigo en 0x800B8000 (buffer de carga, sin uso en las peleas) con las
+direcciones corridas 0x60000 y llama a las dos partes. Probado fuera del juego
+con un interprete de MIPS: 3000 cuadros de los 9 dan las mismas escrituras en
+los dos lugares (GTE sin calcular), y usan como maximo 0x4E6C bytes.
+
 Visto en el juego (21 dic 2026): sangre roja, la de Shadowgeist, Tiger
 Genocide, el 0x0A en Arcade y los 19 escenarios de Camera Edit.
 

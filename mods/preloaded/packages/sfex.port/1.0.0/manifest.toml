@@ -291,6 +291,108 @@ feature = "dummy-record"
 id = "sfex.dummy-record"
 
 [[feature]]
+id = "practice-stage"
+name = "Practice stage"
+description = "Stage used in Practice instead of the plain black one. The numbers are the ones in Director's stage select (Camera Edit). Random: a different one each time. Applies the next time you enter Practice."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[option]]
+feature = "practice-stage"
+id = "stage"
+label = "Practice stage"
+type = "choice"
+default = "original"
+
+[[option.choice]]
+value = "original"
+label = "Original"
+
+[[option.choice]]
+value = "random"
+label = "Random"
+
+[[option.choice]]
+value = "1"
+label = "Stage 1"
+
+[[option.choice]]
+value = "2"
+label = "Stage 2"
+
+[[option.choice]]
+value = "3"
+label = "Stage 3"
+
+[[option.choice]]
+value = "4"
+label = "Stage 4"
+
+[[option.choice]]
+value = "5"
+label = "Stage 5"
+
+[[option.choice]]
+value = "6"
+label = "Stage 6"
+
+[[option.choice]]
+value = "7"
+label = "Stage 7"
+
+[[option.choice]]
+value = "8"
+label = "Stage 8"
+
+[[option.choice]]
+value = "9"
+label = "Stage 9"
+
+[[option.choice]]
+value = "10"
+label = "Stage 10"
+
+[[option.choice]]
+value = "11"
+label = "Stage 11"
+
+[[option.choice]]
+value = "12"
+label = "Stage 12"
+
+[[option.choice]]
+value = "13"
+label = "Stage 13"
+
+[[option.choice]]
+value = "14"
+label = "Stage 14"
+
+[[option.choice]]
+value = "15"
+label = "Stage 15"
+
+[[option.choice]]
+value = "16"
+label = "Stage 16"
+
+[[option.choice]]
+value = "17"
+label = "Stage 17"
+
+[[option.choice]]
+value = "18"
+label = "Stage 18"
+
+[[option.choice]]
+value = "19"
+label = "Stage 19"
+
+[[plugin]]
+feature = "practice-stage"
+id = "sfex.practice-stage"
+
+[[feature]]
 id = "image-position"
 name = "Picture position"
 description = "Where the 12-line black band goes. Auto: Top when the bottom band shows the info line, otherwise Centered. Top: band below. Centered: 6 lines above and below. Bottom: as on the console. Nothing is cropped."
