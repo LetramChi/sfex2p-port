@@ -110,6 +110,17 @@ feature = "jp-voice"
 id = "sfex.jp-voice"
 
 [[feature]]
+id = "jp-stage"
+name = "Shadowgeist's stage (Japanese version)"
+description = "Brings back the amusement park stage, the 19th one, that the US release replaces with another. In the fights against Shadowgeist and in the Practice stage select. Everything it needs is on the US disc."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "jp-stage"
+id = "sfex.jp-stage"
+
+[[feature]]
 id = "secret-challengers"
 name = "Secret challengers always"
 description = "Arcade only. Shadowgeist and Kairi always challenge you after your 2nd and 3rd wins, and Bison II appears after beating Bison, as if you had met the game's conditions (no lost rounds, special finishes...). Losing to a challenger or continuing cancels them, as in the original."

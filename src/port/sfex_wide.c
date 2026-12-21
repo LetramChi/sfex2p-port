@@ -1088,6 +1088,10 @@ void sfex_wide_loading_note_option(int enabled)
 void sfex_wide_note_vblank(void)
 {
     if (!s_note_on) return;
+    /* El tope cuenta desde el primer cuadro del juego: el aviso se pide al
+     * activar, que puede ser antes de pasar por el launcher. */
+    static int s_counting;
+    if (!s_counting) { s_counting = 1; s_note_frames = (int)SDL_GetTicks(); }
     const uint32_t ms = SDL_GetTicks() - (uint32_t)s_note_frames;
     /* El juego muestra algo: pantalla encendida y dibujo de verdad desde que
      * se abrio (poligonos o sprites, no solo rellenos), aunque sea una sola
