@@ -32,6 +32,8 @@ void sfex_replay_reset(void);
 void sfex_replay_vblank(const SfexReplayFrame* f);
 /* 1 mientras se ve una repeticion (incluye guardar / volver). */
 int sfex_replay_playing(void);
+/* 1 si no se graba ni se reproduce nada. */
+int sfex_replay_idle(void);
 /* Resultado de la pelea que se esta grabando (lado ganador 0/1 y rounds de
  * cada lado); va al nombre del archivo y a la lista del menu. Fuera de una
  * grabacion no hace nada. */

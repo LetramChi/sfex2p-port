@@ -100,8 +100,8 @@ id = "sfex.blood"
 
 [[feature]]
 id = "jp-voice"
-name = "Tiger Genocide voice (Japanese version)"
-description = "Sagat shouts \"Tiger Genocide!\" in his super, as in the Japanese release. The US release only plays \"Tiger\", although the full line is on its disc."
+name = "Tiger Genocide (Japanese version)"
+description = "Sagat shouts \"Tiger Genocide!\" in his super, as in the Japanese release. The US release only plays \"Tiger\", although the full line is on its disc, and calls the move Tiger Cyclone in the move list and the trials."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 

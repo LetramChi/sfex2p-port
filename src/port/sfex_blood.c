@@ -44,6 +44,13 @@
 #define REG_RA 31
 
 static int s_on;
+static int s_replay_off;   /* repeticion grabada sin sangre: no crearla */
+
+/* La sangre gasta numeros al azar del juego (0x801C0D58), asi que una
+ * repeticion solo sigue igual con la misma opcion con que se grabo.
+ * sfex_replay.c la anota en el nombre y avisa aqui al reproducir. */
+int sfex_blood_active(void) { return s_on; }
+void sfex_blood_replay(int without_blood) { s_replay_off = without_blood; }
 static uint32_t s_spawned;
 
 static uint32_t phys(uint32_t a) { return a & 0x1FFFFFFFu; }
@@ -86,7 +93,7 @@ static void blood_from_hit(struct CPUState* cpu, uint32_t player)
 static int spark_replacement(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
-    if (!s_on || phys(cpu->gpr[REG_RA]) != phys(US_HIT_RET))
+    if (!s_on || s_replay_off || phys(cpu->gpr[REG_RA]) != phys(US_HIT_RET))
         return 0;
     const uint32_t hit = cpu->gpr[REG_S1];
     if (psx_mod_read_byte(hit + 7u) != 3)
@@ -99,7 +106,7 @@ static int spark_replacement(struct CPUState* cpu, uint32_t address)
 static int blood_small_replacement(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
-    if (!s_on)
+    if (!s_on || s_replay_off)
         return 0;                       /* el cuerpo americano: no hace nada */
     const uint32_t owner = cpu->gpr[REG_A0];
     const uint8_t variant = (uint8_t)cpu->gpr[REG_A1];
