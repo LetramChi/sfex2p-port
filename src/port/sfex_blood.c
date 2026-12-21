@@ -2,7 +2,7 @@
  *
  * Comparando SLUS-01105 con SLPS-02508 (docs/US_VS_JP.md): la version
  * americana dejo vacias las dos funciones que crean el efecto de sangre
- * (objeto de tipo 7 del juego, cuyo manejador sigue intacto en US) y, en la
+ * (objeto de tipo 7 del juego; su manejador sigue en US, pero pinta verde) y, en la
  * funcion que reacciona a un golpe, cambio "golpe de tipo 3 = sangre" por la
  * chispa normal:
  *
@@ -16,10 +16,14 @@
  *    funcion japonesa 0x80167108;
  *  - reemplaza el cuerpo vacio de 0x801669A4 (en JP 0x801670A8), que siguen
  *    llamando los overlays de Blanka y Vulcano Rosso.
- * Los dos puntos estan en game.toml [recompiler] mod_function_entry_funcs.
+ *  - devuelve el rojo: el manejador (US 0x801669BC, JP 0x8016719C) es igual
+ *    en las dos salvo que US guarda el 0xA0 del color en el verde y no en el
+ *    rojo, en tres lugares. Se corrige justo despues de escribirlo, con
+ *    ganchos de instruccion ([recompiler] mod_instruction_sites).
+ * Los dos primeros puntos estan en game.toml [recompiler] mod_function_entry_funcs.
  * El objeto se pide al asignador del juego (0x801442C0, en JP 0x8014428C).
- * Hayate tambien sangra en JP, pero su overlay americano ya no llama a la
- * funcion: queda pendiente. */
+ * Hayate sangra con sus golpes de tipo 3; las llamadas propias que US quito
+ * de su overlay quedan pendientes. */
 #include <stdint.h>
 #include <string.h>
 
@@ -113,6 +117,30 @@ static int blood_small_replacement(struct CPUState* cpu, uint32_t address)
     return 1;
 }
 
+/* Color de un poligono: +4 rojo, +5 verde, +6 azul (el azul ya va en 0). */
+static void paint_red(uint32_t prim)
+{
+    psx_mod_write_byte(prim + 4u, 0xA0);
+    psx_mod_write_byte(prim + 5u, 0);
+}
+
+/* 0x80166BC4 sb zero,6(v1): color inicial, $v1 = poligono. */
+static void color_init_hook(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (s_on) paint_red(cpu->gpr[3]);
+}
+
+/* 0x801670E4 sb zero,6(v0): color al reponer una gota, $v0 = $s2 + 0x16C;
+ * el otro poligono del par (doble buffer) es $s2 + 0xCC. */
+static void color_drop_hook(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    if (!s_on) return;
+    paint_red(cpu->gpr[2]);
+    paint_red(cpu->gpr[2] - 0x16Cu + 0xCCu);
+}
+
 static void blood_activate(void)
 {
     s_on = 1;
@@ -131,4 +159,7 @@ void sfex_blood_register(void)
 {
     psx_mod_register_activation_plugin("sfex.blood", blood_activate);
     psx_mod_register_session_reset_plugin("sfex.blood", blood_reset);
+    if (!psx_mod_register_instruction_plugin("sfex.blood", 0x80166BC4u, 0xA0600006u, color_init_hook) ||
+        !psx_mod_register_instruction_plugin("sfex.blood", 0x801670E4u, 0xA0400006u, color_drop_hook))
+        sfex_logf("sfex: sangre: no se pudo registrar el color rojo\n");
 }
