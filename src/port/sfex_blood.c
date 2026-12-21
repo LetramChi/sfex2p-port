@@ -22,8 +22,7 @@
  *    ganchos de instruccion ([recompiler] mod_instruction_sites).
  * Los dos primeros puntos estan en game.toml [recompiler] mod_function_entry_funcs.
  * El objeto se pide al asignador del juego (0x801442C0, en JP 0x8014428C).
- * Hayate sangra con sus golpes de tipo 3; las llamadas propias que US quito
- * de su overlay quedan pendientes. */
+ * Los golpes propios de Hayate y Shadowgeist van aparte, mas abajo. */
 #include <stdint.h>
 #include <string.h>
 
@@ -41,6 +40,7 @@
 #define REG_A1 5
 #define REG_A2 6
 #define REG_S1 17
+#define REG_S2 18
 #define REG_RA 31
 
 static int s_on;
@@ -55,37 +55,42 @@ static uint32_t s_spawned;
 
 static uint32_t phys(uint32_t a) { return a & 0x1FFFFFFFu; }
 
-/* Pide un objeto de tipo 7; devuelve su direccion y la de su area de trabajo
+/* Pide un objeto del juego de ese tipo; devuelve su direccion y la de su area de trabajo
  * (obj+0xB8), o 0 si no hay lugar (el juego hace lo mismo: no aparece). */
-static uint32_t alloc_blood(struct CPUState* cpu, uint32_t* work)
+static uint32_t alloc_object(struct CPUState* cpu, uint32_t kind, uint32_t* work)
 {
     uint32_t obj = psx_mod_call_guest(cpu, US_ALLOC, cpu->gpr[REG_RA],
-                                      OBJ_KIND_BLOOD, 0, 0, 0);
+                                      kind, 0, 0, 0);
     if (!obj) return 0;
     *work = psx_mod_read_word(obj + 0xB8u);
     return obj;
 }
 
-/* JP 0x80167108(jugador, x, y, z, h): sangre del golpe de tipo 3. */
-static void blood_from_hit(struct CPUState* cpu, uint32_t player)
+/* JP 0x80167108(jugador, x, y, z, h). */
+static void blood_at(struct CPUState* cpu, uint32_t player, uint32_t x, uint32_t y, uint32_t z)
 {
-    const int32_t x = (int16_t)psx_mod_read_half(player + 0x162Cu);
-    const int32_t y = (int16_t)psx_mod_read_half(player + 0x162Eu);
-    const int32_t z = (int16_t)psx_mod_read_half(player + 0x1630u);
     const uint16_t h = psx_mod_read_half(player + 0x4Au);
     uint32_t work = 0;
-    const uint32_t obj = alloc_blood(cpu, &work);
+    const uint32_t obj = alloc_object(cpu, OBJ_KIND_BLOOD, &work);
     if (!obj || !work) return;
     psx_mod_write_byte(obj + 3u, 1);
     psx_mod_write_half(obj + 8u, 1);
     psx_mod_write_half(obj + 0xAu, 1);
     psx_mod_write_word(work + 0x000u, player);
-    psx_mod_write_word(work + 0x20Cu, (uint32_t)x);
-    psx_mod_write_word(work + 0x210u, (uint32_t)y);
-    psx_mod_write_word(work + 0x214u, (uint32_t)z);
+    psx_mod_write_word(work + 0x20Cu, x);
+    psx_mod_write_word(work + 0x210u, y);
+    psx_mod_write_word(work + 0x214u, z);
     psx_mod_write_half(work + 0x220u, 0);
     psx_mod_write_half(work + 0x21Cu, 0);
     psx_mod_write_half(work + 0x21Eu, h);
+}
+
+/* Sangre del golpe de tipo 3, en el punto del impacto. */
+static void blood_from_hit(struct CPUState* cpu, uint32_t player)
+{
+    blood_at(cpu, player, (uint32_t)(int32_t)(int16_t)psx_mod_read_half(player + 0x162Cu),
+             (uint32_t)(int32_t)(int16_t)psx_mod_read_half(player + 0x162Eu),
+             (uint32_t)(int32_t)(int16_t)psx_mod_read_half(player + 0x1630u));
     if (s_spawned++ == 0)
         sfex_logf("sfex: sangre: primer efecto (golpe de tipo 3)\n");
 }
@@ -112,7 +117,7 @@ static int blood_small_replacement(struct CPUState* cpu, uint32_t address)
     const uint8_t variant = (uint8_t)cpu->gpr[REG_A1];
     const uint16_t frames = (uint16_t)cpu->gpr[REG_A2];
     uint32_t work = 0;
-    const uint32_t obj = alloc_blood(cpu, &work);
+    const uint32_t obj = alloc_object(cpu, OBJ_KIND_BLOOD, &work);
     if (obj && work) {
         psx_mod_write_byte(obj + 3u, variant);
         psx_mod_write_half(obj + 8u, frames);
@@ -121,6 +126,63 @@ static int blood_small_replacement(struct CPUState* cpu, uint32_t address)
         if (s_spawned++ == 0)
             sfex_logf("sfex: sangre: primer efecto (variante %u)\n", variant);
     }
+    return 1;
+}
+
+/* --- golpes propios de Hayate y Shadowgeist ------------------------------------
+ * US agrego en sus overlays una funcion que pone una chispa donde JP ponia
+ * sangre (docs/US_VS_JP.md). Se reemplaza esa funcion. En esa direccion hay
+ * otro codigo con otros personajes: se comparan antes sus palabras. P1 en
+ * 0x8002C000, P2 en 0x8006C000. */
+#define HAYATE_SPARK   0x80031CA0u
+#define SHADOW_SPARK   0x800338E8u
+#define P2_OVERLAY     0x00040000u
+#define OBJ_KIND_SHADOW_BLOOD 0x6Eu
+
+static int is_code(uint32_t address, const uint32_t* words, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++)
+        if (psx_mod_read_word(address + i * 4u) != words[i]) return 0;
+    return 1;
+}
+
+/* US (a0 = quien recibe, a1 = parte del cuerpo): JP crea dos veces la sangre
+ * en la posicion de esa parte. */
+static int hayate_replacement(struct CPUState* cpu, uint32_t address)
+{
+    static const uint32_t k_us[] = { 0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u,
+                                     0x00A08021u, 0xAFBF0018u, 0x0C0510B0u, 0x2404001Bu };
+    static int logged;
+    if (!s_on || s_replay_off || !is_code(phys(address) | 0x80000000u, k_us, 8)) return 0;
+    const uint32_t player = cpu->gpr[REG_A0];
+    const uint32_t part = player + 0x260u + 0xD8u * (cpu->gpr[REG_A1] & 0xFFu);
+    const uint32_t x = psx_mod_read_word(part), y = psx_mod_read_word(part + 4u),
+                   z = psx_mod_read_word(part + 8u);
+    blood_at(cpu, player, x, y, z);
+    blood_at(cpu, player, x, y, z);
+    if (!logged) { logged = 1; sfex_logf("sfex: sangre: golpe propio de Hayate\n"); }
+    return 1;
+}
+
+/* US (a0 = Shadowgeist): JP crea su propio chorro de sangre (tipo 0x6E, que
+ * sigue en US). $s2 es el dato del golpe: +0xD duracion, +0xA parte. */
+static int shadow_replacement(struct CPUState* cpu, uint32_t address)
+{
+    static const uint32_t k_us[] = { 0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u,
+                                     0x0C0510B0u, 0x2404001Bu, 0x00403021u, 0x10C00030u };
+    static int logged;
+    if (!s_on || s_replay_off || !is_code(phys(address) | 0x80000000u, k_us, 8)) return 0;
+    const uint8_t side = (uint8_t)(psx_mod_read_half(cpu->gpr[REG_A0] + 0x70u) & 1u);
+    const uint16_t frames = psx_mod_read_byte(cpu->gpr[REG_S2] + 0xDu);
+    const uint16_t part = psx_mod_read_half(cpu->gpr[REG_S2] + 0xAu);
+    uint32_t work = 0;
+    const uint32_t obj = alloc_object(cpu, OBJ_KIND_SHADOW_BLOOD, &work);
+    if (obj) {
+        psx_mod_write_byte(obj + 3u, side);
+        psx_mod_write_half(obj + 8u, frames);
+        psx_mod_write_half(obj + 0xAu, part);
+    }
+    if (!logged) { logged = 1; sfex_logf("sfex: sangre: golpe propio de Shadowgeist\n"); }
     return 1;
 }
 
@@ -154,7 +216,12 @@ static void blood_activate(void)
     s_spawned = 0;
     const int a = psx_mod_set_function_replacement(US_SPARK, spark_replacement);
     const int b = psx_mod_set_function_replacement(US_BLOOD_SMALL, blood_small_replacement);
-    sfex_logf("sfex: sangre (version japonesa)%s\n", a && b ? "" : " -- no se pudo enganchar");
+    int c = 1;
+    for (uint32_t p = 0; p <= P2_OVERLAY; p += P2_OVERLAY) {
+        c &= psx_mod_set_function_replacement(HAYATE_SPARK + p, hayate_replacement);
+        c &= psx_mod_set_function_replacement(SHADOW_SPARK + p, shadow_replacement);
+    }
+    sfex_logf("sfex: sangre (version japonesa)%s\n", a && b && c ? "" : " -- no se pudo enganchar");
 }
 
 static void blood_reset(void)
