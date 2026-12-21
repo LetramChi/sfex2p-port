@@ -33,7 +33,8 @@ strict = true
 # 0x801B6488: voz del personaje (src/port/sfex_jp_voice.c, Tiger Genocide).
 mod_function_entry_funcs = ["0x801789D8", "0x801669A4", "0x801B6488"]
 # Color de la sangre (US la pinta verde): justo despues de escribirlo.
-mod_instruction_sites = ["0x80166BC4", "0x801670E4"]
+# 0x801BA050: US cambia el escenario 0x0A por el 1 (src/port/sfex_jp_stage.c).
+mod_instruction_sites = ["0x80166BC4", "0x801670E4", "0x801BA050"]
 
 [runtime]
 window_title = "Street Fighter EX2 Plus"

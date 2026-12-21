@@ -94,5 +94,12 @@ Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Practice):
 - La tabla personaje -> escenario del ejecutable (US 0x801CF494 / JP
   0x801CF638) es igual en las dos.
 
-Falta confirmar cual es el escenario 0x0A en pantalla (el port anota
-"pelea: P1 .. vs P2 .., escenario 0x..") y si en Arcade/Versus aparece.
+- La miniatura tambien esta: US se salta la 10a (tabla de UV en 0x80100438
+  y `if (casilla >= 9) paleta++` en 0x8010EDEC y 0x8010F08C).
+- Ademas, al cargar cualquier pelea (0x801BA03C), US hace
+  `if (escenario == 0x0A) escenario = 1`; JP no. Por eso Shadowgeist
+  (0x13, al que se le asigna el 0x0A) pelea en el 1 en Arcade.
+
+El port (src/port/sfex_jp_stage.c) deja el 0x0A al cargar y repone el
+carrusel japones de Practice. El boton de azar del carrusel sigue eligiendo
+entre los 17 primeros, como en US (JP: 19).
