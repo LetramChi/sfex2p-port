@@ -112,7 +112,7 @@ id = "sfex.jp-voice"
 [[feature]]
 id = "jp-stage"
 name = "Shadowgeist's stage (Japanese version)"
-description = "Brings back the amusement park stage, the 19th one, that the US release replaces with another. In the fights against Shadowgeist and in the Practice stage select. Everything it needs is on the US disc."
+description = "Brings back the amusement park stage, the 19th one, that the US release replaces with another. In the fights against Shadowgeist and in Director's stage select (Camera Edit). Everything it needs is on the US disc."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 

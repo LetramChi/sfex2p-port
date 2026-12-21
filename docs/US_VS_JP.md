@@ -82,7 +82,7 @@ RAM: las opciones no estan en el mismo lugar (byte de opciones US
 
 Los datos de los escenarios son identicos en los dos discos (STG2/SxxD.PAC,
 STTEX/STxx.PD, OVL3/STxx.OVL): el que falta esta en el disco americano.
-Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Practice):
+Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Director, Camera Edit):
 
 - Carrusel de escenarios (cursor en +0xE11, 4 casillas en +0x942..):
   - JP: 19 (avanza hasta 0x13 y vuelve; al retroceder desde 1 salta a 0x13;
@@ -102,8 +102,16 @@ Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Practice):
   (0x13, al que se le asigna el 0x0A) pelea en el 1 en Arcade.
 
 El port (src/port/sfex_jp_stage.c) deja el 0x0A al cargar y repone el
-carrusel japones de Practice. El boton de azar del carrusel sigue eligiendo
+carrusel japones de Director. El boton de azar del carrusel sigue eligiendo
 entre los 17 primeros, como en US (JP: 19).
+
+Practice no tiene seleccion de escenario en ninguna de las dos versiones: al
+preparar la pelea, ARCADE.OVL pone el 0x18 (fondo negro) si el modo es 5
+(US 0x80102644, JP 0x801025E0). El 0x17 y el 0x18 cargan por un camino aparte,
+sin las texturas de STTEX (0x801BA4D4).
+
+Visto en el juego (21 dic 2026): sangre roja, la de Shadowgeist, Tiger
+Genocide, el 0x0A en Arcade y los 19 escenarios de Camera Edit.
 
 ## Overlays de personajes de distinto tamano (21 dic 2026)
 
