@@ -47,8 +47,9 @@ quitaron en el codigo.
 El port (src/port/sfex_blood.c, opcion "Blood (Japanese version)") reemplaza
 la chispa cuando la llama la funcion de golpe con un golpe de tipo 3 y el
 cuerpo vacio de 0x801669A4, y corrige el color. Hayate sangra con sus golpes
-de tipo 3 (visto en el juego); quedan pendientes las 8 llamadas propias que
-US quito de su overlay.
+de tipo 3 (visto en el juego). Los golpes propios de Hayate y Shadowgeist
+(ver "Overlays de personajes") tambien: el port reemplaza las funciones de
+chispa que US agrego en sus overlays.
 
 La sangre gasta numeros al azar del juego (0x801C0D58, semilla 0x801F59F0):
 una repeticion grabada con sangre lleva una B en el nombre ("-95sB.psxrpl") y
