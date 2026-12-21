@@ -6,7 +6,7 @@
  *  1. Al cargar cada pelea (0x801BA03C): `if (escenario == 0x0A)
  *     escenario = 1`. Un gancho en la instruccion que guarda ese 1 lo deja
  *     en 0x0A (game.toml mod_instruction_sites). Sirve para todos los modos.
- *  2. En Practice (OVL3/RECORD.OVL, en 0x80100000) el carrusel tiene 18
+ *  2. En Director, Camera Edit (OVL3/RECORD.OVL, en 0x80100000) el carrusel tiene 18
  *     escenarios en vez de 19 y se salta la miniatura y el numero. Se
  *     reponen los limites y las tablas japonesas en RAM cuando el overlay
  *     esta cargado, comparando antes todas las palabras. */
@@ -67,7 +67,7 @@ static void stage_vblank(void)
     for (unsigned i = 0; i < 3; i++) psx_mod_write_word(MAP_TABLE + i * 4u, k_map_jp[i]);
     for (unsigned i = 0; i < sizeof k_code / sizeof k_code[0]; i++)
         psx_mod_write_code_word(k_code[i].address, k_code[i].jp);
-    sfex_logf("sfex: Practice: 19 escenarios, como en la version japonesa\n");
+    sfex_logf("sfex: Director: 19 escenarios, como en la version japonesa\n");
 }
 
 static void stage_activate(void) {}
