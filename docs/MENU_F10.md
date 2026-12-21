@@ -45,7 +45,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | MAIN | Resume game; bajo una linea Restart game, Return to launcher, Quit game. El menu abre aca |
 | VIDEO | Imagen del runtime (Display, preset, PGXP como carpeta); despues Window (16:9 / 4:3), Picture position y arte lateral |
 | ON-SCREEN INFO | Input history, Button style, Bottom band, Notifications |
-| TRAINING | Frame meter, Frame meter position, Practice: record dummy (+ Max recording) |
+| TRAINING | Frame meter, Frame meter position, Practice: record dummy (+ Max recording), Practice stage |
 | GAME | Everything unlocked, Secret challengers, Fast loading, Fast CD drive, disco |
 | CONTROLS | Player 1 / Player 2 (ver abajo) |
 | SYSTEM | Sonido y el resto del System del runtime; Pause in menu, Exit confirmation |

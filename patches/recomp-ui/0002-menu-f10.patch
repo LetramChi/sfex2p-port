@@ -1454,7 +1454,7 @@ index 0000000..214c19e
 +extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
 +#endif
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..a807a4b 100644
+index a8f9032..478de7d 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -16,10 +16,17 @@
@@ -1544,7 +1544,7 @@ index a8f9032..a807a4b 100644
 +bool flat_port_feature(const RecompLauncherCModFeature &f) {
 +    return f.enabled && !std::strcmp(f.package_id, "sfex.port") &&
 +           (!std::strcmp(f.id, "image-position") || !std::strcmp(f.id, "wide-overlay") ||
-+            !std::strcmp(f.id, "notifications"));
++            !std::strcmp(f.id, "notifications") || !std::strcmp(f.id, "practice-stage"));
 +}
 +// Port features whose switch and single option are one row (Off / values).
 +bool merged_port_feature(const RecompLauncherCModFeature &f) {
@@ -1560,7 +1560,7 @@ index a8f9032..a807a4b 100644
 +    if (!std::strcmp(id, "exit-dialog")) return "SYSTEM";
 +    if (!std::strcmp(id, "notifications")) return "ON-SCREEN INFO";
 +    if (!std::strcmp(id, "wide-overlay") || !std::strcmp(id, "image-position")) return "VIDEO";
-+    if (!std::strcmp(id, "dummy-record")) return "TRAINING";
++    if (!std::strcmp(id, "dummy-record") || !std::strcmp(id, "practice-stage")) return "TRAINING";
 +    if (!std::strcmp(id, "fight-replays")) return "REPLAYS";
 +    return "GAME";   // unlocks, secret challengers, fast loading, fast CD
 +}
