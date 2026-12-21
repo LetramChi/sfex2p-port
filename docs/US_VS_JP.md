@@ -103,3 +103,28 @@ Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Practice):
 El port (src/port/sfex_jp_stage.c) deja el 0x0A al cargar y repone el
 carrusel japones de Practice. El boton de azar del carrusel sigue eligiendo
 entre los 17 primeros, como en US (JP: 19).
+
+## Overlays de personajes de distinto tamano (21 dic 2026)
+
+En los demas personajes las unicas diferencias son direcciones y relleno
+(mas el sonido de Sagat). Los de distinto tamano (direcciones de P1, base
+0x8002C000; P2 = +0x40000):
+
+- **PL1E Hayate**: JP llama 8 veces a la sangre (0x80167108), de a dos, en 4
+  puntos de sus golpes propios. US puso en cada punto una sola chispa: funcion
+  agregada 0x80031CA0 (jugador, parte del cuerpo; objeto 0x1B), llamada desde
+  0x80030F24, 0x80030F90, 0x800312CC y 0x800317E4. JP toma la posicion de
+  +0x260 + 0xD8*parte (partes 1, 3, 1, 1).
+- **PL07 / PL13 Shadowgeist**: en un golpe propio (US 0x80033178) JP crea el
+  objeto 0x6E con duracion y parte sacadas de los datos del golpe; US una
+  chispa a medio camino entre los jugadores (funcion agregada 0x800338E8). El
+  0x6E es un chorro de sangre propio (0x8003A1C0): misma textura que la
+  sangre comun, rojo 0xA0. Sigue en US y en rojo: al quitar la llamada no
+  cambiaron el color.
+- **PL05 Sharon**: el agarre. JP recuerda la animacion del rival y la repone
+  unos cuadros despues, al empezar el golpe; US la repone de inmediato y
+  trata aparte un caso (accion 0x1C, animacion 0x333). Parece una correccion
+  de US, no censura.
+- **PL08 Cracker Jack**: el contador que se dibuja abajo en su lado. JP dibuja
+  un cartel de 14-16 x 12 a la derecha del numero; US deja preparado el
+  poligono pero no lo dibuja. Seria la unidad en japones (sin confirmar).
