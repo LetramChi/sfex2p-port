@@ -50,6 +50,14 @@ cuerpo vacio de 0x801669A4, y corrige el color. Hayate sangra con sus golpes
 de tipo 3 (visto en el juego); quedan pendientes las 8 llamadas propias que
 US quito de su overlay.
 
+## Voz de Sagat ("Tiger Genocide!")
+
+PLSND/P16S.PAC y la tabla de sonidos son iguales. En el overlay de Sagat
+(PL16 y PL1C, archivo +0x3D8C) US pide el sonido 4 y JP el 7: es la unica
+instruccion distinta. El port cambia el argumento al entrar a 0x801B6488
+(src/port/sfex_jp_voice.c). En los overlays que miden lo mismo en las dos
+versiones no hay otro cambio de este tipo.
+
 ## Auto save
 
 El menu de tarjeta de US (`OVL3/MENU.OVL`) conserva la entrada

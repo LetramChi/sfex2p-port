@@ -99,6 +99,17 @@ feature = "blood"
 id = "sfex.blood"
 
 [[feature]]
+id = "jp-voice"
+name = "Tiger Genocide voice (Japanese version)"
+description = "Sagat shouts \"Tiger Genocide!\" in his super, as in the Japanese release. The US release only plays \"Tiger\", although the full line is on its disc."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "jp-voice"
+id = "sfex.jp-voice"
+
+[[feature]]
 id = "secret-challengers"
 name = "Secret challengers always"
 description = "Arcade only. Shadowgeist and Kairi always challenge you after your 2nd and 3rd wins, and Bison II appears after beating Bison, as if you had met the game's conditions (no lost rounds, special finishes...). Losing to a challenger or continuing cancels them, as in the original."
