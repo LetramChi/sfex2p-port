@@ -1,8 +1,8 @@
 diff --git a/runtime/include/memcard.h b/runtime/include/memcard.h
-index 30376a9d..20dee5f0 100644
+index 30376a9d..1a3b792f 100644
 --- a/runtime/include/memcard.h
 +++ b/runtime/include/memcard.h
-@@ -51,6 +51,19 @@ typedef struct {
+@@ -51,6 +51,26 @@ typedef struct {
   * only used to derive default paths for slots whose path is NULL. */
  void memcard_init_slots(const char* dir, const MemcardSlotConfig slots[2]);
  
@@ -11,22 +11,70 @@ index 30376a9d..20dee5f0 100644
 + * a card built in memory by `load` (the image arrives formatted; `cards` are
 + * the slot paths the player had, NULL when none) and handed to `store` on every flush;
 + * slot 2 stays empty. The game, replays and netplay go on seeing a card. A
-+ * netplay guest sandbox still writes a plain .mcd. store: 0 = written. */
++ * netplay guest sandbox still writes a plain .mcd. store: 0 = written.
++ * begin: the game started writing to the card (store follows when it ends). */
 +typedef struct {
 +    void (*load)(const char* dir, const char* const cards[2], uint8_t* image);
 +    int  (*store)(const uint8_t* image);
++    void (*begin)(void);
 +} MemcardFolder;
 +void memcard_set_folder(const MemcardFolder* folder);
 +int  memcard_folder_active(void);
++/* A sector the game wrote. A plain card reaches the disk at once. Saves kept
++ * as files wait until the game stops writing (memcard_service, once per
++ * vblank): a save is 64 sectors or more, and each one rewrote the whole file. */
++void memcard_flush_sector(int card);
++void memcard_service(void);
 +
  /* Stateless on-disk introspection (used by the launcher before boot). Parses a
   * .mcd file's directory frames without touching the live card array. */
  typedef struct {
+diff --git a/runtime/include/sio.h b/runtime/include/sio.h
+index c5598ed3..d00cb1b1 100644
+--- a/runtime/include/sio.h
++++ b/runtime/include/sio.h
+@@ -418,6 +418,9 @@ typedef struct {
+ 
+ uint32_t sio_get_irq_ring(const SioIrqEntry **buf_out, int *write_idx_out);
+ 
++/* sfex2p-port: memory-card sectors read or written by the guest. */
++uint32_t sio_mc_sector_count(void);
++
+ #ifdef __cplusplus
+ }
+ #endif
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
-index 25e8c2b4..27a6e18d 100644
+index 25e8c2b4..1aedd876 100644
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
-@@ -18958,7 +18958,8 @@ namespace {
+@@ -11498,6 +11498,8 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+     if (!psx_netplay_is_resimulating() && !psx_selfcheck_resim_active())
+         cdrom_savestate_boost_vblank();
+ 
++    memcard_service();   /* sfex2p-port: pending save files */
++
+     /* Turbo-active test shared by the pacing/present gate below. */
+     int turbo_loads_active = 0;
+     int logical_load_active = fntrace_is_game_started() &&
+@@ -11523,6 +11525,17 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+             turbo_loads_active = turbo_loads_gate_step(&s_turbo_gate, data_read, load_hold,
+                                                        g_turbo_load_release_frames);
+         load_run_value = turbo_loads_gate_window_reads(&s_turbo_gate);
++        /* sfex2p-port: a memory card is as slow as the console's (seconds per
++         * save). A run of sectors counts as a load; a lone card check, as the
++         * games make while the player is in a menu, does not. */
++        static uint32_t s_card_sectors;
++        static int s_card_run, s_card_hold;
++        const uint32_t card_sectors = sio_mc_sector_count();
++        const uint32_t card_moved = card_sectors - s_card_sectors;
++        s_card_sectors = card_sectors;
++        if (card_moved) { s_card_run += (int)card_moved; s_card_hold = 12; }
++        else if (s_card_hold && --s_card_hold == 0) s_card_run = 0;
++        if (started && s_card_hold && s_card_run >= 4) turbo_loads_active = 1;
+     } else {
+         turbo_loads_gate_reset(&s_turbo_gate);
+     }
+@@ -18958,7 +18971,8 @@ namespace {
          gi->widescreen_supported = 0;
          gi->num_players = game_players_n;
  #if defined(RECOMP_LAUNCHER_HAS_MEMCARD_SLOTS)
@@ -37,10 +85,10 @@ index 25e8c2b4..27a6e18d 100644
  #if defined(RECOMP_LAUNCHER_HAS_SHARED_GAMEPAD) && !defined(PSX_NO_DEBUG_TOOLS)
          gi->allow_shared_gamepad = 1;
 diff --git a/runtime/src/memcard.c b/runtime/src/memcard.c
-index d3970079..3e6bd706 100644
+index d3970079..7c47b903 100644
 --- a/runtime/src/memcard.c
 +++ b/runtime/src/memcard.c
-@@ -51,6 +51,16 @@ static MemcardExtensionSave extension_save;
+@@ -51,6 +51,20 @@ static MemcardExtensionSave extension_save;
  /* Replay playback: the player's cards, put back by memcard_replay_end. */
  static MemCard player_cards[MAX_CARDS];
  static int replay_active;
@@ -48,6 +96,10 @@ index d3970079..3e6bd706 100644
 + * name no file has, so the netplay sandbox can leave it and come back. */
 +static const MemcardFolder* folder;
 +static char folder_dir[512], folder_id[512];
++
++static int folder_wait;   /* vblanks left before the pending write; 0 = none */
++#define FOLDER_SETTLE 20
++#define FOLDER_RETRY  120
 +
 +void memcard_set_folder(const MemcardFolder* f) { folder = f; }
 +int memcard_folder_active(void) { return folder != NULL; }
@@ -57,10 +109,15 @@ index d3970079..3e6bd706 100644
  
  void memcard_set_extension_codec(MemcardExtensionLoad load,
                                  MemcardExtensionSave save) {
-@@ -180,6 +190,16 @@ static void memcard_format(uint8_t *data) {
+@@ -180,6 +194,21 @@ static void memcard_format(uint8_t *data) {
      memcpy(&data[63 * 128], &data[0], 128);
  }
  
++/* The slot is about to change: what the game wrote goes to its files first. */
++static void settle_folder(void) {
++    if (!replay_active && in_folder(&cards[0]) && cards[0].dirty) memcard_flush(0);
++}
++
 +static void load_folder(int card, const char* const paths[2]) {
 +    MemCard* c = &cards[card];
 +    discard_extension(c);
@@ -74,7 +131,13 @@ index d3970079..3e6bd706 100644
  /* mkdir -p: create each path component (guest sandbox is <memcard>/netplay). */
  static void memcard_ensure_dir(const char* dir) {
      char tmp[512];
-@@ -220,6 +240,16 @@ void memcard_init_slots(const char* dir, const MemcardSlotConfig slots[2]) {
+@@ -216,10 +245,22 @@ static void memcard_ensure_dir(const char* dir) {
+ 
+ void memcard_init_slots(const char* dir, const MemcardSlotConfig slots[2]) {
+     if (replay_active) return;
++    settle_folder();
++    folder_wait = 0;
+     for (int i = 0; i < MAX_CARDS; ++i) discard_extension(&cards[i]);
      memset(cards, 0, sizeof(cards));
      memcard_ensure_dir(dir);
  
@@ -91,11 +154,12 @@ index d3970079..3e6bd706 100644
      for (int i = 0; i < MAX_CARDS; i++) {
          cards[i].present = 0;
          cards[i].dirty = 0;
-@@ -352,6 +382,11 @@ void memcard_flush(int card) {
+@@ -352,6 +393,12 @@ void memcard_flush(int card) {
      if (cards[card].filepath[0] == '\0') return;
  
      MemCard* c = &cards[card];
 +    if (in_folder(c)) {
++        folder_wait = 0;
 +        c->flush_result = folder->store(c->data) == 0 ? 0 : -1;
 +        if (c->flush_result == 0) c->dirty = 0;
 +        return;
@@ -103,7 +167,44 @@ index d3970079..3e6bd706 100644
      uint8_t* updated = NULL;
      const uint8_t* tail = c->extension;
      uint32_t size = c->extension_size;
-@@ -502,6 +537,11 @@ int memcard_reload_bound(void) {
+@@ -384,6 +431,20 @@ void memcard_flush(int card) {
+     free(updated);
+ }
+ 
++void memcard_flush_sector(int card) {
++    if (card < 0 || card >= MAX_CARDS) return;
++    if (!in_folder(&cards[card])) { memcard_flush(card); return; }
++    if (!folder_wait && folder->begin) folder->begin();
++    folder_wait = FOLDER_SETTLE;
++}
++
++void memcard_service(void) {
++    if (!folder_wait || replay_active || --folder_wait) return;
++    if (!in_folder(&cards[0])) return;
++    memcard_flush(0);
++    if (cards[0].dirty) folder_wait = FOLDER_RETRY;
++}
++
+ void memcard_flush_all(void) {
+     for (int i = 0; i < MAX_CARDS; i++) {
+         memcard_flush(i);
+@@ -441,6 +502,7 @@ int memcard_import_raw(int card, const uint8_t *src) {
+ int memcard_rebind_dir(const char *dir) {
+     int i;
+     if (!dir || !dir[0] || replay_active) return -1;
++    settle_folder();
+     memcard_ensure_dir(dir);
+     for (i = 0; i < MAX_CARDS; i++) {
+         if (!cards[i].present && cards[i].filepath[0] == '\0')
+@@ -468,6 +530,7 @@ int memcard_rebind_paths(const char *path0, const char *path1) {
+ 
+ int memcard_rebind_path(int card, const char *path) {
+     if (card < 0 || card >= MAX_CARDS || replay_active) return -1;
++    if (card == 0) settle_folder();
+     if (path && path[0]) {
+         snprintf(cards[card].filepath, sizeof(cards[card].filepath), "%s", path);
+         /* The first flush must not fail on a missing directory (the host's
+@@ -502,6 +565,11 @@ int memcard_reload_bound(void) {
              cards[i].dirty = 0;
              continue;
          }
@@ -115,3 +216,41 @@ index d3970079..3e6bd706 100644
          f = fopen(cards[i].filepath, "rb");
          if (!f) {
              discard_extension(&cards[i]);
+diff --git a/runtime/src/sio.c b/runtime/src/sio.c
+index f1110c5a..ec2bfa93 100644
+--- a/runtime/src/sio.c
++++ b/runtime/src/sio.c
+@@ -557,6 +557,7 @@ static int sio_mc_probe_count = 0;  /* times 0x81 written to TX */
+ static int sio_mc_ack_count = 0;    /* times card sent ACK */
+ static int sio_mc_cmd_count = 0;    /* times card reached CMD state */
+ static int sio_mc_read_count = 0;   /* times 0x52 (read) cmd received */
++static uint32_t sio_mc_sectors;     /* sfex2p-port: sectors moved, both ways */
+ static int sio_mc_read_done = 0;    /* times read protocol completed */
+ static uint32_t sio_mc_last_caller = 0; /* func that last sent 0x81 */
+ static int sio_mc_abort_count = 0;  /* times mc_state reset from non-IDLE */
+@@ -900,6 +901,7 @@ int sio_get_mc_probe_count(void) { return sio_mc_probe_count; }
+ int sio_get_mc_ack_count(void) { return sio_mc_ack_count; }
+ int sio_get_mc_cmd_count(void) { return sio_mc_cmd_count; }
+ int sio_get_mc_read_count(void) { return sio_mc_read_count; }
++uint32_t sio_mc_sector_count(void) { return sio_mc_sectors; }
+ int sio_get_mc_read_done(void) { return sio_mc_read_done; }
+ uint32_t sio_get_mc_last_caller(void) { return sio_mc_last_caller; }
+ int sio_get_mc_abort_count(void) { return sio_mc_abort_count; }
+@@ -2231,6 +2233,7 @@ static void mc_process_byte(uint8_t tx_byte) {
+     case MC_READ_END: {
+         mc_state = MC_IDLE;
+         sio_mc_read_done++;
++        sio_mc_sectors++;
+         extern void card_read_summary_record(uint8_t slot, uint8_t cmd,
+                                              uint16_t sector,
+                                              uint8_t checksum,
+@@ -2274,7 +2277,8 @@ static void mc_process_byte(uint8_t tx_byte) {
+ 
+         if (tx_byte == expected && mc_sector < MEMCARD_SECTORS && !(mc_cmd & MC_CARD_REPLACED)) {
+             if (memcard_write_sector(mc_slot, mc_sector, mc_data) == 0) {
+-                memcard_flush(mc_slot);
++                memcard_flush_sector(mc_slot);
++                sio_mc_sectors++;
+                 mc_checksum = memcard_last_flush_result(mc_slot) == 0
+                     ? 0x47 : 0x4E; /* Good / write failed */
+             } else {

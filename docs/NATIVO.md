@@ -5,7 +5,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 
 | Etapa | Que cambia | Estado |
 |---|---|---|
-| 1. Save propio | Progreso en archivos, sin memory card | Hecha, falta probarla en el juego |
+| 1. Save propio | Progreso en archivos, sin memory card | Probada por Pablo: importa la tarjeta, un archivo por cada Director |
 | 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | |
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | |
 | 4. Sin BIOS | 28 llamadas de BIOS en el ejecutable, por reescribir | |
@@ -31,4 +31,9 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   copia solo si aun no hay progreso, y no se mueve.
 - Volver a una version anterior del port: copiar saves/imported/card1.mcd a
   saves/ (con el progreso de ese momento).
+- Guardar desde el juego (MEMORY CARD, Director): el juego escribe 64 sectores
+  o mas; el archivo se escribe una vez, cuando termina (memcard_service, 20
+  cuadros quietos), y mientras tanto corre a la velocidad de Fast loading (x8).
+  El log dice cuanto tardo ("guardado desde el juego en N ms"). Probado por
+  Pablo antes de este cambio: mas de 6 segundos.
 - Archivo invalido: pasa a saves/backup/ y se usa el .bak.

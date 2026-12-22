@@ -17,6 +17,7 @@
  * saves/ con datos de este juego se importa y pasa a imported/. La primera vez
  * eso trae el card1.mcd de las versiones anteriores. */
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -27,6 +28,7 @@
 #include <system_error>
 #include <vector>
 
+#include "host_osd.h"
 #include "memcard.h"
 #include "psx_path_utf8.h"
 extern "C" {
@@ -58,6 +60,9 @@ const Known *known(const std::string &id) {
 fs::path g_dir;
 std::map<std::string, Bytes> g_synced;   // id -> .mcs como esta en el disco
 char g_note[96];
+bool g_failed;
+std::chrono::steady_clock::time_point g_began;
+bool g_game_writes;                      // guardado desde la pantalla del juego
 
 std::string lower(std::string s) {
     for (char &c : s) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
@@ -269,9 +274,20 @@ int store(const uint8_t *image) {
     for (const auto &[id, bytes] : now) {
         const auto had = g_synced.find(id);
         if (had != g_synced.end() && had->second == bytes) continue;
-        if (write_all(g_dir / known(id)->file, bytes)) g_synced[id] = bytes;
-        else result = -1;
+        if (!write_all(g_dir / known(id)->file, bytes)) { result = -1; continue; }
+        g_synced[id] = bytes;
+        if (g_game_writes)
+            sfex_logf("sfex: saves: %s guardado desde el juego en %d ms\n", known(id)->file,
+                      (int)std::chrono::duration_cast<std::chrono::milliseconds>(
+                          std::chrono::steady_clock::now() - g_began).count());
     }
+    g_game_writes = false;
+    // El juego ya dijo "OK": si el disco falla, se avisa (y se reintenta).
+    if (result && !g_failed) {
+        host_osd_push("Could not write the save file", 5000);
+        sfex_logf("sfex: saves: no se pudo escribir en la carpeta de saves\n");
+    }
+    g_failed = result != 0;
     // Borrado desde el juego: el archivo pasa a backup/. Solo si la entrada
     // esta borrada de verdad, no a medio escribir.
     for (auto it = g_synced.begin(); it != g_synced.end();) {
@@ -287,7 +303,12 @@ int store(const uint8_t *image) {
     return result;
 }
 
-const MemcardFolder kFolder = { load, store };
+void begin() {
+    g_began = std::chrono::steady_clock::now();
+    g_game_writes = true;
+}
+
+const MemcardFolder kFolder = { load, store, begin };
 struct Register { Register() { memcard_set_folder(&kFolder); } } g_register;
 
 fs::path progress_file() { return g_dir / kKnown[0].file; }
