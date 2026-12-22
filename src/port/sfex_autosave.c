@@ -15,11 +15,16 @@
  * archivo a la RAM igual que la carga del juego (CARD.OVL 0x80125558), sin
  * pantalla ni preguntas. Un paso despues el juego aplica mono / estereo.
  *
+ * Respaldo: al cargar bien, la tarjeta entera se copia a <tarjeta>.bak (uno
+ * solo: como estaba al empezar la sesion). Si despues el archivo aparece
+ * danado, se recupera de ahi. Al cerrar el juego guarda lo que falte.
+ *
  * Para no pisar un progreso bueno, solo guarda si lo que hay en RAM viene de
  * esa tarjeta: hasta que RAM y archivo no coinciden una vez (la carga del
  * arranque, o cargar / guardar a mano) no se toca. Cargar un estado
  * trae records de otro momento, asi que ahi se vuelve a pedir lo mismo. */
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,6 +35,7 @@
 #include "psx_netplay.h"
 #include "sfex_log.h"
 #include "sfex_replay.h"
+#include <recomp_persistence/atomic_file.h>
 
 #define RAM_DIRTY      0x801EEB10u   /* el juego lo pone en 1 con cada cambio */
 #define RAM_CARD_BUSY  0x801EEC98u   /* pantalla de la tarjeta abierta */
@@ -44,6 +50,7 @@
 #define SUM_AT         0x085Eu        /* XOR de 0x200..0x85D */
 #define SAVED_BYTES    0x0880u        /* hasta el sector de la verificacion */
 #define SECTOR         128u
+#define CARD_SIZE      0x20000u
 #define BLOCK_SECTORS  64
 static const char k_name[] = "BASLUS-01105SYSTEM";
 
@@ -207,9 +214,55 @@ static void tell_once(const char* text)
     sfex_logf("sfex: guardado automatico: %s\n", text);
 }
 
+/* --- respaldo: la tarjeta entera, junto a ella --- */
+static int backup_path(int card, char* out, size_t cap)
+{
+    const char* path = NULL;
+    if (memcard_debug_info(card, &path, NULL, NULL, NULL) != 0 || !path || !path[0]) return 0;
+    const int n = snprintf(out, cap, "%s.bak", path);
+    return n > 0 && (size_t)n < cap;
+}
+
+static void backup_card(int card)
+{
+    char path[600];
+    uint8_t* image = (uint8_t*)malloc(CARD_SIZE);
+    if (!image) return;
+    if (!backup_path(card, path, sizeof path) ||
+        memcard_debug_read_buffer(card, 0, CARD_SIZE, image) != (int)CARD_SIZE ||
+        !recomp_atomic_file_store(path, image, CARD_SIZE))
+        sfex_logf("sfex: respaldo: no se pudo escribir\n");
+    free(image);
+}
+
+/* El archivo del respaldo, si esta entero. */
+static int read_backup(int card, uint8_t* file)
+{
+    char path[600];
+    uint8_t* image = (uint8_t*)malloc(CARD_SIZE);
+    int found = 0;
+    FILE* h = image && backup_path(card, path, sizeof path) ? fopen(path, "rb") : NULL;
+    if (h) {
+        const size_t n = fread(image, 1, CARD_SIZE, h);
+        fclose(h);
+        for (uint32_t b = 1; n == CARD_SIZE && b <= 15u && !found; b++) {
+            const uint8_t* dir = image + b * SECTOR;
+            const uint8_t* data = image + b * FILE_SIZE;
+            if (dir[0] != 0x51u || strncmp((const char*)dir + 10, k_name, 20) != 0) continue;
+            if (data[0] != 'S' || data[1] != 'C' || sum_of(data) != data[SUM_AT]) continue;
+            memcpy(file, data, SAVED_BYTES);
+            found = 1;
+        }
+    }
+    free(image);
+    return found;
+}
+
+static void save_if_needed(void);
+
 static void vblank(void)
 {
-    static uint8_t before[SAVED_BYTES], file[SAVED_BYTES];
+    static uint8_t before[SAVED_BYTES];
     if (!s_on || !sfex_replay_idle() || psx_netplay_active() || !psx_mod_game_started()) return;
     if (psx_mod_feature_active("sfex.port", "unlock-all")) s_forced = 1;
     if (psx_mod_read_half(RAM_CARD_BUSY)) { s_settled = 0; return; }
@@ -220,7 +273,24 @@ static void vblank(void)
     if (s_settled < SETTLE) { s_settled++; return; }
     if (s_linked && s_have_kept && same(s_now, s_kept)) return;      /* nada nuevo */
     s_settled = 0;                                    /* no mas de una revision cada medio segundo */
+    save_if_needed();
+}
 
+/* Al cerrar (o reiniciar) el juego: lo que cambio y todavia no se guardo. Vale
+ * tambien mientras se graba una pelea; viendo una repeticion los datos no son
+ * del jugador. */
+static void closing(void)
+{
+    if (!s_on || !s_linked || sfex_replay_playing() || psx_netplay_active() ||
+        !psx_mod_game_started() || psx_mod_read_half(RAM_CARD_BUSY)) return;
+    gather(s_now);
+    if (!s_have_kept || !same(s_now, s_kept)) save_if_needed();
+}
+
+/* s_now -> tarjeta, si es distinto a lo que hay. */
+static void save_if_needed(void)
+{
+    static uint8_t file[SAVED_BYTES];
     int card = 0, block = 0, room = 0, room_card = -1, room_block = 0;
     for (card = 0; card < 2; card++) {
         block = find_file(card, &room);
@@ -296,6 +366,13 @@ static void scatter(const uint8_t* file)
     psx_mod_write_byte(RAM_DIRTY, 0);
 }
 
+static void use_file(const uint8_t* file)
+{
+    scatter(file);
+    gather(s_kept);
+    s_have_kept = s_linked = 1;
+}
+
 /* En red los dos lados tienen que partir iguales: ahi no se carga nada. */
 static void boot_load_entry(struct CPUState* cpu, uint32_t address)
 {
@@ -306,22 +383,30 @@ static void boot_load_entry(struct CPUState* cpu, uint32_t address)
         if (psx_mod_read_byte(cpu->gpr[4] + i) != (uint8_t)k_boot_file[i]) return;
     s_booted = 1;
     if (!sfex_replay_idle() || psx_netplay_active()) return;
+    int bad_card = -1, bad_block = 0;
     for (int card = 0; card < 2; card++) {
         const int block = find_file(card, NULL);
         if (block <= 0) continue;
         if (!read_file(card, block, file)) {
-            host_osd_push("Save data is damaged, it was not loaded", 3600);
             sfex_logf("sfex: carga automatica: archivo danado (tarjeta %d, bloque %d)\n", card + 1, block);
+            if (bad_card < 0) { bad_card = card; bad_block = block; }
             continue;
         }
-        scatter(file);
-        gather(s_kept);
-        s_have_kept = s_linked = 1;
+        use_file(file);
+        backup_card(card);
         host_osd_push("Progress loaded", 1400);
         sfex_logf("sfex: carga automatica: tarjeta %d, bloque %d\n", card + 1, block);
         return;
     }
-    sfex_logf("sfex: carga automatica: no hay archivo guardado\n");
+    if (bad_card < 0) {
+        sfex_logf("sfex: carga automatica: no hay archivo guardado\n");
+    } else if (read_backup(bad_card, file) && write_file(bad_card, bad_block, 1, file)) {
+        use_file(file);
+        host_osd_push("Save data was damaged: backup restored", 3600);
+        sfex_logf("sfex: carga automatica: recuperado del respaldo\n");
+    } else {
+        host_osd_push("Save data is damaged, it was not loaded", 3600);
+    }
 }
 
 /* Estado cargado: sus records pueden ser de otro momento. */
@@ -331,6 +416,7 @@ static void activate(void)
 {
     s_on = 1;
     s_linked = s_settled = s_told = s_have_kept = s_forced = s_booted = 0;
+    psx_mod_set_closing_callback(closing);
 }
 static void reset(void) { s_on = 0; }
 

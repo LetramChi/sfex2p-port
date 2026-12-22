@@ -1,0 +1,45 @@
+diff --git a/runtime/include/mod_plugins.h b/runtime/include/mod_plugins.h
+index 00213a6b..50644505 100644
+--- a/runtime/include/mod_plugins.h
++++ b/runtime/include/mod_plugins.h
+@@ -1169,6 +1169,10 @@ int psx_mod_set_reveal_top_rows(int top_a, int top_b, int height, int rows);
+  * height at 4*240 : 3*228. 0, 0 = plain 4:3. Any time; reset at every session
+  * start. */
+ int psx_mod_set_picture_aspect(int num, int den);
++/* sfex2p-port: called when the session ends (quit, restart, back to the
++ * launcher), with the game's RAM still in place and right before the memory
++ * cards are flushed. May run more than once. NULL = none. */
++void psx_mod_set_closing_callback(void (*callback)(void));
+ int psx_mod_set_osd_in_game(int on);
+ /* sfex2p-port: one-line OSD messages inside the bottom black band left by
+  * psx_mod_set_present_shift_y (scaled to fit). */
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 648767b8..fc8c33b2 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -4615,6 +4615,9 @@ static const char* netplay_start_failure(int nrc, const PsxNetplayConfig& cfg) {
+     return why;
+ }
+ 
++static void (*s_mod_closing)(void) = nullptr;   /* sfex2p-port */
++extern "C" void psx_mod_set_closing_callback(void (*callback)(void)) { s_mod_closing = callback; }
++
+ static void shutdown_runtime(void) {
+     input_replay_shutdown();
+ #if PSX_BOARD_EXTERNAL
+@@ -4625,6 +4628,7 @@ static void shutdown_runtime(void) {
+     if (s_replay_terminal_boundary)
+         replay_session_checkpoint_at_boundary();
+     replay_frontend_shutdown();   /* puts the player's settings and cards back */
++    if (s_mod_closing) s_mod_closing();   /* sfex2p-port */
+     psx_local_mouse_clear();
+     /* (sljit removed 2026-07-15: overlay_compile_worker_stop joined the
+      * off-thread JIT worker here; the worker no longer exists.) */
+@@ -4664,6 +4668,7 @@ static void teardown_game_session_keep_lobby(void) {
+     autocompile_shutdown();
+     (void)code_provider_session_end_interpreted();
+     netplay_host_present_restore();
++    if (s_mod_closing) s_mod_closing();   /* sfex2p-port */
+     psx_netplay_shutdown();
+     psx_rewind_shutdown();
+     memcard_flush_all();

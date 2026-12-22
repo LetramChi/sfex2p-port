@@ -54,7 +54,8 @@ CONTROLES
 - Las pantallas de carga se saltan (menu > GAME > Skip loading screens).
 - El progreso (records, opciones, lo desbloqueado) se carga solo al abrir el
   juego y se guarda solo cuando cambia, en la memory card (menu > GAME >
-  Auto save and load).
+  Auto save and load). saves\card1.mcd.bak es una copia de cuando se abrio el
+  juego por ultima vez; se usa sola si el save se dana.
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
 - En Practice, SELECT reinicia la posicion (es del juego).
 - Grabar al rival en Practice: en TRAINING OPTION pon PARTNER ACTION en
