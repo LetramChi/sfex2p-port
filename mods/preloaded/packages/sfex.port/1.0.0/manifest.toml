@@ -175,8 +175,8 @@ id = "sfex.shadow-clones"
 
 [[feature]]
 id = "auto-save"
-name = "Auto save"
-description = "Records, options and unlocked content are saved by themselves to the memory card a moment after they change, as the Japanese release can do. It uses the game's own save file, and never replaces one the game has not loaded."
+name = "Auto save and load"
+description = "Works like a PC game: your progress (records, options and unlocked content) is loaded by itself when the game starts, and saved by itself a moment after it changes. It uses the game's own save file in the memory card. Loading applies the next time the game starts."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 

@@ -7,14 +7,14 @@
 # Por defecto: dist/SFEX2P. Lleva solo lo que el juego necesita para correr:
 #   - el ejecutable y las DLL que no son de Windows (si las importa)
 #   - overlay/ (arte lateral), assets/ (launcher), mods/bundled (sin el
-#     servidor de depuracion), xdelta3, game.toml y game_options.toml
+#     servidor de depuracion), OpenBIOS (bios/), xdelta3, game.toml y game_options.toml
 # Nada personal ni de desarrollo: sin logs, grabaciones (.bin), capturas,
 # saves, settings.toml / keybinds.ini / estado de los mods (se crean al abrir
-# el juego), reportes, OpenBIOS (este juego no la usa) ni archivos de
-# compilacion.
+# el juego), reportes ni archivos de compilacion.
 #
 # --con-disco copia disc/ (tu .cue + .bin) y --con-bios tu SCPH1001.BIN, para
-# probar en tus propios PCs. Sin ellos, el juego los pide al abrir.
+# probar en tus propios PCs. La BIOS de Sony es opcional: el juego usa OpenBIOS
+# hasta que se elija la otra en Settings.
 #
 # --actualizar pone al dia una carpeta ya armada despues de compilar: reemplaza
 # solo los archivos del programa (exe, DLL, assets, overlay, mods/bundled,
@@ -73,8 +73,13 @@ if [ -d "$build/mods/bundled" ]; then
         cp -r "$pkg" "$dest/mods/bundled/"
     done
 fi
-# bios/: sin OpenBIOS (game.toml openbios = false: este juego no la usa); la
-# BIOS original se agrega con --con-bios.
+# bios/: OpenBIOS y su licencia (la BIOS por defecto); la de Sony se agrega con
+# --con-bios.
+mkdir -p "$dest/bios"
+for f in openbios.bin OpenBIOS.LICENSE; do
+    [ -f "$build/bios/$f" ] || { echo "Falta bios/$f en build-release: compila de nuevo." >&2; exit 1; }
+    cp "$build/bios/$f" "$dest/bios/"
+done
 
 # DLL que no son de Windows: las que estan junto al exe (p. ej. libz-1.dll) y
 # las que el exe toma de MSYS2. Las de C:/Windows ya estan en cualquier PC.
@@ -106,7 +111,7 @@ if [ "$with_bios" = 1 ]; then
                  -iname 'scph1001.bin' 2>/dev/null | head -1 || true)"
     if [ -n "$bios" ]; then
         mkdir -p "$dest/bios"
-        # el runtime busca primero en bios/ junto al exe (discover_retail_bios_near)
+        # se elige en Settings
         cp "$bios" "$dest/bios/SCPH1001.BIN"
         echo "  BIOS copiada ($bios)"
     else

@@ -12,9 +12,9 @@ QUE NECESITAS
 - Tu propio disco del juego: Street Fighter EX2 Plus (USA), SLUS-01105,
   como .cue con su .bin al lado (una copia tipo Redump), o un .chd hecho
   desde esa copia.
-- Tu propia BIOS de PlayStation: SCPH1001.BIN (version 2.2).
 
-El paquete NO trae el juego ni la BIOS.
+No necesitas una BIOS de PlayStation: el port trae OpenBIOS, que es libre.
+El paquete NO trae el juego.
 
 
 PRIMER ARRANQUE
@@ -22,11 +22,20 @@ PRIMER ARRANQUE
 1. Descomprime la carpeta SFEX2Plus donde quieras (Escritorio, Documentos,
    un pendrive). No saques el .exe de la carpeta.
 2. Abre @EXE@.
-3. En el launcher, entra a Settings y elige tu BIOS (SCPH1001.BIN).
-4. En la pantalla principal elige tu disco (.cue o .chd) y presiona Play.
+3. En la pantalla principal elige tu disco (.cue o .chd) y presiona Play.
 
 Si Windows muestra "Windows protegio su PC", presiona "Mas informacion" y
 luego "Ejecutar de todas formas" (el .exe no esta firmado).
+
+
+OPCIONAL: LA BIOS DE SONY
+-------------------------
+Si tienes tu propia SCPH1001.BIN (version 2.2) puedes elegirla en el
+launcher, en Settings. "Use OpenBIOS" vuelve a la que viene incluida.
+- Las repeticiones y los estados guardados solo sirven con la BIOS con que se
+  hicieron.
+- La memory card sirve con las dos.
+- Para jugar en red o compartir repeticiones, los dos deben usar la misma.
 
 
 CONTROLES
@@ -43,6 +52,9 @@ CONTROLES
   only: solo cuando algo falla, o None). Ahi mismo, Loading note: el aviso
   "Loading..." al abrir el juego.
 - Las pantallas de carga se saltan (menu > GAME > Skip loading screens).
+- El progreso (records, opciones, lo desbloqueado) se carga solo al abrir el
+  juego y se guarda solo cuando cambia, en la memory card (menu > GAME >
+  Auto save and load).
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
 - En Practice, SELECT reinicia la posicion (es del juego).
 - Grabar al rival en Practice: en TRAINING OPTION pon PARTNER ACTION en
@@ -62,8 +74,8 @@ CONTROLES
   TAKE OVER: L1 (o 1) toma P1 y L2 (o 2) toma P2 desde ese momento; el otro
   lado sigue haciendo lo que hizo en la pelea grabada. Al terminar esa pelea,
   o con F1 > Stop replay, vuelves a la lista.
-  Las repeticiones se pueden compartir entre jugadores con la misma version
-  y el mismo dump del juego (da igual si uno usa .cue/.bin y otro .chd).
+  Las repeticiones se pueden compartir entre jugadores con la misma version,
+  la misma BIOS y el mismo dump del juego (da igual si uno usa .cue/.bin y otro .chd).
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.
 
 

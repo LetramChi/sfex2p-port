@@ -12,9 +12,9 @@ WHAT YOU NEED
 - Your own game disc: Street Fighter EX2 Plus (USA), SLUS-01105,
   as a .cue with its .bin next to it (a Redump-style copy), or a .chd made
   from that copy.
-- Your own PlayStation BIOS: SCPH1001.BIN (version 2.2).
 
-The package does NOT include the game or the BIOS.
+You do not need a PlayStation BIOS: the port comes with OpenBIOS, a free one.
+The package does NOT include the game.
 
 
 FIRST START
@@ -22,11 +22,19 @@ FIRST START
 1. Unzip the SFEX2Plus folder wherever you like (Desktop, Documents, a USB
    drive). Do not move the .exe out of the folder.
 2. Open @EXE@.
-3. In the launcher, go to Settings and pick your BIOS (SCPH1001.BIN).
-4. On the home screen pick your disc (.cue or .chd) and press Play.
+3. On the home screen pick your disc (.cue or .chd) and press Play.
 
 If Windows shows "Windows protected your PC", press "More info" and then
 "Run anyway" (the .exe is not signed).
+
+
+OPTIONAL: THE SONY BIOS
+-----------------------
+If you have your own SCPH1001.BIN (version 2.2) you can pick it in the
+launcher, Settings. "Use OpenBIOS" goes back to the included one.
+- Replays and saved states only work with the BIOS they were made with.
+- The memory card works with both.
+- To play online or share replays, both players need the same BIOS.
 
 
 CONTROLS
@@ -43,6 +51,9 @@ CONTROLS
   only: just when something goes wrong, or None). There too, Loading note:
   the "Loading..." note when the game opens.
 - Loading screens are skipped (menu > GAME > Skip loading screens).
+- Progress (records, options, unlocked content) loads by itself when the game
+  starts and saves by itself when it changes, on the memory card (menu >
+  GAME > Auto save and load).
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own).
 - Record the opponent in Practice: in TRAINING OPTION set PARTNER ACTION to
@@ -64,8 +75,8 @@ CONTROLS
   TAKE OVER: L1 (or 1) takes P1 and L2 (or 2) takes P2 from that moment; the
   other side keeps doing what it did in the recorded fight. When that fight
   ends, or with F1 > Stop replay, you are back on the list.
-  Replays can be shared between players with the same version and the same
-  game dump (one using .cue/.bin and the other .chd is fine).
+  Replays can be shared between players with the same version, the same BIOS
+  and the same game dump (one using .cue/.bin and the other .chd is fine).
   If a replay goes out of sync, "out of sync" shows at the end: let us know.
 
 
