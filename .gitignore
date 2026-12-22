@@ -23,6 +23,8 @@
 /bios/
 /isos/
 /saves/
+# Los archivos del juego, copiados del disco (src/port/sfex_data.cpp).
+/data/
 /prepared_disc/
 /disc/
 .settings/

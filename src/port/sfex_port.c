@@ -22,6 +22,7 @@
 
 #include "host_overlay.h"
 #include "host_osd.h"
+#include "sfex_data.h"
 #include "mod_plugins.h"
 #include "psx_rewind.h"
 #include "psx_runtime_menu.h"
@@ -722,6 +723,7 @@ static void menu_button_vblank(void)
 static void exit_vblank(void)
 {
     sfex_hooks_ensure();
+    sfex_data_vblank();
     sfex_select_hold_vblank();
     if (s_open_request) {
         s_open_request = 0;

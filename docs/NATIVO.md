@@ -6,7 +6,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | Etapa | Que cambia | Estado |
 |---|---|---|
 | 1. Save propio | Progreso en archivos, sin memory card | Probada por Pablo: importa la tarjeta, un archivo por cada Director |
-| 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | |
+| 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; falta probarla en el juego |
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | |
 | 4. Sin BIOS | 28 llamadas de BIOS en el ejecutable, por reescribir | |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos; medir antes cuanto se interpreta | |
@@ -43,3 +43,25 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   El log dice cuanto tardo ("guardado desde el juego en N ms"). Probado por
   Pablo antes de este cambio: mas de 6 segundos.
 - Archivo invalido: pasa a saves/backup/ y se usa el .bak.
+
+## Etapa 2: datos extraidos (src/port/sfex_data.cpp, patch 0021)
+
+- `data/` queda al lado de `saves/`: `files/` (los 384 archivos con su nombre),
+  `disc.bin` (sectores que no son de ningun archivo) y `disc.map` (el indice, en
+  texto). Unos 420 MB, casi todo la musica y las voces (STR/*.XA).
+- La primera vez se juega desde la imagen y la copia corre en segundo plano, a
+  los 5 segundos. Al final se relee todo y se compara con la imagen (SHA-256);
+  `disc.map` se escribe solo si es identico. Se usa desde el inicio siguiente.
+- Si se cierra antes, falta espacio o falta un archivo de `data/`, no hay indice
+  valido: se sigue con la imagen y se copia de nuevo. Sin imagen, se pide.
+- Si la imagen esta y cambio (tamano o fecha), se copia otra vez.
+- Cada sector se reconstruye bit a bit (cabecera, EDC y ECC se calculan), asi que
+  mods, repeticiones y netplay ven el mismo disco: se puede jugar con alguien
+  que use .cue/.bin o .chd. Con `--disc` o al entrar a una partida en red se usa
+  la imagen pedida.
+- `data/` es contenido del juego: ni al repo ni a la version portable.
+- El juego sigue leyendo por el lector de CD imitado: eso es la etapa 3.
+- Editar un archivo de `data/` cambia el juego, pero ya no es el mismo disco: las
+  repeticiones y el netplay con otros dejan de calzar.
+- Banco (22 dic 2026): disco armado con los 379 archivos de US en su lugar y XA
+  inventado; igual en Linux y en Windows (wine).

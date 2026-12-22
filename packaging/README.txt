@@ -91,12 +91,15 @@ WHERE EVERYTHING GOES
 ---------------------
 Everything is saved inside this same folder:
 - saves\            your progress, replays and states
+- data\             the game files, copied from your disc the first time you
+                    play (about 420 MB). Once the game says "Game files
+                    ready", the disc image is no longer needed. Do not share it.
 - settings.toml     launcher and menu settings
 - input.ini         controller buttons
 - keybinds.ini      keyboard keys
 - sfex_port.log     log of the last session (and sfex_port.old.log)
 
-To move to a new version: copy saves\, settings.toml, input.ini,
+To move to a new version: copy saves\, data\, settings.toml, input.ini,
 keybinds.ini, bios.cfg and disc.cfg to the new folder.
 
 
