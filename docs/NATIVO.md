@@ -1,0 +1,34 @@
+# Hacia un juego de PC sin psxrecomp
+
+Meta de Pablo (22 dic 2026): lo mas cercano a un juego de PC, o del todo, sin
+psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
+
+| Etapa | Que cambia | Estado |
+|---|---|---|
+| 1. Save propio | Progreso en archivos, sin memory card | Hecha, falta probarla en el juego |
+| 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | |
+| 3. Carga directa | Leer esos archivos sin simular el lector de CD | |
+| 4. Sin BIOS | 28 llamadas de BIOS en el ejecutable, por reescribir | |
+| 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos; medir antes cuanto se interpreta | |
+| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | |
+| 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
+
+Al terminar la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
+hasta la 7). Netplay: el de psxrecomp depende de su consola; GekkoNet encaja
+mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo.
+
+## Etapa 1: save propio (src/port/sfex_saves.cpp)
+
+- `saves/progress.mcs` (BASLUS-01105SYSTEM) y `saves/director1..7.mcs`
+  (BASLUS-01105DATA1..7, de Director y Bonus). `.mcs` = entrada de directorio de
+  128 bytes + bloques de 8 KB: el formato comun de un save suelto de PS1.
+- El juego sigue viendo una tarjeta en el slot 1, armada en memoria al abrir; al
+  guardar se escribe solo el archivo que cambio. Slot 2 sin tarjeta.
+- Al abrir, las tarjetas `.mcd` / `.mcr` / `.mc` y los `.mcs` de otro nombre que
+  haya en saves/ con datos de este juego se importan y pasan, intactos, a
+  saves/imported/. Lo reemplazado queda en saves/backup/. Asi migra tambien el
+  card1.mcd anterior. Una tarjeta elegida en el launcher fuera de saves/ se
+  copia solo si aun no hay progreso, y no se mueve.
+- Volver a una version anterior del port: copiar saves/imported/card1.mcd a
+  saves/ (con el progreso de ese momento).
+- Archivo invalido: pasa a saves/backup/ y se usa el .bak.

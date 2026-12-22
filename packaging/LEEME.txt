@@ -52,9 +52,16 @@ CONTROLES
   only: solo cuando algo falla, o None).
 - Las pantallas de carga se saltan solas.
 - El progreso (records, opciones, lo desbloqueado) se carga solo al abrir el
-  juego y se guarda solo cuando cambia, en la memory card.
-  saves\card1.mcd.bak es una copia de cuando se abrio el
-  juego por ultima vez; se usa sola si el save se dana.
+  juego y se guarda solo cuando cambia, en saves\progress.mcs. Lo que
+  guardes en Director queda en saves\director1.mcs a director7.mcs.
+  progress.mcs.bak es una copia de cuando se abrio el juego por ultima vez;
+  se usa sola si el save se dana.
+- Traer tu progreso de un emulador o de una version anterior: con el juego
+  cerrado, copia la memory card (.mcd o .mcr) o el save suelto (.mcs) a
+  saves\ y abre el juego. Reemplaza tu progreso; el anterior queda en
+  saves\backup y la tarjeta en saves\imported. Solo version US.
+- Llevarlo a un emulador: importa progress.mcs en su administrador de memory
+  cards.
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
 - En Practice, SELECT reinicia la posicion (es del juego).
 - Grabar al rival en Practice (parte apagado): en el menu, TRAINING >
@@ -85,7 +92,7 @@ CONTROLES
 DONDE QUEDA TODO
 ----------------
 Todo se guarda dentro de esta misma carpeta:
-- saves\            memory cards y opciones del juego
+- saves\            tu progreso, repeticiones y estados
 - settings.toml     ajustes del launcher y del menu
 - input.ini         botones del control
 - keybinds.ini      teclas del teclado

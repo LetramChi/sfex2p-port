@@ -51,9 +51,15 @@ CONTROLS
   only: just when something goes wrong, or None).
 - Loading screens are skipped by themselves.
 - Progress (records, options, unlocked content) loads by itself when the game
-  starts and saves by itself when it changes, on the memory card.
-  saves\card1.mcd.bak is a copy from when the
-  game was last opened; it is used by itself if the save gets damaged.
+  starts and saves by itself when it changes, in
+  saves\progress.mcs. What you save in Director goes to saves\director1.mcs
+  to director7.mcs. progress.mcs.bak is a copy from when the game was last
+  opened; it is used by itself if the save gets damaged.
+- To bring your progress from an emulator or an older version: with the game
+  closed, copy the memory card (.mcd or .mcr) or the single save (.mcs) into
+  saves\ and open the game. It replaces your progress; the previous one goes
+  to saves\backup and the card to saves\imported. US version only.
+- To take it to an emulator: import progress.mcs in its memory card manager.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own).
 - Record the opponent in Practice (off by default): in the menu, set
@@ -84,7 +90,7 @@ CONTROLS
 WHERE EVERYTHING GOES
 ---------------------
 Everything is saved inside this same folder:
-- saves\            memory cards and game options
+- saves\            your progress, replays and states
 - settings.toml     launcher and menu settings
 - input.ini         controller buttons
 - keybinds.ini      keyboard keys

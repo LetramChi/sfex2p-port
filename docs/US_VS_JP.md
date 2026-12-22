@@ -80,8 +80,8 @@ cambiados (0x801EEB10) y el modo automatico de CARD.OVL. La carga al arrancar
 estado 4 (0x801B95F0) pasa al 0x1E y en US (0x801B9534) salta al 5.
 
 El port (src/port/sfex_autosave.c, opcion "Auto save and load" en GAME) no usa esa
-pantalla: arma el archivo leyendo la RAM y lo escribe en la tarjeta, medio
-segundo despues del ultimo cambio.
+pantalla: arma el archivo leyendo la RAM y lo escribe medio segundo despues del
+ultimo cambio, en saves/progress.mcs (docs/NATIVO.md, etapa 1).
 
 - Archivo BASLUS-01105SYSTEM, un bloque: cabecera 0x200 (titulo, paleta e icono
   de CARD.OVL), nombre 0x200, datos 0x21A-0x85B (lista en 0x801251D4), XOR de
@@ -90,7 +90,7 @@ segundo despues del ultimo cambio.
   con los valores de partida nueva ya puestos) copia el archivo a la RAM. Sin
   pantalla ni preguntas. Probado fuera del juego: la RAM queda igual, byte a
   byte, que con la carga del juego (0x80125558). En red no carga.
-- Respaldo: al cargar bien copia la tarjeta entera a `card1.mcd.bak` (uno solo,
+- Respaldo: al cargar bien copia el progreso a `progress.mcs.bak` (uno solo,
   como estaba al abrir el juego). Si el archivo aparece danado lo recupera de
   ahi; si tampoco sirve, avisa y no toca nada.
 - Al cerrar o reiniciar guarda lo que falte (psx_mod_set_closing_callback).

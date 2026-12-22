@@ -11,6 +11,31 @@ index 9b9bf5b..0bac595 100644
          ${RUI_SRC}/consoles/snes/snes_pad_binds.c  # SNES button table over common/pad_binds.c
          ${RUI_SRC}/consoles/n64/n64_binds.c        # N64-native input.cfg bridge (keyboard table + mirror)
          ${RUI_SRC}/consoles/n64/n64_pad_binds.c    # N64 button table over common/pad_binds.c
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+index f9cd54f..51bc87b 100644
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -3993,7 +3993,7 @@ int avail_save(const LauncherModel* m) {
+     const SystemProfile* prof = (const SystemProfile*)m->profile;
+     const SaveKind kind = prof ? prof->save.kind : SAVE_NONE;
+     if (kind == SAVE_HOST_MEMCARD) return launcher_model_host_card_slot_count(m) > 0;
+-    if (kind == SAVE_MEMCARD) return 1;
++    if (kind == SAVE_MEMCARD) return launcher_model_memcard_slot_count(m, 2) > 0;
+     if (kind == SAVE_SRAM)    return m->saves_supported;
+     return 0;
+ }
+diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
+index c48b324..994d375 100644
+--- a/src/common/launcher_model.c
++++ b/src/common/launcher_model.c
+@@ -5210,6 +5210,7 @@ void launcher_model_set_memcard_path(LauncherModel* m, int slot, const char* pat
+ }
+ 
+ int launcher_model_memcard_slot_count(const LauncherModel* m, int profile_slots) {
++    if (m->memcard_slots < 0) return 0;   // the host keeps saves as files: no card panel
+     if (m->memcard_slots > 0 && m->memcard_slots < profile_slots) return m->memcard_slots;
+     return profile_slots;
+ }
 diff --git a/src/common/recomp_runtime_ui.c b/src/common/recomp_runtime_ui.c
 index 90c5529..55926bf 100644
 --- a/src/common/recomp_runtime_ui.c

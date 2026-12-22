@@ -1,0 +1,117 @@
+diff --git a/runtime/include/memcard.h b/runtime/include/memcard.h
+index 30376a9d..20dee5f0 100644
+--- a/runtime/include/memcard.h
++++ b/runtime/include/memcard.h
+@@ -51,6 +51,19 @@ typedef struct {
+  * only used to derive default paths for slots whose path is NULL. */
+ void memcard_init_slots(const char* dir, const MemcardSlotConfig slots[2]);
+ 
++/* sfex2p-port: the player's saves as files of their own, instead of a card.
++ * Registered before memcard_init_slots (a static constructor). Slot 1 is then
++ * a card built in memory by `load` (the image arrives formatted; `cards` are
++ * the slot paths the player had, NULL when none) and handed to `store` on every flush;
++ * slot 2 stays empty. The game, replays and netplay go on seeing a card. A
++ * netplay guest sandbox still writes a plain .mcd. store: 0 = written. */
++typedef struct {
++    void (*load)(const char* dir, const char* const cards[2], uint8_t* image);
++    int  (*store)(const uint8_t* image);
++} MemcardFolder;
++void memcard_set_folder(const MemcardFolder* folder);
++int  memcard_folder_active(void);
++
+ /* Stateless on-disk introspection (used by the launcher before boot). Parses a
+  * .mcd file's directory frames without touching the live card array. */
+ typedef struct {
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 25e8c2b4..27a6e18d 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -18958,7 +18958,8 @@ namespace {
+         gi->widescreen_supported = 0;
+         gi->num_players = game_players_n;
+ #if defined(RECOMP_LAUNCHER_HAS_MEMCARD_SLOTS)
+-        gi->memcard_slots = PSX_MEMCARD_SLOTS;
++        /* sfex2p-port: saves are files of their own; no cards to pick. */
++        gi->memcard_slots = memcard_folder_active() ? -1 : PSX_MEMCARD_SLOTS;
+ #endif
+ #if defined(RECOMP_LAUNCHER_HAS_SHARED_GAMEPAD) && !defined(PSX_NO_DEBUG_TOOLS)
+         gi->allow_shared_gamepad = 1;
+diff --git a/runtime/src/memcard.c b/runtime/src/memcard.c
+index d3970079..3e6bd706 100644
+--- a/runtime/src/memcard.c
++++ b/runtime/src/memcard.c
+@@ -51,6 +51,16 @@ static MemcardExtensionSave extension_save;
+ /* Replay playback: the player's cards, put back by memcard_replay_end. */
+ static MemCard player_cards[MAX_CARDS];
+ static int replay_active;
++/* sfex2p-port: saves as files (memcard_set_folder). The slot's "path" is a
++ * name no file has, so the netplay sandbox can leave it and come back. */
++static const MemcardFolder* folder;
++static char folder_dir[512], folder_id[512];
++
++void memcard_set_folder(const MemcardFolder* f) { folder = f; }
++int memcard_folder_active(void) { return folder != NULL; }
++static int in_folder(const MemCard* c) {
++    return folder && folder_id[0] && strcmp(c->filepath, folder_id) == 0;
++}
+ 
+ void memcard_set_extension_codec(MemcardExtensionLoad load,
+                                 MemcardExtensionSave save) {
+@@ -180,6 +190,16 @@ static void memcard_format(uint8_t *data) {
+     memcpy(&data[63 * 128], &data[0], 128);
+ }
+ 
++static void load_folder(int card, const char* const paths[2]) {
++    MemCard* c = &cards[card];
++    discard_extension(c);
++    memcard_format(c->data);
++    folder->load(folder_dir, paths, c->data);
++    c->present = 1;
++    c->dirty = 0;
++    notify_extension_load(card);
++}
++
+ /* mkdir -p: create each path component (guest sandbox is <memcard>/netplay). */
+ static void memcard_ensure_dir(const char* dir) {
+     char tmp[512];
+@@ -220,6 +240,16 @@ void memcard_init_slots(const char* dir, const MemcardSlotConfig slots[2]) {
+     memset(cards, 0, sizeof(cards));
+     memcard_ensure_dir(dir);
+ 
++    if (folder && dir && dir[0]) {
++        const char* const paths[2] = { slots ? slots[0].path : NULL,
++                                       slots ? slots[1].path : NULL };
++        snprintf(folder_dir, sizeof(folder_dir), "%s", dir);
++        snprintf(folder_id, sizeof(folder_id), "%.500s/<saves>", dir);
++        snprintf(cards[0].filepath, sizeof(cards[0].filepath), "%s", folder_id);
++        load_folder(0, paths);
++        return;
++    }
++
+     for (int i = 0; i < MAX_CARDS; i++) {
+         cards[i].present = 0;
+         cards[i].dirty = 0;
+@@ -352,6 +382,11 @@ void memcard_flush(int card) {
+     if (cards[card].filepath[0] == '\0') return;
+ 
+     MemCard* c = &cards[card];
++    if (in_folder(c)) {
++        c->flush_result = folder->store(c->data) == 0 ? 0 : -1;
++        if (c->flush_result == 0) c->dirty = 0;
++        return;
++    }
+     uint8_t* updated = NULL;
+     const uint8_t* tail = c->extension;
+     uint32_t size = c->extension_size;
+@@ -502,6 +537,11 @@ int memcard_reload_bound(void) {
+             cards[i].dirty = 0;
+             continue;
+         }
++        if (in_folder(&cards[i])) {
++            const char* const none[2] = { NULL, NULL };
++            load_folder(i, none);
++            continue;
++        }
+         f = fopen(cards[i].filepath, "rb");
+         if (!f) {
+             discard_extension(&cards[i]);
