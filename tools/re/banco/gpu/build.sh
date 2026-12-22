@@ -17,7 +17,7 @@ defs = {l[2] for l in nm if len(l) == 3}; und = {l[1] for l in nm if len(l) == 2
 libc = ctypes.CDLL('libm.so.6'); vals = {'debug_cpu_ptr', 's_frame_count', 'psx_compiled_irq_resume_pc', 'psx_last_irq_check_pc'}
 out = ''
 for s in sorted(und):
-    if s.startswith('__') or hasattr(libc, s) or hasattr(ctypes.CDLL(None), s): continue
+    if s.startswith('_') or hasattr(libc, s) or hasattr(ctypes.CDLL(None), s): continue
     init = {'g_psx_ram_mask': '={0x1fffff}', 'g_psx_ram_size': '={0x200000}'}.get(s, '')
     out += 'unsigned long long %s[4]%s;\n' % (s, init) if s.startswith('g_') or s in vals else 'long %s(){return 0;}\n' % s
 open(O + '/vacias.c', 'w').write(out)
