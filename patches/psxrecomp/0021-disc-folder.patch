@@ -303,22 +303,26 @@ index 00000000..830501af
 +
 +}  // namespace PS1
 diff --git a/runtime/include/disc_path.h b/runtime/include/disc_path.h
-index 6b141842..0d1f4521 100644
+index 6b141842..4d431414 100644
 --- a/runtime/include/disc_path.h
 +++ b/runtime/include/disc_path.h
-@@ -50,4 +50,14 @@ struct DiscPathResolution {
+@@ -50,4 +50,18 @@ struct DiscPathResolution {
  // caller's existing "could not open the disc" reporting still fires.
  DiscPathResolution resolve_disc_path(const std::filesystem::path& picked);
  
 +// sfex2p-port: the game may keep the disc as a folder of files (disc_folder.h).
 +// The provider gets the memory card folder, the disc about to be used (may be
-+// missing) and whether the game boots now; it returns the disc.map to use
++// missing) and why it is asked; it returns the disc.map to use
 +// instead, or the same disc. Registered by a static constructor.
++// Look: before the launcher. Verified: the launcher accepted this disc (at start
++// and on every pick), so its files can already be copied; the answer is not
++// used. Boot: the game starts now.
++enum class DiscFolderAsk { Look, Verified, Boot };
 +using DiscFolderProvider = std::filesystem::path (*)(const std::filesystem::path& saves,
-+                                                     const std::filesystem::path& disc, bool booting);
++                                                     const std::filesystem::path& disc, DiscFolderAsk ask);
 +void set_disc_folder_provider(DiscFolderProvider provider);
 +std::filesystem::path disc_or_folder(const std::filesystem::path& saves,
-+                                     const std::filesystem::path& disc, bool booting);
++                                     const std::filesystem::path& disc, DiscFolderAsk ask);
 +
  }  // namespace PSXRecompV4
 diff --git a/runtime/include/iso_reader.h b/runtime/include/iso_reader.h
@@ -466,7 +470,7 @@ index 5815b1e5..8f5e2691 100644
  
  bool crc32_chd(PS1::ISOReader& disc, uint32_t& result) {
 diff --git a/runtime/src/disc_path.cpp b/runtime/src/disc_path.cpp
-index 50f466dc..71bf8a79 100644
+index 50f466dc..030f311e 100644
 --- a/runtime/src/disc_path.cpp
 +++ b/runtime/src/disc_path.cpp
 @@ -19,7 +19,10 @@ namespace {
@@ -487,40 +491,72 @@ index 50f466dc..71bf8a79 100644
  
 +static DiscFolderProvider s_folder_provider = nullptr;
 +void set_disc_folder_provider(DiscFolderProvider provider) { s_folder_provider = provider; }
-+fs::path disc_or_folder(const fs::path& saves, const fs::path& disc, bool booting) {
-+    return s_folder_provider ? s_folder_provider(saves, disc, booting) : disc;
++fs::path disc_or_folder(const fs::path& saves, const fs::path& disc, DiscFolderAsk ask) {
++    return s_folder_provider ? s_folder_provider(saves, disc, ask) : disc;
 +}
 +
  DiscPathResolution resolve_disc_path(const fs::path& picked) {
      DiscPathResolution r;
      r.picked = absolute_or_self(picked);
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
-index 1aedd876..6d338e5f 100644
+index 1aedd876..a8247f71 100644
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
-@@ -21685,6 +21685,14 @@ int main(int argc, char** argv) {
+@@ -13422,6 +13422,19 @@ namespace {
+     }
+ #endif
+ 
++    int ae_disc_verify(const char* disc_path, RecompLauncherCDiscVerify* out);
++    /* sfex2p-port: the launcher's check. A disc it accepts can be copied to its
++     * own files right away, without waiting for Play. */
++    static std::filesystem::path s_disc_folder_saves;
++    int ae_disc_verify_and_keep(const char* disc_path, RecompLauncherCDiscVerify* out) {
++        const int answered = ae_disc_verify(disc_path, out);
++        if (answered && out->verdict == 1 && out->iso_ok && !out->profile_handoff &&
++            !s_disc_folder_saves.empty())
++            PSXRecompV4::disc_or_folder(s_disc_folder_saves, disc_path,
++                                        PSXRecompV4::DiscFolderAsk::Verified);
++        return answered;
++    }
++
+     int ae_disc_verify(const char* disc_path, RecompLauncherCDiscVerify* out) {
+         if (!disc_path || !disc_path[0] || !out) return 0;
+         g_launcher_disc_path = disc_path;
+@@ -19451,7 +19464,7 @@ void mh_launcher_game_info(RecompLauncherCGameInfo* out) {
+     gi.pad_mode_selectable = !g_ovl_lock_mode;
+     gi.lock_device = g_ovl_lock_device;
+     gi.locked_pad_mode = g_ovl_lock_mode ? g_ovl_locked_modes[0] : 0;
+-    gi.disc_verify = ae_disc_verify;
++    gi.disc_verify = ae_disc_verify_and_keep;
+     static RecompLauncherCDisc mounted{};
+     mounted.number = 1;
+     mounted.label = "Game disc";
+@@ -21685,6 +21698,16 @@ int main(int argc, char** argv) {
       * the launcher can introspect the real card files. The same default is used
       * by the runtime below. */
      if (memcard_dir.empty()) memcard_dir = default_memcard_dir(argv[0]);
++    s_disc_folder_saves = memcard_dir;
 +    /* sfex2p-port: the disc image is gone, but its files were kept. */
 +    if (!disc_override_path) {
 +        std::filesystem::path found = resolved_disc;
 +        if (!found.empty() && found.is_relative())
 +            found = resolve_existing_runtime_path(found.string().c_str(), argv[0]);
-+        const std::filesystem::path kept = PSXRecompV4::disc_or_folder(memcard_dir, found, false);
++        const std::filesystem::path kept = PSXRecompV4::disc_or_folder(
++            memcard_dir, found, PSXRecompV4::DiscFolderAsk::Look);
 +        if (kept != found) resolved_disc = kept;
 +    }
      if (!board_manifest_path.empty()) {
          s_board_inputs=psx_board_get()->frontend;
          const auto input_directory=memcard_dir/".inputs";
-@@ -22778,6 +22786,10 @@ int main(int argc, char** argv) {
+@@ -22778,6 +22801,11 @@ int main(int argc, char** argv) {
                  "No disc image was selected, so the game cannot start.",
                  disc_messages);
          }
 +        /* sfex2p-port: from its own files when they are there. A match neither
 +         * starts nor needs the copy: both give the same disc. */
 +        if (!disc_override_path && !net_cfg.enabled)
-+            resolved_disc = PSXRecompV4::disc_or_folder(memcard_dir, resolved_disc, true);
++            resolved_disc = PSXRecompV4::disc_or_folder(
++                memcard_dir, resolved_disc, PSXRecompV4::DiscFolderAsk::Boot);
      }
  
      {

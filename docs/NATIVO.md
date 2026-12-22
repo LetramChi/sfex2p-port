@@ -49,9 +49,11 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
 - `data/` queda al lado de `saves/`: `files/` (los 384 archivos con su nombre),
   `disc.bin` (sectores que no son de ningun archivo) y `disc.map` (el indice, en
   texto). Unos 420 MB, casi todo la musica y las voces (STR/*.XA).
-- La primera vez se juega desde la imagen y la copia corre en segundo plano, a
-  los 5 segundos. Al final se relee todo y se compara con la imagen (SHA-256);
-  `disc.map` se escribe solo si es identico. Se usa desde el inicio siguiente.
+- La copia parte en segundo plano apenas el launcher acepta el disco, sin
+  esperar Play (idea de Pablo); sin launcher, a los 5 segundos de juego. Si
+  termina antes de Play ya se usa; si no, esa vez se juega desde la imagen y
+  sigue copiando mas lento. Elegir otro disco corta la copia y empieza otra. Al final se relee todo y se compara con la imagen (SHA-256);
+  `disc.map` se escribe solo si es identico.
 - Si se cierra antes, falta espacio o falta un archivo de `data/`, no hay indice
   valido: se sigue con la imagen y se copia de nuevo. Sin imagen, se pide.
 - Si la imagen esta y cambio (tamano o fecha), se copia otra vez.
@@ -65,3 +67,14 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   repeticiones y el netplay con otros dejan de calzar.
 - Banco (22 dic 2026): disco armado con los 379 archivos de US en su lugar y XA
   inventado; igual en Linux y en Windows (wine).
+
+### Sin launcher (pedido de Pablo, 22 dic 2026, para mas adelante)
+
+Al ejecutar el .exe: si no hay `data/`, pedir la imagen con el selector de
+archivos, extraer mostrando el avance y entrar al juego; si la hay, entrar
+directo. La extraccion ya no depende del launcher. Falta:
+
+- pantalla propia de primera vez, con avance y errores (disco equivocado, sin
+  espacio); hoy la copia es silenciosa;
+- mover al menu F1 lo que solo esta en el launcher (Renderer, asignacion de
+  controles, BIOS y netplay) antes de quitarlo.
