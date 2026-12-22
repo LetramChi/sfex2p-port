@@ -121,6 +121,17 @@ feature = "jp-stage"
 id = "sfex.jp-stage"
 
 [[feature]]
+id = "shadow-clones"
+name = "Shadowgeist's clones (arcade version)"
+description = "In his Meteor Combo (Super Death Energy) two clones surround the opponent with him and fire too, as in the arcade. The PlayStation release shows him alone. Looks only: hits and damage don't change."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "shadow-clones"
+id = "sfex.shadow-clones"
+
+[[feature]]
 id = "secret-challengers"
 name = "Secret challengers always"
 description = "Arcade only. Shadowgeist and Kairi always challenge you after your 2nd and 3rd wins, and Bison II appears after beating Bison, as if you had met the game's conditions (no lost rounds, special finishes...). Losing to a challenger or continuing cancels them, as in the original."

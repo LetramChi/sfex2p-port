@@ -146,3 +146,31 @@ En los demas personajes las unicas diferencias son direcciones y relleno
 - **PL08 Cracker Jack**: el contador que se dibuja abajo en su lado. JP dibuja
   un cartel de 14-16 x 12 a la derecha del numero; US deja preparado el
   poligono pero no lo dibuja. Seria la unidad en japones (sin confirmar).
+
+## Meteor Combo de Shadowgeist: clones del arcade (21 dic 2026)
+
+Comparado con 4 estados de zn-fighters (sfex2p, RAM en el archivo desde
+0x27450) tomados durante el super. Overlay de P1 en 0x41000; jugadores en
+0x2B5100 y + 0x1804. La estructura del jugador es la de PS1 con 4 bytes menos
+desde +0x1D8 aprox.
+
+- Rutina: arcade 0x80047100, PS1 0x80031FA8 (P2 + 0x40000). Mismos pasos (+5),
+  fases (+7), cuentas y cuadros del super (PS1 +0x1654).
+- Al pasar al paso 2 el arcade crea dos objetos de tipo 0x25 (0x802C4230 + lado
+  * 0x41B0, + 0x20D8): cabecera de 0xD8 y una copia entera del jugador. Llevan
+  la misma posicion, animacion y cuadro; solo cambia el giro (+0x4A, +0x52).
+- Fase 2 (cuenta 75 -> 0): mientras quedan 0x1A o mas, acumulado += 0x1143C y
+  el giro cambia en acumulado >> 16, uno hacia cada lado: 1351 al final (de
+  0x1000 por vuelta). Coincide con los estados (55 a los 10 cuadros). Despues
+  giran con el original.
+- En el cuadro 0x163 pasan al estado 5 y desaparecen.
+- Su manejador (0x8004B794): pose, dibujo y nada mas. No golpean.
+- Al empezar la fase 3 salen 6 rayos (objeto 0x60; duraciones 0x82 y 0x6E por
+  personaje); PS1 crea los 2 del original (0x80031F38).
+
+PS1: pose 0x80133548 (jugador, +0x88, +0x204, +0x20C) y dibujo 0x80133E80
+(jugador, lado; si el lado es igual al buffer del cuadro calcula la luz). Cada
+malla trae sus poligonos armados: {lista, bytes de un juego, juego 0, juego 1}.
+El port (src/port/sfex_clones.c) copia estructura y mallas y llama a esas
+funciones. Probado fuera del juego con un savestate y un interprete de MIPS con
+GTE: los clones se dibujan bien y solo se escribe en sus copias.

@@ -951,6 +951,7 @@ void sfex_blood_register(void);    /* sfex_blood.c */
 void sfex_jp_voice_register(void); /* sfex_jp_voice.c */
 void sfex_jp_stage_register(void); /* sfex_jp_stage.c */
 void sfex_practice_stage_register(void); /* sfex_practice_stage.c */
+void sfex_clones_register(void); /* sfex_clones.c */
 
 #if defined(_MSC_VER)
 #pragma section(".CRT$XCU", read)
@@ -992,6 +993,7 @@ __attribute__((constructor)) static void sfex_register(void)
     sfex_jp_voice_register();            /* voz de Sagat como en JP (sfex_jp_voice.c) */
     sfex_jp_stage_register();            /* escenario que falta en US (sfex_jp_stage.c) */
     sfex_practice_stage_register();      /* escenario de Practice (sfex_practice_stage.c) */
+    sfex_clones_register();              /* clones de Shadowgeist (sfex_clones.c) */
     sfex_netbench_install();             /* SFEX_NET_BENCH=1: prueba del rollback */
 #if defined(PSX_SDL3) && defined(__GNUC__)
     /* Menu F10 completo (recomp-ui): registrado por el titulo, se muestra
