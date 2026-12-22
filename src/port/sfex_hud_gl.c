@@ -6,6 +6,7 @@
  */
 #include "sfex_hud_gl.h"
 #include "sfex_exit_dialog.h"
+#include "sfex_panel.h"
 
 #include "psx_sdl.h"
 #if defined(PSX_SDL3)
@@ -167,10 +168,10 @@ static int init_gl(void)
 static void layer_rect(const HudLayer* L, int width, int height, int* x, int* y, int* w, int* h)
 {
     if (L->x >= 0) { *x = L->x; *y = L->y; *w = L->dw; *h = L->dh; return; }
-    if (L->x == -2) {   /* aviso: abajo a la derecha de la imagen 4:3 */
+    if (L->x == -2) {   /* aviso: abajo a la derecha de la imagen */
         int s = height / (L->h * 30);
         if (s < 1) s = 1;
-        int gw = height * 4 / 3;
+        int gw = sfex_game_width(height);
         if (gw > width) gw = width;
         const int margin = height / 30;
         *w = L->w * s; *h = L->h * s;

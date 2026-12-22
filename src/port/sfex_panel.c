@@ -359,6 +359,14 @@ static void build_from_art(uint8_t* p, int w, int h, int side)
                        p + ((size_t)y * w + x) * 4);
 }
 
+static int s_arcade_shape;
+void sfex_set_arcade_shape(int on) { s_arcade_shape = on != 0; }
+int  sfex_arcade_shape(void) { return s_arcade_shape; }
+int  sfex_game_width(int height)
+{
+    return s_arcade_shape ? height * SFEX_ARCADE_NUM / SFEX_ARCADE_DEN : height * 4 / 3;
+}
+
 static void build_background(uint8_t* p, int w, int h, int side)
 {
     const Rgba acc = side ? C_P2 : C_P1;

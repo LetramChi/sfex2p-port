@@ -193,7 +193,7 @@ static void update_panels(void)
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
     if (W <= 0 || H <= 0) return;
-    int gw = H * 4 / 3;
+    int gw = sfex_game_width(H);
     int margin = (W - gw) / 2;
     if (margin < MIN_MARGIN) { hide_panels(); return; }
     /* En pantallas mas anchas que 16:9 el panel cubre todo el costado y
@@ -762,7 +762,7 @@ static void update_meter(void)
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
     if (W <= 0 || H <= 0) { hide_meter(); return; }
-    int gw = H * 4 / 3;
+    int gw = sfex_game_width(H);
     if (gw > W) gw = W;
     /* Escala del medidor: el doble a 720 de alto, el triple a 1080 (el
      * recuadro ocupa ~1/6 del alto). Se achica si el texto mas largo
@@ -835,7 +835,7 @@ static void update_band(void)
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
     if (rows <= 0 || W <= 0 || H <= 0) { hide_band(); return; }
-    int gw = H * 4 / 3;
+    int gw = sfex_game_width(H);
     if (gw > W) gw = W;
     int bh = H * rows / FIELD_ROWS;
     if (bh < 6) { hide_band(); return; }
@@ -1003,6 +1003,7 @@ void sfex_wide_activate(void)
         s_meter_on = 1;
     s_meter_top = psx_mod_current_option_value("meter-position", v, sizeof(v)) &&
                   strcmp(v, "top") == 0;
+    sfex_image_shape_refresh();         /* antes de elegir la ventana */
     s_resized = 0;
     s_steady = 0;
     s_last_presents = 0;
@@ -1028,6 +1029,7 @@ void sfex_wide_activate(void)
         /* sin ventana 16:9, arte ni paneles; el medidor y la franja van
          * sobre la imagen del juego igual que en 16:9 */
         psx_mod_set_osd_in_band(1);
+        if (sfex_arcade_shape()) psx_mod_set_window_aspect(SFEX_ARCADE_NUM, SFEX_ARCADE_DEN);
         sfex_logf("sfex: ventana 4:3 clasica (medidor %s, franja %s)\n",
                   s_meter_on ? "si" : "no", s_band == SFEX_BAND_INFO ? "info" : "vacia");
         return;

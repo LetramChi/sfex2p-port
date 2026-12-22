@@ -306,6 +306,10 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
   port las dibuja (`psx_mod_set_reveal_top_rows`, parche psxrecomp 0013) sin tocar la RAM.
   Las 12 de abajo no se pueden: 228..239 y 468..479 guardan paletas en VRAM. La linea de
   info va sobre la imagen.
+- Arcade proportions (22 dic 2026, encendida): la consola muestra 228 de las 240 lineas de un
+  cuadro 4:3; estiradas a 4:3 quedaban 5 % mas altas. La imagen va en 80:57
+  (`psx_mod_set_picture_aspect`, parche psxrecomp 0014; `sfex_game_width` en los paneles):
+  a 1080p, 1515 de ancho y paneles de 202.
 - Info line: ultimo combo de P1 (izq) y P2 (der), avisos al centro; en red ping/delay/rollback.
 - Frame meter estilo SF6 (opcional). Ambos requieren RAM (fase 3b, savestates A-F).
 - Esquinas superiores de los paneles: nombre de personaje (y jugador en red), victorias de la sesion.
