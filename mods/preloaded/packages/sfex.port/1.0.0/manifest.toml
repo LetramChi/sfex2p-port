@@ -13,13 +13,44 @@ game_id = "SLUS-01105"
 [[feature]]
 id = "exit-dialog"
 name = "Exit confirmation"
-description = "Esc pauses the game and asks EXIT GAME? NO / YES (NO by default). On a controller, hold SELECT for 1 second to open the menu (it has Quit game)."
+description = "Esc pauses the game and asks EXIT GAME? NO / YES (NO by default). The menu (F1) also has Quit game."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
 [[plugin]]
 feature = "exit-dialog"
 id = "sfex.exit-dialog"
+
+[[feature]]
+id = "menu-button"
+name = "Menu button"
+description = "What opens the menu from a controller, besides the PS / Guide button (always). F1 opens it from the keyboard."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[option]]
+feature = "menu-button"
+id = "button"
+label = "Menu button"
+description = "What opens this menu from a controller, besides the PS / Guide button (always). With SELECT + START, each one alone still reaches the game."
+type = "choice"
+default = "select-start"
+
+[[option.choice]]
+value = "guide"
+label = "PS / Guide only"
+
+[[option.choice]]
+value = "select-start"
+label = "SELECT + START"
+
+[[option.choice]]
+value = "hold-select"
+label = "Hold SELECT"
+
+[[plugin]]
+feature = "menu-button"
+id = "sfex.menu-button"
 
 [[feature]]
 id = "fast-loading"
@@ -269,7 +300,7 @@ id = "sfex.wide-overlay"
 [[feature]]
 id = "dummy-record"
 name = "Practice: record dummy"
-description = "In Practice with PARTNER ACTION set to HUMAN: L3 (or F1) records the dummy with your controller, press again to stop; R3 (or F2) plays it back. Directions follow the side the dummy is on."
+description = "In Practice with PARTNER ACTION set to HUMAN: L3 (or F4) records the dummy with your controller, press again to stop; R3 (or F2) plays it back. Directions follow the side the dummy is on."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
@@ -292,7 +323,7 @@ label = "Loop"
 feature = "dummy-record"
 id = "length"
 label = "Max recording"
-description = "Longest recording; L3 (or F1) stops it earlier."
+description = "Longest recording; L3 (or F4) stops it earlier."
 type = "choice"
 default = "30"
 

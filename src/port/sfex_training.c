@@ -170,7 +170,7 @@ static void start_rec(void)
 static void start_play(void)
 {
     if (s_mode == T_REC) stop("reproducir");
-    if (!s_len) { osd("No recording yet (L3 / F1 records)", 1500); return; }
+    if (!s_len) { osd("No recording yet (L3 / F4 records)", 1500); return; }
     s_mode = T_PLAY;
     s_pos = 0;
     osd(s_loop ? "Playing recording (loop)" : "Playing recording", 900);
@@ -230,10 +230,10 @@ int sfex_training_transform(int player, uint32_t stock, uint32_t host)
 
 int sfex_training_key(int keycode, int down, int repeat)
 {
-    if (!s_enabled || (keycode != SDLK_F1 && keycode != SDLK_F2)) return 0;
+    if (!s_enabled || (keycode != SDLK_F4 && keycode != SDLK_F2)) return 0;
     if (!in_practice_fight()) return 0;
     if (down && !repeat) {
-        if (keycode == SDLK_F1) s_want_rec = 1;
+        if (keycode == SDLK_F4) s_want_rec = 1;
         else s_want_play = 1;
     }
     return 1;
@@ -253,7 +253,7 @@ void sfex_training_vblank(void)
         if ((want_rec || want_play) && !s_logged_outside) {
             s_logged_outside = 1;
             sfex_logf("sfex: dummy: %s fuera de una pelea de Practice (modo %u escena %u, vidas %u/%u)\n",
-                      want_rec ? "L3/F1" : "R3/F2",
+                      want_rec ? "L3/F4" : "R3/F2",
                       (unsigned)psx_mod_read_byte(RAM_MODE), (unsigned)psx_mod_read_byte(RAM_SCENE_ID),
                       (unsigned)psx_mod_read_byte(RAM_LIFE_P1), (unsigned)psx_mod_read_byte(RAM_LIFE_P2));
         }
@@ -268,7 +268,7 @@ void sfex_training_vblank(void)
     if (!s_source_on) return;
 
     if (want_rec) {
-        if (s_mode == T_REC) stop("L3 / F1");
+        if (s_mode == T_REC) stop("L3 / F4");
         else start_rec();
     } else if (want_play) {
         if (s_mode == T_PLAY) stop("R3 / F2");
@@ -308,7 +308,7 @@ void sfex_training_activate(void)
     s_was_fight = 0;
     s_logged_outside = 0;
     read_options();
-    sfex_logf("sfex: dummy: L3/F1 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN), "
+    sfex_logf("sfex: dummy: L3/F4 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN), "
               "hasta %d s%s\n", s_max / 60, s_loop ? ", en bucle" : "");
 }
 

@@ -6,11 +6,11 @@ El port usa psxrecomp y recomp-ui oficiales como submodulos. Lo propio va en
 | Submodulo | Parche | Tema |
 |---|---|---|
 | psxrecomp | 0001-presentation-osd | ventana 16:9, imagen desplazada, avisos en la franja |
-| psxrecomp | 0002-player-settings | filas de Settings del menu F10, ajuste port_log |
+| psxrecomp | 0002-player-settings | filas de Settings del menu F1, ajuste port_log |
 | psxrecomp | 0003-rollback-tools | ganchos netbench y selfcheck del rollback |
 | psxrecomp | 0004-windows-relaunch | Restart game sin dejar la ventana vieja (Windows) |
 | recomp-ui | 0001-launcher | ventana sin flash blanco, preset Modern |
-| recomp-ui | 0002-menu-f10 | menu F10 completo (panel, Controls, navegacion) |
+| recomp-ui | 0002-menu-f10 | menu F1 completo (panel, Controls, navegacion) |
 
 ## Como se aplican
 
@@ -48,7 +48,7 @@ python tools/apply_patches.py
 ```
 
 Despues compilar (`build.ps1`: el paso de generar vuelve a traducir el juego
-con el recompilador nuevo) y probar: arranque, menu F10, overlay 16:9, una
+con el recompilador nuevo) y probar: arranque, menu F1, overlay 16:9, una
 pelea. Commitear el submodulo y `patches/` juntos.
 
 Cosas que revisar en cada actualizacion:
@@ -65,6 +65,6 @@ Cosas que revisar en cada actualizacion:
 - psxrecomp `4714e2a` -> `d5cab160` (11 merges, hasta #1120). Los tres
   parches entraron sin conflictos.
 - recomp-ui `41db92d` -> `ff93c64` (hasta #270). El preset Modern se paso a
-  los ids nuevos de `psx.runtime.settings` en el launcher y en el menu F10.
+  los ids nuevos de `psx.runtime.settings` en el launcher y en el menu F1.
 - Upstream ya no compila sin el C generado del juego (se retiro el "setup
   host"): siempre se compila con `build.ps1` / `build.sh` y el disco.

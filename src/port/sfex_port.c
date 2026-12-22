@@ -2,13 +2,13 @@
  *
  *  sfex.exit-dialog   Esc pausa y pregunta EXIT GAME? NO / YES (NO por
  *                     defecto).
- *  (siempre)          SELECT mantenido 1 s en un control abre el menu F10.
+ *  sfex.menu-button   boton del control que abre el menu (SELECT + START...).
  *  sfex.fast-loading  acelera el ritmo de pared mientras el juego lee del CD.
  *  sfex.cd-speed      lector de CD emulado mas rapido (experimental).
  *  sfex.unlock-all    todo desbloqueado.
  *  sfex.wide-overlay  ventana 16:9 con paneles laterales (sfex_wide.c).
  *  sfex.image-position imagen del juego centrada en vertical (opcional).
- *  sfex.dummy-record  Practice: L3/F1 graba al dummy con el control de P1,
+ *  sfex.dummy-record  Practice: L3/F4 graba al dummy con el control de P1,
  *                     R3/F2 lo reproduce (sfex_training.c).
  *
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
@@ -62,7 +62,7 @@ static uint32_t s_latch_mask[2];
 static uint32_t s_prev_pressed[2];
 static int s_axis_dir;          /* stick izquierdo: -1/0/+1 para detectar flanco */
 
-/* SELECT mantenido (solo, sin otro boton) en cualquier pantalla y con
+/* Opcion "Hold SELECT": mantenido (solo, sin otro boton) en cualquier pantalla y con
  * cualquier jugador abre el menu F10: sirve en sticks y hitbox sin L3. El
  * juego lo sigue recibiendo: fuera de Practice no lo usa; en Practice SELECT
  * es su reinicio de posicion (se reinicia tambien al mantenerlo). Va por
@@ -74,6 +74,21 @@ static int s_sel_player = -1;   /* quien mantiene SELECT; -1 nadie */
 static Uint64 s_sel_t0;
 static int s_sel_cancel;        /* lo solto o apreto otro boton */
 static int s_sel_shown;         /* el indicador esta en pantalla */
+
+/* Boton de menu del control (opcion "Menu button" en CONTROLS). Guide / PS
+ * abre siempre (recomp-ui, psx_menu_provider_imgui.cpp); esto agrega otro.
+ * SELECT + START: el juego usa los dos por separado (START pausa y en MODE
+ * SELECT vuelve al titulo; SELECT reinicia la posicion en Practice), asi que
+ * al apretar uno solo se le oculta al juego 80 ms. Si llega el otro, se abre
+ * el menu y no recibe ninguno; si no, lo recibe con ese retraso (si se solto
+ * antes, un toque de 60 ms). Con otro boton apretado no se toca nada: el
+ * reinicio L1+L2+R1+R2+START+SELECT y START + golpe siguen como siempre. */
+enum { MENU_GUIDE, MENU_SELECT_START, MENU_HOLD_SELECT };
+static int s_menu_button = MENU_SELECT_START;
+#define CHORD_MS 80
+#define TAP_MS   60
+static struct { uint32_t wait, tap; Uint64 t0, tap_until; } s_chord[2];
+static int s_menu_request;      /* abrir el menu en el proximo vblank */
 
 static int menu_is_open(void);
 static int training_key(const void* event);
@@ -336,7 +351,7 @@ static int sink(const void* event, void* ctx)
     return sfex_dlg_is_open() ? 0 : forward_to_menu(event);
 }
 
-/* F1 / F2 en una pelea de Practice: grabar / reproducir al dummy. */
+/* F4 / F2 en una pelea de Practice: grabar / reproducir al dummy. */
 static int training_key(const void* event)
 {
     const SDL_Event* e = (const SDL_Event*)event;
@@ -471,6 +486,46 @@ static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
                 (unsigned)psx_mod_read_byte(RAM_SCENE), (unsigned)psx_mod_read_byte(RAM_MENU_SUB));
     return r;
 }
+/* SELECT + START. Devuelve lo que se le oculta al juego en esta lectura (el
+ * control se lee mas de una vez por cuadro: todo va por reloj). */
+static uint32_t chord_filter(uint32_t p, uint32_t pressed, uint32_t newly, PSXModPadOutput* out)
+{
+    const uint32_t both = PAD_START | PAD_SELECT, held = pressed & both;
+    const Uint64 now = (Uint64)SDL_GetTicks();
+    uint32_t hide = 0;
+    if (s_menu_button != MENU_SELECT_START || sfex_dlg_is_open() || other_menu_open()) {
+        s_chord[p].wait = s_chord[p].tap = 0;
+        return 0;
+    }
+    if (pressed & ~both) {
+        s_chord[p].wait = 0;                        /* con otro boton: pasa todo */
+    } else if (held == both && (newly & both)) {
+        s_chord[p].wait = s_chord[p].tap = 0;
+        s_latch_mask[p] |= both;                    /* ocultos hasta soltarlos */
+        s_menu_request = 1;
+        hide = both;
+    } else {
+        if (newly & both) { s_chord[p].wait = newly & both; s_chord[p].t0 = now; }
+        if (s_chord[p].wait) {
+            if (!(s_chord[p].wait & pressed)) {     /* toque corto */
+                s_chord[p].tap = s_chord[p].wait;
+                s_chord[p].tap_until = now + TAP_MS;
+                s_chord[p].wait = 0;
+            } else if (now - s_chord[p].t0 >= CHORD_MS) {
+                s_chord[p].wait = 0;
+            } else {
+                hide = s_chord[p].wait;
+            }
+        }
+    }
+    if (s_chord[p].tap) {
+        if (now < s_chord[p].tap_until) { out->buttons &= ~s_chord[p].tap; }
+        else s_chord[p].tap = 0;
+    }
+    out->buttons |= hide;
+    return hide;
+}
+
 static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
 {
     uint32_t p = f->player & 1u;
@@ -483,6 +538,15 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
         s_latch_mask[p] = pressed;
         s_latch_pending[p] = 0;
     }
+    /* Sin lecturas un rato: el juego estuvo detenido (menu). El START o SELECT
+     * con que se cerro no le llega. */
+    static Uint64 s_last_read[2];
+    const Uint64 read_at = (Uint64)SDL_GetTicks();
+    if (s_last_read[p] && read_at - s_last_read[p] > 150) {
+        s_latch_mask[p] |= pressed & (PAD_START | PAD_SELECT);
+        s_chord[p].wait = s_chord[p].tap = 0;
+    }
+    s_last_read[p] = read_at;
     s_latch_mask[p] &= pressed;          /* se libera al soltar */
     /* El Enter puede ser START de los dos jugadores (teclado compartido en la
      * configuracion de P2): el resguardo vale para ambos. */
@@ -497,19 +561,22 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
             s_alt_enter_hold = 0;        /* el latch cae cuando se suelte START */
     }
     newly &= ~s_latch_mask[p];
+    const uint32_t hidden = chord_filter(p, pressed & ~s_latch_mask[p], newly, out);
+    const uint32_t tap = s_chord[p].tap;            /* toque corto entregado tarde */
+    if (hidden || tap) changed = 1;
     /* Practice: grabando al dummy, el control de P1 maneja a P2
      * (sfex_training.c) y P1 queda quieto; START sigue pausando. */
     if (sfex_training_transform((int)p, ~out->buttons & PAD_ALL, pressed)) {
-        const uint32_t keep = pressed & PAD_START;
+        const uint32_t keep = (pressed & PAD_START & ~(hidden | s_latch_mask[p])) | (tap & PAD_START);
         sfex_wide_feed(p, keep);
         out->buttons = ~keep & PAD_ALL;
         out->type = PSX_MOD_PAD_DIGITAL;
         return 1;
     }
     /* historial: lo que ve el juego (sin el START retenido) */
-    sfex_wide_feed(p, pressed & ~(s_latch_mask[p] & PAD_START));
+    sfex_wide_feed(p, (pressed & ~(s_latch_mask[p] & PAD_START) & ~hidden) | tap);
 
-    if (s_sel_player < 0 && (newly & PAD_SELECT) && !(pressed & ~PAD_SELECT) &&
+    if (s_menu_button == MENU_HOLD_SELECT && s_sel_player < 0 && (newly & PAD_SELECT) && !(pressed & ~PAD_SELECT) &&
         !sfex_dlg_is_open() && !other_menu_open()) {
         s_sel_player = (int)p;
         s_sel_t0 = (Uint64)SDL_GetTicks();
@@ -585,6 +652,10 @@ static void open_f10_menu(void)
 
 void sfex_select_hold_vblank(void)
 {
+    if (s_menu_request) {
+        s_menu_request = 0;
+        if (!sfex_dlg_is_open() && !other_menu_open()) open_f10_menu();
+    }
     if (s_sel_player < 0) return;
     const Uint64 held = (Uint64)SDL_GetTicks() - s_sel_t0;
     const int done = held >= HOLD_MS;
@@ -605,7 +676,7 @@ void sfex_select_hold_vblank(void)
 
 /* Practice: grabar y reproducir al dummy (sfex_training.c). Necesita el
  * transform de P1 (ahi se ven L3 / R3 y se deja quieto a P1 al grabar) y la
- * captura de teclado (F1 / F2), como exit-dialog y wide-overlay. */
+ * captura de teclado (F4 / F2), como exit-dialog y wide-overlay. */
 static void training_activate(void)
 {
     sfex_training_activate();
@@ -617,6 +688,34 @@ static void training_vblank(void)
     sfex_hooks_ensure();
     sfex_select_hold_vblank();
     sfex_training_vblank();
+}
+
+static void menu_button_read(void)
+{
+    char v[24];
+    s_menu_button = MENU_SELECT_START;
+    if (!psx_mod_current_option_value("button", v, sizeof v)) return;
+    if (strcmp(v, "guide") == 0) s_menu_button = MENU_GUIDE;
+    else if (strcmp(v, "hold-select") == 0) s_menu_button = MENU_HOLD_SELECT;
+}
+static void menu_button_activate(void)
+{
+    menu_button_read();
+    memset(s_chord, 0, sizeof s_chord);
+    s_menu_request = 0;
+    sfex_pad_transform_ensure(2);
+}
+static int menu_button_changed(const char* option_id, const char* value)
+{
+    (void)value;
+    if (!option_id || strcmp(option_id, "button") != 0) return 0;
+    menu_button_read();
+    return 1;
+}
+static void menu_button_vblank(void)
+{
+    sfex_hooks_ensure();
+    sfex_select_hold_vblank();
 }
 
 static void exit_vblank(void)
@@ -642,7 +741,7 @@ static void exit_activate(void)
     s_exit_enabled = 1;
     sfex_pad_transform_ensure(1);
     s_diag_calls = 0;
-    sfex_logf("sfex: exit-dialog activo (Esc); SELECT mantenido abre el menu\n");
+    sfex_logf("sfex: exit-dialog activo (Esc)\n");
 }
 
 static void exit_reset(void)
@@ -966,6 +1065,9 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.exit-dialog", exit_activate);
     psx_mod_register_session_reset_plugin("sfex.exit-dialog", exit_reset);
     psx_mod_register_vblank_plugin("sfex.exit-dialog", exit_vblank);
+    psx_mod_register_activation_plugin("sfex.menu-button", menu_button_activate);
+    psx_mod_register_vblank_plugin("sfex.menu-button", menu_button_vblank);
+    psx_mod_register_option_changed_plugin("sfex.menu-button", menu_button_changed);
     psx_mod_register_activation_plugin("sfex.fast-loading", fast_loading_activate);
     psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
     psx_mod_register_activation_plugin("sfex.notifications", notifications_activate);

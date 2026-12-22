@@ -433,8 +433,8 @@ void sfex_replay_viewer_action(int action)
         s_speed_i = SPEED_NORMAL;
         apply_speed();
         if (!replay_session_take_seat(side)) break;
-        host_osd_push(side ? "TAKE OVER: you are P2  (F10 > Stop replay to leave)"
-                           : "TAKE OVER: you are P1  (F10 > Stop replay to leave)", 3000);
+        host_osd_push(side ? "TAKE OVER: you are P2  (F1 > Stop replay to leave)"
+                           : "TAKE OVER: you are P1  (F1 > Stop replay to leave)", 3000);
         sfex_logf("sfex: visor: TAKE OVER como P%d\n", side + 1);
         break;
     }
