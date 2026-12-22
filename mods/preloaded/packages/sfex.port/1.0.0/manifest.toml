@@ -7,9 +7,10 @@ description = "Funciones propias del port nativo: salir del juego con confirmaci
 resolver = "declarative"
 save_compatibility = "shared"
 
-# built_in = true: viene de fabrica. No sale en el menu ni en el launcher y vale
-# lo que dice este archivo, aunque el jugador lo hubiera cambiado antes. Para
-# volver a ofrecerlo como opcion (o buscar una falla), quitar esa linea.
+# built_in = true: viene de fabrica y vale lo que dice este archivo, aunque el
+# jugador lo hubiera cambiado antes. En una funcion quita su interruptor (se
+# lista solo por las opciones que le queden); en una opcion, la esconde. Para
+# volver a ofrecerla (o buscar una falla), quitar esas lineas.
 
 [[target]]
 game_id = "SLUS-01105"
@@ -80,6 +81,7 @@ built_in = true
 [[option]]
 feature = "fast-loading"
 id = "speed"
+built_in = true
 label = "Loading speed"
 type = "choice"
 default = "8"
@@ -115,6 +117,7 @@ built_in = true   # always off: with Skip loading screens it changes next to not
 [[option]]
 feature = "cd-speed"
 id = "multiplier"
+built_in = true
 label = "CD speed"
 type = "integer"
 min = 2
@@ -327,13 +330,19 @@ name = "Practice: record dummy"
 description = "In Practice with PARTNER ACTION set to HUMAN: L3 (or F4) records the dummy with your controller, press again to stop; R3 (or F2) plays it back. Directions follow the side the dummy is on."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true   # the option below turns it on
 
 [[option]]
 feature = "dummy-record"
-id = "playback"
-label = "Playback"
+id = "mode"
+label = "Practice: record dummy"
+description = "In Practice with PARTNER ACTION set to HUMAN: L3 (or F4) records the dummy with your controller, press again to stop; R3 (or F2) plays it back, once or in a loop. Directions follow the side the dummy is on."
 type = "choice"
-default = "once"
+default = "off"
+
+[[option.choice]]
+value = "off"
+label = "Off"
 
 [[option.choice]]
 value = "once"
@@ -480,6 +489,7 @@ built_in = true
 [[option]]
 feature = "image-position"
 id = "full"
+built_in = true
 label = "Full picture"
 type = "boolean"
 default = "true"
@@ -488,6 +498,7 @@ description = "Fills the 12-line black band the console leaves at the top with t
 [[option]]
 feature = "image-position"
 id = "arcade-shape"
+built_in = true
 label = "Arcade proportions"
 type = "boolean"
 default = "true"
@@ -503,6 +514,7 @@ name = "Notifications"
 description = "The short messages at the top left (Replay saved, Speed 2x, State saved...). Important only keeps the ones about something that went wrong: a replay out of sync, something that could not be saved or played."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[option]]
 feature = "notifications"
@@ -538,10 +550,19 @@ id = "sfex.notifications"
 
 [[feature]]
 id = "fight-replays"
-name = "Save replays"
+name = "Replays"
 description = "Every fight you play (Arcade, Versus, Practice, Bonus VS Bison II, Director) is saved by itself with both players' buttons, in saves/replays next to the game; the last 50 are kept. Pick one below to watch it: at the end, or with Stop replay, you are back where you were."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true   # the list always works; the option below records
+
+[[option]]
+feature = "fight-replays"
+id = "save"
+label = "Save replays"
+type = "boolean"
+default = "false"
+description = "Records every fight you play (Arcade, Versus, Practice, Bonus VS Bison II, Director) from the next one on, in saves/replays next to the game; the last 50 are kept. The ones already saved can be watched below even while this is Off."
 
 [[plugin]]
 feature = "fight-replays"

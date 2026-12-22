@@ -30,7 +30,8 @@
 
 enum { RP_IDLE, RP_RECORDING, RP_STOPPING, RP_SAVE_RETURN, RP_PLAYING, RP_RESTORE };
 static int s_state = RP_IDLE;
-static int s_enabled;                 /* funcion fight-replays activa */
+static int s_enabled;                 /* funcion fight-replays activa (la lista) */
+static int s_save;                    /* opcion "save": grabar las peleas */
 static int s_was_fight;
 static int s_hold;                    /* no grabar hasta que termine esta pelea */
 static int s_rec_played;
@@ -278,6 +279,16 @@ void sfex_replay_init(void)
     psx_menu_set_replay_menu(&k_menu);
     s_enabled = 1;
     s_dirty = 1;
+    char v[16];
+    s_save = psx_mod_current_option_value("save", v, sizeof v) && strcmp(v, "true") == 0;
+}
+
+/* Desde el menu: vale para la pelea siguiente; la que se graba, termina. */
+int sfex_replay_option_changed(const char* option_id, const char* value)
+{
+    if (!option_id || strcmp(option_id, "save") != 0) return 0;
+    s_save = value && strcmp(value, "true") == 0;
+    return 1;
 }
 
 static void viewer_reset(void);
@@ -479,7 +490,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             }
             break;
         }
-        if (s_enabled && f->fight && !s_was_fight) {
+        if (s_enabled && s_save && f->fight && !s_was_fight) {
             if (s_hold || rs != REPLAY_IDLE) {
                 sfex_logf("sfex: pelea sin grabar (%s)\n", s_hold ? "se volvio de una repeticion"
                                                                    : "el grabador esta ocupado");

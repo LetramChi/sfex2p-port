@@ -1256,7 +1256,7 @@ index 0000000..1b7ad33
 +
 +}  // namespace rui_psx
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..e439bb5 100644
+index a8f9032..cf37187 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -14,12 +14,24 @@
@@ -1354,13 +1354,13 @@ index a8f9032..e439bb5 100644
 +    return f.enabled && !std::strcmp(f.package_id, "sfex.port") &&
 +           (!std::strcmp(f.id, "image-position") || !std::strcmp(f.id, "wide-overlay") ||
 +            !std::strcmp(f.id, "notifications") || !std::strcmp(f.id, "practice-stage") ||
-+            !std::strcmp(f.id, "menu-button"));
++            !std::strcmp(f.id, "menu-button") || !std::strcmp(f.id, "dummy-record") ||
++            !std::strcmp(f.id, "fight-replays"));
 +}
 +// Port features whose switch and single option are one row (Off / values).
 +bool merged_port_feature(const RecompLauncherCModFeature &f) {
 +    return !std::strcmp(f.package_id, "sfex.port") &&
-+           (!std::strcmp(f.id, "fast-loading") || !std::strcmp(f.id, "cd-speed") ||
-+            !std::strcmp(f.id, "dummy-record"));
++           (!std::strcmp(f.id, "fast-loading") || !std::strcmp(f.id, "cd-speed"));
 +}
 +// sfex2p-port: the port's features in the tabs every port uses (the KOF XI
 +// PS2 port's layout): MAIN, VIDEO, ON-SCREEN INFO, TRAINING, GAME, CONTROLS,
@@ -2110,7 +2110,7 @@ index a8f9032..e439bb5 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -279,10 +1074,32 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -279,10 +1074,39 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      return 0;  // keep our own status instead of the generic "Done"
  }
  
@@ -2130,10 +2130,17 @@ index a8f9032..e439bb5 100644
 +        if (w.pkg == r.pkg && w.feat == r.feat && w.opt == "layout") return w.value == "4:3";
 +    return false;
 +}
++// Max recording: grey while Practice: record dummy is Off.
++bool dummy_option_off(const DynRow &r) {
++    if (r.pkg != "sfex.port" || r.feat != "dummy-record" || r.opt == "mode") return false;
++    for (const DynRow &w : g_dyn)
++        if (w.pkg == r.pkg && w.feat == r.feat && w.opt == "mode") return w.value == "off";
++    return false;
++}
  int cb_enabled(void *, const RecompRuntimeUiItem *item) {
 +    if (const DynRow *r = dyn_of(item))
 +        return !r->disabled && !netplay() && (!r->follows_merged || merged_row_on(*r)) &&
-+               !side_panel_option_off(*r);
++               !side_panel_option_off(*r) && !dummy_option_off(*r);
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
@@ -2143,7 +2150,7 @@ index a8f9032..e439bb5 100644
      if (is(item, "graphics.render_thread")) return g_video.renderer == 1;
      if (is(item, "graphics.present_thread")) return g_video.renderer == 1 && g_video.render_thread;
      if (is(item, "graphics.vsync")) return !g_vsync_overridden;
-@@ -293,17 +1110,22 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
+@@ -293,17 +1117,22 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
  void cb_visibility(void *, int open) {
      if (!g_host) return;
      if (open) {
@@ -2172,7 +2179,7 @@ index a8f9032..e439bb5 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -329,6 +1151,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -329,6 +1158,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
  #endif
      g_host = host;
      if (g_ui) recomp_runtime_ui_destroy(g_ui);
@@ -2180,7 +2187,7 @@ index a8f9032..e439bb5 100644
      const int discs = disc_count();
      g_extra[DISC].maximum = discs > 1 ? discs : 1;
      RecompLauncherCGameInfo gi{};
-@@ -351,7 +1174,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +1181,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2189,7 +2196,7 @@ index a8f9032..e439bb5 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -374,15 +1197,52 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -374,15 +1204,52 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
      const size_t base = discs > 1 ? INSERT + 1 : DISC;
      for (size_t i = 0; i < base; ++i) g_items[n++] = g_extra[i];
      if (session) {
@@ -2245,7 +2252,7 @@ index a8f9032..e439bb5 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -392,11 +1252,49 @@ int p_is_open(void *) {
+@@ -392,11 +1259,49 @@ int p_is_open(void *) {
      std::lock_guard<std::mutex> lk(lock());
      return g_ui && recomp_runtime_ui_is_open(g_ui);
  }
@@ -2297,7 +2304,7 @@ index a8f9032..e439bb5 100644
  }
  void p_draw(void *, int w, int h) { draw(w, h); }
  void p_detach(void *) {
-@@ -410,6 +1308,9 @@ void p_detach(void *) {
+@@ -410,6 +1315,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2307,7 +2314,7 @@ index a8f9032..e439bb5 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -425,16 +1326,253 @@ RecompRuntimeUi *model() { return g_ui; }
+@@ -425,16 +1333,253 @@ RecompRuntimeUi *model() { return g_ui; }
  void input(int in) {
      if (!g_ui) return;
      if (in == RECOMP_RUNTIME_UI_INPUT_TOGGLE) {
@@ -2315,9 +2322,8 @@ index a8f9032..e439bb5 100644
 -        else recomp_runtime_ui_open(g_ui);
 +        if (recomp_runtime_ui_is_open(g_ui)) close_menu();
 +        else open_menu();
-         return;
-     }
--    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
++        return;
++    }
 +    nav(in, 0);
 +}
 +void menu_status(const char *text) { status(text); }
@@ -2488,8 +2494,9 @@ index a8f9032..e439bb5 100644
 +    }
 +    if (g_ui->editing_text) {
 +        recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
-+        return;
-+    }
+         return;
+     }
+-    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
 +    // Moving on: the last message gives way to the new line's description.
 +    if (in == RECOMP_RUNTIME_UI_INPUT_UP || in == RECOMP_RUNTIME_UI_INPUT_DOWN || in == RECOMP_RUNTIME_UI_INPUT_BACK)
 +        g_ui->status_frames = 0;

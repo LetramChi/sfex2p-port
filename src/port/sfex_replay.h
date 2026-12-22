@@ -28,6 +28,7 @@ typedef struct SfexReplayFrame {
 /* Paquete sfex.port, funcion fight-replays: activacion y reinicio de sesion. */
 void sfex_replay_init(void);
 void sfex_replay_reset(void);
+int  sfex_replay_option_changed(const char* option_id, const char* value);
 /* Una vez por cuadro en vivo (no en re-simulacion). */
 void sfex_replay_vblank(const SfexReplayFrame* f);
 /* 1 mientras se ve una repeticion (incluye guardar / volver). */

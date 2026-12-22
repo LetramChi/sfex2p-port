@@ -114,13 +114,17 @@ launcher. `built_in = true` en `mods/preloaded/packages/sfex.port/1.0.0/manifest
 - Skip loading screens, Fast loading (x8), Auto save and load.
 - Full picture, Arcade proportions.
 - Sangre de la version japonesa, Tiger Genocide, escenario y clones de Shadowgeist.
-- Loading note (sigue a Notifications como mod), Exit confirmation.
+- Loading note, Exit confirmation.
 - Fast CD drive, al reves: siempre apagado.
 
 Para que una vuelva a ser opcion, quitar su linea `built_in`; con
 `default_enabled = false` ademas queda apagada (buscar una falla). PGXP sigue
-siendo opcion. Por decidir: Everything unlocked, Save replays y
-Practice: record dummy.
+siendo opcion. Por decidir: Everything unlocked.
+
+Opciones que parten apagadas (Pablo, 22 dic 2026): **Save replays** (REPLAYS) y
+**Practice: record dummy** (TRAINING: Off / Play once / Loop). Se aplican al
+momento, sin reiniciar. La lista de repeticiones funciona siempre: Save replays
+solo decide si se graba, desde la pelea siguiente.
 
 ## Controls 
 

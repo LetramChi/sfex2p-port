@@ -56,17 +56,18 @@ CONTROLS
   game was last opened; it is used by itself if the save gets damaged.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own).
-- Record the opponent in Practice: in TRAINING OPTION set PARTNER ACTION to
-  HUMAN. L3 (or F4) starts recording: your controller moves the opponent; L3
-  again stops. R3 (or F2) plays it back (in the menu, TRAINING > Practice:
-  record dummy plays once or in a loop, and Max recording 15, 30 or 60
-  seconds).
-- Replays: every fight you play (Arcade, Versus, Practice, Bonus VS Bison II
-  and Director) is recorded on its own, with the buttons of both players
-  (the last 50 are kept, in saves\replays). To watch them: F1 menu >
-  REPLAYS. When it ends, or with Stop replay, you are back on the list
-  (your game stays where it was; close the menu to keep playing). Turn it
-  off there with Save replays. The list shows date, mode, characters with
+- Record the opponent in Practice (off by default): in the menu, set
+  TRAINING > Practice: record dummy to Play once or Loop (Max recording:
+  15, 30 or 60 seconds). Then, in TRAINING OPTION, set PARTNER ACTION to
+  HUMAN. L3 (or F4) starts recording: your controller moves the opponent;
+  L3 again stops. R3 (or F2) plays it back.
+- Replays (off by default: menu > REPLAYS > Save replays): every fight you
+  play (Arcade, Versus, Practice, Bonus VS Bison II and Director) is
+  recorded on its own, with the buttons of both players (the last 50 are
+  kept, in saves\replays). To watch them: F1 menu > REPLAYS. When it ends,
+  or with Stop replay, you are back on the list (your game stays where it
+  was; close the menu to keep playing). Saved ones can be watched even
+  while Save replays is Off. The list shows date, mode, characters with
   the rounds each one won (2-1: the one on the left won) and the length.
   Watching a replay does not add wins.
   While watching: START or Space pauses; right steps one frame; up / down
