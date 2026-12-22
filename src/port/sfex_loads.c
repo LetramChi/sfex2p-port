@@ -25,6 +25,7 @@
 
 #define FN_LOAD_FILE   0x80145A7Cu   /* a0 = ruta ("PL/P00X.PAC"), a1 = destino */
 #define FN_CD_TASK     0x80144F98u
+#define FN_SEARCH_FILE 0x801CAB38u   /* CdSearchFile(CdlFILE*, "\\PL\\P00X.PAC;1") */
 #define CD_STATE       0x801D0E2Cu   /* 0 libre, 1 archivo pedido, 2..6 leyendo, 9.. musica */
 #define CD_FILE        0x801E4D50u   /* CdlFILE: min, seg, sector (BCD), pista; tamano */
 #define CD_DEST        0x801E4D68u
@@ -36,6 +37,7 @@
 
 #define TEXT_LOADING   0x801D0464u   /* "NOW LOADING" */
 #define TEXT_WAIT      0x801D0470u   /* "PLEASE WAIT" */
+#define TEXT_BOOT      0x801CF3D4u   /* "PLEASE WAIT ..." al arrancar */
 
 /* Los tres bloques que se mueven (letra "b"): cuatro dibujos por turno. */
 static const struct { uint32_t address; const char* text; } k_blocks[4] = {
@@ -119,6 +121,38 @@ static void cd_task_entry(struct CPUState* cpu, uint32_t address)
     }
 }
 
+/* Al arrancar el juego busca 116 archivos en el disco, carpeta por carpeta
+ * (0x801455D8): eso es la pantalla PLEASE WAIT ... Aqui responde el port. */
+static uint8_t to_bcd(uint32_t v) { return (uint8_t)(v / 10u << 4 | v % 10u); }
+
+static int search_replacement(struct CPUState* cpu, uint32_t address)
+{
+    (void)address;
+    char path[64];
+    const uint32_t out = cpu->gpr[4], name = cpu->gpr[5];
+    unsigned n = 0, base = 0;
+    uint32_t lba = 0, size = 0;
+    if (!allowed() || psx_mod_read_byte(name) != '\\') return 0;
+    for (;;) {
+        const uint8_t c = psx_mod_read_byte(name + 1u + n);
+        if (!c || c == ';') break;
+        if (n + 1 >= sizeof path) return 0;
+        path[n++] = c == '\\' ? '/' : (char)c;
+        if (c == '\\') base = n;
+    }
+    path[n] = 0;
+    /* Si no esta, que conteste el juego (y reintente, como siempre). */
+    if (n == base || n - base > 13u || !psx_mod_disc_file_extent(path, &lba, &size)) return 0;
+    lba += 150u;
+    uint8_t file[24] = { to_bcd(lba / 4500u), to_bcd(lba / 75u % 60u), to_bcd(lba % 75u), 0,
+                         (uint8_t)size, (uint8_t)(size >> 8), (uint8_t)(size >> 16), (uint8_t)(size >> 24) };
+    memcpy(file + 8, path + base, n - base);
+    memcpy(file + 8 + (n - base), ";1", 2);
+    if (!psx_mod_host_write_ram(out, file, sizeof file)) return 0;
+    cpu->gpr[2] = out;
+    return 1;
+}
+
 /* El aviso alcanzaria a verse unos cuadros: queda la ultima imagen, limpia. */
 static void blank(uint32_t address, const char* text)
 {
@@ -132,6 +166,7 @@ static void vblank(void)
     if (!allowed()) return;
     blank(TEXT_LOADING, "NOW LOADING");
     blank(TEXT_WAIT, "PLEASE WAIT");
+    blank(TEXT_BOOT, "PLEASE WAIT ...");
     for (unsigned i = 0; i < 4; i++) blank(k_blocks[i].address, k_blocks[i].text);
     for (uint32_t box = BOX; box < BOX + 2u * BOX_SIZE; box += BOX_SIZE)
         if (psx_mod_read_word(box + 4u) == 0x62080808u) psx_mod_write_word(box + 4u, 0x62000000u);
@@ -146,7 +181,13 @@ static void vblank(void)
 /* Un estado puede traer una carga a medias: la termina el lector. */
 static void state_loaded(void) { s_waiting = 0; }
 
-static void activate(void) { s_waiting = s_slow_told = 0; s_files = s_frames = s_quiet = 0; }
+static void activate(void)
+{
+    s_waiting = s_slow_told = 0;
+    s_files = s_frames = s_quiet = 0;
+    if (!psx_mod_set_function_replacement(FN_SEARCH_FILE, search_replacement))
+        sfex_logf("sfex: carga: no se pudo reemplazar la busqueda de archivos\n");
+}
 
 void sfex_loads_register(void)
 {
