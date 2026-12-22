@@ -88,7 +88,8 @@ segundo despues del ultimo cambio. No escribe en la RAM del juego.
 - Solo escribe si RAM y archivo coincidieron antes en la sesion (la carga del
   arranque o una a mano). Si se arranca sin cargar, avisa y no pisa el archivo.
 - Al cargar un estado se vuelve a exigir lo mismo.
-- Con "Everything unlocked", lo que la opcion fuerza (0x801F4F08, 0x801EEB20) no se
+- Con "Everything unlocked", lo que la opcion fuerza (0x801F4F08, 0x801EEB20 y el
+  bit 0 de cada entrada de MANIAC MODE, 0x801F53D0) no se
   guarda: queda lo que tenia el archivo.
 - Durante netplay y repeticiones no guarda.
 - Probado fuera del juego: el archivo sale igual, byte a byte, al que arma el

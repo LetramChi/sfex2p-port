@@ -58,8 +58,9 @@ static const struct { uint16_t at, bytes; uint32_t ram; } k_fields[] = {
 #define FIELD_INVERTED 0x272u         /* se guarda negado */
 #define FIELD_CURSOR   0x25Eu         /* cambia solo al elegir personaje: no cuenta */
 
-/* "Everything unlocked" (sfex_port.c) fuerza estos dos en RAM: no son progreso
+/* "Everything unlocked" (sfex_port.c) fuerza estos en RAM: no son progreso
  * ganado, asi que no se comparan y se guarda lo que ya tenia el archivo. */
+#define FIELD_MANIAC   0x2A2u         /* 24 x 2 bytes: solo el bit 0 de cada uno */
 #define FIELD_MODES    0x848u         /* MANIAC MODE, SAMPLE DATA... */
 #define FIELD_UNLOCKS  0x850u
 static const uint8_t k_new_modes[4]   = { 0x00, 0x00, 0x00, 0x00 };   /* juego nuevo */
@@ -87,7 +88,22 @@ static void gather(uint8_t* out)
 static int counts(uint16_t at)
 {
     if (at == FIELD_CURSOR) return 0;
-    return !(s_forced && (at == FIELD_MODES || at == FIELD_UNLOCKS));
+    return !(s_forced && (at == FIELD_MODES || at == FIELD_UNLOCKS ||
+                          at == FIELD_MANIAC));
+}
+
+/* Copia sin los bits de MANIAC MODE que fuerza la opcion. */
+static void maniac_bits(uint8_t* to, const uint8_t* from)
+{
+    for (uint32_t i = 0; i < 48u; i += 2u)
+        to[FIELD_MANIAC + i] = (uint8_t)((to[FIELD_MANIAC + i] & 0xFEu) |
+                                         (from ? from[FIELD_MANIAC + i] & 1u : 0u));
+}
+static int same_maniac(const uint8_t* a, const uint8_t* b)
+{
+    for (uint32_t i = 0; i < 48u; i++)
+        if ((a[FIELD_MANIAC + i] ^ b[FIELD_MANIAC + i]) & (i & 1u ? 0xFFu : 0xFEu)) return 0;
+    return 1;
 }
 
 /* Compara solo los campos (los huecos del archivo no dicen nada). */
@@ -97,7 +113,7 @@ static int same(const uint8_t* a, const uint8_t* b)
         if (counts(k_fields[f].at) &&
             memcmp(a + k_fields[f].at, b + k_fields[f].at, k_fields[f].bytes) != 0)
             return 0;
-    return 1;
+    return !s_forced || same_maniac(a, b);
 }
 
 static uint8_t sum_of(const uint8_t* file)
@@ -227,6 +243,8 @@ static void vblank(void)
     }
 
     uint8_t modes[4], unlocks[4];
+    static uint8_t old[SAVED_BYTES];
+    memcpy(old, file, sizeof old);
     memcpy(modes, is_new ? k_new_modes : file + FIELD_MODES, 4);
     memcpy(unlocks, is_new ? k_new_unlocks : file + FIELD_UNLOCKS, 4);
     memset(file + NAME_AT, ' ', NAME_SIZE);
@@ -235,6 +253,7 @@ static void vblank(void)
     if (s_forced) {
         memcpy(file + FIELD_MODES, modes, 4);
         memcpy(file + FIELD_UNLOCKS, unlocks, 4);
+        maniac_bits(file, is_new ? NULL : old);
     }
     memset(file + DATA_END, 0, SAVED_BYTES - DATA_END);
     file[SUM_AT] = sum_of(file);
