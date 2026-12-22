@@ -132,7 +132,7 @@ id = "sfex.cd-speed"
 [[feature]]
 id = "unlock-all"
 name = "Everything unlocked"
-description = "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever the memory card holds. Needed for online play, where both players must have the same roster."
+description = "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever your save holds. Turn it Off to unlock them by playing. Needed for online play: both players must have the same roster."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
