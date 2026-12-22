@@ -70,12 +70,12 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 
 | Pestana | Que tiene |
 |---|---|
-| VIDEO | Imagen del runtime (Display, preset, filtros, correccion de perspectiva y geometria); despues Window (16:9 / 4:3), Full picture, Arcade proportions y arte lateral |
+| VIDEO | Imagen del runtime (Display, preset, filtros, correccion de perspectiva y geometria); despues Window (16:9 / 4:3) y arte lateral |
 | ON-SCREEN INFO | Input history, Button style, Bottom band, Notifications |
 | TRAINING | Frame meter, Frame meter position, Practice: record dummy (+ Max recording), Practice stage |
-| GAME | Everything unlocked, Auto save and load, Secret challengers, Skip loading screens, Fast loading |
+| GAME | Everything unlocked, Secret challengers, Blood |
 | CONTROLS | Player, Device, Change buttons, Quick remap, Test controller (ver abajo), Menu button, Controller 1 port |
-| SYSTEM | Sonido y el resto del System del runtime; Pause in menu, Exit confirmation |
+| SYSTEM | Sonido y el resto del System del runtime; Pause in menu |
 | ADVANCED | Render thread, Present thread, Low latency input, Audio buffer, Enhanced audio, Save log, Rewind, Mods, Hotkeys |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 
@@ -100,11 +100,27 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
   Texture window batching, Accurate blending, Post shader, Supersample y los
   limites de resolucion dinamica.
 - Renderer: solo en el launcher (los paneles y la imagen necesitan OpenGL).
-- Fast CD drive: oculto en el manifest; con Skip loading screens casi no aporta.
 - `[controller] select_shortcuts = false`: SELECT + R3 / R1 / L1 parten sin
   asignar (SELECT es del juego y del menu). Se pueden asignar en el launcher.
 - Mods ocultos: TCP Debug Server, Bezel Artwork, Playable Replays.
 - Los cambios de disco solo aparecen en juegos de varios discos.
+
+## De fabrica (22 dic 2026)
+
+Decision de Pablo: vienen siempre activas, sin opcion en el menu ni en el
+launcher. `built_in = true` en `mods/preloaded/packages/sfex.port/1.0.0/manifest.toml`
+(patch psxrecomp 0019); lo que el jugador tuviera guardado se ignora.
+
+- Skip loading screens, Fast loading (x8), Auto save and load.
+- Full picture, Arcade proportions.
+- Tiger Genocide, escenario y clones de Shadowgeist.
+- Loading note (sigue a Notifications como mod), Exit confirmation.
+- Fast CD drive, al reves: siempre apagado.
+
+Para que una vuelva a ser opcion, quitar su linea `built_in`; con
+`default_enabled = false` ademas queda apagada (buscar una falla). PGXP sigue
+siendo opcion. Por decidir: Everything unlocked, Blood, Save replays y
+Practice: record dummy.
 
 ## Controls 
 
