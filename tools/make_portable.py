@@ -38,7 +38,7 @@ TARGET = 'psx-runtime'
 
 # Lo mismo que rechaza el empaquetador oficial, mas lo propio del port.
 DISC_SUFFIXES = {'.cue', '.iso', '.img', '.chd', '.ccd', '.sub', '.mds', '.mdf',
-                 '.pbp', '.ecm', '.mcd', '.mcr', '.pst', '.pack', '.srm', '.gme'}
+                 '.pbp', '.ecm', '.mcd', '.mcr', '.mcs', '.pst', '.pack', '.srm', '.gme'}
 PERSONAL_NAMES = {'settings.toml', 'disc.cfg', 'bios.cfg', 'rom.cfg', 'state.toml',
                   'state.toml.tmp', 'keybinds.ini', 'input.ini', 'config.ini',
                   'overlay_captures.json', 'diagnostics-location.txt',

@@ -15,9 +15,10 @@
  * archivo a la RAM igual que la carga del juego (CARD.OVL 0x80125558), sin
  * pantalla ni preguntas. Un paso despues el juego aplica mono / estereo.
  *
- * Respaldo: al cargar bien, la tarjeta entera se copia a <tarjeta>.bak (uno
- * solo: como estaba al empezar la sesion). Si despues el archivo aparece
- * danado, se recupera de ahi. Al cerrar el juego guarda lo que falte.
+ * "Tarjeta" es la que arma sfex_saves.cpp en memoria: en el disco el progreso
+ * es saves/progress.mcs. Al cargar bien se copia a progress.mcs.bak (uno solo:
+ * como estaba al empezar la sesion); si despues aparece danado, se recupera de
+ * ahi. Al cerrar el juego guarda lo que falte.
  *
  * Para no pisar un progreso bueno, solo guarda si lo que hay en RAM viene de
  * esa tarjeta: hasta que RAM y archivo no coinciden una vez (la carga del
@@ -35,7 +36,7 @@
 #include "psx_netplay.h"
 #include "sfex_log.h"
 #include "sfex_replay.h"
-#include <recomp_persistence/atomic_file.h>
+#include "sfex_saves.h"
 
 #define RAM_DIRTY      0x801EEB10u   /* el juego lo pone en 1 con cada cambio */
 #define RAM_CARD_BUSY  0x801EEC98u   /* pantalla de la tarjeta abierta */
@@ -50,7 +51,6 @@
 #define SUM_AT         0x085Eu        /* XOR de 0x200..0x85D */
 #define SAVED_BYTES    0x0880u        /* hasta el sector de la verificacion */
 #define SECTOR         128u
-#define CARD_SIZE      0x20000u
 #define BLOCK_SECTORS  64
 static const char k_name[] = "BASLUS-01105SYSTEM";
 
@@ -214,48 +214,11 @@ static void tell_once(const char* text)
     sfex_logf("sfex: guardado automatico: %s\n", text);
 }
 
-/* --- respaldo: la tarjeta entera, junto a ella --- */
-static int backup_path(int card, char* out, size_t cap)
+/* El progreso del respaldo (sfex_saves.cpp), si esta entero. */
+static int read_backup(uint8_t* file)
 {
-    const char* path = NULL;
-    if (memcard_debug_info(card, &path, NULL, NULL, NULL) != 0 || !path || !path[0]) return 0;
-    const int n = snprintf(out, cap, "%s.bak", path);
-    return n > 0 && (size_t)n < cap;
-}
-
-static void backup_card(int card)
-{
-    char path[600];
-    uint8_t* image = (uint8_t*)malloc(CARD_SIZE);
-    if (!image) return;
-    if (!backup_path(card, path, sizeof path) ||
-        memcard_debug_read_buffer(card, 0, CARD_SIZE, image) != (int)CARD_SIZE ||
-        !recomp_atomic_file_store(path, image, CARD_SIZE))
-        sfex_logf("sfex: respaldo: no se pudo escribir\n");
-    free(image);
-}
-
-/* El archivo del respaldo, si esta entero. */
-static int read_backup(int card, uint8_t* file)
-{
-    char path[600];
-    uint8_t* image = (uint8_t*)malloc(CARD_SIZE);
-    int found = 0;
-    FILE* h = image && backup_path(card, path, sizeof path) ? fopen(path, "rb") : NULL;
-    if (h) {
-        const size_t n = fread(image, 1, CARD_SIZE, h);
-        fclose(h);
-        for (uint32_t b = 1; n == CARD_SIZE && b <= 15u && !found; b++) {
-            const uint8_t* dir = image + b * SECTOR;
-            const uint8_t* data = image + b * FILE_SIZE;
-            if (dir[0] != 0x51u || strncmp((const char*)dir + 10, k_name, 20) != 0) continue;
-            if (data[0] != 'S' || data[1] != 'C' || sum_of(data) != data[SUM_AT]) continue;
-            memcpy(file, data, SAVED_BYTES);
-            found = 1;
-        }
-    }
-    free(image);
-    return found;
+    return sfex_saves_read_backup(file, SAVED_BYTES) &&
+           file[0] == 'S' && file[1] == 'C' && sum_of(file) == file[SUM_AT];
 }
 
 static void save_if_needed(void);
@@ -393,14 +356,16 @@ static void boot_load_entry(struct CPUState* cpu, uint32_t address)
             continue;
         }
         use_file(file);
-        backup_card(card);
-        host_osd_push("Progress loaded", 1400);
+        if (!sfex_saves_backup()) sfex_logf("sfex: respaldo: no se pudo escribir\n");
+        host_osd_push(sfex_saves_note()[0] ? sfex_saves_note() : "Progress loaded",
+                      sfex_saves_note()[0] ? 3600 : 1400);
         sfex_logf("sfex: carga automatica: tarjeta %d, bloque %d\n", card + 1, block);
         return;
     }
     if (bad_card < 0) {
+        if (sfex_saves_note()[0]) host_osd_push(sfex_saves_note(), 3600);
         sfex_logf("sfex: carga automatica: no hay archivo guardado\n");
-    } else if (read_backup(bad_card, file) && write_file(bad_card, bad_block, 1, file)) {
+    } else if (read_backup(file) && write_file(bad_card, bad_block, 1, file)) {
         use_file(file);
         host_osd_push("Save data was damaged: backup restored", 3600);
         sfex_logf("sfex: carga automatica: recuperado del respaldo\n");

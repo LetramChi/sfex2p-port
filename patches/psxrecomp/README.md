@@ -184,3 +184,9 @@ Tambien en este parche:
 - `built_in = true` en un [[feature]]: sin interruptor (vale default_enabled y se
   ignora lo guardado o pedido); solo se lista si le queda una opcion que no lo
   sea. En un [[option]]: no se ofrece y vale su default.
+
+## 0020-save-files.patch
+- `memcard_set_folder`: el juego registra de donde sale y adonde va la tarjeta 1
+  (en memoria); la 2 queda sin insertar y el launcher no muestra el panel de
+  tarjetas. En red la copia del invitado sigue siendo un .mcd en saves/netplay.
+  Lo usa src/port/sfex_saves.cpp.

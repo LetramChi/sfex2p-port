@@ -36,6 +36,7 @@
 *.ccd
 *.mcd
 *.mcr
+*.mcs
 *.chd
 *.car
 SCPH*.BIN

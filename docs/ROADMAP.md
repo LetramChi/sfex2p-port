@@ -33,6 +33,7 @@ Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.m
 - [-] Widescreen en la pelea: descartado (7 dic 2026)
 
 ## Mas adelante
+- [ ] Juego de PC sin psxrecomp, por etapas: [NATIVO.md](NATIVO.md)
 - [ ] Decompilacion matching por partes (splat + maspsx), reemplazando
       funciones con GUEST_IMPLEMENTATIONS
 - [ ] Version arcade ZN-2 en el mismo exe, con selector consola/arcade como mvc2-naomi-dc (ver PLAN_TRABAJO.md, Bloque 4)
