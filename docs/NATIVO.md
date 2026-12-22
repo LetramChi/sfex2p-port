@@ -33,7 +33,7 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   saves/ (con el progreso de ese momento).
 - Director (src/port/sfex_director.c): cada guardado ocupa 5 bloques y una
   tarjeta tiene 15, asi que en ella solo cabian 2 de los 7. No van en la tarjeta:
-  el port responde open / lseek / read / write / close para BASLUS-01105DATA1..7
+  el port responde firstfile (existe o no) / open / lseek / read / write / close para BASLUS-01105DATA1..7
   y la cuenta de espacio del juego (menos de 11 bloques usados) siempre da. Son
   los primeros archivos que no pasan por la BIOS (etapa 4). En red y en una
   repeticion responde la BIOS. A un emulador caben 2 por tarjeta.

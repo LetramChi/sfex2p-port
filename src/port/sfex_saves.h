@@ -13,6 +13,7 @@ int sfex_saves_read_backup(uint8_t* data, uint32_t size);
 void sfex_saves_direct(int on);
 int sfex_saves_bound(void);                    /* el slot 1 es el del jugador */
 int sfex_saves_is_direct(const char* id);
+int sfex_saves_direct_count(void);
 uint32_t sfex_saves_size(const char* id);      /* bytes de datos; 0 = no existe */
 const uint8_t* sfex_saves_data(const char* id);
 int sfex_saves_create(const char* id, uint32_t blocks);

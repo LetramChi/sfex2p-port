@@ -348,6 +348,11 @@ extern "C" int sfex_saves_read_backup(uint8_t *data, uint32_t size) {
 extern "C" void sfex_saves_direct(int on) { g_direct = on != 0; }
 extern "C" int sfex_saves_bound(void) { return memcard_folder_bound(); }
 extern "C" int sfex_saves_is_direct(const char *id) { return is_direct(id); }
+extern "C" int sfex_saves_direct_count(void) {
+    int n = 0;
+    for (const auto &f : g_synced) n += is_direct(f.first);
+    return n;
+}
 extern "C" uint32_t sfex_saves_size(const char *id) {
     const auto it = g_synced.find(id);
     return it == g_synced.end() ? 0u : (uint32_t)(it->second.size() - kFrame);
