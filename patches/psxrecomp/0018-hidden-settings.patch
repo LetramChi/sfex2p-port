@@ -1,0 +1,141 @@
+diff --git a/mods/builtin/packages/psx.integration.debug-server/1.0.0/manifest.toml b/mods/builtin/packages/psx.integration.debug-server/1.0.0/manifest.toml
+index 4e2b2469..f7c948b8 100644
+--- a/mods/builtin/packages/psx.integration.debug-server/1.0.0/manifest.toml
++++ b/mods/builtin/packages/psx.integration.debug-server/1.0.0/manifest.toml
+@@ -15,6 +15,7 @@ id = "debug-server"
+ name = "TCP Debug Server"
+ description = "Allow local tools such as Archipelago to read and write game memory. Listens on localhost (127.0.0.1), port 4370 by default. Takes effect when you launch the game. Disabled by default."
+ group = "Advanced"
++hidden = true
+ default_enabled = false
+ 
+ [[plugin]]
+diff --git a/mods/builtin/packages/psx.presentation.bezel/1.0.0/manifest.toml b/mods/builtin/packages/psx.presentation.bezel/1.0.0/manifest.toml
+index b782cac6..981f4d5e 100644
+--- a/mods/builtin/packages/psx.presentation.bezel/1.0.0/manifest.toml
++++ b/mods/builtin/packages/psx.presentation.bezel/1.0.0/manifest.toml
+@@ -15,6 +15,7 @@ id = "bezel"
+ name = "Bezel Artwork"
+ description = "Disabled by default. Select an image file to draw behind the game image whenever the selected aspect ratio leaves side or top/bottom margins. This is presentation-only and does not change guest rendering."
+ group = "Visual"
++hidden = true
+ default_enabled = false
+ 
+ [[resource]]
+diff --git a/recompiler/src/config_loader.cpp b/recompiler/src/config_loader.cpp
+index 8d9f858e..c9085b72 100644
+--- a/recompiler/src/config_loader.cpp
++++ b/recompiler/src/config_loader.cpp
+@@ -679,6 +679,8 @@ static RuntimeConfig parse_runtime_block(const toml::value& cfg, const fs::path&
+     if (runtime.contains("openbios")) {
+         rt.openbios = toml::find<bool>(runtime, "openbios");
+     }
++    if (runtime.contains("hidden_settings"))   // sfex2p-port
++        rt.hidden_settings = toml::find<std::vector<std::string>>(runtime, "hidden_settings");
+     if (runtime.contains("bios_hle")) {
+         rt.bios_hle = toml::find<bool>(runtime, "bios_hle");
+     }
+@@ -3244,7 +3246,30 @@ GameOptions load_game_options(const fs::path& path, const std::string& game_id)
+ 
+ // ---- UserSettings (settings.toml) — launcher-written override layer ----
+ 
++// sfex2p-port: see config_loader.h.
++static std::vector<std::string> s_hidden_player_settings;
++void set_hidden_player_settings(const std::vector<std::string>& ids) { s_hidden_player_settings = ids; }
++bool player_setting_hidden(const std::string& id) {
++    for (const auto& hidden : s_hidden_player_settings) if (hidden == id) return true;
++    return false;
++}
++static UserSettings read_user_settings(const fs::path& path);
+ UserSettings load_user_settings(const fs::path& path) {
++    UserSettings s = read_user_settings(path);
++    for (const auto& id : s_hidden_player_settings) {
++        s.extra_player_settings.erase(id);
++        if (id == "video.fov_scale") s.has_fov_scale = false;
++        else if (id == "video.fast_boot") s.has_fast_boot = false;
++        else if (id == "video.bios_hle") s.has_bios_hle = false;
++        else if (id == "video.low_latency_input") s.has_low_latency_input = false;
++        else if (id == "memcard.dir") s.has_memcard_dir = false;
++        else if (id == "controller.mouse_sensitivity") s.has_mouse_sensitivity = false;
++        else if (id == "controller.mouse_capture") s.has_mouse_capture = false;
++    }
++    return s;
++}
++
++static UserSettings read_user_settings(const fs::path& path) {
+     UserSettings s;
+     std::error_code ec;
+     if (path.empty() || !fs::exists(path, ec)) return s;
+diff --git a/recompiler/src/config_loader.h b/recompiler/src/config_loader.h
+index 809cd73f..7fdbc0fa 100644
+--- a/recompiler/src/config_loader.h
++++ b/recompiler/src/config_loader.h
+@@ -323,6 +323,9 @@ struct RuntimeConfig {
+     // Deliberately NOT overridable by a player's settings.toml: this records a
+     // developer's compatibility finding, not a preference.
+     bool                  openbios = true;
++    // sfex2p-port: [runtime] hidden_settings, ids of player settings
++    // ("video.fov_scale") that mean nothing or do harm in this title.
++    std::vector<std::string> hidden_settings;
+ 
+     bool                  bios_hle = true;
+     bool                  bios_hle_keep_intro = false;
+@@ -1822,6 +1825,10 @@ GameOptions load_game_options(const std::filesystem::path& path,
+ // the launcher must still be able to start so the user can fix them), so this
+ // never throws.
+ UserSettings load_user_settings(const std::filesystem::path& path);
++// sfex2p-port: these settings leave the Settings pages and the in-game menu,
++// and a saved value is ignored: the title's own always applies.
++void set_hidden_player_settings(const std::vector<std::string>& ids);
++bool player_setting_hidden(const std::string& id);
+ 
+ // Write settings.toml deterministically. Returns false on I/O failure.
+ bool save_user_settings(const std::filesystem::path& path, const UserSettings& s);
+diff --git a/runtime/src/launcher_player_settings.inc b/runtime/src/launcher_player_settings.inc
+index 5e8998d2..fe6f4f9a 100644
+--- a/runtime/src/launcher_player_settings.inc
++++ b/runtime/src/launcher_player_settings.inc
+@@ -10,7 +10,7 @@ const PlayerSpec kExistingPlayerSettings[] = {
+     {"video","fov_scale","Projection scale (0-8)","Display",PlayerKind::Number,0.000001,8,""},
+     {"video","fast_boot","Skip BIOS boot animation","General",PlayerKind::Boolean,0,1,""},
+     {"video","bios_hle","Use BIOS kernel HLE","General",PlayerKind::Boolean,0,1,""},
+-    {"video","low_latency_input","Resample input before present","General",PlayerKind::Boolean,0,1,""},
++    {"video","low_latency_input","Low latency input","General",PlayerKind::Boolean,0,1,""},
+     {"memcard","dir","Default memory-card folder","General",PlayerKind::Text,0,0,""},
+     {"controller","mouse_sensitivity","PS1 Mouse sensitivity (0.05-10)","General",PlayerKind::Number,0.05,10,""},
+     {"controller","mouse_capture","Capture PS1 Mouse pointer","General",PlayerKind::Boolean,0,1,""},
+@@ -38,8 +38,12 @@ template<class T> std::string player_setting_text(T value) {
+ std::string player_setting_flag(bool value) { return value?"true":"false"; }
+ 
+ template<class F> void each_player_setting(F callback) {
+-    for (const auto& spec:kExistingPlayerSettings) callback(spec);
+-    for (const auto& spec:PSXRecompV4::kExtraPlayerSettings) callback(spec);
++    /* sfex2p-port: without the ones the title hides. */
++    auto shown=[&](const PlayerSpec& spec) {
++        if (!PSXRecompV4::player_setting_hidden(PSXRecompV4::player_setting_id(spec))) callback(spec);
++    };
++    for (const auto& spec:kExistingPlayerSettings) shown(spec);
++    for (const auto& spec:PSXRecompV4::kExtraPlayerSettings) shown(spec);
+ }
+ const PlayerSpec* player_setting_at(const char* page,int index) {
+     const PlayerSpec* result=nullptr;
+@@ -152,6 +156,7 @@ int player_settings_option(void* context,const char* package,const char* feature
+     std::snprintf(out->description,sizeof out->description,"Saved to [%s] %s. Applies next launch. Explicit command-line/environment overrides win.%s",spec->section,spec->key,
+                   id=="video.fast_boot"?" Skips the boot animation only; kernel initialization and executable loading still run.":
+                   id=="video.bios_hle"?" Computes supported BIOS kernel services in the host; this is separate from skipping the animation.":
++                  id=="video.low_latency_input"?" Reads the controller again right before each frame, so buttons answer sooner.":
+                   id=="memcard.dir"?" Explicit per-card paths still take precedence.":
+                   id=="video.internal_resolution"?" 1x is native; 4x is used until you choose. default keeps the game's own resolution. Hardware and memory limits may reduce the effective scale.":
+                   id=="video.dynamic_resolution"?" Steps the internal resolution down when frames would be missed, between the floor and the Internal resolution choice.":
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index ad850aa3..25e8c2b4 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -20807,6 +20807,7 @@ int main(int argc, char** argv) {
+             g_video_aspect_den = gc.runtime.video_aspect_den;
+             g_fov_scale = psx_projection_scale_load_config(game_config_path);
+             g_low_latency_input = gc.runtime.video_low_latency_input ? 1 : 0;
++            PSXRecompV4::set_hidden_player_settings(gc.runtime.hidden_settings);   /* sfex2p-port */
+             g_player_texture_window_batching=gc.runtime.video_texture_window_batching ? 1 : 0;
+             gl_renderer_set_texture_window_batching(g_player_texture_window_batching);
+             gl_renderer_set_texture_window_batching(

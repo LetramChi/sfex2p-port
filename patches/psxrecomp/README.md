@@ -174,3 +174,8 @@ Tambien en este parche:
 - `psx_mod_set_whole_page_rects`: un cuadro 2D que llega al borde de su pagina
   de texturas (coordenada 255) y mide un pixel mas que la textura se dibuja 1:1.
   Quita la linea negra del marco de la pantalla VS.
+
+## 0018-hidden-settings.patch
+- `[runtime] hidden_settings` en game.toml: ajustes que no salen en Settings ni
+  en el menu y cuyo valor guardado se ignora. "Resample input before present"
+  pasa a llamarse "Low latency input". Bezel y servidor de depuracion ocultos.

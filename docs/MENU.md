@@ -73,16 +73,32 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | VIDEO | Imagen del runtime (Display, preset, PGXP como carpeta); despues Window (16:9 / 4:3), Full picture, Arcade proportions y arte lateral |
 | ON-SCREEN INFO | Input history, Button style, Bottom band, Notifications |
 | TRAINING | Frame meter, Frame meter position, Practice: record dummy (+ Max recording), Practice stage |
-| GAME | Everything unlocked, Auto save and load, Secret challengers, Skip loading screens, Fast loading, Fast CD drive, disco |
+| GAME | Everything unlocked, Auto save and load, Secret challengers, Skip loading screens, Fast loading, Fast CD drive |
 | CONTROLS | Player 1 / Player 2 (ver abajo), Controller 1 port, Menu button |
 | SYSTEM | Sonido y el resto del System del runtime; Pause in menu, Exit confirmation |
-| ADVANCED | Hotkeys, otros mods, General |
+| ADVANCED | Low latency input, Audio buffer, Enhanced audio, Save log, Rewind, Mods, Hotkeys |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay, Page y la lista |
 
 RESUME, RESTART GAME, LAUNCHER y QUIT GAME van en la columna izquierda; las
 tres ultimas preguntan una vez ("REALLY QUIT?"). NETPLAY va despues de REPLAYS
 cuando exista. El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
 `port_option_tab`, `remap_section`, `kOrder`).
+
+## Ajustes de psxrecomp que no se muestran (22 dic 2026)
+
+`[runtime] hidden_settings` de game.toml: salen del menu y de Settings del
+launcher, y un valor guardado antes se ignora (vale el del juego).
+
+- No aplican: mouse de PS1, JogCon, anti-deadzone analogo, filtros de video
+  (el disco no tiene peliculas, solo musica y voces en STR/*.XA).
+- Cambian como corre el juego (replays, red): Projection scale, PGXP precise
+  culling, BIOS kernel HLE y Keep BIOS intro.
+- Sin utilidad para el jugador: Skip BIOS boot animation (siempre encendido),
+  carpeta de la memory card (siempre `saves`), tamano e intervalo de Rewind.
+- `[controller] select_shortcuts = false`: SELECT + R3 / R1 / L1 parten sin
+  asignar (SELECT es del juego y del menu). Se pueden asignar en el launcher.
+- Mods ocultos: TCP Debug Server, Bezel Artwork, Playable Replays.
+- Los cambios de disco solo aparecen en juegos de varios discos.
 
 ## Controls 
 
