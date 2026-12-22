@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "cpu_state.h"
+#include "host_overlay.h"
 #include "mod_plugins.h"
 #include "psx_netplay.h"
 #include "sfex_log.h"
@@ -48,6 +49,14 @@ static const struct { uint32_t address; const char* text; } k_blocks[4] = {
 #define BOX            0x801E4C70u
 #define BOX_SIZE       0x10u
 
+/* Aviso en pantalla (0 = no): el juego deja de dibujar, copia lo que se ve de
+ * un buffer al otro y alterna los dos. Esa copia no siempre queda igual a la
+ * imagen (se nota en el marco de la pantalla VS): mientras tanto se deja en la
+ * ventana la ultima imagen buena. */
+#define NOTICE         0x801F4F18u
+#define HOLD_TAIL      3             /* cuadros de mas, hasta que haya imagen nueva */
+#define HOLD_MAX       180u          /* tope: una carga lenta no congela la ventana */
+
 #define SECTOR         2048u
 #define MAX_FILE       0x100000u
 
@@ -56,6 +65,7 @@ static uint32_t s_dest;
 static int      s_waiting;           /* LoadFile en curso */
 static uint32_t s_files, s_frames, s_quiet;   /* para el registro */
 static int      s_slow_told;
+static uint32_t s_held;              /* cuadros seguidos con el aviso */
 
 static int allowed(void) { return !psx_netplay_active() && sfex_replay_idle(); }
 
@@ -164,6 +174,11 @@ static void blank(uint32_t address, const char* text)
 static void vblank(void)
 {
     if (!allowed()) return;
+    if (!psx_mod_read_byte(NOTICE)) s_held = 0;
+    else if (s_held < HOLD_MAX) {
+        s_held++;
+        psx_host_hold_image(HOLD_TAIL);
+    }
     blank(TEXT_LOADING, "NOW LOADING");
     blank(TEXT_WAIT, "PLEASE WAIT");
     blank(TEXT_BOOT, "PLEASE WAIT ...");
@@ -179,7 +194,7 @@ static void vblank(void)
 }
 
 /* Un estado puede traer una carga a medias: la termina el lector. */
-static void state_loaded(void) { s_waiting = 0; }
+static void state_loaded(void) { s_waiting = 0; psx_host_hold_image(0); }
 
 static void activate(void)
 {

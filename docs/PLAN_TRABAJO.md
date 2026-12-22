@@ -105,7 +105,8 @@ LoadFile(ruta, destino) en 0x80145A7C, que espera a la tarea del CD
 estado es 1 (pedido) y lo deja en 0: un cuadro por archivo. El fundido de la
 musica del CD pasa de 22 cuadros a 6, y el aviso del centro (0x801320B0: NOW
 LOADING / PLEASE WAIT, los bloques que se mueven y el recuadro que oscurece) no
-se ve: queda la ultima imagen. La pantalla PLEASE WAIT ... del arranque
+se ve: queda la ultima imagen, sostenida por el host (`psx_host_hold_image`,
+parche psxrecomp 0012) mientras 0x801F4F18 no sea 0. La pantalla PLEASE WAIT ... del arranque
 (0x801B9064) dura lo que tarda la busqueda de 116 archivos en el disco
 (0x801455D8): el port contesta CdSearchFile (0x801CAB38) al instante. En red y mientras se graba o se ve una repeticion no actua (ahi sigue
 Fast loading). Banco: `tools/re/banco/cargas.c` (377 archivos iguales). El
