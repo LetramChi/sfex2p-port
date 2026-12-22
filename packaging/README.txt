@@ -42,7 +42,7 @@ CONTROLS
 - Game menu (options, controls, quit): F1. On the controller: the PS / Guide
   button, or SELECT + START (it can be changed in CONTROLS > Menu button).
 - Quit: Esc (asks EXIT GAME? NO / YES).
-- In the menu, CONTROLS: change the buttons of Player 1 and 2,
+- In the menu, CONTROLS: change the buttons of each player,
   Quick remap (press the attacks in order) and Test controller.
 - A player with a controller assigned does not take keyboard input: with P1
   on the controller and P2 on the keyboard, the keyboard moves only P2. If

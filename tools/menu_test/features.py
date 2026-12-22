@@ -13,6 +13,7 @@ def option(x):
 print('struct C{const char*v,*l;};struct O{const char*id,*label,*desc,*def;int type;int mn,mx,st;std::vector<C> ch;std::string val;const char*grp="";};'
       'struct F{const char*pkg,*id,*name,*desc,*group;int en;std::vector<O> o;};\nstatic std::vector<F> FS={')
 for f in d['feature']:
+    if f.get('hidden') and not f['default_enabled']: continue
     print('{"sfex.port",%s,%s,%s,%s,%d,{%s}},' % (q(f['id']), q(f['name']), q(f['description']), q(f['group']), f['default_enabled'],
           ','.join(option(x) for x in d.get('option', []) if x['feature'] == f['id'])))
 

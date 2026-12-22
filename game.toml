@@ -56,14 +56,20 @@ hide_hidden_mod_features = true
 # corriendo con la BIOS elegida, asi que no cambia el comportamiento del juego.
 fast_boot = true
 # Ajustes de psxrecomp que no salen en el menu ni en Settings: el juego no los
-# usa (mouse, JogCon, analogo, videos) o cambian como corre (docs/MENU.md). Si
-# alguien los tenia guardados, se ignoran.
+# usa (mouse, JogCon, analogo, videos), cambian como corre, o son tan tecnicos
+# que basta el valor de este archivo (docs/MENU.md). Si alguien los tenia
+# guardados, se ignoran.
 hidden_settings = [
     "video.fov_scale", "video.fast_boot", "video.bios_hle", "runtime.bios_hle_keep_intro",
     "memcard.dir", "controller.mouse_sensitivity", "controller.mouse_capture",
     "controller.anti_deadzone", "controller.experimental_jogcon_force_feedback_invert",
     "controller.select_shortcuts", "video.fmv_filter", "video.fmv_chroma_smoothing",
     "video.pgxp_culling", "video.rewind_depth", "video.rewind_interval",
+    "video.pgxp_tolerance", "video.pgxp_position_fallback", "video.pgxp_preserve_projection",
+    "video.pgxp_depth_buffer", "video.pgxp_depth_threshold", "video.pgxp_color_correction",
+    "video.pgxp_seam", "video.pgxp_cpu_mode", "video.texture_window_batching",
+    "video.accurate_blending", "video.post_shader", "video.dynamic_resolution_min",
+    "video.match_display_max_lines", "video.supersample", "video.supersample_disable_at_lines",
 ]
 overlay_cache = false
 

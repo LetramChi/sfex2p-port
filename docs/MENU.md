@@ -70,14 +70,14 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 
 | Pestana | Que tiene |
 |---|---|
-| VIDEO | Imagen del runtime (Display, preset, PGXP como carpeta); despues Window (16:9 / 4:3), Full picture, Arcade proportions y arte lateral |
+| VIDEO | Imagen del runtime (Display, preset, filtros, correccion de perspectiva y geometria); despues Window (16:9 / 4:3), Full picture, Arcade proportions y arte lateral |
 | ON-SCREEN INFO | Input history, Button style, Bottom band, Notifications |
 | TRAINING | Frame meter, Frame meter position, Practice: record dummy (+ Max recording), Practice stage |
-| GAME | Everything unlocked, Auto save and load, Secret challengers, Skip loading screens, Fast loading, Fast CD drive |
-| CONTROLS | Player 1 / Player 2 (ver abajo), Controller 1 port, Menu button |
+| GAME | Everything unlocked, Auto save and load, Secret challengers, Skip loading screens, Fast loading |
+| CONTROLS | Player, Device, Change buttons, Quick remap, Test controller (ver abajo), Menu button, Controller 1 port |
 | SYSTEM | Sonido y el resto del System del runtime; Pause in menu, Exit confirmation |
-| ADVANCED | Low latency input, Audio buffer, Enhanced audio, Save log, Rewind, Mods, Hotkeys |
-| REPLAYS | Exclusiva de este port: Save replays, Stop replay, Page y la lista |
+| ADVANCED | Render thread, Present thread, Low latency input, Audio buffer, Enhanced audio, Save log, Rewind, Mods, Hotkeys |
+| REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 
 RESUME, RESTART GAME, LAUNCHER y QUIT GAME van en la columna izquierda; las
 tres ultimas preguntan una vez ("REALLY QUIT?"). NETPLAY va despues de REPLAYS
@@ -95,6 +95,12 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
   culling, BIOS kernel HLE y Keep BIOS intro.
 - Sin utilidad para el jugador: Skip BIOS boot animation (siempre encendido),
   carpeta de la memory card (siempre `saves`), tamano e intervalo de Rewind.
+- Demasiado tecnicos, vale el valor de game.toml: los demas de PGXP (tolerance,
+  position fallback, projection, depth buffer y su umbral, color, seam, CPU),
+  Texture window batching, Accurate blending, Post shader, Supersample y los
+  limites de resolucion dinamica.
+- Renderer: solo en el launcher (los paneles y la imagen necesitan OpenGL).
+- Fast CD drive: oculto en el manifest; con Skip loading screens casi no aporta.
 - `[controller] select_shortcuts = false`: SELECT + R3 / R1 / L1 parten sin
   asignar (SELECT es del juego y del menu). Se pueden asignar en el launcher.
 - Mods ocultos: TCP Debug Server, Bezel Artwork, Playable Replays.
@@ -102,11 +108,15 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
 
 ## Controls 
 
-- Controls > Player 1 / Player 2: **Device** (◀ ▶ o ✕: teclado, cada control
-  conectado o ninguno; se guarda como en el launcher), **Quick remap**, **Test
-  controller**, una fila por boton (□ ✕ ○ △ L1 L2 R1 R2, direcciones, START,
-  SELECT) con la accion del juego (BUTTON CONFIG) y el boton fisico, y **Reset
-  to default** (pide una segunda pulsacion).
+Mismo formato que los otros ports: una sola pagina para los dos jugadores.
+
+- **Player** (◀ ▶): de quien son las lineas de abajo.
+- **Device** (◀ ▶ o ✕): teclado, cada control conectado o ninguno; se guarda
+  como en el launcher.
+- **Change buttons**: una fila por boton (□ ✕ ○ △ L1 L2 R1 R2, direcciones,
+  START, SELECT) con la accion del juego (BUTTON CONFIG) y el boton fisico, y al
+  final **Reset this device** (pide una segunda pulsacion).
+- **Quick remap** y **Test controller**, del jugador elegido.
 - Remapear una fila: ✕ y presionar el boton nuevo; 5 s sin nada = queda el
   anterior. Si el boton ya estaba en otra fila, se intercambian.
 - Quick remap: panel arcade, los 6 golpes en orden (LP MP HP LK MK HK); verde
@@ -116,3 +126,9 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
   en notacion numerica. Mantener ○ 1 s para volver.
 - Archivos: teclado en keybinds.ini, controles en input.ini [mapping.<guid>]; el
   runtime los recarga al momento.
+
+## Replays
+
+La mas nueva primero, 10 por pagina ("Page 1 / 3" junto al titulo). En una pelea
+◀ ▶ cambia de pagina (◀ en la primera vuelve a la columna izquierda) y ✕ la
+reproduce. La duracion va a la derecha, como el valor de una opcion.

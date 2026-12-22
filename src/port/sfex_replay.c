@@ -209,7 +209,7 @@ static void describe(const char* name, char* out, size_t cap)
         const int s = atoi(secs);
         snprintf(dur, sizeof dur, "  %d:%02d", s / 60, s % 60);
     }
-    snprintf(out, cap, "%.2s/%.2s %.2s:%.2s  %s  %s %s %s%s", part[0] + 6, part[0] + 4, part[1], part[1] + 2,
+    snprintf(out, cap, "%.2s/%.2s %.2s:%.2s  %-8s %s %s %s%s", part[0] + 6, part[0] + 4, part[1], part[1] + 2,
              part[2], part[3], score, part[4], dur);
 }
 

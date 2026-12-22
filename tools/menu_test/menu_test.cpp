@@ -29,7 +29,7 @@ static void rb(void){} static void rx(int h){printf("[salir %d]",h);}
 static void gi(RecompLauncherCGameInfo*g){g->name="Street Fighter EX2 Plus";g->mods=&MP;g->num_renderers=2;g->keybinds_path="keybinds.ini";}
 static void sg(RecompLauncherCSettings*s){s->player_src[0]=1;s->player_src[1]=0;} static unsigned sa(const RecompLauncherCSettings*){return 0;}
 static int sv[20]={0,2,80,0,0,0,3,0,0,1,0,1,0,0,0}; static int sget(int s,int*o){*o=sv[s];return 1;} static int sset(int s,int v){sv[s]=v;return 1;} static int sen(int){return 1;}
-static int rc(void){return 13;} static int rl(int i,char*o,size_t n){snprintf(o,n,"12/%02d 21:%02d  %s  RYU - SHADOW  2-1  1:%02d",21-i/3,59-i*4,i%3?"VS":"ARCADE",10+i);return 1;} static int rp(int i){printf("[ver %d]",i);return 1;} static void rs(char*,size_t){} static int rpl(void){return 0;} static void rst(void){}
+static int rc(void){return 13;} static int rl(int i,char*o,size_t n){snprintf(o,n,"%02d/12 21:%02d  %-8s RYU 2-1 SHADOWGEIST  1:%02d",21-i/3,59-i*4,i%3?"Versus":"Arcade",10+i);return 1;} static int rp(int i){printf("[ver %d]",i);return 1;} static void rs(char*,size_t){} static int rpl(void){return 0;} static void rst(void){}
 static const PsxReplayMenu RM={rc,rl,rp,rs,rpl,rst}; static const PsxReplayMenu*rmf(void){return&RM;}
 static void px(std::vector<unsigned char>&b,int W,int H,int x,int y,ImU32 c,float cov){if(x<0||y<0||x>=W||y>=H)return;float a=(c>>24)/255.f*cov;unsigned char*p=&b[(y*W+x)*3];for(int i=0;i<3;i++)p[i]=p[i]*(1-a)+((c>>(8*i))&255)*a+.5f;}
 static void shot(const char*n,int W,int H){ImGui::GetIO().DisplaySize=ImVec2(W,H);ImGui::GetIO().DeltaTime=1/60.f;unsigned char*t;int a,c;ImGui::GetIO().Fonts->GetTexDataAsRGBA32(&t,&a,&c);ImGui::NewFrame();rui_psx::ctl_tick();rui_psx::panel_draw(rui_psx::model(),W,H);rui_psx::menu_remember_spot();ImGui::Render();
@@ -46,9 +46,10 @@ int main(){MP.feature_count=fc;MP.feature_get=fg;MP.feature_option_get=fo;MP.fea
  key(SDLK_DOWN);where("abajo");shot("a1.ppm",1280,720);key(SDLK_RIGHT);where("derecha");shot("a2.ppm",1280,720);
  key(SDLK_E,2);where("E x2");shot("a3.ppm",1280,720);key(SDLK_DOWN,4);where("abajo x4");key(SDLK_RIGHT);where("derecha (cambia)");shot("a4.ppm",1280,720);
  key(SDLK_ESCAPE);where("Esc");key(SDLK_E);key(SDLK_RIGHT);shot("a5.ppm",1280,720);where("GAME");
- key(SDLK_E);where("CONTROLS");shot("a6.ppm",1280,720);key(SDLK_RETURN);where("entrar carpeta");shot("a7.ppm",1280,720);
- key(SDLK_DOWN);key(SDLK_RETURN);where("quick remap");shot("a8.ppm",1280,720);key(SDLK_ESCAPE);key(SDLK_DOWN);key(SDLK_RETURN);{key(SDLK_U);shot("a9.ppm",1280,720);}key(SDLK_ESCAPE);where("sale test");key(SDLK_ESCAPE);where("Esc carpeta");key(SDLK_ESCAPE);where("Esc izq");
- key(SDLK_E,3);key(SDLK_RIGHT);key(SDLK_DOWN);where("REPLAYS");shot("b0.ppm",1280,720);key(SDLK_F1);where("F1 cierra");key(SDLK_F1);where("F1 reabre");
+ key(SDLK_E);where("CONTROLS");shot("a6.ppm",1280,720);key(SDLK_RIGHT);key(SDLK_DOWN);shot("a6b.ppm",1280,720);key(SDLK_UP);key(SDLK_LEFT);where("Player 2 y vuelta");
+ key(SDLK_DOWN,2);key(SDLK_RETURN);where("Change buttons");shot("a7.ppm",1280,720);key(SDLK_ESCAPE);where("sale carpeta");
+ key(SDLK_DOWN);key(SDLK_RETURN);shot("a8.ppm",1280,720);where("quick remap");key(SDLK_ESCAPE);key(SDLK_DOWN);key(SDLK_RETURN);{key(SDLK_U);shot("a9.ppm",1280,720);}key(SDLK_ESCAPE);where("sale test");key(SDLK_ESCAPE);where("Esc a la izq");
+ key(SDLK_E,3);key(SDLK_RIGHT);where("REPLAYS");shot("b0.ppm",1280,720);key(SDLK_DOWN);key(SDLK_RIGHT);where("pagina 2");shot("b0b.ppm",1280,720);key(SDLK_RIGHT);where("no hay 3");key(SDLK_LEFT);where("pagina 1");key(SDLK_LEFT);where("Izq en la 1 vuelve");key(SDLK_F1);where("F1 cierra");key(SDLK_F1);where("F1 reabre");
  key(SDLK_ESCAPE);key(SDLK_DOWN);where("abajo");key(SDLK_RETURN);where("restart 1");shot("b1.ppm",1280,720);key(SDLK_DOWN);where("se arrepiente");key(SDLK_UP);key(SDLK_RETURN);key(SDLK_RETURN);where("restart 2");
  pad(SDL_GAMEPAD_BUTTON_GUIDE);where("Guide abre");pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN);pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN);shot("b2.ppm",1920,1080);pad(SDL_GAMEPAD_BUTTON_GUIDE);where("Guide cierra");
  /* mouse */ key(SDLK_F1);shot(0,1280,720);for(int y=150;y<560;y+=32){rui_psx::panel_mouse(200,y,0);}where("mouse sobre izq");rui_psx::panel_mouse(200,190,1);where("clic");shot(0,1280,720);rui_psx::panel_mouse(800,230,1);where("clic fila");shot("b3.ppm",1280,720);

@@ -43,7 +43,7 @@ CONTROLES
 - Menu del juego (opciones, controles, salir): F1. En el control: el boton PS /
   Guide, o SELECT + START (se cambia en CONTROLS > Menu button).
 - Salir: Esc (pregunta EXIT GAME? NO / YES).
-- En el menu, CONTROLS: cambiar botones de Jugador 1 y 2,
+- En el menu, CONTROLS: cambiar botones de cada jugador,
   Quick remap (presionas los ataques en orden) y Test controller.
 - Un jugador con control asignado no recibe el teclado: con P1 en el
   control y P2 en el teclado, el teclado mueve solo a P2. Si el control se
