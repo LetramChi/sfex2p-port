@@ -204,7 +204,7 @@ vida y la accion 1C), bloqueo y rounds ganados.
 - El Practice del juego ya reinicia la posicion con SELECT ("SELECT BUTTON :
   POSITION RESET"). El port tuvo un reinicio propio (commit 63db8b7) y se
   quito por duplicado. Ojo: fuera de Practice el juego no usa SELECT, pero en
-  Practice si; mantener SELECT para abrir el menu F10 tambien reinicia la
+  Practice si; mantener SELECT para abrir el menu (opcion Hold SELECT) tambien reinicia la
   posicion ahi.
 
 ## Round y tiempo (W1..W5, R1, R2)

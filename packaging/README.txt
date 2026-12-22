@@ -31,10 +31,10 @@ If Windows shows "Windows protected your PC", press "More info" and then
 
 CONTROLS
 --------
-- Game menu (options, controls, quit): F10, or hold SELECT for 1 second
-  on the controller.
+- Game menu (options, controls, quit): F1. On the controller: the PS / Guide
+  button, or SELECT + START (it can be changed in CONTROLS > Menu button).
 - Quit: Esc (asks EXIT GAME? NO / YES).
-- In the menu, CONTROLS tab: change the buttons of Player 1 and 2,
+- In the menu, CONTROLS: change the buttons of Player 1 and 2,
   Quick remap (press the attacks in order) and Test controller.
 - A player with a controller assigned does not take keyboard input: with P1
   on the controller and P2 on the keyboard, the keyboard moves only P2. If
@@ -43,17 +43,16 @@ CONTROLS
   only: just when something goes wrong, or None). There too, Loading note:
   the "Loading..." note when the game opens.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
-- In Practice, SELECT resets the position (that is the game's own). Holding
-  it to open the menu also resets it.
+- In Practice, SELECT resets the position (that is the game's own).
 - Record the opponent in Practice: in TRAINING OPTION set PARTNER ACTION to
-  HUMAN. L3 (or F1) starts recording: your controller moves the opponent; L3
+  HUMAN. L3 (or F4) starts recording: your controller moves the opponent; L3
   again stops. R3 (or F2) plays it back (in the menu, TRAINING > Practice:
   record dummy plays once or in a loop, and Max recording 15, 30 or 60
   seconds).
 - Replays: every fight you play (Arcade, Versus, Practice, Bonus VS Bison II
   and Director) is recorded on its own, with the buttons of both players
-  (the last 50 are kept, in saves\replays). To watch them: F10 menu >
-  REPLAYS tab. When it ends, or with Stop replay, you are back on the list
+  (the last 50 are kept, in saves\replays). To watch them: F1 menu >
+  REPLAYS. When it ends, or with Stop replay, you are back on the list
   (your game stays where it was; close the menu to keep playing). Turn it
   off there with Save replays. The list shows date, mode, characters with
   the rounds each one won (2-1: the one on the left won) and the length.
@@ -63,7 +62,7 @@ CONTROLS
   or Backspace goes back to the list.
   TAKE OVER: L1 (or 1) takes P1 and L2 (or 2) takes P2 from that moment; the
   other side keeps doing what it did in the recorded fight. When that fight
-  ends, or with F10 > Stop replay, you are back on the list.
+  ends, or with F1 > Stop replay, you are back on the list.
   Replays can be shared between players with the same version and the same
   game dump (one using .cue/.bin and the other .chd is fine).
   If a replay goes out of sync, "out of sync" shows at the end: let us know.
