@@ -162,3 +162,10 @@ Tambien en este parche:
 ## 0015-closing-callback.patch
 - `psx_mod_set_closing_callback`: aviso al terminar la sesion (salir, reiniciar,
   volver al launcher) antes de escribir las tarjetas. Lo usa el auto guardado.
+
+## 0016-reveal-backgrounds.patch
+- Con `psx_mod_set_reveal_top_rows`: las pantallas 2D (menus) cuyo fondo empieza
+  justo en el recorte (sprite de 216 de alto en la linea 12) lo extienden hasta
+  arriba: una textura que se repite sigue hacia arriba y una imagen se estira a
+  toda la altura. Tambien sube el borde de las franjas de titulo (cuadros sin
+  textura de 256 o mas de ancho). Banco: `tools/re/banco/gpu`.
