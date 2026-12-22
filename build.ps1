@@ -30,6 +30,18 @@ if (-not (Test-Path $bash)) {
 if (-not (Test-Path $Disc)) { Write-Host "No existe el disco: $Disc" -ForegroundColor Red; exit 1 }
 if ($Bios -and -not (Test-Path $Bios)) { Write-Host "No existe la BIOS: $Bios" -ForegroundColor Red; exit 1 }
 
+# Con el juego abierto Windows no deja reemplazar el .exe y el build fallaria
+# recien al final (Permission denied).
+$exe = Join-Path $PSScriptRoot "build-release\Street_Fighter_EX2_Plus.exe"
+if (Test-Path $exe) {
+    try { [System.IO.File]::Open($exe, "Open", "ReadWrite", "None").Close() }
+    catch {
+        Write-Host "The game is still open (or its .exe is in use). Close it and run this again:" -ForegroundColor Red
+        Write-Host "  $exe" -ForegroundColor Red
+        exit 1
+    }
+}
+
 $env:MSYSTEM = "MINGW64"
 $env:CHERE_INVOKING = "1"
 
