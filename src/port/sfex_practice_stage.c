@@ -10,11 +10,10 @@
  * Con la opcion:
  *  1. Al preparar la pelea se cambia el escenario antes de que alguien lo use
  *     (entrada a 0x80147EF4, primera funcion que lo lee).
- *  2. Al final de la carga (entrada a 0x80135B04) se pone el codigo del
- *     escenario en 0x800B8000, reubicado. Es el buffer donde el juego carga
- *     archivos antes de repartirlos; en las peleas no lo toca nadie (medido en
- *     34 savestates: sigue ahi lo ultimo que se cargo). El desplazamiento es
- *     de 0x60000 justos, asi que solo cambia la mitad alta de las direcciones.
+ *  2. El primer cuadro se pone el codigo del escenario en 0x800C8000,
+ *     reubicado, en un bloque de la memoria de efectos del juego (sfex_heap.h).
+ *     El desplazamiento es de 0x50000 justos, asi que solo cambia la mitad alta
+ *     de las direcciones. Cuando el juego vacia esa memoria se pone de nuevo.
  *  3. Al dibujar el piso de Practice se dibujan antes el decorado y ese
  *     codigo, en el mismo orden que en una pelea.
  *
@@ -30,6 +29,7 @@
 #include "cpu_state.h"
 #include "mod_plugins.h"
 #include "replay_session.h"
+#include "sfex_heap.h"
 #include "sfex_log.h"
 
 #define RAM_MODE        0x801EEAB0u
@@ -42,16 +42,17 @@
 
 #define FN_LIGHTS       0x80147EF4u   /* luces del escenario */
 #define RET_LIGHTS      0x001027B8u   /* desde ARCADE.OVL, al preparar la pelea */
-#define FN_LOADED       0x80135B04u   /* lo ultimo de la carga (0x801B9FC0) */
-#define RET_LOADED      0x001BA274u
 #define FN_FLOOR        0x80135E1Cu
 #define RET_FLOOR       0x0010AC70u   /* desde el cuadro de ARCADE.OVL */
 #define FN_BACKDROP     0x801377D0u
 
 #define CODE_GAME       0x00118000u   /* fisica: donde lo espera el juego */
-#define CODE_PORT       0x000B8000u   /* fisica: donde lo pone el port */
-#define CODE_SPAN       0x00007000u   /* codigo y variables (usan hasta 0x4E6C) */
-#define CODE_MODEL      0x000BF000u   /* NEZUMI.NMD (el juego: 0x8011F000) */
+#define CODE_PORT       0x000C8000u   /* fisica: donde lo pone el port */
+#define CODE_SPAN       0x00005000u   /* lo mas que ocupa uno: codigo y variables */
+#define CODE_MODEL      0x000CC800u   /* NEZUMI.NMD (el juego: 0x8011F000); ese escenario usa 0x4020 */
+#define ORI_MODEL_GAME  0x34A5F000u   /* ori $a1, $a1, 0xF000 */
+#define ORI_MODEL_PORT  0x34A5C800u
+#define STAGE_READY     0x53544700u   /* "STG" + escenario */
 #define CODE_SHIFT      (CODE_GAME - CODE_PORT)
 
 #define REG_RA 31
@@ -83,6 +84,21 @@ static const char* code_file(uint8_t stage)
     case 0x10: return "OVL3/ST06.OVL";
     case 0x12: return "OVL3/ST12.OVL";
     default:   return NULL;           /* sin nada animado */
+    }
+}
+
+/* Lo que ocupa con sus variables (medido en 3000 cuadros de cada uno). La
+ * memoria de efectos es justa: no se pide de mas. */
+static uint32_t code_span(uint8_t stage)
+{
+    switch (stage) {
+    case 0x01: return 0x2000u;
+    case 0x07: return 0x1D00u;
+    case 0x09: return 0x0800u;
+    case 0x0C: return 0x4000u;
+    case 0x0F: return 0x2A00u;
+    case 0x12: return 0x1A00u;
+    default:   return CODE_SPAN;      /* 0x4E6C, 0x4E3A y el que lleva modelo */
     }
 }
 
@@ -128,6 +144,8 @@ static uint32_t relocate(uint32_t w)
     } else if ((w >> 21) == 0x1E0u) {                    /* lui */
         const uint32_t hi = w & 0xFFFFu;
         if (hi == 0x8011u || hi == 0x8012u) return w - (CODE_SHIFT >> 16);
+    } else if (w == ORI_MODEL_GAME) {
+        return ORI_MODEL_PORT;
     }
     return w;
 }
@@ -144,40 +162,55 @@ static uint8_t* read_disc(const char* path, uint32_t max, uint32_t* size)
     return data;
 }
 
-static void loaded_entry(struct CPUState* cpu, uint32_t address)
+/* Archivos del escenario actual (se vuelven a poner cada round). */
+static uint8_t *s_code, *s_model;
+static uint32_t s_code_size, s_model_size;
+static int s_code_stage = -1;
+
+static int files_ready(uint8_t stage)
 {
-    (void)address;
-    if (!from(cpu, RET_LOADED) || !practice()) return;
-    const uint8_t stage = psx_mod_read_byte(RAM_STAGE);
-    if (stage == STAGE_PRACTICE) return;
-    /* Sin rastros del anterior: el paso 3 mira si hay codigo. */
-    psx_mod_write_word(KSEG0(CODE_PORT), 0);
-    psx_mod_write_word(KSEG0(CODE_PORT + 4u), 0);
-    const char* path = code_file(stage);
-    if (!path) return;
-    uint32_t size = 0, model_size = 0;
-    uint8_t* code = read_disc(path, CODE_SPAN / 2u, &size);
-    uint8_t* model = NULL;
-    if (code && stage == 0x08)
-        model = read_disc("PLNMD/NEZUMI.NMD", 0x1000u, &model_size);
-    if (!code || (stage == 0x08 && !model)) {
-        sfex_logf("sfex: Practice: no se pudo leer %s; el escenario va sin animar\n", path);
-        free(code);
-        return;
+    if (s_code_stage == stage) return s_code != NULL;
+    free(s_code);
+    free(s_model);
+    s_model = NULL;
+    s_code_stage = stage;
+    s_code = read_disc(code_file(stage), CODE_SPAN / 2u, &s_code_size);
+    if (s_code && stage == 0x08) {
+        s_model = read_disc("PLNMD/NEZUMI.NMD", 0x800u, &s_model_size);
+        if (!s_model) { free(s_code); s_code = NULL; }
     }
-    for (uint32_t i = 0; i < CODE_SPAN; i += 4u) {
+    if (!s_code)
+        sfex_logf("sfex: Practice: no se pudo leer %s; el escenario va sin animar\n", code_file(stage));
+    return s_code != NULL;
+}
+
+/* 1 = el codigo del escenario esta en su bloque. */
+static int code_ready(uint8_t stage)
+{
+    const uint32_t want = STAGE_READY | stage;
+    if (psx_mod_read_word(SFEX_CELL_STAGE) == want) return 1;
+    const uint32_t span = code_span(stage);
+    if (!files_ready(stage) || s_code_size > span ||
+        !sfex_heap_reserve_at(KSEG0(CODE_PORT), span)) return 0;
+    for (uint32_t i = 0; i < span; i += 4u) {
         uint32_t w = 0;
-        if (i < size) {
-            memcpy(&w, code + i, 4);
-            w = relocate(w);
-            psx_mod_write_code_word(KSEG0(CODE_PORT + i), w);
+        if (i < s_code_size) {
+            memcpy(&w, s_code + i, 4);
+            psx_mod_write_code_word(KSEG0(CODE_PORT + i), relocate(w));
         } else {
             psx_mod_write_word(KSEG0(CODE_PORT + i), 0);    /* sus variables */
         }
     }
-    if (model) psx_mod_host_write_ram(KSEG0(CODE_MODEL), model, model_size);
-    free(code);
-    free(model);
+    if (s_model) psx_mod_host_write_ram(KSEG0(CODE_MODEL), s_model, s_model_size);
+    psx_mod_write_word(SFEX_CELL_STAGE, want);
+    return 1;
+}
+
+/* El juego vacia la memoria de efectos: el bloque ya no existe. */
+static void heap_init_entry(struct CPUState* cpu, uint32_t address)
+{
+    (void)cpu; (void)address;
+    if (psx_mod_read_word(SFEX_CELL_STAGE)) psx_mod_write_word(SFEX_CELL_STAGE, 0u);
 }
 
 /* 3. Dibujar. */
@@ -190,11 +223,8 @@ static void floor_entry(struct CPUState* cpu, uint32_t address)
     const uint32_t ra = cpu->gpr[REG_RA];
     psx_mod_call_guest(cpu, FN_BACKDROP, ra, 0, 0, 0, 0);
     if (!code_file(stage) || (psx_mod_read_word(RAM_DRAW_FLAGS) & DRAW_NO_CODE)) return;
-    const uint32_t vars = psx_mod_read_word(KSEG0(CODE_PORT));
+    if (!code_ready(stage)) return;
     const uint32_t draw = psx_mod_read_word(KSEG0(CODE_PORT + 4u));
-    if (vars < KSEG0(CODE_PORT) || vars >= KSEG0(CODE_PORT + CODE_SPAN) ||
-        draw < KSEG0(CODE_PORT) || draw >= KSEG0(CODE_PORT + CODE_SPAN) || (draw & 3u))
-        return;
     psx_mod_call_guest(cpu, draw, ra, 0, 0, 0, 0);
 }
 
@@ -232,7 +262,7 @@ void sfex_practice_stage_register(void)
     psx_mod_register_activation_plugin(id, activate);
     psx_mod_register_option_changed_plugin(id, option_changed);
     if (!psx_mod_register_function_entry_plugin(id, FN_LIGHTS, lights_entry) ||
-        !psx_mod_register_function_entry_plugin(id, FN_LOADED, loaded_entry) ||
+        !psx_mod_register_function_entry_plugin(id, SFEX_HEAP_INIT, heap_init_entry) ||
         !psx_mod_register_function_entry_plugin(id, FN_FLOOR, floor_entry))
         sfex_logf("sfex: escenario de Practice: no se pudo enganchar\n");
 }
