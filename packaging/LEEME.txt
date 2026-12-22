@@ -49,12 +49,11 @@ CONTROLES
   control y P2 en el teclado, el teclado mueve solo a P2. Si el control se
   desconecta, ese jugador vuelve a usar el teclado.
 - Avisos de arriba a la izquierda: menu > ON-SCREEN INFO > Notifications (All, Important
-  only: solo cuando algo falla, o None). Ahi mismo, Loading note: el aviso
-  "Loading..." al abrir el juego.
-- Las pantallas de carga se saltan (menu > GAME > Skip loading screens).
+  only: solo cuando algo falla, o None).
+- Las pantallas de carga se saltan solas.
 - El progreso (records, opciones, lo desbloqueado) se carga solo al abrir el
-  juego y se guarda solo cuando cambia, en la memory card (menu > GAME >
-  Auto save and load). saves\card1.mcd.bak es una copia de cuando se abrio el
+  juego y se guarda solo cuando cambia, en la memory card.
+  saves\card1.mcd.bak es una copia de cuando se abrio el
   juego por ultima vez; se usa sola si el save se dana.
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
 - En Practice, SELECT reinicia la posicion (es del juego).

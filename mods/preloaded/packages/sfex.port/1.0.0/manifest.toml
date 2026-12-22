@@ -7,6 +7,10 @@ description = "Funciones propias del port nativo: salir del juego con confirmaci
 resolver = "declarative"
 save_compatibility = "shared"
 
+# built_in = true: viene de fabrica. No sale en el menu ni en el launcher y vale
+# lo que dice este archivo, aunque el jugador lo hubiera cambiado antes. Para
+# volver a ofrecerlo como opcion (o buscar una falla), quitar esa linea.
+
 [[target]]
 game_id = "SLUS-01105"
 
@@ -16,6 +20,7 @@ name = "Exit confirmation"
 description = "Esc pauses the game and asks EXIT GAME? NO / YES (NO by default). The menu (F1) also has Quit game."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[plugin]]
 feature = "exit-dialog"
@@ -58,6 +63,7 @@ name = "Skip loading screens"
 description = "Files go straight to memory instead of waiting for the CD drive, and NOW LOADING is not shown. Online and while a replay is recorded or played, Fast loading does the work."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[plugin]]
 feature = "no-loading"
@@ -69,6 +75,7 @@ name = "Fast loading"
 description = "Runs faster than real time while the game reads from the CD. The game itself keeps its normal timing."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[option]]
 feature = "fast-loading"
@@ -103,7 +110,7 @@ name = "Fast CD drive (experimental)"
 description = "The emulated CD delivers data sooner. Shortens loads further but can expose timing bugs: raise it gradually."
 group = "Street Fighter EX2 Plus"
 default_enabled = false
-hidden = true   # with Skip loading screens it changes next to nothing
+built_in = true   # always off: with Skip loading screens it changes next to nothing
 
 [[option]]
 feature = "cd-speed"
@@ -147,6 +154,7 @@ name = "Tiger Genocide (Japanese version)"
 description = "Sagat shouts \"Tiger Genocide!\" in his super, as in the Japanese release. The US release only plays \"Tiger\", although the full line is on its disc, and calls the move Tiger Cyclone in the move list and the trials."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[plugin]]
 feature = "jp-voice"
@@ -158,6 +166,7 @@ name = "Shadowgeist's stage (Japanese version)"
 description = "Brings back the amusement park stage, the 19th one, that the US release replaces with another. In the fights against Shadowgeist and in Director's stage select (Camera Edit). Everything it needs is on the US disc."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[plugin]]
 feature = "jp-stage"
@@ -169,6 +178,7 @@ name = "Shadowgeist's clones (arcade version)"
 description = "In his Meteor Combo (Super Death Energy) two clones surround the opponent with him and fire too, as in the arcade. The PlayStation release shows him alone. Looks only: hits and damage don't change."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[plugin]]
 feature = "shadow-clones"
@@ -180,6 +190,7 @@ name = "Auto save and load"
 description = "Works like a PC game: your progress (records, options and unlocked content) is loaded by itself when the game starts, and saved by itself a moment after it changes. It uses the game's own save file in the memory card, and keeps one backup (.bak) to recover it if it gets damaged. Loading applies the next time the game starts."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[plugin]]
 feature = "auto-save"
@@ -463,6 +474,7 @@ name = "Arcade picture"
 description = "The whole picture with the arcade's proportions, without the 12-line black band the console leaves at the top."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[option]]
 feature = "image-position"
@@ -516,6 +528,7 @@ id = "loading"
 label = "Loading note"
 type = "boolean"
 default = "true"
+built_in = true
 description = "\"Loading...\" in the corner of the picture from the moment the window opens until the game shows its first picture."
 
 [[plugin]]

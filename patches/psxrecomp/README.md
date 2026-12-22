@@ -179,3 +179,8 @@ Tambien en este parche:
 - `[runtime] hidden_settings` en game.toml: ajustes que no salen en Settings ni
   en el menu y cuyo valor guardado se ignora. "Resample input before present"
   pasa a llamarse "Low latency input". Bezel y servidor de depuracion ocultos.
+
+## 0019-built-in-features.patch
+- `built_in = true` en un [[feature]] o un [[option]] del manifest: es parte del
+  juego. No se ofrece en el launcher ni en el menu, y al leer state.toml se
+  descarta lo guardado: vale default_enabled / default del manifest.

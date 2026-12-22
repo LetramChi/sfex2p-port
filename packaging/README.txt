@@ -48,12 +48,11 @@ CONTROLS
   on the controller and P2 on the keyboard, the keyboard moves only P2. If
   the controller is unplugged, that player goes back to the keyboard.
 - Messages at the top left: menu > ON-SCREEN INFO > Notifications (All, Important
-  only: just when something goes wrong, or None). There too, Loading note:
-  the "Loading..." note when the game opens.
-- Loading screens are skipped (menu > GAME > Skip loading screens).
+  only: just when something goes wrong, or None).
+- Loading screens are skipped by themselves.
 - Progress (records, options, unlocked content) loads by itself when the game
-  starts and saves by itself when it changes, on the memory card (menu >
-  GAME > Auto save and load). saves\card1.mcd.bak is a copy from when the
+  starts and saves by itself when it changes, on the memory card.
+  saves\card1.mcd.bak is a copy from when the
   game was last opened; it is used by itself if the save gets damaged.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own).

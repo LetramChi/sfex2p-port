@@ -1,0 +1,95 @@
+diff --git a/runtime/include/mod_packages.h b/runtime/include/mod_packages.h
+index f038c09b..592fbdbb 100644
+--- a/runtime/include/mod_packages.h
++++ b/runtime/include/mod_packages.h
+@@ -76,6 +76,8 @@ struct ModOption {
+      * it out and plugins ignore its value. Models "tick Instant and the speed
+      * box stops mattering" without inventing a second widget type. */
+     std::string disabled_by;
++    /* Manifest `built_in` (see ModFeature::built_in), for one option. */
++    bool built_in = false;
+ };
+ 
+ struct ModFeature {
+@@ -87,6 +89,10 @@ struct ModFeature {
+     ModChannel channel = ModChannel::Stable;
+     bool default_enabled = false;
+     bool hidden = false;
++    /* Manifest `built_in`: part of the game, not a choice. Neither the
++     * launcher nor the in-game menu lists it, and what state.toml saved for it
++     * is dropped: the manifest's default_enabled and option defaults rule. */
++    bool built_in = false;
+     bool legacy = false;
+     /* Manifest `quick`: offered in the launcher's Quick Mods card by default.
+      * The player's own choice (state.toml [quick_mods]) overrides it. */
+diff --git a/runtime/src/mod_packages.cpp b/runtime/src/mod_packages.cpp
+index 4d285bc6..2fe29e6a 100644
+--- a/runtime/src/mod_packages.cpp
++++ b/runtime/src/mod_packages.cpp
+@@ -2002,6 +2002,7 @@ bool ModPackageManager::read_manifest(const fs::path& path, ModPackage& out,
+                 feature.default_enabled =
+                     toml::find_or<bool>(v, "default_enabled", false);
+                 feature.hidden = toml::find_or<bool>(v, "hidden", false);
++                feature.built_in = toml::find_or<bool>(v, "built_in", false);
+                 feature.quick = toml::find_or<bool>(v, "quick", false);
+                 if (v.contains("vsync")) {
+                     if (out.format_version < 11)
+@@ -2064,6 +2065,7 @@ bool ModPackageManager::read_manifest(const fs::path& path, ModPackage& out,
+                 option.disabled_by =
+                     v.contains("disabled_by") ? toml::find<std::string>(v, "disabled_by") : "";
+                 const std::string type = toml::find<std::string>(v, "type");
++                option.built_in = toml::find_or<bool>(v, "built_in", false);
+                 option.slider = toml::find_or<bool>(v, "slider", false);
+                 option.allow_wheel = toml::find_or<bool>(v, "allow_wheel", false);
+                 option.display_divisor = toml::find_or<int64_t>(v, "display_divisor", 1);
+@@ -3186,6 +3188,19 @@ bool ModPackageManager::load_state(std::string* error) {
+                     std::move(feature);
+             }
+         }
++        /* Built-in features and options are not the player's: forget what was
++         * saved while they were. */
++        for (auto& [package_id, selection] : selections_) {
++            const ModPackage* package = selected_package(package_id);
++            if (!package) continue;
++            for (const ModFeature& feature : package->features)
++                if (feature.built_in) selection.features.erase(feature.id);
++            for (const ModOption& option : package->options) {
++                const auto saved = selection.features.find(option.feature_id);
++                if (option.built_in && saved != selection.features.end())
++                    saved->second.values.erase(option.id);
++            }
++        }
+         return true;
+     } catch (const std::exception& ex) {
+         set_error(error, path.string() + ": " + ex.what());
+diff --git a/runtime/src/mod_runtime.cpp b/runtime/src/mod_runtime.cpp
+index 62a93c5e..2af9c087 100644
+--- a/runtime/src/mod_runtime.cpp
++++ b/runtime/src/mod_runtime.cpp
+@@ -1310,7 +1310,7 @@ bool provider_feature_at(int index, const ModPackage*& package,
+         const ModPackage* selected = selected_package(package_id);
+         if (!selected) continue;
+         for (const ModFeature& candidate : selected->features) {
+-            if (!title_lobby_feature(package_id, candidate.id)) continue;
++            if (candidate.built_in || !title_lobby_feature(package_id, candidate.id)) continue;
+             if (index-- == 0) {
+                 package = selected;
+                 feature = &candidate;
+@@ -1325,7 +1325,7 @@ std::vector<const ModOption*> provider_feature_options(
+     const ModPackage& package, const std::string& feature_id) {
+     std::vector<const ModOption*> out;
+     for (const ModOption& option : package.options)
+-        if (option.feature_id == feature_id) out.push_back(&option);
++        if (option.feature_id == feature_id && !option.built_in) out.push_back(&option);
+     return out;
+ }
+ 
+@@ -1344,7 +1344,7 @@ int provider_feature_count(void*) {
+         (void)versions;
+         const ModPackage* package = selected_package(package_id);
+         if (package) for (const auto& feature : package->features)
+-            if (title_lobby_feature(package_id, feature.id)) ++count;
++            if (!feature.built_in && title_lobby_feature(package_id, feature.id)) ++count;
+     }
+     return count;
+ }
