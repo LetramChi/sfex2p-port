@@ -103,8 +103,9 @@ Opcion "Skip loading screens" (encendida): el juego lee todo con
 LoadFile(ruta, destino) en 0x80145A7C, que espera a la tarea del CD
 (0x80144F98, estado en 0x801D0E2C). El port copia el archivo a la RAM cuando el
 estado es 1 (pedido) y lo deja en 0: un cuadro por archivo. El fundido de la
-musica del CD pasa de 22 cuadros a 6, y NOW LOADING / PLEASE WAIT quedan en
-blanco. En red y mientras se graba o se ve una repeticion no actua (ahi sigue
+musica del CD pasa de 22 cuadros a 6, y el aviso del centro (0x801320B0: NOW
+LOADING / PLEASE WAIT, los bloques que se mueven y el recuadro que oscurece) no
+se ve: queda la ultima imagen. En red y mientras se graba o se ve una repeticion no actua (ahi sigue
 Fast loading). Banco: `tools/re/banco/cargas.c` (377 archivos iguales). El
 registro anota "carga: N archivos en M cuadros".
 
