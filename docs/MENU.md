@@ -119,7 +119,10 @@ launcher. `built_in = true` en `mods/preloaded/packages/sfex.port/1.0.0/manifest
 
 Para que una vuelva a ser opcion, quitar su linea `built_in`; con
 `default_enabled = false` ademas queda apagada (buscar una falla). PGXP sigue
-siendo opcion. Por decidir: Everything unlocked.
+siendo opcion, y tambien **Everything unlocked** (Pablo, 22 dic 2026): parte
+activa y se puede apagar para desbloquear jugando (al reiniciar). El guardado
+automatico no escribe lo que ella fuerza; guardar a mano desde MEMORY CARD con
+la opcion puesta si lo deja en el archivo.
 
 Opciones que parten apagadas (Pablo, 22 dic 2026): **Save replays** (REPLAYS) y
 **Practice: record dummy** (TRAINING: Off / Play once / Loop). Se aplican al
