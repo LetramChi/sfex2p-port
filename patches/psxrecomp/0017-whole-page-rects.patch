@@ -1,0 +1,83 @@
+diff --git a/runtime/include/gpu.h b/runtime/include/gpu.h
+index 9ba4f432..b22a534e 100644
+--- a/runtime/include/gpu.h
++++ b/runtime/include/gpu.h
+@@ -112,6 +112,7 @@ typedef struct {
+ void gpu_get_draw_area(GpuDrawArea* out);
+ /* sfex2p-port: see psx_mod_set_reveal_top_rows. */
+ void gpu_set_reveal_top_rows(int top_a, int top_b, int height, int rows);
++void gpu_set_whole_page_rects(int on);
+ typedef struct GpuDrawingEnvironment {
+     GpuDrawArea area;
+     uint32_t mode, texture_window;
+diff --git a/runtime/include/mod_plugins.h b/runtime/include/mod_plugins.h
+index a963f82c..a830e197 100644
+--- a/runtime/include/mod_plugins.h
++++ b/runtime/include/mod_plugins.h
+@@ -1165,6 +1165,12 @@ int psx_mod_set_present_shift_y(int rows);
+  * display area do not change. The lines must be free in VRAM. rows 0 = off.
+  * Any time; reset at every session start. */
+ int psx_mod_set_reveal_top_rows(int top_a, int top_b, int height, int rows);
++/* sfex2p-port: a texture coordinate cannot say 256, so a 2D quad that reaches
++ * the edge of its page is authored with 255 and one pixel more than it has
++ * texels; its picture is stretched and a gap can open against its neighbour.
++ * On: such an axis-aligned quad is drawn 1:1, up to 256. Any time; reset at
++ * every session start. */
++int psx_mod_set_whole_page_rects(int on);
+ /* sfex2p-port: show a 4:3 picture at num:den instead (OpenGL). For a title
+  * that displays fewer lines than a full field: 228 of 240 lines keep their
+  * height at 4*240 : 3*228. 0, 0 = plain 4:3. Any time; reset at every session
+diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
+index ff6b02a6..4363bd53 100644
+--- a/runtime/src/gpu.c
++++ b/runtime/src/gpu.c
+@@ -6012,6 +6012,14 @@ static void gp0_exec_textured_tri(void) {
+ }
+ 
+ /* Execute textured quad (GP0 0x2C-0x2F) */
++/* sfex2p-port: see psx_mod_set_whole_page_rects. */
++static int s_whole_page_rects;
++void gpu_set_whole_page_rects(int on) { s_whole_page_rects = on != 0; }
++static void whole_page_axis(int* a, int* b, int size) {
++    if (*b == 255 && size == 256 - *a) *b = 256;
++    else if (*a == 255 && size == 256 - *b) *a = 256;
++}
++
+ static void gp0_exec_textured_quad(void) {
+     if (native_wide_projective_draw()) return;
+     uint32_t color24 = gp0_cmd_buf[0] & 0xFFFFFFu;
+@@ -6100,6 +6108,10 @@ static void gp0_exec_textured_quad(void) {
+         int right_u = vx[0] < vx[1] ? u[1] : u[0];
+         int top_v   = vy[0] < vy[2] ? v[0] : v[2];
+         int bot_v   = vy[0] < vy[2] ? v[2] : v[0];
++        if (s_whole_page_rects) {   /* sfex2p-port */
++            whole_page_axis(&left_u, &right_u, w);
++            whole_page_axis(&top_v, &bot_v, h);
++        }
+         if (w > 0 && h > 0) {
+             if (right_u - left_u == w && bot_v - top_v == h) {
+                 gr_draw_textured_rect(x, y, w, h, left_u, top_v,
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index fc8c33b2..ad850aa3 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -1914,6 +1914,7 @@ static void reset_mod_owned_presentation(void) {
+     g_mod_window_aspect_num = g_mod_window_aspect_den = 0;
+     gl_renderer_set_present_shift_y(0);
+     gpu_set_reveal_top_rows(0, 0, 0, 0);
++    gpu_set_whole_page_rects(0);
+     gl_renderer_set_picture_aspect(0, 0);
+     gl_renderer_set_osd_in_game(0);
+     gl_renderer_set_osd_in_band(0);
+@@ -2043,6 +2044,11 @@ extern "C" int psx_mod_set_picture_aspect(int num, int den) {
+     return 1;
+ }
+ 
++extern "C" int psx_mod_set_whole_page_rects(int on) {
++    gpu_set_whole_page_rects(on);
++    return 1;
++}
++
+ extern "C" int psx_mod_set_osd_in_band(int on) {
+     gl_renderer_set_osd_in_band(on);
+     return 1;
