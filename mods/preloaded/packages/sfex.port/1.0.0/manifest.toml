@@ -132,6 +132,17 @@ feature = "shadow-clones"
 id = "sfex.shadow-clones"
 
 [[feature]]
+id = "auto-save"
+name = "Auto save"
+description = "Records, options and unlocked content are saved by themselves to the memory card a moment after they change, as the Japanese release can do. It uses the game's own save file, and never replaces one the game has not loaded."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "auto-save"
+id = "sfex.auto-save"
+
+[[feature]]
 id = "secret-challengers"
 name = "Secret challengers always"
 description = "Arcade only. Shadowgeist and Kairi always challenge you after your 2nd and 3rd wins, and Bison II appears after beating Bison, as if you had met the game's conditions (no lost rounds, special finishes...). Losing to a challenger or continuing cancels them, as in the original."

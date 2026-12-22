@@ -68,15 +68,31 @@ Nombre: JP escribe "Tiger Genocide" y US "Tiger Cyclone", en ARCADE.OVL
 0x8005C000 / 0x8009C000) y QUES_DAT.PAC (+0x550, carga en 0x80128000). El
 port lo cambia en RAM.
 
-## Auto save
+## Auto save (21 dic 2026)
 
-El menu de tarjeta de US (`OVL3/MENU.OVL`) conserva la entrada
-"AUTO SAVE" con el mismo formato que JP (tabla de 0x1C bytes: DATA LOAD
-0x9D8, DATA SAVE 0x9F4, AUTO SAVE 0xA10). El overlay carga en 0x80100000.
-Hay que ver si US la oculta (cantidad de entradas) y si la logica sigue.
+JP: con la opcion del menu de tarjeta (bit 0x20000 de las opciones, 0x801F4A88)
+y datos cambiados (0x801EE3B8), al entrar al menu o al titulo carga CARD.OVL y
+corre su guardado (0x80120004 con argumento 1). US quito la fila (el bucle llega
+a 0xF en vez de 0x10; el texto "AUTO SAVE" sigue en 0x80100A14), el cambio del bit
+y los estados 0x10 / 0x11 de MENU.OVL y DEMO.OVL. Conserva la marca de datos
+cambiados (0x801EEB10), el modo automatico de CARD.OVL y la carga al arrancar
+(0x801B9544).
 
-RAM: las opciones no estan en el mismo lugar (byte de opciones US
-0x801F5907, JP 0x801F519F).
+El port (src/port/sfex_autosave.c, opcion "Auto save" en GAME) no usa esa
+pantalla: arma el archivo leyendo la RAM y lo escribe en la tarjeta, medio
+segundo despues del ultimo cambio. No escribe en la RAM del juego.
+
+- Archivo BASLUS-01105SYSTEM, un bloque: cabecera 0x200 (titulo, paleta e icono
+  de CARD.OVL), nombre 0x200, datos 0x21A-0x85B (lista en 0x801251D4), XOR de
+  0x200-0x85D en 0x85E.
+- Solo escribe si RAM y archivo coincidieron antes en la sesion (la carga del
+  arranque o una a mano). Si se arranca sin cargar, avisa y no pisa el archivo.
+- Al cargar un estado se vuelve a exigir lo mismo.
+- Con "Everything unlocked", lo que la opcion fuerza (0x801F4F08, 0x801EEB20) no se
+  guarda: queda lo que tenia el archivo.
+- Durante netplay y repeticiones no guarda.
+- Probado fuera del juego: el archivo sale igual, byte a byte, al que arma el
+  codigo del juego, y la rutina de carga del juego lo lee.
 
 ## Escenario que falta en US (19 en JP, 18 en US)
 
