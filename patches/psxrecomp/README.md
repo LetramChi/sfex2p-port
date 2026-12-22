@@ -190,3 +190,6 @@ Tambien en este parche:
   (en memoria); la 2 queda sin insertar y el launcher no muestra el panel de
   tarjetas. En red la copia del invitado sigue siendo un .mcd en saves/netplay.
   Lo usa src/port/sfex_saves.cpp.
+- Un sector escrito por el juego espera a que termine (`memcard_flush_sector`,
+  `memcard_service`), y una racha de sectores cuenta como carga para Fast
+  loading. Solo cambia el ritmo en la ventana, no los cuadros del juego.
