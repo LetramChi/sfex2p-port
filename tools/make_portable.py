@@ -161,7 +161,7 @@ def gate(stage):
         rel = p.relative_to(stage).as_posix()
         low = p.name.lower()
         if p.is_dir():
-            if low in PERSONAL_DIRS:
+            if low in PERSONAL_DIRS or rel == 'data':      # data/: el juego, sacado del disco
                 bad.append(rel + '/')
             continue
         suffix = p.suffix.lower()

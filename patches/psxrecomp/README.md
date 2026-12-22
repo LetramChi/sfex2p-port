@@ -195,3 +195,9 @@ Tambien en este parche:
 - Un sector escrito por el juego espera a que termine (`memcard_flush_sector`,
   `memcard_service`), y una racha de sectores cuenta como carga para Fast
   loading. Solo cambia el ritmo en la ventana, no los cuadros del juego.
+
+## 0021-disc-folder.patch
+- `disc_folder.h`: un disco de una pista guardado como carpeta de archivos
+  (`disc.map`). `PS1::ISOReader` abre ese indice igual que un .cue o .chd.
+- `set_disc_folder_provider`: el juego dice que disco usar, antes del launcher
+  (si falta la imagen) y al partir. Lo usa src/port/sfex_data.cpp.

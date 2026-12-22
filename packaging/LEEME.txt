@@ -93,12 +93,16 @@ DONDE QUEDA TODO
 ----------------
 Todo se guarda dentro de esta misma carpeta:
 - saves\            tu progreso, repeticiones y estados
+- data\             los archivos del juego, copiados de tu disco la primera
+                    vez que juegas (unos 420 MB). Cuando el juego dice "Game
+                    files ready", la imagen del disco ya no hace falta. No la
+                    compartas.
 - settings.toml     ajustes del launcher y del menu
 - input.ini         botones del control
 - keybinds.ini      teclas del teclado
 - sfex_port.log     registro de la ultima partida (y sfex_port.old.log)
 
-Para pasar a una version nueva: copia saves\, settings.toml, input.ini,
+Para pasar a una version nueva: copia saves\, data\, settings.toml, input.ini,
 keybinds.ini, bios.cfg y disc.cfg a la carpeta nueva.
 
 
