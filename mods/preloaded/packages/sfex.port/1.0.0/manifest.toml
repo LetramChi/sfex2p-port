@@ -473,6 +473,14 @@ description = "Fills the 12-line black band the console leaves at the top with t
 
 [[option]]
 feature = "image-position"
+id = "arcade-shape"
+label = "Arcade proportions"
+type = "boolean"
+default = true
+description = "Characters as tall and wide as in the arcade. Off: the console's 228 lines fill a 4:3 picture and everything is 5% taller."
+
+[[option]]
+feature = "image-position"
 id = "position"
 label = "Vertical position"
 description = "Only with Full picture off."

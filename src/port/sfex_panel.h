@@ -68,6 +68,15 @@ void sfex_panel_set_art(const uint8_t* rgba, int w, int h);
 /* Arte de fabrica generado por el port (sin archivo): llena rgba (w x h) con
  * el fondo de los paneles a los lados y el degradado al centro. */
 int sfex_panel_builtin_art(uint8_t* rgba, int w, int h);
+
+/* Ancho de la imagen del juego para un alto dado. Proporcion del arcade: el
+ * juego muestra 228 lineas de las 240 de un cuadro 4:3, asi que van en
+ * 80:57 (4 * 240 : 3 * 228); si no, 4:3. */
+#define SFEX_ARCADE_NUM 80
+#define SFEX_ARCADE_DEN 57
+void sfex_set_arcade_shape(int on);
+int  sfex_arcade_shape(void);
+int  sfex_game_width(int height);
 /* Aviso de una linea (blanco con sombra, fondo transparente). */
 void sfex_note_size(const char* text, int* w, int* h);
 int sfex_note_render(uint8_t* rgba, int w, int h, const char* text);

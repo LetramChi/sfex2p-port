@@ -154,3 +154,7 @@ Tambien en este parche:
 ## 0013-reveal-top-rows.patch
 - `psx_mod_set_reveal_top_rows`: la GPU dibuja, limpia y copia tambien las lineas
   de arriba que el juego recorta (12 en este). Opcion Full picture.
+
+## 0014-picture-aspect.patch
+- `psx_mod_set_picture_aspect`: una imagen 4:3 se muestra en otra proporcion
+  (OpenGL). Opcion Arcade proportions.

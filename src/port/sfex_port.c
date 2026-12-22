@@ -16,6 +16,7 @@
 #include "sfex_log.h"
 #include "sfex_netbench.h"
 #include "sfex_exit_dialog.h"
+#include "sfex_panel.h"
 #include "sfex_hud_gl.h"
 #include "sfex_wide.h"
 
@@ -951,9 +952,21 @@ int sfex_image_shift_rows(void) { return s_shift_rows; }
 static int s_full_image;
 int sfex_image_full(void) { return s_full_image; }
 
+/* Proporcion del arcade: las 228 lineas que muestra la consola llenaban un 4:3
+ * pensado para 240, y todo quedaba 5 % mas alto. */
+void sfex_image_shape_refresh(void)
+{
+    char v[16];
+    const int on = !psx_mod_option_value("sfex.port", "image-position", "arcade-shape", v, sizeof(v)) ||
+                   strcmp(v, "false") != 0;
+    sfex_set_arcade_shape(on);
+    psx_mod_set_picture_aspect(on ? SFEX_ARCADE_NUM : 0, on ? SFEX_ARCADE_DEN : 0);
+}
+
 static void image_position_activate(void)
 {
     char v[16];
+    sfex_image_shape_refresh();
     s_pos_rows = POS_AUTO;
     s_full_image = !psx_mod_current_option_value("full", v, sizeof(v)) || strcmp(v, "false") != 0;
     if (psx_mod_current_option_value("position", v, sizeof(v))) {
@@ -969,7 +982,8 @@ void sfex_image_position_refresh(void) { s_pos_applied = 0; }
 /* Posicion de la imagen cambiada desde el menu F10: se aplica al momento. */
 static int image_position_option_changed(const char* option_id, const char* value)
 {
-    if (!option_id || (strcmp(option_id, "position") != 0 && strcmp(option_id, "full") != 0)) return 0;
+    if (!option_id || (strcmp(option_id, "position") != 0 && strcmp(option_id, "full") != 0 &&
+                       strcmp(option_id, "arcade-shape") != 0)) return 0;
     (void)value;
     image_position_activate();           /* relee la opcion (ya tiene el valor nuevo) */
     return 1;
