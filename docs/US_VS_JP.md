@@ -114,8 +114,8 @@ El port agrega la opcion "Practice stage" (src/port/sfex_practice_stage.c).
 En Practice el juego carga QUES.OVL en 0x80118000, donde va el codigo animado
 del escenario (9 de los 19 lo tienen; tabla en 0x801D9468), y al dibujar se
 salta el decorado (0x801377D0) y ese codigo (0x80140CF8). El port pone el
-codigo en 0x800B8000 (buffer de carga, sin uso en las peleas) con las
-direcciones corridas 0x60000 y llama a las dos partes. Probado fuera del juego
+codigo en 0x800C8000, en un bloque de la memoria de efectos (abajo), con las
+direcciones corridas 0x50000 y llama a las dos partes. Probado fuera del juego
 con un interprete de MIPS: 3000 cuadros de los 9 dan las mismas escrituras en
 los dos lugares (GTE sin calcular), y usan como maximo 0x4E6C bytes.
 
@@ -167,6 +167,22 @@ desde +0x1D8 aprox.
 - Su manejador (0x8004B794): pose, dibujo y nada mas. No golpean.
 - Al empezar la fase 3 salen 6 rayos (objeto 0x60; duraciones 0x82 y 0x6E por
   personaje); PS1 crea los 2 del original (0x80031F38).
+
+Memoria de efectos de PS1: 0x800AC000-0x800D0000. Lista de bloques (raiz
+0x801E4D38; anterior, siguiente, usado, bytes); vaciar 0x801446EC, pedir
+0x801449C0, soltar 0x801449F0. **No esta libre**: tambien se cargan archivos ahi
+y en un savestate parece sin uso. La primera version de los clones escribia
+directo en esa zona y el juego se colgaba al crear los rayos (EPC 0x800378F4).
+Lo que el port ponga va en bloques de la lista (src/port/sfex_heap.h).
+
+- Los clones ocupan 0x12110 y sus rayos 0x7C40; el super pide 0x4E50 mas. Si no
+  alcanza se pierden los rayos de los clones o los clones, nunca lo del juego.
+  En una pelea normal alcanza; en Practice con los escenarios 3, 8, 12 y 16 los
+  clones salen sin sus rayos.
+- El bloque no se suelta mientras quede un rayo de un clon (lee su copia).
+- Las manos cambian de malla durante el super (0x80140B34): se reserva la mayor.
+- Banco de prueba: tools/re/banco (meteor.py). Corre el super entero con el
+  codigo del port; la version que se colgaba falla en el mismo punto.
 
 PS1: pose 0x80133548 (jugador, +0x88, +0x204, +0x20C) y dibujo 0x80133E80
 (jugador, lado; si el lado es igual al buffer del cuadro calcula la luz). Cada
