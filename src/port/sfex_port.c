@@ -1073,6 +1073,7 @@ void sfex_jp_voice_register(void); /* sfex_jp_voice.c */
 void sfex_jp_stage_register(void); /* sfex_jp_stage.c */
 void sfex_practice_stage_register(void); /* sfex_practice_stage.c */
 void sfex_clones_register(void); /* sfex_clones.c */
+void sfex_director_register(void); /* sfex_director.c */
 void sfex_autosave_register(void); /* sfex_autosave.c */
 void sfex_loads_register(void);    /* sfex_loads.c */
 
@@ -1121,6 +1122,7 @@ __attribute__((constructor)) static void sfex_register(void)
     sfex_jp_stage_register();            /* escenario que falta en US (sfex_jp_stage.c) */
     sfex_practice_stage_register();      /* escenario de Practice (sfex_practice_stage.c) */
     sfex_clones_register();              /* clones de Shadowgeist (sfex_clones.c) */
+    sfex_director_register();            /* 7 guardados de Director (sfex_director.c) */
     sfex_autosave_register();            /* guardado automatico (sfex_autosave.c) */
     sfex_loads_register();               /* sin pantallas de carga (sfex_loads.c) */
     sfex_netbench_install();             /* SFEX_NET_BENCH=1: prueba del rollback */

@@ -200,6 +200,10 @@ built_in = true
 feature = "auto-save"
 id = "sfex.auto-save"
 
+[[plugin]]
+feature = "auto-save"
+id = "sfex.director-saves"
+
 [[feature]]
 id = "secret-challengers"
 name = "Secret challengers always"
