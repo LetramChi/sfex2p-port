@@ -145,3 +145,8 @@ Tambien en este parche:
   (multiplo de 8, minimo 480), como en KOF XI PS2; tope 95% del ancho y el alto
   util. Un tamano mayor elegido en el launcher se respeta. Antes: el ancho del
   launcher (3x = 960, 4:3) ensanchado a 16:9, 1280x720 en una pantalla de 1440.
+
+## 0012-hold-image.patch
+- `psx_host_hold_image(vblanks)` (host_overlay.h): deja en la ventana la imagen
+  que ya esta, sin presentar cuadros nuevos. La usa `src/port/sfex_loads.c`
+  mientras el juego carga sobre una imagen congelada.

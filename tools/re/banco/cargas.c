@@ -23,6 +23,7 @@ static int find(const char* p) { for (int i = 0; i < nf; i++) if (!strcmp(F[i].n
 int psx_mod_disc_file_extent(const char* p, uint32_t* l, uint32_t* s) { int i = find(p); if (i < 0) return 0; *l = F[i].lba; *s = F[i].size; return 1; }
 int psx_mod_read_disc_file(const char* p, void* b, uint32_t cap, uint32_t* s) { char f[300]; snprintf(f, 300, "%s/%s", disc, p); FILE* h = fopen(f, "rb"); if (!h) return 0; *s = fread(b, 1, cap, h); fclose(h); return 1; }
 int psx_mod_dma_write_ram(uint32_t a, const void* d, uint32_t n, int l) { memcpy(m(a), d, n); return 1; }
+static int holds; void psx_host_hold_image(int n) { holds += n > 0; }
 int psx_netplay_active(void) { return netplay; } int sfex_replay_idle(void) { return idle; }
 void sfex_logf(const char* f, ...) { va_list v; va_start(v, f); vprintf(f, v); va_end(v); }
 int psx_mod_register_activation_plugin(const char* i, PSXModActivationCallback f) { act = f; return 1; }
