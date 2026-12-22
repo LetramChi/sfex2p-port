@@ -19,7 +19,7 @@
 static int fc(void*){return FS.size();}
 static int fg(void*,int i,RecompLauncherCModFeature*o){memset(o,0,sizeof*o);auto&f=FS[i];CP(o->id,f.id);CP(o->package_id,f.pkg);CP(o->name,f.name);CP(o->description,f.desc);CP(o->group,f.group);o->enabled=f.en;o->option_count=f.o.size();return 1;}
 static F*ff(const char*p,const char*i){for(auto&f:FS)if(!strcmp(f.pkg,p)&&!strcmp(f.id,i))return&f;return 0;}
-static int fo(void*,const char*p,const char*i,int k,RecompLauncherCModOption*o){F*f=ff(p,i);if(!f||k>=(int)f->o.size())return 0;auto&x=f->o[k];memset(o,0,sizeof*o);CP(o->id,x.id);CP(o->label,x.label);CP(o->description,x.desc);CP(o->value,x.val.c_str());CP(o->default_value,x.def);o->type=x.type;o->min_value=x.mn;o->max_value=x.mx;o->step=x.st;o->choice_count=x.ch.size();return 1;}
+static int fo(void*,const char*p,const char*i,int k,RecompLauncherCModOption*o){F*f=ff(p,i);if(!f||k>=(int)f->o.size())return 0;auto&x=f->o[k];memset(o,0,sizeof*o);CP(o->id,x.id);CP(o->label,x.label);CP(o->description,x.desc);CP(o->value,x.val.c_str());CP(o->default_value,x.def);CP(o->group,x.grp);o->type=x.type;o->min_value=x.mn;o->max_value=x.mx;o->step=x.st;o->choice_count=x.ch.size();return 1;}
 static int fch(void*,const char*p,const char*i,const char*on,int k,RecompLauncherCModChoice*c){F*f=ff(p,i);for(auto&x:f->o)if(!strcmp(x.id,on)&&k<(int)x.ch.size()){CP(c->value,x.ch[k].v);CP(c->label,x.ch[k].l);return 1;}return 0;}
 static RecompLauncherCModProvider MP;
 static int paused(int p){printf("[pausa %d]",p);return 1;} static int zero(void){return 0;}

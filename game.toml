@@ -48,10 +48,23 @@ memcard_dir = "saves"
 # Los savestates y repeticiones solo abren con la BIOS con que se hicieron.
 bios_hle = false
 openbios = true
+# Los mods marcados como ocultos (servidor de depuracion, bezel, repeticiones de
+# psxrecomp) no se ofrecen en el launcher.
+hide_hidden_mod_features = true
 # Saltar la animacion de arranque de la BIOS (logos SONY y PlayStation).
 # Solo se salta el "shell" de la BIOS: el kernel y la carga del juego siguen
 # corriendo con la BIOS elegida, asi que no cambia el comportamiento del juego.
 fast_boot = true
+# Ajustes de psxrecomp que no salen en el menu ni en Settings: el juego no los
+# usa (mouse, JogCon, analogo, videos) o cambian como corre (docs/MENU.md). Si
+# alguien los tenia guardados, se ignoran.
+hidden_settings = [
+    "video.fov_scale", "video.fast_boot", "video.bios_hle", "runtime.bios_hle_keep_intro",
+    "memcard.dir", "controller.mouse_sensitivity", "controller.mouse_capture",
+    "controller.anti_deadzone", "controller.experimental_jogcon_force_feedback_invert",
+    "controller.select_shortcuts", "video.fmv_filter", "video.fmv_chroma_smoothing",
+    "video.pgxp_culling", "video.rewind_depth", "video.rewind_interval",
+]
 overlay_cache = false
 
 [video]
@@ -98,6 +111,9 @@ buffer_ms = 60
 # juego ignora todos los botones. Multitap apagado para 1v1.
 default_mode = "digital"
 multitap_analog = false
+# SELECT lo usan el juego (Practice) y el menu (SELECT + START): los atajos
+# SELECT + R3 / R1 / L1 de psxrecomp parten sin asignar.
+select_shortcuts = false
 
 [netplay]
 # Puerta de identidad del disco para jugar en red (netplay de psxrecomp): los
