@@ -143,6 +143,7 @@ name = "Blood (Japanese version)"
 description = "As in the Japanese release: attacks that make the opponent bleed (Garuda among others) show blood instead of the regular hit spark. The US release removed it."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
+built_in = true
 
 [[plugin]]
 feature = "blood"

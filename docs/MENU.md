@@ -73,7 +73,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | VIDEO | Imagen del runtime (Display, preset, filtros, correccion de perspectiva y geometria); despues Window (16:9 / 4:3) y arte lateral |
 | ON-SCREEN INFO | Input history, Button style, Bottom band, Notifications |
 | TRAINING | Frame meter, Frame meter position, Practice: record dummy (+ Max recording), Practice stage |
-| GAME | Everything unlocked, Secret challengers, Blood |
+| GAME | Everything unlocked, Secret challengers |
 | CONTROLS | Player, Device, Change buttons, Quick remap, Test controller (ver abajo), Menu button, Controller 1 port |
 | SYSTEM | Sonido y el resto del System del runtime; Pause in menu |
 | ADVANCED | Render thread, Present thread, Low latency input, Audio buffer, Enhanced audio, Save log, Rewind, Mods, Hotkeys |
@@ -113,13 +113,13 @@ launcher. `built_in = true` en `mods/preloaded/packages/sfex.port/1.0.0/manifest
 
 - Skip loading screens, Fast loading (x8), Auto save and load.
 - Full picture, Arcade proportions.
-- Tiger Genocide, escenario y clones de Shadowgeist.
+- Sangre de la version japonesa, Tiger Genocide, escenario y clones de Shadowgeist.
 - Loading note (sigue a Notifications como mod), Exit confirmation.
 - Fast CD drive, al reves: siempre apagado.
 
 Para que una vuelva a ser opcion, quitar su linea `built_in`; con
 `default_enabled = false` ademas queda apagada (buscar una falla). PGXP sigue
-siendo opcion. Por decidir: Everything unlocked, Blood, Save replays y
+siendo opcion. Por decidir: Everything unlocked, Save replays y
 Practice: record dummy.
 
 ## Controls 
