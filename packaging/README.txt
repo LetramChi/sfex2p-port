@@ -42,6 +42,7 @@ CONTROLS
 - Messages at the top left: menu > ON-SCREEN INFO > Notifications (All, Important
   only: just when something goes wrong, or None). There too, Loading note:
   the "Loading..." note when the game opens.
+- Loading screens are skipped (menu > GAME > Skip loading screens).
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own).
 - Record the opponent in Practice: in TRAINING OPTION set PARTNER ACTION to

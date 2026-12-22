@@ -53,6 +53,17 @@ feature = "menu-button"
 id = "sfex.menu-button"
 
 [[feature]]
+id = "no-loading"
+name = "Skip loading screens"
+description = "Files go straight to memory instead of waiting for the CD drive, and NOW LOADING is not shown. Online and while a replay is recorded or played, Fast loading does the work."
+group = "Street Fighter EX2 Plus"
+default_enabled = true
+
+[[plugin]]
+feature = "no-loading"
+id = "sfex.no-loading"
+
+[[feature]]
 id = "fast-loading"
 name = "Fast loading"
 description = "Runs faster than real time while the game reads from the CD. The game itself keeps its normal timing."

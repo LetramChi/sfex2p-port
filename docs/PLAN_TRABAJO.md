@@ -97,6 +97,17 @@ la sincronizacion (la acelerada adelanta cuadros; los dos lados deben ir igual).
 Opciones en el launcher (Mods > Street Fighter EX2 Plus): Carga acelerada
 (x2..x32 / sin limite) y Lector de CD rapido (x1..x8).
 
+### Sin pantallas de carga (22 dic 2026, `src/port/sfex_loads.c`)
+
+Opcion "Skip loading screens" (encendida): el juego lee todo con
+LoadFile(ruta, destino) en 0x80145A7C, que espera a la tarea del CD
+(0x80144F98, estado en 0x801D0E2C). El port copia el archivo a la RAM cuando el
+estado es 1 (pedido) y lo deja en 0: un cuadro por archivo. El fundido de la
+musica del CD pasa de 22 cuadros a 6, y NOW LOADING / PLEASE WAIT quedan en
+blanco. En red y mientras se graba o se ve una repeticion no actua (ahi sigue
+Fast loading). Banco: `tools/re/banco/cargas.c` (377 archivos iguales). El
+registro anota "carga: N archivos en M cuadros".
+
 ### Pruebas bloque 1C
 1. Medir con cronometro: titulo -> Mode Select, Mode Select -> pelea, pelea -> siguiente pelea (antes y despues).
 2. 10 peleas seguidas en arcade con carga acelerada: sin cuelgues.

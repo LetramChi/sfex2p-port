@@ -34,7 +34,7 @@ strict = true
 # 0x80147EF4 y 0x80135E1C: escenario de Practice (sfex_practice_stage.c).
 # 0x80133E80: clones de Shadowgeist (src/port/sfex_clones.c).
 # 0x801446EC: el juego vacia su memoria de efectos (sfex_heap.h).
-mod_function_entry_funcs = ["0x801789D8", "0x801669A4", "0x801B6488", "0x80147EF4", "0x80135E1C", "0x80133E80", "0x801446EC"]
+mod_function_entry_funcs = ["0x80145A7C", "0x80144F98", "0x801789D8", "0x801669A4", "0x801B6488", "0x80147EF4", "0x80135E1C", "0x80133E80", "0x801446EC"]
 # Color de la sangre (US la pinta verde): justo despues de escribirlo.
 # 0x801BA050: US cambia el escenario 0x0A por el 1 (src/port/sfex_jp_stage.c).
 mod_instruction_sites = ["0x80166BC4", "0x801670E4", "0x801BA050"]
