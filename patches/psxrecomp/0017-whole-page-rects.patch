@@ -28,10 +28,10 @@ index a963f82c..a830e197 100644
   * that displays fewer lines than a full field: 228 of 240 lines keep their
   * height at 4*240 : 3*228. 0, 0 = plain 4:3. Any time; reset at every session
 diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
-index ff6b02a6..4363bd53 100644
+index ff6b02a6..51dcbd7a 100644
 --- a/runtime/src/gpu.c
 +++ b/runtime/src/gpu.c
-@@ -6012,6 +6012,14 @@ static void gp0_exec_textured_tri(void) {
+@@ -6012,6 +6012,17 @@ static void gp0_exec_textured_tri(void) {
  }
  
  /* Execute textured quad (GP0 0x2C-0x2F) */
@@ -40,13 +40,16 @@ index ff6b02a6..4363bd53 100644
 +void gpu_set_whole_page_rects(int on) { s_whole_page_rects = on != 0; }
 +static void whole_page_axis(int* a, int* b, int size) {
 +    if (*b == 255 && size == 256 - *a) *b = 256;
-+    else if (*a == 255 && size == 256 - *b) *a = 256;
++    /* Mirrored: 255 is the first texel drawn, so the far end moves, past its
++     * own last texel (-1 when that is 0). Moving the 255 would draw the first
++     * column from the other side of the page. */
++    else if (*a == 255 && size == 256 - *b) *b -= 1;
 +}
 +
  static void gp0_exec_textured_quad(void) {
      if (native_wide_projective_draw()) return;
      uint32_t color24 = gp0_cmd_buf[0] & 0xFFFFFFu;
-@@ -6100,6 +6108,10 @@ static void gp0_exec_textured_quad(void) {
+@@ -6100,6 +6111,10 @@ static void gp0_exec_textured_quad(void) {
          int right_u = vx[0] < vx[1] ? u[1] : u[0];
          int top_v   = vy[0] < vy[2] ? v[0] : v[2];
          int bot_v   = vy[0] < vy[2] ? v[2] : v[0];
