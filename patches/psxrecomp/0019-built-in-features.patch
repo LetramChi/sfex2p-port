@@ -1,29 +1,30 @@
 diff --git a/runtime/include/mod_packages.h b/runtime/include/mod_packages.h
-index f038c09b..592fbdbb 100644
+index f038c09b..2f3d9274 100644
 --- a/runtime/include/mod_packages.h
 +++ b/runtime/include/mod_packages.h
-@@ -76,6 +76,8 @@ struct ModOption {
+@@ -76,6 +76,9 @@ struct ModOption {
       * it out and plugins ignore its value. Models "tick Instant and the speed
       * box stops mattering" without inventing a second widget type. */
      std::string disabled_by;
-+    /* Manifest `built_in` (see ModFeature::built_in), for one option. */
++    /* Manifest `built_in`: never offered, and what state.toml saved for it is
++     * dropped: the default rules. */
 +    bool built_in = false;
  };
  
  struct ModFeature {
-@@ -87,6 +89,10 @@ struct ModFeature {
+@@ -87,6 +90,10 @@ struct ModFeature {
      ModChannel channel = ModChannel::Stable;
      bool default_enabled = false;
      bool hidden = false;
-+    /* Manifest `built_in`: part of the game, not a choice. Neither the
-+     * launcher nor the in-game menu lists it, and what state.toml saved for it
-+     * is dropped: the manifest's default_enabled and option defaults rule. */
++    /* Manifest `built_in`: part of the game, without a switch. A saved or
++     * requested enabled/disabled is ignored: default_enabled rules. It is
++     * listed only when it has an option that is not built in itself. */
 +    bool built_in = false;
      bool legacy = false;
      /* Manifest `quick`: offered in the launcher's Quick Mods card by default.
       * The player's own choice (state.toml [quick_mods]) overrides it. */
 diff --git a/runtime/src/mod_packages.cpp b/runtime/src/mod_packages.cpp
-index 4d285bc6..2fe29e6a 100644
+index 4d285bc6..2e8bc13a 100644
 --- a/runtime/src/mod_packages.cpp
 +++ b/runtime/src/mod_packages.cpp
 @@ -2002,6 +2002,7 @@ bool ModPackageManager::read_manifest(const fs::path& path, ModPackage& out,
@@ -42,7 +43,7 @@ index 4d285bc6..2fe29e6a 100644
                  option.slider = toml::find_or<bool>(v, "slider", false);
                  option.allow_wheel = toml::find_or<bool>(v, "allow_wheel", false);
                  option.display_divisor = toml::find_or<int64_t>(v, "display_divisor", 1);
-@@ -3186,6 +3188,19 @@ bool ModPackageManager::load_state(std::string* error) {
+@@ -3186,6 +3188,22 @@ bool ModPackageManager::load_state(std::string* error) {
                      std::move(feature);
              }
          }
@@ -51,8 +52,11 @@ index 4d285bc6..2fe29e6a 100644
 +        for (auto& [package_id, selection] : selections_) {
 +            const ModPackage* package = selected_package(package_id);
 +            if (!package) continue;
-+            for (const ModFeature& feature : package->features)
-+                if (feature.built_in) selection.features.erase(feature.id);
++            for (const ModFeature& feature : package->features) {
++                const auto saved = selection.features.find(feature.id);
++                if (feature.built_in && saved != selection.features.end())
++                    saved->second.has_enabled = false;
++            }
 +            for (const ModOption& option : package->options) {
 +                const auto saved = selection.features.find(option.feature_id);
 +                if (option.built_in && saved != selection.features.end())
@@ -63,19 +67,46 @@ index 4d285bc6..2fe29e6a 100644
      } catch (const std::exception& ex) {
          set_error(error, path.string() + ": " + ex.what());
 diff --git a/runtime/src/mod_runtime.cpp b/runtime/src/mod_runtime.cpp
-index 62a93c5e..2af9c087 100644
+index 62a93c5e..3a53f4d9 100644
 --- a/runtime/src/mod_runtime.cpp
 +++ b/runtime/src/mod_runtime.cpp
-@@ -1310,7 +1310,7 @@ bool provider_feature_at(int index, const ModPackage*& package,
+@@ -1172,6 +1172,10 @@ int feature_enable_impl(const char* package_id, const char* feature_id, int enab
+     return mutate([&](std::string& error) {
+         const ModFeature* feature =
+             state().manager.selected_feature(package_id, feature_id);
++        if (feature && feature->built_in) {
++            error = feature->name + " is part of the game";
++            return false;
++        }
+         const auto* package=selected_package(package_id);
+         if(enabled && package && !texture_install_check(*package,feature_id,error))return false;
+         if (feature && feature->legacy)
+@@ -1302,6 +1306,15 @@ bool title_lobby_feature(const std::string& package, const std::string& feature)
+         psx_mod_netplay_loading_feature(package.c_str(), feature.c_str());
+ }
+ 
++/* A built-in feature is listed only for the options it still offers. */
++bool listed_feature(const ModPackage& package, const ModFeature& feature) {
++    if (!title_lobby_feature(package.id, feature.id)) return false;
++    return !feature.built_in ||
++        std::any_of(package.options.begin(), package.options.end(), [&](const ModOption& option) {
++            return option.feature_id == feature.id && !option.built_in;
++        });
++}
++
+ bool provider_feature_at(int index, const ModPackage*& package,
+                          const ModFeature*& feature) {
+     if (index < 0) return false;
+@@ -1310,7 +1323,7 @@ bool provider_feature_at(int index, const ModPackage*& package,
          const ModPackage* selected = selected_package(package_id);
          if (!selected) continue;
          for (const ModFeature& candidate : selected->features) {
 -            if (!title_lobby_feature(package_id, candidate.id)) continue;
-+            if (candidate.built_in || !title_lobby_feature(package_id, candidate.id)) continue;
++            if (!listed_feature(*selected, candidate)) continue;
              if (index-- == 0) {
                  package = selected;
                  feature = &candidate;
-@@ -1325,7 +1325,7 @@ std::vector<const ModOption*> provider_feature_options(
+@@ -1325,7 +1338,7 @@ std::vector<const ModOption*> provider_feature_options(
      const ModPackage& package, const std::string& feature_id) {
      std::vector<const ModOption*> out;
      for (const ModOption& option : package.options)
@@ -84,12 +115,12 @@ index 62a93c5e..2af9c087 100644
      return out;
  }
  
-@@ -1344,7 +1344,7 @@ int provider_feature_count(void*) {
+@@ -1344,7 +1357,7 @@ int provider_feature_count(void*) {
          (void)versions;
          const ModPackage* package = selected_package(package_id);
          if (package) for (const auto& feature : package->features)
 -            if (title_lobby_feature(package_id, feature.id)) ++count;
-+            if (!feature.built_in && title_lobby_feature(package_id, feature.id)) ++count;
++            if (listed_feature(*package, feature)) ++count;
      }
      return count;
  }

@@ -181,6 +181,6 @@ Tambien en este parche:
   pasa a llamarse "Low latency input". Bezel y servidor de depuracion ocultos.
 
 ## 0019-built-in-features.patch
-- `built_in = true` en un [[feature]] o un [[option]] del manifest: es parte del
-  juego. No se ofrece en el launcher ni en el menu, y al leer state.toml se
-  descarta lo guardado: vale default_enabled / default del manifest.
+- `built_in = true` en un [[feature]]: sin interruptor (vale default_enabled y se
+  ignora lo guardado o pedido); solo se lista si le queda una opcion que no lo
+  sea. En un [[option]]: no se ofrece y vale su default.

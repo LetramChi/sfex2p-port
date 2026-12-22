@@ -59,7 +59,7 @@
 
 enum { T_IDLE = 0, T_REC, T_PLAY };
 
-static int s_enabled;
+static int s_enabled;                 /* opcion "mode" distinta de Off */
 static int s_loop;
 static int s_max = 60 * 30;          /* cuadros: opcion "length" */
 static int s_mode = T_IDLE;
@@ -283,24 +283,40 @@ static void set_length(const char* v)
     s_max = 60 * sec;
 }
 
+/* Off / una vez / en bucle; se puede cambiar en medio de una pelea. */
+static void set_mode(const char* v)
+{
+    const int on = v && (strcmp(v, "once") == 0 || strcmp(v, "loop") == 0);
+    s_loop = on && strcmp(v, "loop") == 0;
+    if (on == s_enabled) return;
+    if (!on) {
+        if (s_mode != T_IDLE) stop("apagado en el menu");
+        source_attach(0);
+    }
+    s_want_rec = s_want_play = 0;
+    s_p1_prev = B_L3 | B_R3;               /* no contar lo que ya venia apretado */
+    s_was_fight = 0;
+    s_enabled = on;
+}
+
 static void read_options(void)
 {
     char v[32];
-    s_loop = psx_mod_current_option_value("playback", v, sizeof v) && strcmp(v, "loop") == 0;
+    set_mode(psx_mod_current_option_value("mode", v, sizeof v) ? v : "off");
     set_length(psx_mod_current_option_value("length", v, sizeof v) ? v : NULL);
 }
 
 int sfex_training_option_changed(const char* option_id, const char* value)
 {
     if (!option_id) return 0;
-    if (!strcmp(option_id, "playback")) { s_loop = value && strcmp(value, "loop") == 0; return 1; }
+    if (!strcmp(option_id, "mode")) { set_mode(value); return 1; }
     if (!strcmp(option_id, "length")) { set_length(value); return 1; }
     return 0;
 }
 
 void sfex_training_activate(void)
 {
-    s_enabled = 1;
+    s_enabled = 0;                         /* lo decide la opcion (read_options) */
     s_mode = T_IDLE;
     s_pos = 0;
     s_p1_prev = 0;
@@ -308,7 +324,7 @@ void sfex_training_activate(void)
     s_was_fight = 0;
     s_logged_outside = 0;
     read_options();
-    sfex_logf("sfex: dummy: L3/F4 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN), "
+    if (s_enabled) sfex_logf("sfex: dummy: L3/F4 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN), "
               "hasta %d s%s\n", s_max / 60, s_loop ? ", en bucle" : "");
 }
 
