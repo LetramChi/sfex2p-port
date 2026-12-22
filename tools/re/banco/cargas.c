@@ -12,7 +12,10 @@
 #include "mod_plugins.h"
 static struct CPUState cs; static const char* disc; static int frames, idle = 1, netplay, cdcalls;
 static struct { char n[64]; uint32_t lba, size; } F[600]; static int nf;
-static PSXModFunctionEntryCallback e_load, e_task; static void (*vb)(void), (*act)(void);
+static PSXModFunctionEntryCallback e_load, e_task; static PSXModFunctionReplacement r_search; static int searches;
+int psx_mod_set_function_replacement(uint32_t a, PSXModFunctionReplacement f) { r_search = f; return 1; }
+int psx_mod_host_write_ram(uint32_t a, const void* d, uint32_t n) { memcpy(m(a), d, n); return 1; }
+static void (*vb)(void), (*act)(void);
 int watch(uint32_t k, int s, uint32_t pc) { return 0; }
 uint32_t psx_mod_read_word(uint32_t a) { return *(uint32_t*)m(a); } uint8_t psx_mod_read_byte(uint32_t a) { return *m(a); }
 void psx_mod_write_word(uint32_t a, uint32_t v) { *(uint32_t*)m(a) = v; } void psx_mod_write_byte(uint32_t a, uint8_t v) { *m(a) = v; }
@@ -35,6 +38,7 @@ int call_hook(uint32_t to) {
     case 0x80144F98: memcpy(cs.gpr, g, sizeof g); e_task(&cs, to); return 0;
     case 0x80130878: frames++; if (frames > 100000) { puts("se quedo esperando"); exit(1); } vb(); if (nested(0x80144F98)) { printf("err %x %x\n", errpc, erra); exit(1); } return 1;
     case 0x801CAB38: { /* CdSearchFile(a0, "\\PL\\P00X.PAC;1") */
+        memcpy(cs.gpr, g, sizeof g); if (r_search && r_search(&cs, to)) { g[2] = cs.gpr[2]; return 1; } searches++;
         char p[80]; int n = 0; const char* q = (char*)m(g[5]) + 1; for (; *q && *q != ';'; q++) p[n++] = *q == '\\' ? '/' : *q; p[n] = 0;
         int i = find(p); if (i < 0) { printf("no esta %s\n", p); exit(1); }
         uint32_t l = F[i].lba + 150, a = g[4]; *m(a) = bcd(l / 4500); *m(a + 1) = bcd(l / 75 % 60); *m(a + 2) = bcd(l % 75); *(uint32_t*)m(a + 4) = F[i].size; g[2] = 1; return 1; }
@@ -60,6 +64,12 @@ int main(int c, char** v) {
             frames = 0; uint32_t r = load(F[i].n, 0x80020000); n++; fr += frames;
             if (r != s || memcmp(buf, R + 0x20000, s) || *(uint32_t*)m(0x801D0E2C) || *m(0x80020000 + (s + 2047) / 2048 * 2048) != 0xEE) bad++; }
         printf("%-30s %d archivos, %d mal, %.1f cuadros por archivo, %d ordenes al CD; aviso '%s'\n", names[mode], n, bad, (double)fr / n, cdcalls, (char*)m(0x801D0464)); }
+    /* La tabla de archivos del arranque, con el lector y con el port. */
+    for (int i = 0; i < 5; i++) { sprintf(F[nf].n, "STR/M%02d.XA", i); F[nf].lba = 90000 + i * 7000; F[nf++].size = 12345678 + i; }
+    { static uint8_t t[2][0x600]; PSXModFunctionReplacement keep = r_search; idle = 1; netplay = 0;
+      for (int k = 0; k < 2; k++) { r_search = k ? keep : 0; searches = 0; g[29] = 0x801FF000; for (int i = 0; i < 116; i++) memset(m(0x801DD7B8 + i * 12 + 4), 0, 8);
+        if (nested(0x801455D8)) { printf("err %x %x\n", errpc, erra); return 1; } memcpy(t[k], m(0x801DD7B8), 0x600); printf("arranque %s: %d busquedas en el lector\n", k ? "con la opcion" : "original", searches); }
+      printf("tabla de archivos: %s\n", memcmp(t[0], t[1], 0x600) ? "DISTINTA" : "igual"); }
     /* El aviso: textos con letras y color del recuadro, antes y despues. */
     fseek(h = fopen(f, "rb"), 0x800, 0); fread(R + 0x130000, 1, 0xB5000, h); fclose(h); idle = 1; netplay = 0;
     g[29] = 0x801FF000; nested(0x80132028);
