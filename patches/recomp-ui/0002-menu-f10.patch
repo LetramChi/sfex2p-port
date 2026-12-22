@@ -79,10 +79,10 @@ index a5279e0..4e6cb37 100644
      int *owned_view_values;
 diff --git a/src/consoles/psx/psx_menu_controls.cpp b/src/consoles/psx/psx_menu_controls.cpp
 new file mode 100644
-index 0000000..00983c0
+index 0000000..9f3f1b6
 --- /dev/null
 +++ b/src/consoles/psx/psx_menu_controls.cpp
-@@ -0,0 +1,672 @@
+@@ -0,0 +1,673 @@
 +// psx_menu_controls.cpp -- sfex2p-port (0012): the in-game menu's Controls
 +// pages. Per player: the device (keyboard or a connected gamepad), every
 +// button's mapping (press Cross on a row, then the new button), a quick remap
@@ -91,7 +91,8 @@ index 0000000..00983c0
 +// writes (keybinds.ini for the keyboard, input.ini per gamepad GUID) and the
 +// runtime reloads them at once (PsxMenuHost.reload_bindings); the device goes
 +// through PsxMenuHost.launcher_settings_apply, which also saves settings.toml.
-+// Every function runs with lock() held.
++// One page for both players (the ports' common format): Player says whose
++// device and buttons the other lines are. Every function runs with lock() held.
 +#if defined(__has_include)
 +#if __has_include("psx_menu_host.h")
 +#define RUI_PSX_HAS_MENU_HOST 1
@@ -152,12 +153,13 @@ index 0000000..00983c0
 +struct Device { int kind; std::string guid, name; };   // kind 0 none, 1 keyboard, 2 pad
 +std::vector<Device> g_devices;                          // refreshed on open
 +Device g_dev[kPlayers];
-+char g_labels[kPlayers][kRowCount][64];                 // "□  Light Punch"
++char g_labels[kRowCount][64];                           // "□  Light Punch"
 +
 +// One capture at a time: a row, or a quick-remap step.
 +enum Mode { M_NONE, M_CAPTURE, M_QUICK, M_TEST };
 +Mode g_mode = M_NONE;
 +int g_player = 0, g_button = -1, g_quick_step = 0;
++int g_shown = 0;                                         // the Player line
 +Uint64 g_deadline = 0;
 +int g_quick_done[6];                                     // physical label shown when done
 +char g_quick_label[6][24];
@@ -317,16 +319,15 @@ index 0000000..00983c0
 +
 +// ---- labels -----------------------------------------------------------------
 +void refresh_labels() {
-+    for (int p = 0; p < kPlayers; ++p)
-+        for (int r = 0; r < kRowCount; ++r) {
-+            const int b = kRowButtons[r];
-+            const char *action = nullptr;
-+            for (int a = 0; a < 10 && !action; ++a)
-+                if (attack_button(p, a) == b) action = kAttackName[a];
-+            if (b <= B_RIGHT) std::snprintf(g_labels[p][r], sizeof g_labels[p][r], "%s", kGlyph[b]);
-+            else if (action) std::snprintf(g_labels[p][r], sizeof g_labels[p][r], "%s%s%s", kGlyph[b], b < B_L1 ? "   " : "  ", action);
-+            else std::snprintf(g_labels[p][r], sizeof g_labels[p][r], "%s", kGlyph[b]);
-+        }
++    for (int r = 0; r < kRowCount; ++r) {
++        const int b = kRowButtons[r];
++        const char *action = nullptr;
++        for (int a = 0; a < 10 && !action; ++a)
++            if (attack_button(g_shown, a) == b) action = kAttackName[a];
++        if (b <= B_RIGHT) std::snprintf(g_labels[r], sizeof g_labels[r], "%s", kGlyph[b]);
++        else if (action) std::snprintf(g_labels[r], sizeof g_labels[r], "%s%s%s", kGlyph[b], b < B_L1 ? "   " : "  ", action);
++        else std::snprintf(g_labels[r], sizeof g_labels[r], "%s", kGlyph[b]);
++    }
 +}
 +
 +// ---- applying a capture ------------------------------------------------------
@@ -460,17 +461,14 @@ index 0000000..00983c0
 +    }
 +}
 +
-+// "ctl.<what>.<player>[.<button>]" -> player (0 when unreadable).
-+int key_player(const RecompRuntimeUiItem *item) {
-+    const char *dot = item && item->key ? std::strchr(item->key + 4, '.') : nullptr;
-+    const int p = dot ? std::atoi(dot + 1) : 0;
-+    return p >= 0 && p < kPlayers ? p : 0;
-+}
++// The player a line is for (the one shown), -1 when it is another line.
 +int player_of(const RecompRuntimeUiItem *item, const char *prefix) {
-+    const size_t n = std::strlen(prefix);
-+    if (!item || !item->key || std::strncmp(item->key, prefix, n)) return -1;
-+    const int p = std::atoi(item->key + n);
-+    return p >= 0 && p < kPlayers ? p : -1;
++    return item && item->key && !std::strncmp(item->key, prefix, std::strlen(prefix)) ? g_shown : -1;
++}
++void step_player() {
++    g_shown = (g_shown + 1) % kPlayers;
++    g_reset_armed = false;
++    refresh_labels();
 +}
 +
 +}  // namespace
@@ -536,8 +534,8 @@ index 0000000..00983c0
 +}
 +const char *ctl_screen_title() {
 +    static char t[96];
-+    std::snprintf(t, sizeof t, "CONTROLS > Player %d > %s", g_player + 1,
-+                  g_mode == M_QUICK ? "Quick remap" : "Test controller");
++    std::snprintf(t, sizeof t, "CONTROLS > %s > Player %d",
++                  g_mode == M_QUICK ? "Quick remap" : "Test controller", g_player + 1);
 +    return t;
 +}
 +const char *ctl_screen_help() {
@@ -552,28 +550,29 @@ index 0000000..00983c0
 +
 +void ctl_add_items(std::vector<RecompRuntimeUiItem> &items, const char *(*keep_fn)(const std::string &)) {
 +    refresh_labels();
-+    for (int p = 0; p < kPlayers; ++p) {
-+        const std::string sec = "Controls/Player " + std::to_string(p + 1);
-+        const std::string ps = std::to_string(p);
-+        auto add = [&](const std::string &key, const char *label, const char *desc) {
-+            RecompRuntimeUiItem it{};
-+            it.key = keep_fn(key);
-+            it.section = keep_fn(sec);
-+            it.label = label;
-+            it.description = desc;
-+            it.type = RECOMP_RUNTIME_UI_ACTION;
-+            items.push_back(it);
-+        };
-+        add("ctl.dev." + ps, "Device", "\xE2\x97\x80 \xE2\x96\xB6 or Cross: the controller for this player, keyboard or a "
-+                                       "connected gamepad. Saved like the launcher's choice.");
-+        add("ctl.quick." + ps, "Quick remap", "Press the six attacks in order: Light, Medium and Heavy Punch, then the kicks.");
-+        add("ctl.test." + ps, "Test controller", "An arcade panel that lights up what the game receives.");
-+        for (int r = 0; r < kRowCount; ++r)
-+            add("ctl.btn." + ps + "." + std::to_string(kRowButtons[r]), g_labels[p][r],
-+                "Cross or Enter, then press the new button. Nothing in 5 seconds keeps the current one; "
-+                "a button already in use moves here.");
-+        add("ctl.reset." + ps, "Reset to default", "Back to the default mapping of this device.");
-+    }
++    auto add = [&](const char *sec, const std::string &key, const char *label, const char *desc) {
++        RecompRuntimeUiItem it{};
++        it.key = keep_fn(key);
++        it.section = sec;
++        it.label = label;
++        it.description = desc;
++        it.type = RECOMP_RUNTIME_UI_ACTION;
++        items.push_back(it);
++    };
++    const char *const top = "Controls", *const page = "Controls/Change buttons";
++    add(top, "ctl.player", "Player", "Whose device and buttons the lines below are for.");
++    add(top, "ctl.dev", "Device", "The keyboard or a connected controller. Saved like the launcher's choice.");
++    for (int r = 0; r < kRowCount; ++r)
++        add(page, "ctl.btn." + std::to_string(kRowButtons[r]), g_labels[r],
++            "Cross or Enter, then press the new button. Nothing in 5 seconds keeps the current one; "
++            "a button already in use moves here.");
++    add(page, "ctl.reset", "Reset this device", "Back to the default buttons of this device.");
++    add(top, "ctl.quick", "Quick remap", "Press the six attacks in order: Light, Medium and Heavy Punch, then the kicks.");
++    add(top, "ctl.test", "Test controller", "An arcade panel that lights up what the game receives.");
++}
++// Whose buttons the open page is about (after its title).
++void ctl_page_note(char *out, size_t cap) {
++    std::snprintf(out, cap, "Player %d - %s", g_shown + 1, g_dev[g_shown].name.c_str());
 +}
 +
 +void ctl_on_open() {
@@ -588,13 +587,14 @@ index 0000000..00983c0
 +
 +int ctl_get_text(const RecompRuntimeUiItem *item, char *buf, size_t size) {
 +    int p;
-+    if ((p = player_of(item, "ctl.dev.")) >= 0) { std::snprintf(buf, size, "%s", g_dev[p].name.c_str()); return 1; }
-+    if (player_of(item, "ctl.quick.") >= 0 || player_of(item, "ctl.test.") >= 0) {
++    if (player_of(item, "ctl.player") >= 0) { std::snprintf(buf, size, "%d", g_shown + 1); return 1; }
++    if ((p = player_of(item, "ctl.dev")) >= 0) { std::snprintf(buf, size, "%s", g_dev[p].name.c_str()); return 1; }
++    if (player_of(item, "ctl.quick") >= 0 || player_of(item, "ctl.test") >= 0) {
 +        std::snprintf(buf, size, "\xE2\x80\xBA"); return 1;
 +    }
-+    if (player_of(item, "ctl.reset.") >= 0) { buf[0] = 0; return 1; }
++    if (player_of(item, "ctl.reset") >= 0) { buf[0] = 0; return 1; }
 +    if ((p = player_of(item, "ctl.btn.")) >= 0) {
-+        const int b = std::atoi(std::strchr(item->key + 8, '.') + 1);
++        const int b = std::atoi(item->key + 8);
 +        if (g_mode == M_CAPTURE && g_player == p && g_button == b) {
 +            const Uint64 now = SDL_GetTicks();
 +            const int secs = (int)((g_deadline > now ? g_deadline - now : 0) / 1000 + 1);
@@ -610,16 +610,17 @@ index 0000000..00983c0
 +int ctl_action(const RecompRuntimeUiItem *item) {
 +    int p;
 +    if (!item || !item->key || std::strncmp(item->key, "ctl.", 4)) return -1;
-+    if ((p = player_of(item, "ctl.reset.")) < 0) g_reset_armed = false;
-+    if ((p = player_of(item, "ctl.dev.")) >= 0) { step_device(p, 1); return 0; }
-+    if (g_dev[key_player(item)].kind == 0) { menu_status("Choose a device for this player first."); return 0; }
-+    if ((p = player_of(item, "ctl.quick.")) >= 0) {
++    if ((p = player_of(item, "ctl.reset")) < 0) g_reset_armed = false;
++    if (player_of(item, "ctl.player") >= 0) { step_player(); return 0; }
++    if ((p = player_of(item, "ctl.dev")) >= 0) { step_device(p, 1); return 0; }
++    if (g_dev[g_shown].kind == 0) { menu_status("Choose a device for this player first."); return 0; }
++    if ((p = player_of(item, "ctl.quick")) >= 0) {
 +        g_player = p; g_mode = M_QUICK; g_quick_step = -1;
 +        std::memset(g_quick_done, 0, sizeof g_quick_done);
 +        quick_next();
 +        return 0;
 +    }
-+    if ((p = player_of(item, "ctl.test.")) >= 0) {
++    if ((p = player_of(item, "ctl.test")) >= 0) {
 +        g_player = p; g_mode = M_TEST;
 +        std::memset(g_pad_btn, 0, sizeof g_pad_btn);
 +        std::memset(g_pad_axis, 0, sizeof g_pad_axis);
@@ -629,11 +630,11 @@ index 0000000..00983c0
 +    }
 +    if ((p = player_of(item, "ctl.btn.")) >= 0) {
 +        g_player = p; g_mode = M_CAPTURE;
-+        g_button = std::atoi(std::strchr(item->key + 8, '.') + 1);
++        g_button = std::atoi(item->key + 8);
 +        g_deadline = SDL_GetTicks() + kCaptureMs;
 +        return 0;
 +    }
-+    if ((p = player_of(item, "ctl.reset.")) >= 0) {
++    if ((p = player_of(item, "ctl.reset")) >= 0) {
 +        if (!g_reset_armed) { g_reset_armed = true; menu_status("Press again to reset this player's buttons."); return 0; }
 +        g_reset_armed = false;
 +        if (g_dev[p].kind == 2) rui_psx_pad_binds_reset(g_input_ini.c_str(), g_dev[p].guid.c_str());
@@ -647,13 +648,12 @@ index 0000000..00983c0
 +}
 +
 +int ctl_nav(const RecompRuntimeUiItem *item, int input) {
-+    int p;
-+    if ((p = player_of(item, "ctl.dev.")) >= 0 &&
-+        (input == RECOMP_RUNTIME_UI_INPUT_LEFT || input == RECOMP_RUNTIME_UI_INPUT_RIGHT)) {
-+        step_device(p, input == RECOMP_RUNTIME_UI_INPUT_LEFT ? -1 : 1);
-+        return 1;
-+    }
-+    return 0;
++    if (input != RECOMP_RUNTIME_UI_INPUT_LEFT && input != RECOMP_RUNTIME_UI_INPUT_RIGHT) return 0;
++    if (player_of(item, "ctl.player") >= 0) { step_player(); return 1; }
++    const int p = player_of(item, "ctl.dev");
++    if (p < 0) return 0;
++    step_device(p, input == RECOMP_RUNTIME_UI_INPUT_LEFT ? -1 : 1);
++    return 1;
 +}
 +
 +int ctl_busy() { return g_mode != M_NONE; }
@@ -746,6 +746,7 @@ index 0000000..00983c0
 +void ctl_set_attack_fn(recomp_ui_psx_attack_button_fn) {}
 +void ctl_add_items(std::vector<RecompRuntimeUiItem> &, const char *(*)(const std::string &)) {}
 +void ctl_on_open() {}
++void ctl_page_note(char *out, size_t cap) { if (cap) out[0] = 0; }
 +int ctl_get_text(const RecompRuntimeUiItem *, char *, size_t) { return 0; }
 +int ctl_action(const RecompRuntimeUiItem *) { return -1; }
 +int ctl_nav(const RecompRuntimeUiItem *, int) { return 0; }
@@ -881,10 +882,10 @@ index 0000000..f02a06d
 +}  // namespace rui_psx
 diff --git a/src/consoles/psx/psx_menu_panel.cpp b/src/consoles/psx/psx_menu_panel.cpp
 new file mode 100644
-index 0000000..95c502c
+index 0000000..4b9e705
 --- /dev/null
 +++ b/src/consoles/psx/psx_menu_panel.cpp
-@@ -0,0 +1,279 @@
+@@ -0,0 +1,298 @@
 +// psx_menu_panel.cpp -- sfex2p-port: see psx_menu_panel.h.
 +#if defined(__has_include)
 +#if __has_include("psx_menu_host.h")
@@ -951,6 +952,11 @@ index 0000000..95c502c
 +        lines.back() = fit((lines.back() + " ...").c_str(), (int)cols);
 +    }
 +    return lines;
++}
++
++// Lines of Controls that change with Left / Right, as a value does.
++bool item_steps(const RecompRuntimeUiItem *item) {
++    return item && item->key && (!std::strcmp(item->key, "ctl.dev") || !std::strcmp(item->key, "ctl.player"));
 +}
 +
 +struct Hit { float x0, y0, x1, y1; bool left; size_t index; };
@@ -1072,6 +1078,18 @@ index 0000000..95c502c
 +        char where[256];
 +        if (screen) std::snprintf(where, sizeof where, "%s", ctl_screen_title());
 +        else recomp_runtime_ui_page_title(ui, where, sizeof where);
++        const char *shown_section = ui->sections[ui->section_index];
++        if (!screen && !std::strcmp(shown_section, "CONTROLS") && ui->page[0]) {
++            char note[96];
++            ctl_page_note(note, sizeof note);
++            const size_t used = std::strlen(where);
++            std::snprintf(where + used, sizeof where - used, " > %s", note);
++        }
++        if (!screen && !std::strcmp(shown_section, "REPLAYS")) {
++            char note[48];
++            replay_page_note(note, sizeof note);
++            p.text_right(rx + rw - 24, 41, note, kColDim);
++        }
 +        char *deeper = std::strstr(where, " > ");
 +        if (deeper) *deeper = 0;
 +        p.text(rx + 2, 34, where, right ? kColTitle : kColDim, 2);
@@ -1105,7 +1123,7 @@ index 0000000..95c502c
 +            }
 +            const bool change = item && (item->type == RECOMP_RUNTIME_UI_BOOL || item->type == RECOMP_RUNTIME_UI_INT ||
 +                                         item->type == RECOMP_RUNTIME_UI_CHOICE ||
-+                                         (item->key && !std::strncmp(item->key, "ctl.dev.", 8)));
++                                         item_steps(item));
 +            std::string label = v.label, value = item ? v.value : ">";
 +            if (item && item->type == RECOMP_RUNTIME_UI_ACTION) {   // the callback names it, if it does
 +                char t[96] = "";
@@ -1148,13 +1166,15 @@ index 0000000..95c502c
 +        p.text(pad, help_y + 4 + i * 10.0f, lines[i].c_str(), said ? kColTitle : kColDim);
 +    if (said) recomp_runtime_ui_advance_status(ui, ImGui::GetIO().DeltaTime * 60.0f);
 +    const bool kb = menu_keyboard() != 0;
-+    const bool value_row = cur && ((cur->key && !std::strncmp(cur->key, "ctl.dev.", 8)) || (cur->type != RECOMP_RUNTIME_UI_ACTION && cur->type != RECOMP_RUNTIME_UI_TEXT));
++    const bool value_row = cur && (item_steps(cur) || (cur->type != RECOMP_RUNTIME_UI_ACTION && cur->type != RECOMP_RUNTIME_UI_TEXT));
 +    const char *keys =
 +        screen ? ctl_screen_keys()
 +        : !right ? (on_category ? (kb ? "Up/Down choose    Right / Enter open    Esc close"
 +                                      : "Up/Down choose    Right / \xE2\x9C\x95 open    L1/R1 category    \xE2\x97\x8B close")
 +                                : (kb ? "Up/Down choose    Enter select    Esc close"
 +                                      : "Up/Down choose    \xE2\x9C\x95 select    L1/R1 category    \xE2\x97\x8B close"))
++        : cur && replay_fight(cur) ? (kb ? "Up/Down choose    Left/Right page    Enter watch    Esc back"
++                                         : "Up/Down choose    Left/Right page    \xE2\x9C\x95 watch    \xE2\x97\x8B back")
 +        : value_row ? (kb ? "Up/Down choose    Left/Right change    Q/E category    Esc back"
 +                          : "Up/Down choose    Left/Right change    L1/R1 category    \xE2\x97\x8B back")
 +                    : (kb ? "Up/Down choose    Enter select    Q/E category    Esc back"
@@ -1236,7 +1256,7 @@ index 0000000..1b7ad33
 +
 +}  // namespace rui_psx
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..bda1f07 100644
+index a8f9032..e439bb5 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -14,12 +14,24 @@
@@ -1273,7 +1293,7 @@ index a8f9032..bda1f07 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +175,733 @@ void apply_video() {
+@@ -163,7 +175,767 @@ void apply_video() {
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1639,12 +1659,16 @@ index a8f9032..bda1f07 100644
 +            if (d->feat == "exit-dialog") return 6;
 +        return 0;
 +    });
-+    // REPLAYS (sfex2p-port): the Save replays switch, Stop replay, Page, then
-+    // the list.
++    // CONTROLS: the button of this menu, then the console port.
++    sort_section("CONTROLS", [](const RecompRuntimeUiItem &it) {
++        if (is(&it, "input.controller_port")) return 9;
++        if (const DynRow *d = dyn_of(&it)) return d->feat == "menu-button" ? 5 : 6;
++        return 0;
++    });
++    // REPLAYS (sfex2p-port): the Save replays switch, Stop replay, the list.
 +    sort_section("REPLAYS", [](const RecompRuntimeUiItem &it) {
 +        if (dyn_of(&it)) return 0;
 +        if (is(&it, "replay.stop")) return 1;
-+        if (is(&it, "replay.page")) return 2;
 +        return 3;
 +    });
 +    for (size_t i = 0; i < g_ui->section_count; ++i) std::free((void *)g_ui->sections[i]);
@@ -1667,8 +1691,8 @@ index a8f9032..bda1f07 100644
 +// Existing rows, in the launcher's sections.
 +const char *launcher_section(const RecompRuntimeUiItem &it) {
 +    static const struct { const char *key, *section; } kMap[] = {
-+        {"graphics.renderer", "Display"}, {"graphics.render_thread", "Display"},
-+        {"graphics.present_thread", "Display"}, {"graphics.vsync", "Display"},
++        {"graphics.render_thread", "General"}, {"graphics.present_thread", "General"},
++        {"graphics.vsync", "Display"},
 +        {"graphics.internal_resolution", "Display"}, {"graphics.antialiasing", "Display"},
 +        {"display.scanlines", "Display/CRT filter"}, {"display.smoothing", "Display/Image filtering"},
 +        {"display.texture_filtering", "Display/Image filtering"}, {"display.dithering", "Display"},
@@ -1678,7 +1702,10 @@ index a8f9032..bda1f07 100644
 +}
 +bool replaced_by_settings_row(const RecompRuntimeUiItem &it) {
 +    // The Settings pages show these in full (screen model, every PGXP option).
-+    return it.key && (!std::strcmp(it.key, "graphics.crt_filter") || !std::strcmp(it.key, "graphics.pgxp"));
++    // The renderer is the launcher's: the panels and the picture's shape need
++    // OpenGL, so changing it here would take them away.
++    return it.key && (!std::strcmp(it.key, "graphics.crt_filter") || !std::strcmp(it.key, "graphics.pgxp") ||
++                      !std::strcmp(it.key, "graphics.renderer"));
 +}
 +void dyn_status(const DynRow &r, int live) {
 +    if (r.player) status("Saved. Applies the next time the game starts (Restart game).");
@@ -1734,9 +1761,11 @@ index a8f9032..bda1f07 100644
 +    } else value = std::to_string(v);
 +    return dyn_post(r, value);
 +}
++const char *replay_time(const RecompRuntimeUiItem *item);
 +int cb_get_text(void *, const RecompRuntimeUiItem *item, char *buf, size_t size) {
 +    if (!buf || !size) return 0;
 +    if (item && item->key && !std::strncmp(item->key, "ctl.", 4)) return ctl_get_text(item, buf, size);
++    if (replay_fight(item)) { std::snprintf(buf, size, "%s", replay_time(item)); return 1; }
 +    if (item && item->key && !std::strncmp(item->key, "hotkey.", 7)) return hotkey_text(item, buf, size);
 +    DynRow *r = dyn_of(item);
 +    if (!r || !buf || !size) return 0;
@@ -1950,24 +1979,58 @@ index a8f9032..bda1f07 100644
 +// opens or the page changes.
 +constexpr int kReplayRows = 10;
 +constexpr int kReplayPages = 5;
-+char g_rp_label[kReplayRows][96];
++char g_rp_label[kReplayRows][96], g_rp_time[kReplayRows][16];
 +int g_rp_page = 0;
++int replay_pages();
 +const PsxReplayMenu *replays() { return g_host && g_host->replay_menu ? g_host->replay_menu() : nullptr; }
 +int replay_row(const RecompRuntimeUiItem *item) {
 +    if (!item || !item->key || std::strncmp(item->key, "replay.row.", 11)) return -1;
 +    return std::atoi(item->key + 11);
 +}
 +int replay_count() { const PsxReplayMenu *m = replays(); return m ? m->count() : 0; }
++int replay_pages() { return std::max(1, std::min(kReplayPages, (replay_count() + kReplayRows - 1) / kReplayRows)); }
 +bool replay_playing() { const PsxReplayMenu *m = replays(); return m && m->playing(); }
 +void replay_refresh() {
 +    const PsxReplayMenu *m = replays();
 +    const int n = m ? m->count() : 0;
++    g_rp_page = std::min(g_rp_page, replay_pages() - 1);
 +    for (int i = 0; i < kReplayRows; ++i) {
 +        const int idx = g_rp_page * kReplayRows + i;
-+        if (!m || idx >= n || !m->label(idx, g_rp_label[i], sizeof g_rp_label[i]))
-+            std::snprintf(g_rp_label[i], sizeof g_rp_label[i], "%s",
-+                          i == 0 && g_rp_page == 0 ? "No replays yet" : "-");
++        g_rp_time[i][0] = 0;
++        if (!m || idx >= n || !m->label(idx, g_rp_label[i], sizeof g_rp_label[i])) {
++            std::snprintf(g_rp_label[i], sizeof g_rp_label[i], "No replays yet");
++            continue;
++        }
++        // "date  mode  names  1:23": the length goes to the value's place.
++        char *cut = nullptr;
++        for (char *c = std::strstr(g_rp_label[i], "  "); c; c = std::strstr(c + 1, "  ")) cut = c;
++        if (cut && std::strchr(cut, ':') && std::strlen(cut + 2) < sizeof g_rp_time[i]) {
++            std::snprintf(g_rp_time[i], sizeof g_rp_time[i], "%s", cut + 2);
++            *cut = 0;
++        }
 +    }
++    // Only the lines there are: the fights of this page, and Stop replay
++    // while one plays. A line in no category is not drawn.
++    for (size_t i = 0; g_ui && g_ui->owned_items && i < g_ui->config.item_count; ++i) {
++        RecompRuntimeUiItem &it = g_ui->owned_items[i];
++        const int row = replay_row(&it);
++        if (row >= 0) it.section = row == 0 || g_rp_page * kReplayRows + row < n ? "REPLAYS" : "(none)";
++        else if (is(&it, "replay.stop")) it.section = replay_playing() ? "REPLAYS" : "(none)";
++    }
++}
++const char *replay_time(const RecompRuntimeUiItem *item) {
++    const int row = replay_row(item);
++    return row >= 0 ? g_rp_time[row] : "";
++}
++// Another page of the list, from one of its fights: its first one.
++bool replay_step(int delta) {
++    const int next = g_rp_page + delta;
++    if (next < 0 || next >= replay_pages()) return false;
++    g_rp_page = next;
++    replay_refresh();
++    for (size_t r = 0; r < recomp_runtime_ui_page_entry_count(g_ui); ++r)
++        if (replay_row(recomp_runtime_ui_page_entry(g_ui, r, nullptr, 0)) == 0) g_ui->row_index = r;
++    return true;
 +}
 +void add_replay_rows() {
 +    // The port registers its list when its feature activates, which may be
@@ -1981,20 +2044,12 @@ index a8f9032..bda1f07 100644
 +    it.description = "Back to the game, where you were before the replay.";
 +    it.type = RECOMP_RUNTIME_UI_ACTION;
 +    g_all_items.push_back(it);
-+    it = RecompRuntimeUiItem{};
-+    it.key = "replay.page";
-+    it.section = "REPLAYS";
-+    it.label = "Page";
-+    it.description = "Left / Right: newer or older fights (newest first, the last 50 are kept).";
-+    it.type = RECOMP_RUNTIME_UI_INT;
-+    it.minimum = 1; it.maximum = kReplayPages; it.step = 1;
-+    g_all_items.push_back(it);
 +    for (int i = 0; i < kReplayRows; ++i) {
 +        it = RecompRuntimeUiItem{};
 +        it.key = keep("replay.row." + std::to_string(i));
 +        it.section = "REPLAYS";
 +        it.label = g_rp_label[i];
-+        it.description = "Watch this fight. At the end (or with Stop replay) you are back where you were.";
++        it.description = "Watch this fight. At the end you are back on this list, and your game stays where it was. Newest first; the last 50 are kept.";
 +        it.type = RECOMP_RUNTIME_UI_ACTION;
 +        g_all_items.push_back(it);
 +    }
@@ -2002,30 +2057,20 @@ index a8f9032..bda1f07 100644
 +
  int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
 +    if (DynRow *r = dyn_of(item)) return dyn_get(*r, out);
-+    if (is(item, "replay.page")) { *out = g_rp_page + 1; return 1; }
 +    if (is(item, kPresetKey)) { *out = preset_current(); return 1; }
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +919,17 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+@@ -181,6 +953,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
 +    if (DynRow *r = dyn_of(item)) return dyn_set(*r, v);
-+    if (is(item, "replay.page")) {
-+        g_rp_page = v < 1 ? 0 : (v > kReplayPages ? kReplayPages - 1 : v - 1);
-+        replay_refresh();
-+        const int n = replay_count();
-+        char msg[64];
-+        std::snprintf(msg, sizeof msg, "%d replay%s saved", n, n == 1 ? "" : "s");
-+        status(msg);   // instead of the generic "Saved": nothing was saved
-+        return 1;
-+    }
 +    if (is(item, kPresetKey)) return preset_apply(v);
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -223,10 +972,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
+@@ -223,10 +997,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
      return 1;
  }
  
@@ -2038,7 +2083,7 @@ index a8f9032..bda1f07 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +1002,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +1027,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
@@ -2065,7 +2110,7 @@ index a8f9032..bda1f07 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -279,10 +1049,32 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -279,10 +1074,32 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      return 0;  // keep our own status instead of the generic "Done"
  }
  
@@ -2098,7 +2143,7 @@ index a8f9032..bda1f07 100644
      if (is(item, "graphics.render_thread")) return g_video.renderer == 1;
      if (is(item, "graphics.present_thread")) return g_video.renderer == 1 && g_video.render_thread;
      if (is(item, "graphics.vsync")) return !g_vsync_overridden;
-@@ -293,17 +1085,22 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
+@@ -293,17 +1110,22 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
  void cb_visibility(void *, int open) {
      if (!g_host) return;
      if (open) {
@@ -2127,7 +2172,15 @@ index a8f9032..bda1f07 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -351,7 +1148,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -329,6 +1151,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+ #endif
+     g_host = host;
+     if (g_ui) recomp_runtime_ui_destroy(g_ui);
++    g_ui = nullptr;
+     const int discs = disc_count();
+     g_extra[DISC].maximum = discs > 1 ? discs : 1;
+     RecompLauncherCGameInfo gi{};
+@@ -351,7 +1174,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2136,7 +2189,7 @@ index a8f9032..bda1f07 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -374,15 +1171,52 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -374,15 +1197,52 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
      const size_t base = discs > 1 ? INSERT + 1 : DISC;
      for (size_t i = 0; i < base; ++i) g_items[n++] = g_extra[i];
      if (session) {
@@ -2192,7 +2245,7 @@ index a8f9032..bda1f07 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -392,11 +1226,49 @@ int p_is_open(void *) {
+@@ -392,11 +1252,49 @@ int p_is_open(void *) {
      std::lock_guard<std::mutex> lk(lock());
      return g_ui && recomp_runtime_ui_is_open(g_ui);
  }
@@ -2244,7 +2297,7 @@ index a8f9032..bda1f07 100644
  }
  void p_draw(void *, int w, int h) { draw(w, h); }
  void p_detach(void *) {
-@@ -410,6 +1282,9 @@ void p_detach(void *) {
+@@ -410,6 +1308,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2254,7 +2307,7 @@ index a8f9032..bda1f07 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -425,16 +1300,243 @@ RecompRuntimeUi *model() { return g_ui; }
+@@ -425,16 +1326,253 @@ RecompRuntimeUi *model() { return g_ui; }
  void input(int in) {
      if (!g_ui) return;
      if (in == RECOMP_RUNTIME_UI_INPUT_TOGGLE) {
@@ -2262,8 +2315,9 @@ index a8f9032..bda1f07 100644
 -        else recomp_runtime_ui_open(g_ui);
 +        if (recomp_runtime_ui_is_open(g_ui)) close_menu();
 +        else open_menu();
-+        return;
-+    }
+         return;
+     }
+-    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
 +    nav(in, 0);
 +}
 +void menu_status(const char *text) { status(text); }
@@ -2299,9 +2353,9 @@ index a8f9032..bda1f07 100644
 +    {"ON-SCREEN INFO", "What the port shows besides the game: input history, bottom band and notifications."},
 +    {"TRAINING", "Frame meter, recording the dummy and the stage of Practice."},
 +    {"GAME", "What the port changes in the game, saves and loading."},
-+    {"CONTROLS", "Device and buttons of each player, and the button that opens this menu."},
++    {"CONTROLS", "Device and buttons of each player, a test screen, and the button that opens this menu."},
 +    {"SYSTEM", "Sound, pause and closing the game."},
-+    {"ADVANCED", "Keyboard shortcuts, other mods and general settings."},
++    {"ADVANCED", "Latency, sound buffer, log, rewind, threads, mods and keyboard shortcuts."},
 +    {"REPLAYS", "The fights saved by themselves, to watch them again."},
 +};
 +const RecompRuntimeUiItem *find_item(const char *key) {
@@ -2395,6 +2449,12 @@ index a8f9032..bda1f07 100644
 +    }
 +    return n;
 +}
++void replay_page_note(char *out, size_t cap) {
++    const int pages = replay_pages();
++    if (pages > 1) std::snprintf(out, cap, "Page %d / %d", g_rp_page + 1, pages);
++    else if (cap) out[0] = 0;
++}
++bool replay_fight(const RecompRuntimeUiItem *item) { return replay_row(item) >= 0; }
 +int menu_left_index() { return g_left_line; }
 +bool menu_focus_right() { return g_right; }
 +
@@ -2460,12 +2520,15 @@ index a8f9032..bda1f07 100644
 +    }
 +    const RecompRuntimeUiItem *cur = recomp_runtime_ui_page_entry(g_ui, g_ui->row_index, nullptr, 0);
 +    if (cur && ctl_nav(cur, in)) return;
++    if (replay_fight(cur)) {      // Left on the first page goes back, as a line without value
++        if (in == RECOMP_RUNTIME_UI_INPUT_RIGHT) { replay_step(1); return; }
++        if (in == RECOMP_RUNTIME_UI_INPUT_LEFT && replay_step(-1)) return;
++    }
 +    const bool no_value = !cur || cur->type == RECOMP_RUNTIME_UI_ACTION;
 +    if (in == RECOMP_RUNTIME_UI_INPUT_BACK || (in == RECOMP_RUNTIME_UI_INPUT_LEFT && no_value)) {
 +        if (!repeat) leave_right();
-         return;
-     }
--    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
++        return;
++    }
 +    if (in == RECOMP_RUNTIME_UI_INPUT_RIGHT && no_value) {
 +        if (!cur && !repeat) recomp_runtime_ui_enter_folder(g_ui, g_ui->row_index);
 +        return;
@@ -2656,7 +2719,7 @@ index cbcf214..f801305 100644
      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
      ImGui::SetCurrentContext(prev);
 diff --git a/src/consoles/psx/psx_menu_provider_internal.h b/src/consoles/psx/psx_menu_provider_internal.h
-index 9b06bb4..4c929ae 100644
+index 9b06bb4..0cf7fbc 100644
 --- a/src/consoles/psx/psx_menu_provider_internal.h
 +++ b/src/consoles/psx/psx_menu_provider_internal.h
 @@ -4,8 +4,12 @@
@@ -2672,7 +2735,7 @@ index 9b06bb4..4c929ae 100644
  
  struct PsxMenuHost;
  
-@@ -14,6 +18,31 @@ namespace rui_psx {
+@@ -14,6 +18,36 @@ namespace rui_psx {
  std::mutex &lock();
  RecompRuntimeUi *model();           // NULL when not attached
  void input(int recomp_runtime_ui_input);  // caller holds lock()
@@ -2700,6 +2763,11 @@ index 9b06bb4..4c929ae 100644
 +int  ctl_busy();                                    // capture, quick remap or test running
 +int  ctl_event(const void *sdl_event);              // 1: consumed
 +void ctl_tick();                                    // per drawn frame
++void ctl_page_note(char *out, size_t cap);          // "Player 1 - Keyboard"
++// The replay list (psx_menu_provider.cpp): "Page 1 / 3", "" without pages;
++// and whether a row is one of its fights.
++void replay_page_note(char *out, size_t cap);
++bool replay_fight(const RecompRuntimeUiItem *item);
 +const char *assets_dir();           // exe's assets/ (fonts), NULL if unknown
  
  // Presentation side (psx_menu_provider_imgui.cpp; tests stub these).

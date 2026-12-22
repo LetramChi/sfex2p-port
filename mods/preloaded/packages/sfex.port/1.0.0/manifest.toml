@@ -103,6 +103,7 @@ name = "Fast CD drive (experimental)"
 description = "The emulated CD delivers data sooner. Shortens loads further but can expose timing bugs: raise it gradually."
 group = "Street Fighter EX2 Plus"
 default_enabled = false
+hidden = true   # with Skip loading screens it changes next to nothing
 
 [[option]]
 feature = "cd-speed"
