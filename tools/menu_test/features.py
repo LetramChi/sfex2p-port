@@ -5,7 +5,8 @@ q = lambda s: '"' + str(s).replace('\\', '\\\\').replace('"', '\\"') + '"'
 T = {'boolean': 'RECOMP_MOD_OPTION_BOOLEAN', 'integer': 'RECOMP_MOD_OPTION_INTEGER'}
 def option(x):
     df = x.get('default', '')
-    df = q(str(df).lower() if isinstance(df, bool) else df)
+    # como mod_packages.cpp: un booleano sin comillas no se lee y queda en "false"
+    df = q('false' if isinstance(df, bool) else df)
     ch = ','.join('{%s,%s}' % (q(c['value']), q(c['label'])) for c in x.get('choice', []))
     return '{%s,%s,%s,%s,%s,%d,%d,%d,{%s},%s}' % (q(x['id']), q(x['label']), q(x.get('description', '')), df,
         T.get(x['type'], 'RECOMP_MOD_OPTION_CHOICE'), x.get('min', 0), x.get('max', 0), x.get('step', 1), ch, df)
