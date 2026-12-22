@@ -4,7 +4,7 @@ Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.m
 
 ## Fase 1 - Base jugable
 - [x] Proyecto sobre psxrecomp upstream (`1a7366d`, 5 dic 2026)
-- [x] game.toml para SLUS-01105 (BIOS retail, control digital, vsync off)
+- [x] game.toml para SLUS-01105 (OpenBIOS por defecto, SCPH-1001 opcional; control digital, vsync off)
 - [x] Scripts de build (build.ps1 / build.sh) e identidad del disco
 - [x] Primera generacion y compilacion con el disco (Windows, MSYS2, 5 dic 2026)
 - [x] Probar: arranque, peleas, Reset -> Mode Select, cargas entre peleas y sonido (5 dic 2026, todo OK)

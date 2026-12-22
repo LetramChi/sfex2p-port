@@ -6,7 +6,7 @@ Uso:  python tools/make_portable.py [build-release] [--out-dir dist]
 Copia junto al .exe solo lo que el juego necesita para correr y lo empaqueta en
 dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip (una carpeta SFEX2Plus/
 adentro) con su .sha256 al lado. Nunca incluye el disco, la BIOS retail, saves,
-ajustes personales ni logs: cada tester pone su propio disco y su BIOS.
+ajustes personales ni logs: cada tester pone su propio disco. La BIOS es OpenBIOS.
 
 Por que los saves quedan junto al .exe: el runtime toma como raiz del juego la
 carpeta del game.toml, salvo que suba hasta encontrar .git / .gitignore /
@@ -110,8 +110,8 @@ def stage_payload(build, stage, version, commit):
     if (build / 'overlay_toolchain').is_dir():
         shutil.copytree(build / 'overlay_toolchain', stage / 'overlay_toolchain')
 
-    # OpenBIOS va igual que en el paquete oficial (el runtime lo espera); este
-    # juego pide la BIOS retail de cada tester ([runtime] openbios = false).
+    # OpenBIOS es la BIOS por defecto ([runtime] openbios = true); la retail es
+    # opcional y la pone cada tester.
     for name in ('openbios.bin', 'OpenBIOS.LICENSE'):
         if not (build / 'bios' / name).is_file():
             die('falta bios/%s junto al ejecutable' % name)

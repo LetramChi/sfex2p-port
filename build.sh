@@ -2,7 +2,8 @@
 # build.sh - genera y compila Street Fighter EX2 Plus desde TU disco.
 #
 # Uso:  ./build.sh "/ruta/Street Fighter EX2 Plus (USA).cue" "/ruta/SCPH1001.BIN"
-#       (el disco tambien puede ser un .chd)
+#       (el disco tambien puede ser un .chd; la BIOS es opcional: sin ella el
+#       port queda solo con OpenBIOS)
 # En Windows usa build.ps1 (llama a este script dentro de MSYS2 MinGW64).
 #
 # Pasos: submodulos -> parches -> identidad del disco -> generar C -> compilar
@@ -17,7 +18,7 @@ GEKKONET="${SFEX_GEKKONET:-OFF}"
 
 die() { echo "error: $*" >&2; exit 1; }
 [ -n "$DISC" ] && [ -f "$DISC" ] || die "falta el disco, .cue o .chd (argumento 1)"
-[ -n "$BIOS" ] && [ -f "$BIOS" ] || die "falta la BIOS SCPH1001.BIN (argumento 2)"
+[ -z "$BIOS" ] || [ -f "$BIOS" ] || die "no existe la BIOS: $BIOS"
 case "$DISC" in
     *.cue|*.CUE|*.chd|*.CHD) ;;
     *) die "el disco debe ser un .cue con sus .bin al lado, o un .chd";;
@@ -54,7 +55,7 @@ esac
 
 echo "== 4/6 generar el C del juego (tarda varios minutos la primera vez)"
 "$PY" psxrecomp/psxrecomp_cli.py generate \
-    --config game.toml --project-root . --disc "$DISC" --bios "$BIOS"
+    --config game.toml --project-root . --disc "$DISC" ${BIOS:+--bios "$BIOS"}
 
 echo "== 5/6 compilar"
 cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \

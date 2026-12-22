@@ -9,11 +9,14 @@
     .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue" -Bios "D:\PS1\SCPH1001.BIN"
     (-Disc tambien acepta un .chd)
 
+  -Bios es opcional: el port trae OpenBIOS. Con ella, la de Sony tambien se
+  puede elegir en Settings.
+
   Opcional: -GekkoNet para compilar con el netplay en desarrollo.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Disc,
-    [Parameter(Mandatory = $true)][string]$Bios,
+    [string]$Bios = "",
     [string]$Msys = "C:\msys64",
     [switch]$GekkoNet
 )
@@ -25,7 +28,7 @@ if (-not (Test-Path $bash)) {
     exit 1
 }
 if (-not (Test-Path $Disc)) { Write-Host "No existe el disco: $Disc" -ForegroundColor Red; exit 1 }
-if (-not (Test-Path $Bios)) { Write-Host "No existe la BIOS: $Bios" -ForegroundColor Red; exit 1 }
+if ($Bios -and -not (Test-Path $Bios)) { Write-Host "No existe la BIOS: $Bios" -ForegroundColor Red; exit 1 }
 
 $env:MSYSTEM = "MINGW64"
 $env:CHERE_INVOKING = "1"
@@ -41,7 +44,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $repo = To-Posix $PSScriptRoot
 $discP = To-Posix $Disc
-$biosP = To-Posix $Bios
+$biosP = if ($Bios) { To-Posix $Bios } else { "" }
 $gk = if ($GekkoNet) { "ON" } else { "OFF" }
 
 # La toolchain de MinGW64 va primero en PATH (ver psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md)

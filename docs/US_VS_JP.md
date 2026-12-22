@@ -75,18 +75,24 @@ y datos cambiados (0x801EE3B8), al entrar al menu o al titulo carga CARD.OVL y
 corre su guardado (0x80120004 con argumento 1). US quito la fila (el bucle llega
 a 0xF en vez de 0x10; el texto "AUTO SAVE" sigue en 0x80100A14), el cambio del bit
 y los estados 0x10 / 0x11 de MENU.OVL y DEMO.OVL. Conserva la marca de datos
-cambiados (0x801EEB10), el modo automatico de CARD.OVL y la carga al arrancar
-(0x801B9544).
+cambiados (0x801EEB10) y el modo automatico de CARD.OVL. La carga al arrancar
+(0x801B9544, estados 0x1E / 0x1F) sigue en el ejecutable pero no corre: en JP el
+estado 4 (0x801B95F0) pasa al 0x1E y en US (0x801B9534) salta al 5.
 
-El port (src/port/sfex_autosave.c, opcion "Auto save" en GAME) no usa esa
+El port (src/port/sfex_autosave.c, opcion "Auto save and load" en GAME) no usa esa
 pantalla: arma el archivo leyendo la RAM y lo escribe en la tarjeta, medio
-segundo despues del ultimo cambio. No escribe en la RAM del juego.
+segundo despues del ultimo cambio.
 
 - Archivo BASLUS-01105SYSTEM, un bloque: cabecera 0x200 (titulo, paleta e icono
   de CARD.OVL), nombre 0x200, datos 0x21A-0x85B (lista en 0x801251D4), XOR de
   0x200-0x85D en 0x85E.
+- Carga al arrancar (22 dic 2026): cuando el juego pide PL2/BAS.PAC (una vez,
+  con los valores de partida nueva ya puestos) copia el archivo a la RAM. Sin
+  pantalla ni preguntas. Probado fuera del juego: la RAM queda igual, byte a
+  byte, que con la carga del juego (0x80125558). En red no carga; con el archivo
+  danado avisa y no toca nada.
 - Solo escribe si RAM y archivo coincidieron antes en la sesion (la carga del
-  arranque o una a mano). Si se arranca sin cargar, avisa y no pisa el archivo.
+  arranque o una a mano). Si no se pudo cargar, avisa y no pisa el archivo.
 - Al cargar un estado se vuelve a exigir lo mismo.
 - Con "Everything unlocked", lo que la opcion fuerza (0x801F4F08, 0x801EEB20 y el
   bit 0 de cada entrada de MANIAC MODE, 0x801F53D0) no se

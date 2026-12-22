@@ -42,13 +42,15 @@ mod_instruction_sites = ["0x80166BC4", "0x801670E4", "0x801BA050"]
 [runtime]
 window_title = "Street Fighter EX2 Plus"
 memcard_dir = "saves"
-# BIOS retail SCPH-1001 (LLE). Con OpenBIOS el "CD timeout" al volver a
-# Mode Select tras un Reset no se recupera (hueco psxdummy de OpenBIOS).
+# OpenBIOS (libre, viene con el port) por defecto; la SCPH-1001 de cada uno es
+# opcional y se elige en Settings. Probado el 22 dic 2026 con OpenBIOS: Reset a
+# Mode Select varias veces, peleas seguidas en Arcade y memory card.
+# Los savestates y repeticiones solo abren con la BIOS con que se hicieron.
 bios_hle = false
-openbios = false
+openbios = true
 # Saltar la animacion de arranque de la BIOS (logos SONY y PlayStation).
 # Solo se salta el "shell" de la BIOS: el kernel y la carga del juego siguen
-# corriendo con la BIOS real, asi que no cambia el comportamiento del juego.
+# corriendo con la BIOS elegida, asi que no cambia el comportamiento del juego.
 fast_boot = true
 overlay_cache = false
 

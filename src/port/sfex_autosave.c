@@ -1,13 +1,19 @@
-/* sfex2p-port: guardado automatico.
+/* sfex2p-port: guardado y carga automaticos, como en un juego de PC.
  *
  * La version japonesa guarda sola los datos del sistema (records, opciones,
  * lo desbloqueado) al volver al menu o al titulo; en la US quitaron la opcion
- * y esas dos llamadas, pero siguen el guardado a mano, la carga al arrancar y
- * el formato (docs/US_VS_JP.md).
+ * y esas dos llamadas, y tambien la carga al arrancar (el codigo sigue en
+ * 0x801B9544, pero el estado 4 lo salta). Quedan el guardado y la carga a mano
+ * y el formato (docs/US_VS_JP.md).
  *
  * El port no repite la pantalla del juego: arma el mismo bloque leyendo la RAM
  * y lo escribe directo en la tarjeta (archivo BASLUS-01105SYSTEM), cuando los
- * datos cambiaron y llevan un momento quietos. No escribe nada en la RAM.
+ * datos cambiaron y llevan un momento quietos.
+ *
+ * Al arrancar hace lo mismo al reves: cuando el juego ya puso sus valores de
+ * partida nueva y pide PL2/BAS.PAC (0x801B94E8, una vez por arranque), copia el
+ * archivo a la RAM igual que la carga del juego (CARD.OVL 0x80125558), sin
+ * pantalla ni preguntas. Un paso despues el juego aplica mono / estereo.
  *
  * Para no pisar un progreso bueno, solo guarda si lo que hay en RAM viene de
  * esa tarjeta: hasta que RAM y archivo no coinciden una vez (la carga del
@@ -17,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cpu_state.h"
 #include "host_osd.h"
 #include "memcard.h"
 #include "mod_plugins.h"
@@ -39,6 +46,10 @@
 #define SECTOR         128u
 #define BLOCK_SECTORS  64
 static const char k_name[] = "BASLUS-01105SYSTEM";
+
+#define FN_LOAD_FILE   0x80145A7Cu   /* a0 = ruta, a1 = destino */
+#define RAM_COMBOS     0x801F4ED0u   /* FIELD_INVERTED, aca sin negar */
+static const char k_boot_file[] = "PL2/BAS.PAC";
 
 #define SETTLE         30             /* cuadros quietos antes de escribir */
 
@@ -69,6 +80,7 @@ static const uint8_t k_new_unlocks[4] = { 0x7E, 0xF7, 0xE3, 0x03 };
 static int s_on;
 static int s_forced;                  /* la opcion estuvo puesta en esta sesion */
 static int s_linked;                  /* RAM y tarjeta coincidieron */
+static int s_booted;                  /* ya paso la carga del arranque */
 static int s_settled, s_told;
 static uint8_t s_now[SAVED_BYTES];    /* lo ultimo leido */
 static uint8_t s_kept[SAVED_BYTES];   /* lo ultimo leido estando enlazado */
@@ -270,13 +282,55 @@ static void vblank(void)
               is_new ? " (archivo nuevo)" : "");
 }
 
+/* Archivo -> RAM, lo mismo que CARD.OVL 0x80125558 y la marca de cambios en 0. */
+static void scatter(const uint8_t* file)
+{
+    for (unsigned f = 0; f < sizeof k_fields / sizeof k_fields[0]; f++) {
+        const int combos = k_fields[f].at == FIELD_INVERTED;
+        for (uint32_t i = 0; i < k_fields[f].bytes; i++) {
+            const uint8_t v = file[k_fields[f].at + i];
+            psx_mod_write_byte(k_fields[f].ram + i, combos ? (uint8_t)~v : v);
+            if (combos) psx_mod_write_byte(RAM_COMBOS + i, v);
+        }
+    }
+    psx_mod_write_byte(RAM_DIRTY, 0);
+}
+
+/* En red los dos lados tienen que partir iguales: ahi no se carga nada. */
+static void boot_load_entry(struct CPUState* cpu, uint32_t address)
+{
+    static uint8_t file[SAVED_BYTES];
+    (void)address;
+    if (!s_on || s_booted) return;
+    for (uint32_t i = 0; i < sizeof k_boot_file; i++)
+        if (psx_mod_read_byte(cpu->gpr[4] + i) != (uint8_t)k_boot_file[i]) return;
+    s_booted = 1;
+    if (!sfex_replay_idle() || psx_netplay_active()) return;
+    for (int card = 0; card < 2; card++) {
+        const int block = find_file(card, NULL);
+        if (block <= 0) continue;
+        if (!read_file(card, block, file)) {
+            host_osd_push("Save data is damaged, it was not loaded", 3600);
+            sfex_logf("sfex: carga automatica: archivo danado (tarjeta %d, bloque %d)\n", card + 1, block);
+            continue;
+        }
+        scatter(file);
+        gather(s_kept);
+        s_have_kept = s_linked = 1;
+        host_osd_push("Progress loaded", 1400);
+        sfex_logf("sfex: carga automatica: tarjeta %d, bloque %d\n", card + 1, block);
+        return;
+    }
+    sfex_logf("sfex: carga automatica: no hay archivo guardado\n");
+}
+
 /* Estado cargado: sus records pueden ser de otro momento. */
 static void state_loaded(void) { s_linked = 0; s_settled = 0; }
 
 static void activate(void)
 {
     s_on = 1;
-    s_linked = s_settled = s_told = s_have_kept = s_forced = 0;
+    s_linked = s_settled = s_told = s_have_kept = s_forced = s_booted = 0;
 }
 static void reset(void) { s_on = 0; }
 
@@ -287,4 +341,6 @@ void sfex_autosave_register(void)
     psx_mod_register_session_reset_plugin(id, reset);
     psx_mod_register_savestate_plugin(id, state_loaded);
     psx_mod_register_vblank_plugin(id, vblank);
+    if (!psx_mod_register_function_entry_plugin(id, FN_LOAD_FILE, boot_load_entry))
+        sfex_logf("sfex: carga automatica: no se pudo registrar\n");
 }
