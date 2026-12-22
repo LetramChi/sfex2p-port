@@ -37,6 +37,15 @@
 #define TEXT_LOADING   0x801D0464u   /* "NOW LOADING" */
 #define TEXT_WAIT      0x801D0470u   /* "PLEASE WAIT" */
 
+/* Los tres bloques que se mueven (letra "b"): cuatro dibujos por turno. */
+static const struct { uint32_t address; const char* text; } k_blocks[4] = {
+    { 0x801CE0C4u, "bbb" }, { 0x801CE0C0u, ".bb" }, { 0x801CE0BCu, "..b" }, { 0x801CE0B8u, "..." },
+};
+/* Recuadro detras del aviso: resta 8 al fondo durante 30 cuadros (uno por
+ * buffer; el color va en los tres bytes desde +4). Con 0 no se nota. */
+#define BOX            0x801E4C70u
+#define BOX_SIZE       0x10u
+
 #define SECTOR         2048u
 #define MAX_FILE       0x100000u
 
@@ -110,7 +119,7 @@ static void cd_task_entry(struct CPUState* cpu, uint32_t address)
     }
 }
 
-/* El aviso alcanzaria a verse unos cuadros: se deja la pantalla en negro. */
+/* El aviso alcanzaria a verse unos cuadros: queda la ultima imagen, limpia. */
 static void blank(uint32_t address, const char* text)
 {
     for (uint32_t i = 0; text[i]; i++)
@@ -123,6 +132,9 @@ static void vblank(void)
     if (!allowed()) return;
     blank(TEXT_LOADING, "NOW LOADING");
     blank(TEXT_WAIT, "PLEASE WAIT");
+    for (unsigned i = 0; i < 4; i++) blank(k_blocks[i].address, k_blocks[i].text);
+    for (uint32_t box = BOX; box < BOX + 2u * BOX_SIZE; box += BOX_SIZE)
+        if (psx_mod_read_word(box + 4u) == 0x62080808u) psx_mod_write_word(box + 4u, 0x62000000u);
     if (!s_files) return;
     s_frames++;
     if (++s_quiet >= 30u) {
