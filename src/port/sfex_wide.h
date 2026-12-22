@@ -51,4 +51,7 @@ void sfex_wide_note_vblank(void);
 }
 #endif
 
+/* Borra la linea del ultimo combo (golpes y dano). */
+void sfex_wide_clear_combo(void);
+
 #endif /* SFEX_WIDE_H */
