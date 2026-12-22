@@ -93,8 +93,8 @@ DONDE QUEDA TODO
 ----------------
 Todo se guarda dentro de esta misma carpeta:
 - saves\            tu progreso, repeticiones y estados
-- data\             los archivos del juego, copiados de tu disco la primera
-                    vez que juegas (unos 420 MB). Cuando el juego dice "Game
+- data\             los archivos del juego, copiados de tu disco apenas lo
+                    eliges (unos 420 MB). Cuando el juego dice "Game
                     files ready", la imagen del disco ya no hace falta. No la
                     compartas.
 - settings.toml     ajustes del launcher y del menu

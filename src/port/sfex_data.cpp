@@ -4,9 +4,10 @@
  *   data/disc.bin    lo que no es de ningun archivo (indice del disco, relleno)
  *   data/disc.map    donde va cada cosa; se escribe al final
  *
- * La primera vez se juega desde la imagen (.cue/.bin/.chd) y en segundo plano se
- * copia. Al terminar se relee todo y se compara con la imagen: solo si es
- * identico, sector por sector, se escribe disc.map. Desde el inicio siguiente
+ * La copia parte en segundo plano apenas el launcher acepta la imagen
+ * (.cue/.bin/.chd), o al jugar si no hubo launcher. Si termina antes de Play, ya
+ * se juega desde la carpeta; si no, esa vez se juega desde la imagen. Al terminar se relee todo y se compara con la imagen: solo si es
+ * identico, sector por sector, se escribe disc.map. Desde ahi
  * se usa la carpeta y la imagen ya no hace falta. Sin disc.map (se cerro antes,
  * falta espacio) no pasa nada: se empieza de nuevo la proxima vez.
  * El lector es disc_folder.h (patch 0021); aqui esta lo que la escribe. */
@@ -53,7 +54,7 @@ std::string hex(const uint8_t* d) {
 /* --- copia ---------------------------------------------------------------- */
 class Copy {
 public:
-    Copy(fs::path root, fs::path image, const std::atomic<bool>& stop, bool gentle)
+    Copy(fs::path root, fs::path image, const std::atomic<bool>& stop, const std::atomic<bool>& gentle)
         : root_(std::move(root)), image_(std::move(image)), stop_(stop), gentle_(gentle) {}
 
     /* "" = lista; si no, por que no. */
@@ -242,7 +243,7 @@ private:
 
     fs::path root_, image_;
     const std::atomic<bool>& stop_;
-    bool gentle_;
+    const std::atomic<bool>& gentle_;
     PS1::ISOReader disc_;
     DiscFolder out_;
     std::ofstream raw_;
@@ -254,21 +255,29 @@ private:
 struct Worker {
     std::thread thread;
     std::atomic<bool> stop{false}, done{false};
+    std::atomic<bool> gentle{false};               /* ya se esta jugando */
+    bool told = false;
+    fs::path from;
     std::mutex lock;
     std::string error, summary;
     double seconds = 0;
     ~Worker() { stop = true; if (thread.joinable()) thread.join(); }
 
-    void start(const fs::path& root, const fs::path& image) {
-        if (thread.joinable()) return;             /* una por ejecucion */
-        thread = std::thread([this, root, image] {
-            /* que el arranque termine tranquilo */
-            for (int i = 0; i < 50 && !stop; ++i)
+    /* Una vez por imagen; elegir otra en el launcher corta la que iba. */
+    void start(const fs::path& root, const fs::path& image, bool wait) {
+        if (from == image) return;
+        if (thread.joinable()) { stop = true; thread.join(); }
+        from = image;
+        stop = done = told = false;
+        sfex_logf("sfex: se copia el juego a data/\n");
+        thread = std::thread([this, root, image, wait] {
+            /* sin launcher: que el arranque termine tranquilo */
+            for (int i = 0; wait && i < 50 && !stop; ++i)
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             const auto t0 = std::chrono::steady_clock::now();
             std::string e, s;
             try {
-                Copy c(root, image, stop, true);
+                Copy c(root, image, stop, gentle);
                 e = stop ? "closed before finishing" : c.run();
                 s = c.summary();
             } catch (const std::exception& x) { e = x.what(); }
@@ -299,22 +308,24 @@ bool ready(const fs::path& map, const fs::path& image) {
     return !ec && bytes == f.source_bytes && stamp(data) == f.source_mtime;
 }
 
-/* psxrecomp pregunta que disco usar. booting: el juego va a partir ahora. */
-fs::path choose(const fs::path& saves, const fs::path& image, bool booting) {
+/* psxrecomp pregunta que disco usar (DiscFolderAsk en disc_path.h). La copia
+ * parte cuando el launcher acepta el disco, o al jugar si no hubo launcher. */
+using Ask = PSXRecompV4::DiscFolderAsk;
+fs::path choose(const fs::path& saves, const fs::path& image, Ask ask) {
+    const bool booting = ask == Ask::Boot;
+    if (booting) g_worker.gentle = true;
     if (DiscFolder::is_map(image)) return image;
     fs::path dir = saves.lexically_normal();
     if (dir.filename().empty()) dir = dir.parent_path();       /* "saves/" */
     const fs::path root = dir.parent_path() / "data", map = root / "disc.map";
     const bool here = present(image);
-    if (!here || booting) {
+    if (!here || ask != Ask::Look) {
         if (ready(map, image)) {
             if (booting) sfex_logf("sfex: datos del juego desde data/ (sin el disco)\n");
             return map;
         }
-        if (booting && here) {
-            sfex_logf("sfex: datos del juego desde la imagen; se copian a data/\n");
-            g_worker.start(root, image);
-        }
+        if (booting) sfex_logf("sfex: datos del juego desde la imagen\n");
+        if (here) g_worker.start(root, image, booting);
     }
     return image;
 }
@@ -326,9 +337,9 @@ struct Register {
 }  // namespace
 
 extern "C" void sfex_data_vblank(void) {
-    static bool told;
-    if (told || !g_worker.done) return;
-    told = true;
+    g_worker.gentle = true;
+    if (g_worker.told || !g_worker.done) return;
+    g_worker.told = true;
     std::lock_guard<std::mutex> g(g_worker.lock);
     if (g_worker.error.empty()) {
         sfex_logf("sfex: data/ lista e identica al disco en %.1f s: %s\n", g_worker.seconds,
@@ -342,7 +353,7 @@ extern "C" void sfex_data_vblank(void) {
 /* Banco de pruebas: la copia sin juego. */
 extern "C" int sfex_data_copy_now(const char* root, const char* image) {
     static const std::atomic<bool> never{false};
-    Copy c(root, image, never, false);
+    Copy c(root, image, never, never);
     const std::string e = c.run();
     std::printf("%s | %s\n", e.empty() ? "ok" : e.c_str(), c.summary().c_str());
     return e.empty();

@@ -91,8 +91,8 @@ WHERE EVERYTHING GOES
 ---------------------
 Everything is saved inside this same folder:
 - saves\            your progress, replays and states
-- data\             the game files, copied from your disc the first time you
-                    play (about 420 MB). Once the game says "Game files
+- data\             the game files, copied from your disc as soon as you pick it
+                    (about 420 MB). Once the game says "Game files
                     ready", the disc image is no longer needed. Do not share it.
 - settings.toml     launcher and menu settings
 - input.ini         controller buttons
