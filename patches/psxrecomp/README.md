@@ -150,3 +150,7 @@ Tambien en este parche:
 - `psx_host_hold_image(vblanks)` (host_overlay.h): deja en la ventana la imagen
   que ya esta, sin presentar cuadros nuevos. La usa `src/port/sfex_loads.c`
   mientras el juego carga sobre una imagen congelada.
+
+## 0013-reveal-top-rows.patch
+- `psx_mod_set_reveal_top_rows`: la GPU dibuja, limpia y copia tambien las lineas
+  de arriba que el juego recorta (12 en este). Opcion Full picture.
