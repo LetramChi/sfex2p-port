@@ -299,7 +299,7 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
 
 ### Bloque 5 — Franja inferior (acordado 6 dic)
 - Opcion "Bottom band" del overlay 16:9: Info line (defecto) / Frame meter / Empty.
-- Picture position: Auto (defecto; Top si la franja tiene contenido, si no Centered) / Top /
+- (Quitada el 22 dic 2026: ya no hay franja que mover) Picture position: Auto (defecto; Top si la franja tiene contenido, si no Centered) / Top /
   Centered / Bottom (original). Avisos de una linea dentro de la franja (parche psxrecomp 0005).
 - Full picture (22 dic 2026, encendida): sin la franja negra. El arcade muestra 240 lineas;
   la consola arma lo mismo, muestra 228 y recorta las 12 de arriba (0x80143360). La GPU del

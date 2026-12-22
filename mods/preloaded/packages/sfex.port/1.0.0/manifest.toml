@@ -458,8 +458,8 @@ id = "sfex.practice-stage"
 
 [[feature]]
 id = "image-position"
-name = "Picture position"
-description = "Full picture, or where the 12-line black band goes. Auto: Top when the bottom band shows the info line, otherwise Centered. Top: band below. Centered: 6 lines above and below. Bottom: as on the console. Nothing is cropped."
+name = "Arcade picture"
+description = "The whole picture with the arcade's proportions, without the 12-line black band the console leaves at the top."
 group = "Street Fighter EX2 Plus"
 default_enabled = true
 
@@ -478,30 +478,6 @@ label = "Arcade proportions"
 type = "boolean"
 default = true
 description = "Characters as tall and wide as in the arcade. Off: the console's 228 lines fill a 4:3 picture and everything is 5% taller."
-
-[[option]]
-feature = "image-position"
-id = "position"
-label = "Vertical position"
-description = "Only with Full picture off."
-type = "choice"
-default = "auto"
-
-[[option.choice]]
-value = "auto"
-label = "Auto"
-
-[[option.choice]]
-value = "top"
-label = "Top"
-
-[[option.choice]]
-value = "centered"
-label = "Centered"
-
-[[option.choice]]
-value = "original"
-label = "Bottom (original)"
 
 [[plugin]]
 feature = "image-position"

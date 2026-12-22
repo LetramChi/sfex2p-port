@@ -7,7 +7,7 @@
  *  sfex.cd-speed      lector de CD emulado mas rapido (experimental).
  *  sfex.unlock-all    todo desbloqueado.
  *  sfex.wide-overlay  ventana 16:9 con paneles laterales (sfex_wide.c).
- *  sfex.image-position imagen del juego centrada en vertical (opcional).
+ *  sfex.image-position imagen completa y con la proporcion del arcade.
  *  sfex.dummy-record  Practice: L3/F4 graba al dummy con el control de P1,
  *                     R3/F2 lo reproduce (sfex_training.c).
  *
@@ -934,11 +934,9 @@ static void unlock_activate(void)
  * ========================================================================== */
 #define IMAGE_BAND_ROWS 12   /* filas negras que deja el juego arriba */
 
-/* "auto": arriba (franja completa abajo) si la franja inferior tiene
- * contenido (medidor o linea de info), centrada si no. Se decide en el primer
- * vblank, cuando ya corrio la activacion de wide-overlay. */
-enum { POS_AUTO = -1 };
-static int s_pos_rows = POS_AUTO;
+/* Sin Full picture la franja sigue: queda abajo si hay linea de info, o
+ * repartida si no. Se decide en el primer vblank, cuando ya corrio la
+ * activacion de wide-overlay. */
 static int s_pos_applied;
 static int s_shift_rows;     /* filas aplicadas (franja negra de abajo) */
 
@@ -967,22 +965,16 @@ static void image_position_activate(void)
 {
     char v[16];
     sfex_image_shape_refresh();
-    s_pos_rows = POS_AUTO;
     s_full_image = !psx_mod_current_option_value("full", v, sizeof(v)) || strcmp(v, "false") != 0;
-    if (psx_mod_current_option_value("position", v, sizeof(v))) {
-        if (strcmp(v, "top") == 0)      s_pos_rows = IMAGE_BAND_ROWS;
-        if (strcmp(v, "centered") == 0) s_pos_rows = IMAGE_BAND_ROWS / 2;
-        if (strcmp(v, "original") == 0) s_pos_rows = 0;
-    }
     s_pos_applied = 0;
 }
 
 void sfex_image_position_refresh(void) { s_pos_applied = 0; }
 
-/* Posicion de la imagen cambiada desde el menu F10: se aplica al momento. */
+/* Opcion cambiada desde el menu: se aplica al momento. */
 static int image_position_option_changed(const char* option_id, const char* value)
 {
-    if (!option_id || (strcmp(option_id, "position") != 0 && strcmp(option_id, "full") != 0 &&
+    if (!option_id || (strcmp(option_id, "full") != 0 &&
                        strcmp(option_id, "arcade-shape") != 0)) return 0;
     (void)value;
     image_position_activate();           /* relee la opcion (ya tiene el valor nuevo) */
@@ -993,7 +985,6 @@ static void image_position_vblank(void)
 {
     if (s_pos_applied) return;
     s_pos_applied = 1;
-    int rows = s_pos_rows;
     psx_mod_set_reveal_top_rows(IMAGE_BAND_ROWS, 240 + IMAGE_BAND_ROWS, 228 - IMAGE_BAND_ROWS,
                                 s_full_image ? IMAGE_BAND_ROWS : 0);
     if (s_full_image) {
@@ -1002,13 +993,10 @@ static void image_position_vblank(void)
         sfex_logf("sfex: imagen completa (sin franja negra)\n");
         return;
     }
-    if (rows == POS_AUTO)
-        rows = sfex_wide_band_mode() != SFEX_BAND_EMPTY ? IMAGE_BAND_ROWS : IMAGE_BAND_ROWS / 2;
+    const int rows = sfex_wide_band_mode() != SFEX_BAND_EMPTY ? IMAGE_BAND_ROWS : IMAGE_BAND_ROWS / 2;
     psx_mod_set_present_shift_y(rows);
     s_shift_rows = rows;
-    sfex_logf("sfex: imagen %s (%d filas)%s\n",
-            rows == IMAGE_BAND_ROWS ? "arriba" : rows == 0 ? "abajo (original)" : "centrada",
-            rows, s_pos_rows == POS_AUTO ? " [auto]" : "");
+    sfex_logf("sfex: imagen %s (%d filas)\n", rows == IMAGE_BAND_ROWS ? "arriba" : "centrada", rows);
 }
 
 /* ========================================================================== *
