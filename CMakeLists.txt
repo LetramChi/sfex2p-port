@@ -97,6 +97,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_jp_voice.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_jp_stage.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_practice_stage.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_clones.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_statelog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_log.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"
