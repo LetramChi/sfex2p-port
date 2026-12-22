@@ -810,10 +810,15 @@ static void update_meter(void)
     s_meter_y = y;
 }
 
+/* Pantalla de guardados de Director: puede seguir en la escena de la pelea. */
+void sfex_wide_clear_combo(void) { reset_combos(); }
+
 static void update_band(void)
 {
     if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
-    int in_fight = chars_valid();
+    /* En los menus, el continue y la pantalla del ganador los personajes siguen
+     * validos en RAM: sin mirar la escena quedaba el ultimo combo. */
+    int in_fight = in_fight_now(psx_mod_read_byte(RAM_SCENE_ID));
     if (!in_fight) { reset_combos(); s_round = 0xFF; hide_band(); return; }
 
     uint8_t round = psx_mod_read_byte(RAM_ROUND);

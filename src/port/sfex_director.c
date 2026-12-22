@@ -22,6 +22,7 @@
 #include "sfex_log.h"
 #include "sfex_replay.h"
 #include "sfex_saves.h"
+#include "sfex_wide.h"
 
 #define FN_WRITE   0x801C18A8u
 #define JR_T2      0x01400008u
@@ -88,6 +89,7 @@ static void first_entry(struct CPUState* cpu, uint32_t address)
         psx_mod_read_word(address + 4u) != 0xAFB20018u ||
         psx_mod_read_word(address + 8u) != 0x00809021u) return;
     if (!direct_path(cpu->gpr[4], id)) return;
+    sfex_wide_clear_combo();                           /* ya no es la pelea */
     const uint32_t size = sfex_saves_size(id);
     if (!size) { answer(cpu, 0); return; }
     for (uint32_t i = 0; i < 0x28u; i++) psx_mod_write_byte(out + i, 0);
