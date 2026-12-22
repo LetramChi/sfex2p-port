@@ -1,0 +1,115 @@
+diff --git a/runtime/include/mod_plugins.h b/runtime/include/mod_plugins.h
+index 50644505..a963f82c 100644
+--- a/runtime/include/mod_plugins.h
++++ b/runtime/include/mod_plugins.h
+@@ -1160,7 +1160,8 @@ int psx_mod_set_present_shift_y(int rows);
+ /* sfex2p-port: a double-buffered title that clips its picture `rows` lines
+  * below the top of what it displays (an overscan margin), at VRAM lines top_a
+  * and top_b, `height` lines tall, although its primitives reach the top. The
+- * GPU then draws, clears and copies those lines too. Guest RAM, timing and the
++ * GPU then draws, clears and copies those lines too. Screens whose background
++ * starts exactly at the clipped top have it extended upwards. Guest RAM, timing and the
+  * display area do not change. The lines must be free in VRAM. rows 0 = off.
+  * Any time; reset at every session start. */
+ int psx_mod_set_reveal_top_rows(int top_a, int top_b, int height, int rows);
+diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
+index 34b5671d..ff6b02a6 100644
+--- a/runtime/src/gpu.c
++++ b/runtime/src/gpu.c
+@@ -5598,6 +5598,39 @@ static void raster_triangle(int32_t x0, int32_t y0,
+     #undef UNFP
+ }
+ 
++/* sfex2p-port: see psx_mod_set_reveal_top_rows. */
++static uint32_t s_reveal_a, s_reveal_b, s_reveal_h, s_reveal_rows;
++void gpu_set_reveal_top_rows(int top_a, int top_b, int height, int rows) {
++    s_reveal_a = (uint32_t)top_a; s_reveal_b = (uint32_t)top_b;
++    s_reveal_h = (uint32_t)height; s_reveal_rows = (uint32_t)rows;
++}
++static inline int reveal_top(uint32_t y) {
++    return s_reveal_rows != 0u && (y == s_reveal_a || y == s_reveal_b);
++}
++
++/* sfex2p-port: 2D screens that start their background exactly at the clipped
++ * top leave the revealed lines empty. `y` is a VRAM line; true while drawing to
++ * the buffer it is the top of. */
++static inline int reveal_background(int32_t y) {
++    return y >= 0 && reveal_top((uint32_t)y) && draw_area_top + s_reveal_rows == (uint32_t)y;
++}
++/* An untextured quad (a menu's title band, a filter) whose upper edge is that
++ * line, half the screen or wider: the edge goes up. */
++static void reveal_raise_quad(const int32_t* vx, int32_t* vy) {
++    int top = -1, second = -1;
++    if (s_reveal_rows == 0u) return;
++    for (int i = 0; i < 4; i++) {
++        if (!reveal_background(vy[i])) {
++            if (vy[i] < (int32_t)(draw_area_top + s_reveal_rows)) return;
++            continue;
++        }
++        if (top < 0) top = i; else if (second < 0) second = i; else return;
++    }
++    if (second < 0 || (vx[top] > vx[second] ? vx[top] - vx[second] : vx[second] - vx[top]) < 256) return;
++    vy[top] -= (int32_t)s_reveal_rows;
++    vy[second] -= (int32_t)s_reveal_rows;
++}
++
+ /* Execute mono triangle (GP0 0x20-0x23) */
+ static void gp0_exec_mono_tri(void) {
+     int semi_trans = (gp0_cmd_buf[0] >> 25) & 1;
+@@ -5722,6 +5755,7 @@ static void gp0_exec_mono_quad(void) {
+         vx[i] += draw_offset_x;
+         vy[i] += draw_offset_y;
+     }
++    reveal_raise_quad(vx, vy);   /* sfex2p-port */
+     if (draw_area_out_bbox(vx, vy, 4)) return;
+     gr_set_semi_transparency(semi_trans, (int)semi_transparency);
+     /* Semi axis-aligned mono quads (UI boxes/borders): one rect, not two tris.
+@@ -5813,6 +5847,7 @@ static void gp0_exec_shaded_quad(void) {
+         vx[i] += draw_offset_x;
+         vy[i] += draw_offset_y;
+     }
++    reveal_raise_quad(vx, vy);   /* sfex2p-port */
+     if (draw_area_out_bbox(vx, vy, 4)) return;
+     /* Capture vertex data when armed. */
+     if (sq_cap_armed && sq_cap_count < SQ_CAP_MAX) {
+@@ -6469,7 +6504,22 @@ static void gp0_exec_textured_rect(void) {
+     const int dw = (ws_w && ws_w != w) ? ws_w : w;
+     if (draw_area_out_rect(x0, y0, dw, ws_h)) return;
+     setup_textured_draw(color24, semi_trans, raw_texture);
+-    if (dw != w || ws_h != h)
++    if (dw == w && ws_h == h && (uint32_t)h == s_reveal_h && reveal_background(y0)) {
++        /* sfex2p-port: a full-height background. A repeating texture just
++         * starts earlier; a picture is stretched over the whole height. */
++        const int up = (int)s_reveal_rows;
++        const uint32_t v_mask = (texture_window_value >> 5) & 0x1Fu;
++        if (v_mask) {
++            const int period = (int)(v_mask & (~v_mask + 1u)) * 8;
++            int v = v0 - up;
++            while (v < 0) v += period;
++            gr_draw_textured_rect(x0, y0 - up, w, up, u0, v, clut_x, clut_y, current_texpage());
++            gr_draw_textured_rect(x0, y0, w, h, u0, v0, clut_x, clut_y, current_texpage());
++        } else {
++            gr_draw_textured_rect_scaled(x0, y0 - up, w, h + up, u0, v0, u0 + w, v0 + h,
++                                         clut_x, clut_y, current_texpage());
++        }
++    } else if (dw != w || ws_h != h)
+         gr_draw_textured_rect_scaled(x0, y0, dw, ws_h, u0, v0, u0 + w, v0 + h,
+                                      clut_x, clut_y, current_texpage());
+     else
+@@ -6606,16 +6656,6 @@ static void gp0_exec_nop(void) {
+     /* 0x00 / 0x01 — nothing to do */
+ }
+ 
+-/* sfex2p-port: see psx_mod_set_reveal_top_rows. */
+-static uint32_t s_reveal_a, s_reveal_b, s_reveal_h, s_reveal_rows;
+-void gpu_set_reveal_top_rows(int top_a, int top_b, int height, int rows) {
+-    s_reveal_a = (uint32_t)top_a; s_reveal_b = (uint32_t)top_b;
+-    s_reveal_h = (uint32_t)height; s_reveal_rows = (uint32_t)rows;
+-}
+-static inline int reveal_top(uint32_t y) {
+-    return s_reveal_rows != 0u && (y == s_reveal_a || y == s_reveal_b);
+-}
+-
+ static void gp0_exec_fill_rect(void) {
+     /* 0x02 — Fill Rectangle in VRAM
+      * Word 0: 0x02BBGGRR (color)
