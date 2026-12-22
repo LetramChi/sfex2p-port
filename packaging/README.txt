@@ -53,7 +53,8 @@ CONTROLS
 - Loading screens are skipped (menu > GAME > Skip loading screens).
 - Progress (records, options, unlocked content) loads by itself when the game
   starts and saves by itself when it changes, on the memory card (menu >
-  GAME > Auto save and load).
+  GAME > Auto save and load). saves\card1.mcd.bak is a copy from when the
+  game was last opened; it is used by itself if the save gets damaged.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - In Practice, SELECT resets the position (that is the game's own).
 - Record the opponent in Practice: in TRAINING OPTION set PARTNER ACTION to

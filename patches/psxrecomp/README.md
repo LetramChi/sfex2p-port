@@ -158,3 +158,7 @@ Tambien en este parche:
 ## 0014-picture-aspect.patch
 - `psx_mod_set_picture_aspect`: una imagen 4:3 se muestra en otra proporcion
   (OpenGL). Opcion Arcade proportions.
+
+## 0015-closing-callback.patch
+- `psx_mod_set_closing_callback`: aviso al terminar la sesion (salir, reiniciar,
+  volver al launcher) antes de escribir las tarjetas. Lo usa el auto guardado.

@@ -89,8 +89,11 @@ segundo despues del ultimo cambio.
 - Carga al arrancar (22 dic 2026): cuando el juego pide PL2/BAS.PAC (una vez,
   con los valores de partida nueva ya puestos) copia el archivo a la RAM. Sin
   pantalla ni preguntas. Probado fuera del juego: la RAM queda igual, byte a
-  byte, que con la carga del juego (0x80125558). En red no carga; con el archivo
-  danado avisa y no toca nada.
+  byte, que con la carga del juego (0x80125558). En red no carga.
+- Respaldo: al cargar bien copia la tarjeta entera a `card1.mcd.bak` (uno solo,
+  como estaba al abrir el juego). Si el archivo aparece danado lo recupera de
+  ahi; si tampoco sirve, avisa y no toca nada.
+- Al cerrar o reiniciar guarda lo que falte (psx_mod_set_closing_callback).
 - Solo escribe si RAM y archivo coincidieron antes en la sesion (la carga del
   arranque o una a mano). Si no se pudo cargar, avisa y no pisa el archivo.
 - Al cargar un estado se vuelve a exigir lo mismo.
