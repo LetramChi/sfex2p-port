@@ -23,7 +23,7 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   (BASLUS-01105DATA1..7, de Director y Bonus). `.mcs` = entrada de directorio de
   128 bytes + bloques de 8 KB: el formato comun de un save suelto de PS1.
 - El juego sigue viendo una tarjeta en el slot 1, armada en memoria al abrir; al
-  guardar se escribe solo el archivo que cambio. Slot 2 sin tarjeta.
+  guardar se escribe solo el archivo que cambio (el progreso). Slot 2 sin tarjeta.
 - Al abrir, las tarjetas `.mcd` / `.mcr` / `.mc` y los `.mcs` de otro nombre que
   haya en saves/ con datos de este juego se importan y pasan, intactos, a
   saves/imported/. Lo reemplazado queda en saves/backup/. Asi migra tambien el
@@ -31,7 +31,13 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   copia solo si aun no hay progreso, y no se mueve.
 - Volver a una version anterior del port: copiar saves/imported/card1.mcd a
   saves/ (con el progreso de ese momento).
-- Guardar desde el juego (MEMORY CARD, Director): el juego escribe 64 sectores
+- Director (src/port/sfex_director.c): cada guardado ocupa 5 bloques y una
+  tarjeta tiene 15, asi que en ella solo cabian 2 de los 7. No van en la tarjeta:
+  el port responde open / lseek / read / write / close para BASLUS-01105DATA1..7
+  y la cuenta de espacio del juego (menos de 11 bloques usados) siempre da. Son
+  los primeros archivos que no pasan por la BIOS (etapa 4). En red y en una
+  repeticion responde la BIOS. A un emulador caben 2 por tarjeta.
+- Guardar el progreso desde el juego (MEMORY CARD): el juego escribe 64 sectores
   o mas; el archivo se escribe una vez, cuando termina (memcard_service, 20
   cuadros quietos), y mientras tanto corre a la velocidad de Fast loading (x8).
   El log dice cuanto tardo ("guardado desde el juego en N ms"). Probado por
