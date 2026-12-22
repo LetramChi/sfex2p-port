@@ -985,6 +985,9 @@ static void image_position_vblank(void)
 {
     if (s_pos_applied) return;
     s_pos_applied = 1;
+    /* El marco de la pantalla VS (VSMOVE.OVL 0x8011A684) mide una linea mas que
+     * su textura y dejaba una linea negra en la union. */
+    psx_mod_set_whole_page_rects(1);
     psx_mod_set_reveal_top_rows(IMAGE_BAND_ROWS, 240 + IMAGE_BAND_ROWS, 228 - IMAGE_BAND_ROWS,
                                 s_full_image ? IMAGE_BAND_ROWS : 0);
     if (s_full_image) {

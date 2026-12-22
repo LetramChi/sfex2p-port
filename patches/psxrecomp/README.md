@@ -169,3 +169,8 @@ Tambien en este parche:
   arriba: una textura que se repite sigue hacia arriba y una imagen se estira a
   toda la altura. Tambien sube el borde de las franjas de titulo (cuadros sin
   textura de 256 o mas de ancho). Banco: `tools/re/banco/gpu`.
+
+## 0017-whole-page-rects.patch
+- `psx_mod_set_whole_page_rects`: un cuadro 2D que llega al borde de su pagina
+  de texturas (coordenada 255) y mide un pixel mas que la textura se dibuja 1:1.
+  Quita la linea negra del marco de la pantalla VS.
