@@ -42,6 +42,7 @@ CONTROLES
 - Avisos de arriba a la izquierda: menu > ON-SCREEN INFO > Notifications (All, Important
   only: solo cuando algo falla, o None). Ahi mismo, Loading note: el aviso
   "Loading..." al abrir el juego.
+- Las pantallas de carga se saltan (menu > GAME > Skip loading screens).
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
 - En Practice, SELECT reinicia la posicion (es del juego).
 - Grabar al rival en Practice: en TRAINING OPTION pon PARTNER ACTION en
