@@ -943,10 +943,19 @@ static int s_shift_rows;     /* filas aplicadas (franja negra de abajo) */
 
 int sfex_image_shift_rows(void) { return s_shift_rows; }
 
+/* Imagen completa, sin la franja negra (como el arcade): el juego arma el
+ * cuadro desde la linea 0 pero lo recorta a 216 lineas desde la 12 (0x80143360,
+ * buffers en 0 y 240, 228 visibles). La GPU dibuja tambien esas 12, que estan
+ * libres en VRAM. Las 12 de abajo (228..239 y 468..479) no: ahi van las paletas
+ * de escenarios y personajes. No toca la RAM: las repeticiones no cambian. */
+static int s_full_image;
+int sfex_image_full(void) { return s_full_image; }
+
 static void image_position_activate(void)
 {
     char v[16];
     s_pos_rows = POS_AUTO;
+    s_full_image = !psx_mod_current_option_value("full", v, sizeof(v)) || strcmp(v, "false") != 0;
     if (psx_mod_current_option_value("position", v, sizeof(v))) {
         if (strcmp(v, "top") == 0)      s_pos_rows = IMAGE_BAND_ROWS;
         if (strcmp(v, "centered") == 0) s_pos_rows = IMAGE_BAND_ROWS / 2;
@@ -960,7 +969,7 @@ void sfex_image_position_refresh(void) { s_pos_applied = 0; }
 /* Posicion de la imagen cambiada desde el menu F10: se aplica al momento. */
 static int image_position_option_changed(const char* option_id, const char* value)
 {
-    if (!option_id || strcmp(option_id, "position") != 0) return 0;
+    if (!option_id || (strcmp(option_id, "position") != 0 && strcmp(option_id, "full") != 0)) return 0;
     (void)value;
     image_position_activate();           /* relee la opcion (ya tiene el valor nuevo) */
     return 1;
@@ -971,6 +980,14 @@ static void image_position_vblank(void)
     if (s_pos_applied) return;
     s_pos_applied = 1;
     int rows = s_pos_rows;
+    psx_mod_set_reveal_top_rows(IMAGE_BAND_ROWS, 240 + IMAGE_BAND_ROWS, 228 - IMAGE_BAND_ROWS,
+                                s_full_image ? IMAGE_BAND_ROWS : 0);
+    if (s_full_image) {
+        psx_mod_set_present_shift_y(0);
+        s_shift_rows = 0;
+        sfex_logf("sfex: imagen completa (sin franja negra)\n");
+        return;
+    }
     if (rows == POS_AUTO)
         rows = sfex_wide_band_mode() != SFEX_BAND_EMPTY ? IMAGE_BAND_ROWS : IMAGE_BAND_ROWS / 2;
     psx_mod_set_present_shift_y(rows);

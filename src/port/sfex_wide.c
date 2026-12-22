@@ -668,6 +668,7 @@ static size_t s_band_cap;
 static int s_band_w, s_band_h;
 static uint32_t s_band_drawn[2], s_band_ver;
 static int s_band_shown;
+static int s_meter_y;                 /* donde quedo el medidor (ventana) */
 static uint8_t s_round = 0xFF;
 
 static void hide_band(void)
@@ -806,6 +807,7 @@ static void update_meter(void)
     sfex_hud_layer_publish(SFEX_HUD_LAYER_METER, 1, s_meter_img, bw, bh, s_meter_ver,
                            x, y, bw, bh);
     s_meter_shown = 1;
+    s_meter_y = y;
 }
 
 static void update_band(void)
@@ -828,7 +830,8 @@ static void update_band(void)
                     psx_mod_read_byte(RAM_STATE_P1 + STATE_ACTION));
 
     if (!hud_visible()) { hide_band(); return; }
-    int rows = sfex_image_shift_rows();
+    const int full = sfex_image_full();
+    int rows = full ? 12 : sfex_image_shift_rows();
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
     if (rows <= 0 || W <= 0 || H <= 0) { hide_band(); return; }
@@ -859,8 +862,14 @@ static void update_band(void)
         s_band_drawn[1] = s_combo[1].version;
         s_band_ver++;
     }
+    /* Sin franja negra el texto va sobre la imagen: encima del medidor, o de la
+     * fila del COMMAND DISPLAY en Practice. */
+    int y = H - bh;
+    if (full && s_meter_shown && !s_meter_top) y = s_meter_y - bh;
+    else if (full && psx_mod_read_byte(RAM_MODE) == MODE_PRACTICE) y -= H * 32 / FIELD_ROWS;
+    if (y < 0) y = 0;
     sfex_hud_layer_publish(SFEX_HUD_LAYER_BAND, 1, s_band_img, gw, bh, s_band_ver,
-                           (W - gw) / 2, H - bh, gw, bh);
+                           (W - gw) / 2, y, gw, bh);
     s_band_shown = 1;
 }
 

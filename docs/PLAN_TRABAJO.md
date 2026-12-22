@@ -301,6 +301,11 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
 - Opcion "Bottom band" del overlay 16:9: Info line (defecto) / Frame meter / Empty.
 - Picture position: Auto (defecto; Top si la franja tiene contenido, si no Centered) / Top /
   Centered / Bottom (original). Avisos de una linea dentro de la franja (parche psxrecomp 0005).
+- Full picture (22 dic 2026, encendida): sin la franja negra. El arcade muestra 240 lineas;
+  la consola arma lo mismo, muestra 228 y recorta las 12 de arriba (0x80143360). La GPU del
+  port las dibuja (`psx_mod_set_reveal_top_rows`, parche psxrecomp 0013) sin tocar la RAM.
+  Las 12 de abajo no se pueden: 228..239 y 468..479 guardan paletas en VRAM. La linea de
+  info va sobre la imagen.
 - Info line: ultimo combo de P1 (izq) y P2 (der), avisos al centro; en red ping/delay/rollback.
 - Frame meter estilo SF6 (opcional). Ambos requieren RAM (fase 3b, savestates A-F).
 - Esquinas superiores de los paneles: nombre de personaje (y jugador en red), victorias de la sesion.
