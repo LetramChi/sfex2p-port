@@ -119,6 +119,13 @@ def stage_payload(build, stage, version, commit):
 
     # Catalogo de mods tal como lo declaro el build, sin installed/ ni state.toml.
     release_stage.stage_mods(str(build), str(stage), runtime_target=TARGET)
+    # El runtime lee el valor por defecto de una opcion booleana como texto:
+    # sin comillas no lo ve y la opcion sale apagada.
+    for toml in sorted((stage / 'mods').rglob('manifest.toml')):
+        for block in toml.read_text(encoding='utf-8').split('[[')[1:]:
+            if block.startswith('option]]') and 'type = "boolean"' in block and \
+                    ('default = true' in block or 'default = false' in block):
+                die('%s: una opcion booleana necesita default entre comillas' % toml)
     # Volcados y reemplazos de texturas son de cada maquina (salen del disco).
     shutil.rmtree(stage / 'mods/texture-packs', ignore_errors=True)
 

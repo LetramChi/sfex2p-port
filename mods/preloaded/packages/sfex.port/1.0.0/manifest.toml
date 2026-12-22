@@ -468,7 +468,7 @@ feature = "image-position"
 id = "full"
 label = "Full picture"
 type = "boolean"
-default = true
+default = "true"
 description = "Fills the 12-line black band the console leaves at the top with the rest of the picture, as in the arcade. The info line goes over the picture."
 
 [[option]]
@@ -476,7 +476,7 @@ feature = "image-position"
 id = "arcade-shape"
 label = "Arcade proportions"
 type = "boolean"
-default = true
+default = "true"
 description = "Characters as tall and wide as in the arcade. Off: the console's 228 lines fill a 4:3 picture and everything is 5% taller."
 
 [[plugin]]
@@ -514,7 +514,7 @@ feature = "notifications"
 id = "loading"
 label = "Loading note"
 type = "boolean"
-default = true
+default = "true"
 description = "\"Loading...\" in the corner of the picture from the moment the window opens until the game shows its first picture."
 
 [[plugin]]
