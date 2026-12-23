@@ -19,18 +19,13 @@
  * Nada se guarda fuera de la memoria del juego, para que savestates,
  * repeticiones y el retroceso de red den siempre lo mismo. La posicion usa la
  * variable del juego (MUSIC_POS); el resto va en MARK, 16 bytes con el nombre
- * del ultimo archivo buscado, que el juego nunca lee.
- *
- * MARK dice ademas quien lleva el CD: una repeticion grabada antes de esto no la
- * trae y se reproduce con el lector simulado, como se grabo. */
+ * del ultimo archivo buscado, que el juego nunca lee. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "cdrom.h"
 #include "cpu_state.h"
 #include "mod_plugins.h"
-#include "replay_session.h"
 #include "sfex_cd.h"
 #include "sfex_loads.h"
 #include "sfex_log.h"
@@ -82,13 +77,6 @@ static void     wr16(uint32_t a, uint32_t v) { psx_mod_write_byte(a, (uint8_t)v)
 static uint32_t bcd(uint32_t v) { return (v >> 4 & 15u) * 10u + (v & 15u); }
 static uint32_t msf_lba(uint32_t w) { return (bcd(w) * 60u + bcd(w >> 8)) * 75u + bcd(w >> 16) - 150u; }
 
-int sfex_cd_native(void)
-{
-    if (rd(MARK) == MAGIC) return 1;
-    const ReplayState r = replay_session_state();
-    return r != REPLAY_LOADING && r != REPLAY_PLAYING;
-}
-
 void sfex_cd_mark(void)
 {
     wr(MARK, MAGIC);
@@ -102,13 +90,6 @@ static uint32_t queued(void)
     static const int16_t none[2];
     spu_cd_audio_push(none, 0);
     return (spu_cd_snapshot_bytes() - 4u) / 4u;
-}
-
-/* El comando Pause, directo al lector. */
-static void stop_drive(void)
-{
-    cdrom_write(0x1F801800u, 0);
-    cdrom_write(0x1F801801u, 9);
 }
 
 /* --- musica ---------------------------------------------------------------- */
@@ -262,14 +243,12 @@ static int deliver(void)
 static int cd_task(struct CPUState* cpu, uint32_t address)
 {
     (void)cpu; (void)address;
-    if (!sfex_cd_native()) return 0;
     const uint32_t state = rd(CD_STATE);
     if (rd(MARK) != MAGIC) {
         /* Al arrancar, o un estado guardado antes de esto: la musica sigue
          * donde la llevaba el lector. */
         if (state >= 9u && state <= 12u) {
             const uint32_t from = rd(MUSIC_START), pos = rd(MUSIC_POS);
-            stop_drive();
             if (pos < from || pos >= rd(MUSIC_END)) wr(MUSIC_POS, from);
         }
         sfex_cd_mark();
@@ -288,11 +267,14 @@ static int cd_task(struct CPUState* cpu, uint32_t address)
         }
         return 1;
     }
-    case 1:
+    case 1: case 2: case 3: case 4: case 5: case 6:
         if (!deliver()) {
-            sfex_logf("sfex: carga: sector %u, %u bytes: se lee del lector\n",
-                      msf_lba(rd(CD_FILE)), rd(CD_FILE + 4u));
-            return 0;
+            static uint32_t s_told;
+            if (s_told != rd(CD_FILE))
+                sfex_logf("sfex: carga: no se pudo leer el sector %u (%u bytes); se reintenta\n",
+                          msf_lba(rd(CD_FILE)), rd(CD_FILE + 4u));
+            s_told = rd(CD_FILE);
+            return 1;
         }
         wr(CD_STATE, 0);
         s_files++;
@@ -338,7 +320,7 @@ static int cd_task(struct CPUState* cpu, uint32_t address)
         }
         return 1;
     default:
-        return 0;                    /* 2..6: el lector termina lo que empezo */
+        return 1;                    /* no hay otros estados */
     }
 }
 

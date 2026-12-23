@@ -53,7 +53,7 @@ static int search_replacement(struct CPUState* cpu, uint32_t address)
     const uint32_t out = cpu->gpr[4], name = cpu->gpr[5];
     unsigned n = 0, base = 0;
     uint32_t lba = 0, size = 0;
-    if (!sfex_cd_native() || psx_mod_read_byte(name) != '\\') return 0;
+    if (psx_mod_read_byte(name) != '\\') return 0;
     for (;;) {
         const uint8_t c = psx_mod_read_byte(name + 1u + n);
         if (!c || c == ';') break;
@@ -96,7 +96,7 @@ void sfex_loads_clean(void)
 
 static void vblank(void)
 {
-    if (psx_netplay_active() || !sfex_cd_native()) return;
+    if (psx_netplay_active()) return;
     if (!psx_mod_read_byte(NOTICE)) s_held = 0;
     else if (s_held < HOLD_MAX) {
         s_held++;
