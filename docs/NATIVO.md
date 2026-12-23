@@ -274,11 +274,41 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   software y OpenGL), 0 distintas. Un error puesto a proposito aparece.
 - Los estados anteriores abren.
 
+### Video, parte 2: el dibujo con OpenGL (src/port/sfex_gl*.c; 23 dic 2026)
+
+- Reemplaza gpu_gl_renderer.c (12.400 lineas) y otros seis fuentes de psxrecomp
+  (hilos de dibujo, escenas intermedias, lotes) con 2.500 lineas:
+  - sfex_gl.c: la memoria de video en la GPU, a la resolucion interna. Un solo formato
+    de vertice y un solo programa para lo que tiene textura y lo que no, asi que van en
+    el mismo lote. Un poligono que resta con textura va solo.
+  - sfex_gl_present.c: la ventana (proporcion, paneles, scanlines, FXAA, bloom, textos,
+    capturas, ultima imagen repetida en pausas).
+  - sfex_gl_none.c: lo que main.cpp todavia pregunta (estereo, realidad virtual, cuadros
+    inventados, pantalla ancha, otro hilo); se va con la base.
+- Se quitaron del menu Render thread, Present thread y Automatic resolution. Eran para
+  juegos mucho mas pesados. Un cuadro tarda entre 10 y 50 % menos en la maquina de
+  pruebas, que dibuja por CPU.
+- Internal resolution vuelve a andar en F1 (estaba gris: el menu buscaba un paquete que
+  psxrecomp ya no trae). Cambia en vivo, sin reiniciar, y tiene "Match display".
+- La resolucion maxima es la que entre en una textura de la placa (16x en una de
+  16384). psxrecomp seguia mas arriba con una ventana aparte.
+- Prueba: tools/prueba/video/cinta.c graba lo que el juego pide dibujar y lo repite en
+  dos ejecutables; comparar.py compara cada imagen y la memoria de video. 90 cuadros de
+  45 momentos (logos, menus, seleccion, Arcade, Practice, bonus, Bison II) con 24
+  combinaciones de opciones: la imagen del juego es identica, salvo:
+  - bloom: antes brillaban tambien los textos opacos de los menus, y no debian;
+  - los paneles laterales, con la ventana mas chica que la resolucion interna, salian
+    suavizados por un ajuste que quedaba puesto del cuadro anterior (hasta 18 de 255);
+  - "seam fix" de PGXP (apagado y oculto): 27 puntos en 47 millones.
+  Tambien identica con prueba de mascara y transparencias puestas al azar, que el juego
+  no usa.
+- Las repeticiones y los estados anteriores siguen igual.
+
 Lo que sigue del video:
 
-2. El dibujo: gpu_gl_renderer.c (12.400 lineas), gpu_sw_renderer.c (2.100) y gpu_render.c.
-   Mismo metodo: comparar la imagen de cada cuadro contra la de hoy.
-3. La presentacion en ventana: va con la base del programa (main.cpp).
+- gpu_sw_renderer.c (2.100 lineas, dibujo por CPU: queda para cuando no hay OpenGL y
+  para la partida en red) y gpu_render.c (reparte entre los dos). Van con la base del
+  programa, cuando se decida si el dibujo por CPU se queda.
 
 ### Arranque
 

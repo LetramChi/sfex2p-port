@@ -126,6 +126,9 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_log.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_prof.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_gl.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_gl_present.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_gl_none.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_pads.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_input.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_sound.c"
@@ -140,7 +143,11 @@ psxrecomp_add_game_runtime(psx-runtime
 # archivos les piden esta en src/port/sfex_slim.c (docs/NATIVO.md, "Limpieza").
 set(SFEX_SLIM_OUT
     runtime/src/sio.c runtime/src/spu.c runtime/src/cdrom.c
-    runtime/src/gpu.c
+    runtime/src/gpu.c runtime/src/gpu_gl_renderer.c
+    runtime/src/present_thread.c
+    runtime/src/presentation_scene.c runtime/src/presentation_draw.c
+    runtime/src/gl_batch_policy_lle.c runtime/src/gl_batch_policy_hle.c
+    runtime/src/gl_batch_policy_select.c
     runtime/src/debug_server.c runtime/src/debug_bulk_write.c
     runtime/src/tas_checkpoint.c runtime/src/cosim.c
     runtime/src/autocompile.c

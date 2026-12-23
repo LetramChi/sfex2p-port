@@ -75,7 +75,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | GAME | Everything unlocked, Secret challengers |
 | CONTROLS | Player, Device, Change buttons, Quick remap, Test controller (ver abajo), Menu button, Controller 1 port |
 | SYSTEM | Sonido y el resto del System del runtime; Pause in menu |
-| ADVANCED | Render thread, Present thread, Low latency input, Audio buffer, Save log, Mods, Hotkeys |
+| ADVANCED | Low latency input, Audio buffer, Save log, Mods, Hotkeys |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 
 RESUME, RESTART GAME, LAUNCHER y QUIT GAME van en la columna izquierda; las
