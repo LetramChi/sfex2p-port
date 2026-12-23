@@ -277,7 +277,12 @@ terminar; el valor depende de la pelea (log del modo EXTRA: 10->5, 8->4,
 termina en ese cambio con el perdedor en KO (vida 0xFF) o tiempo 0; la gana
 quien tiene mas rounds (0x801E667E/F).
 El port cuenta las peleas ("N WINS" junto a P1/P2):
-- Versus: suman los dos; se reinicia al salir de versus (las opciones no).
+- Versus y VS Bison II (Bonus): el contador del propio juego, el "00 WIN 04" de
+  la seleccion: 0x801EB0F0 / 0x801EB0F2 (u16, hasta 999; suma en ARCADE.OVL
+  0x801099F8 solo en modo 1). Es uno para los dos modos y el juego no lo borra
+  hasta cerrarse. En MODE SELECT no se muestra: ahi el modo queda en el ultimo
+  jugado (1 o 9) hasta elegir otro, y se reconoce por escena 4 y 0x800D0553 = 0.
+- Team Battle es el modo 2: no se cuenta.
 - Arcade: suman el humano y la CPU; si gana la CPU (el lado que nadie toca)
   su victoria se ve durante el continue y todo se reinicia al salir de el
   (continuar o game over); tambien en el titulo. El desafio de P2 tambien es
