@@ -6,8 +6,8 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | Etapa | Que cambia | Estado |
 |---|---|---|
 | 1. Save propio | Progreso en archivos, sin memory card | Probada por Pablo: importa la tarjeta, un archivo por cada Director |
-| 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; probada en el juego en Linux (con y sin la imagen); falta en el PC de Pablo |
-| 3. Carga directa | Leer esos archivos sin simular el lector de CD | |
+| 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; probada en el juego en Linux (con y sin la imagen); y por Pablo: musica, voces, repeticiones y arranque sin disco |
+| 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica; el arranque aun lo usa la BIOS (etapa 4) |
 | 4. Sin BIOS | 28 llamadas de BIOS en el ejecutable, por reescribir | |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos; medir antes cuanto se interpreta | |
 | 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | |
@@ -99,3 +99,24 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - Quedan para despues: Vulkan, netplay y lobby (al pasar a GekkoNet), launcher y
   el sistema de mods.
 - Pruebas sin el disco original: tools/prueba/README.md.
+
+## Etapa 3: sin lector de CD (src/port/sfex_cd.c, patch 0022)
+
+- Todo lo que el juego hace con el CD pasa por su rutina 0x80144F98, una vez por
+  cuadro. Esta hecha de nuevo en C: copia los archivos de una vez a la RAM y
+  decodifica la musica y las voces (XA), que entran al SPU por donde entraban.
+- El lector simulado queda para: la BIOS, que carga el ejecutable; un archivo que
+  no se pudiera copiar (respaldo, no visto); y las repeticiones anteriores.
+- Antes, en red y al grabar o ver una repeticion se cargaba con los tiempos del
+  lector. Ahora es directo siempre.
+- Nada se guarda fuera de la RAM del juego. Una marca de 4 bytes (MARK) dice que
+  el port lleva el CD: las repeticiones grabadas antes no la traen y usan el lector.
+  Un savestate anterior, en cambio, se adopta: la musica sigue donde iba.
+- **No tocar `spu.c` ni `cdrom.c` de psxrecomp**: forman parte de la "identidad de
+  ejecucion" (Street_Fighter_EX2_Plus.execution.json). Si cambian, todos los
+  savestates y repeticiones anteriores dejan de abrir. Lo mismo gte.cpp, pgxp.cpp y
+  las demas de esa lista. Por eso el patch 0022 va en iso_reader_c.cpp.
+- Comprobado (22 dic 2026): decodificador igual al de psxrecomp en 16.000 sectores;
+  la rutina contra la original en un emulador (tools/prueba/cd_contra_original.py),
+  108.600 cuadros: iguales salvo que el final de la pista se nota un cuadro antes, y
+  pausar justo en ese final, que repite un segundo.
