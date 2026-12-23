@@ -338,7 +338,7 @@ private:
             if (!error_.empty()) say(error_, kBad, 4);
         } else if (page_ == Page::Copy) {
             say("Preparing the game files. This happens only once.", kText);
-            say(name(), kDim, 1);
+            say(shown_path(), kDim, 3);
             const int track = bw - 40 * s, by = ty + 8 * s;
             c_.rect(left, by, track, 14 * s, kTrack);
             c_.rect(left, by, (int)((int64_t)track * permille_ / 1000), 14 * s, kLine);
@@ -371,9 +371,10 @@ private:
         SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
         SDL_RenderPresent(renderer_);
     }
-    std::string name() const {
-        const auto u = image_.filename().u8string();
-        return std::string(u.begin(), u.end());
+    std::string shown_path() const {          /* completa: puede venir recordada */
+        fs::path p = image_;
+        const auto u = p.make_preferred().u8string();
+        return "From: " + std::string(u.begin(), u.end());
     }
 
     const PSXRecompV4::FirstRun& ask_;

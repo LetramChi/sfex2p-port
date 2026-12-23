@@ -361,7 +361,8 @@ static void update_characters(void)
  * Una pelea termina cuando cambia la escena (no cambia entre rounds) con KO
  * (vida 0xFF) o tiempo 0: la gana quien tiene mas rounds (0x801E667E/F).
  * Respaldo: los rounds vuelven a 0-0 sin haberla contado.
- * - Versus: suman los dos; se reinicia al salir de versus (no por opciones).
+ * - Versus y VS Bison II: el contador del juego (RAM_VS_WINS); no se muestra en
+ *   MODE SELECT.
  * - Arcade: suman humano y CPU. Si gana la CPU su victoria se ve en el
  *   continue y al salir de el (continuar o game over) se reinicia todo, igual
  *   que en el titulo. Lado humano = el que toca el control.
@@ -380,6 +381,12 @@ static void update_characters(void)
 #define MODE_PRACTICE 5
 #define MODE_OPTIONS  7
 #define MODE_BONUS    9     /* VS Bison II corre en el modo 1 y vuelve al 9 entre peleas */
+#define RAM_MENU_SUB  0x800D0553u   /* escena 4: 0 grilla de MODE SELECT, 2 menu de Bonus */
+#define GRID_FRAMES   30
+/* "00 WIN 04" de la seleccion: lo lleva el juego (ARCADE.OVL 0x801099F8), uno
+ * solo para VS Battle y VS Bison II, y no lo borra nunca. Team Battle es el
+ * modo 2 y no suma ahi (ni en el panel). */
+#define RAM_VS_WINS   0x801EB0F0u   /* u16 por lado, hasta 999 */
 #define SCENE_MENUS   4
 #define SCENE_CONT    2
 #define SCENE_TITLE   16
@@ -435,7 +442,7 @@ static uint8_t s_end_scene;
 
 static void count_match(int w, const char* how)
 {
-    s_wins[w]++;
+    if (psx_mod_read_byte(RAM_MODE) != MODE_VERSUS) s_wins[w]++;   /* ahi la cuenta es del juego */
     s_session = 1;
     s_counted = 1;
     /* arcade: si gano el lado que nadie jugaba (CPU), la racha termina */
@@ -541,6 +548,14 @@ static void update_wins(void)
 
     s_cur_scene = scene;
     const int bonus_vs = s_bonus_vs || (s_prev_mode == MODE_BONUS && mode == MODE_VERSUS);
+    /* De vuelta en MODE SELECT el modo sigue en 9 hasta elegir otro. Se pide
+     * que dure: al terminar la pelea el menu tarda en cargarse. Lo mismo con
+     * versus (modo 1). */
+    static int s_grid;
+    s_grid = ((s_bonus_vs && mode == MODE_BONUS) || mode == MODE_VERSUS) && scene == SCENE_MENUS &&
+             psx_mod_read_byte(RAM_MENU_SUB) == 0 ? s_grid + 1 : 0;
+    const int in_grid = s_grid >= GRID_FRAMES;
+    const int left_bonus = in_grid && mode == MODE_BONUS;
     /* reinicios */
     if ((scene == SCENE_TITLE || mode != MODE_ARCADE) && s_arcade_over) s_arcade_over = 0;
     if (scene == SCENE_TITLE && s_prev_scene != SCENE_TITLE) {
@@ -562,15 +577,17 @@ static void update_wins(void)
     } else if (s_prev_mode == MODE_VERSUS && mode != MODE_VERSUS && mode != MODE_OPTIONS &&
                !(bonus_vs && mode == MODE_BONUS)) {
         clear_wins("fin de versus");
-    } else if (bonus_vs && mode != MODE_BONUS && mode != MODE_VERSUS) {
+    } else if (in_grid && mode == MODE_VERSUS) {
+        if (s_session) clear_wins("versus: de vuelta en MODE SELECT");
+    } else if (bonus_vs && ((mode != MODE_BONUS && mode != MODE_VERSUS) || left_bonus)) {
         clear_wins("fin de VS Bison II");   /* entre peleas vuelve al menu de Bonus (modo 9) */
     }
-    if (bonus_vs && (mode == MODE_BONUS || mode == MODE_VERSUS) && scene != SCENE_TITLE)
+    if (bonus_vs && !left_bonus && (mode == MODE_BONUS || mode == MODE_VERSUS) && scene != SCENE_TITLE)
         s_bonus_vs = 1;
 
     /* sesion: versus siempre; arcade cuando alguien juega */
     int session = s_session;
-    if (mode == MODE_VERSUS) session = 1;
+    if (mode == MODE_VERSUS) session = s_session ? !in_grid : !s_grid;
     if (mode == MODE_ARCADE && fight && s_match_played) session = 1;
     if (mode == MODE_PRACTICE || s_arcade_over) session = 0;
     if (session != s_session) { s_session = session; publish_wins(); }
@@ -604,6 +621,18 @@ static void update_wins(void)
         }
         s_last_rounds[0] = ra;
         s_last_rounds[1] = rb;
+    }
+    /* Versus y VS Bison II: el numero del juego, para que coincidan. */
+    if (s_session && (mode == MODE_VERSUS || bonus_vs)) {
+        int now[2];
+        for (int p = 0; p < 2; p++)
+            now[p] = psx_mod_read_byte(RAM_VS_WINS + 2u * (uint32_t)p) |
+                     psx_mod_read_byte(RAM_VS_WINS + 2u * (uint32_t)p + 1u) << 8;
+        if (now[0] <= 999 && now[1] <= 999 && (now[0] != s_wins[0] || now[1] != s_wins[1])) {
+            s_wins[0] = now[0];
+            s_wins[1] = now[1];
+            publish_wins();
+        }
     }
     s_prev_scene = scene;
     s_prev_mode = mode;
