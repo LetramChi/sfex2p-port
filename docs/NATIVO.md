@@ -50,7 +50,7 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   `disc.bin` (sectores que no son de ningun archivo) y `disc.map` (el indice, en
   texto). Unos 420 MB, casi todo la musica y las voces (STR/*.XA).
 - La copia parte en segundo plano apenas el launcher acepta el disco, sin
-  esperar Play (idea de Pablo); sin launcher, a los 5 segundos de juego. Si
+  esperar Play (idea de Pablo); sin launcher, en la pantalla de primera vez. Si
   termina antes de Play ya se usa; si no, esa vez se juega desde la imagen y
   sigue copiando mas lento. Elegir otro disco corta la copia y empieza otra. Al final se relee todo y se compara con la imagen (SHA-256);
   `disc.map` se escribe solo si es identico.
@@ -68,16 +68,24 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
 - Banco (22 dic 2026): disco armado con los 379 archivos de US en su lugar y XA
   inventado; igual en Linux y en Windows (wine).
 
-### Sin launcher (pedido de Pablo, 22 dic 2026, para mas adelante)
+### Sin launcher (pedido de Pablo; 23 dic 2026)
 
-Al ejecutar el .exe: si no hay `data/`, pedir la imagen con el selector de
-archivos, extraer mostrando el avance y entrar al juego; si la hay, entrar
-directo. La extraccion ya no depende del launcher. Falta:
+El .exe entra directo al juego (src/port/sfex_setup.cpp, patch 0024). Si faltan
+los archivos de `data/`, antes sale una pantalla propia que:
 
-- pantalla propia de primera vez, con avance y errores (disco equivocado, sin
-  espacio); hoy la copia es silenciosa;
-- mover al menu F1 lo que solo esta en el launcher (Renderer, asignacion de
-  controles, BIOS y netplay) antes de quitarlo.
+- pide la imagen del disco (boton, o soltarla en la ventana) si no la conoce, y
+  dice por que no sirve la elegida;
+- copia mostrando el avance, comprueba y entra al juego. Cancelar cierra;
+- si no se puede copiar (sin espacio, disco raro), dice por que y deja jugar
+  desde la imagen.
+
+Se maneja con mouse, teclado o control. Con `--no-launcher` o `--disc` (pruebas,
+RESTART GAME) no sale. El launcher sigue en F1 > LAUNCHER y con `--launcher`; la
+opcion guardada "Skip launcher" ya no cuenta. Le quedan solo: Renderer (OpenGL o
+Software), la BIOS de Sony (sale en la etapa 4) y el juego en red (hasta GekkoNet).
+
+Al volver del launcher a una partida, los paneles tapaban el juego: sfex_hud_gl.c
+seguia usando las texturas de la ventana anterior. Corregido.
 
 ## Limpieza: lo que se quito de psxrecomp (22 dic 2026)
 
@@ -102,9 +110,10 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 
 ### Segunda limpieza (23 dic 2026)
 
-- Otros 24 archivos fuera (5.900 lineas): captura de overlays, trazas de
+- Otros 26 archivos fuera (6.300 lineas): captura de overlays, trazas de
   desarrollo que quedaban, ordenes por archivo, mouse, volante JogCon, 8 MB de RAM y restos de realidad virtual.
   Los reemplazos van en sfex_slim.c y sfex_slim_host.cpp.
+- Enhanced audio (segundo mezclador): Pablo la saco el mismo dia.
 - Vulkan (5.400 lineas) con PSX_ENABLE_VULKAN=OFF. Quedan OpenGL y software; una
   configuracion guardada con Vulkan abre en OpenGL.
 - Rebobinar durante el juego (F8), con PSX_REWIND=OFF y el patch 0023, que lo deja

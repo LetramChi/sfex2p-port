@@ -22,7 +22,10 @@ PRIMER ARRANQUE
 1. Descomprime la carpeta SFEX2Plus donde quieras (Escritorio, Documentos,
    un pendrive). No saques el .exe de la carpeta.
 2. Abre @EXE@.
-3. En la pantalla principal elige tu disco (.cue o .chd) y presiona Play.
+3. Elige tu disco (.cue o .chd), o suelta el archivo en la ventana. Los archivos
+   del juego se copian una sola vez (se ve el avance) y el juego empieza.
+
+Desde ahi, el .exe entra directo al juego.
 
 Si Windows muestra "Windows protegio su PC", presiona "Mas informacion" y
 luego "Ejecutar de todas formas" (el .exe no esta firmado).
@@ -31,7 +34,7 @@ luego "Ejecutar de todas formas" (el .exe no esta firmado).
 OPCIONAL: LA BIOS DE SONY
 -------------------------
 Si tienes tu propia SCPH1001.BIN (version 2.2) puedes elegirla en el
-launcher, en Settings. "Use OpenBIOS" vuelve a la que viene incluida.
+launcher (menu F1 > LAUNCHER), en Settings. "Use OpenBIOS" vuelve a la que viene incluida.
 - Las repeticiones y los estados guardados solo sirven con la BIOS con que se
   hicieron.
 - La memory card sirve con las dos.
@@ -93,10 +96,9 @@ DONDE QUEDA TODO
 ----------------
 Todo se guarda dentro de esta misma carpeta:
 - saves\            tu progreso, repeticiones y estados
-- data\             los archivos del juego, copiados de tu disco apenas lo
-                    eliges (unos 420 MB). Cuando el juego dice "Game
-                    files ready", la imagen del disco ya no hace falta. No la
-                    compartas.
+- data\             los archivos del juego, copiados de tu disco la primera
+                    vez (unos 420 MB). Despues la imagen del disco ya no
+                    hace falta. No la compartas.
 - settings.toml     ajustes del launcher y del menu
 - input.ini         botones del control
 - keybinds.ini      teclas del teclado

@@ -1,0 +1,126 @@
+diff --git a/runtime/include/disc_path.h b/runtime/include/disc_path.h
+index 4d431414..626974e5 100644
+--- a/runtime/include/disc_path.h
++++ b/runtime/include/disc_path.h
+@@ -28,6 +28,7 @@
+ #pragma once
+ 
+ #include <filesystem>
++#include <functional>
+ #include <string>
+ 
+ namespace PSXRecompV4 {
+@@ -64,4 +65,20 @@ void set_disc_folder_provider(DiscFolderProvider provider);
+ std::filesystem::path disc_or_folder(const std::filesystem::path& saves,
+                                      const std::filesystem::path& disc, DiscFolderAsk ask);
+ 
++// sfex2p-port: the title's own start, without the launcher. When a provider is
++// registered, a plain start goes straight to the game; --launcher (and the menu)
++// still open it. It runs before every start that may need the player: it asks
++// for the disc and prepares the game's files, or answers at once.
++struct FirstRun {
++    std::filesystem::path saves, disc;      // disc: the one known, maybe missing
++    std::string title;
++    bool fullscreen = false;
++    // "" = this is the game's disc; otherwise why not. May correct the path.
++    std::function<std::string(std::filesystem::path&)> check;
++    std::function<void(const std::filesystem::path&)> remember;
++};
++using FirstRunProvider = std::filesystem::path (*)(const FirstRun& ask);   // {} = the player quit
++void set_first_run_provider(FirstRunProvider provider);
++FirstRunProvider first_run_provider();
++
+ }  // namespace PSXRecompV4
+diff --git a/runtime/src/disc_path.cpp b/runtime/src/disc_path.cpp
+index 030f311e..58b7aed0 100644
+--- a/runtime/src/disc_path.cpp
++++ b/runtime/src/disc_path.cpp
+@@ -118,6 +118,10 @@ fs::path find_owning_cue(const fs::path& image) {
+ 
+ }  // namespace
+ 
++static FirstRunProvider s_first_run = nullptr;
++void set_first_run_provider(FirstRunProvider provider) { s_first_run = provider; }
++FirstRunProvider first_run_provider() { return s_first_run; }
++
+ static DiscFolderProvider s_folder_provider = nullptr;
+ void set_disc_folder_provider(DiscFolderProvider provider) { s_folder_provider = provider; }
+ fs::path disc_or_folder(const fs::path& saves, const fs::path& disc, DiscFolderAsk ask) {
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index b80b2f32..cf0ab3b2 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -21392,7 +21392,9 @@ int main(int argc, char** argv) {
+                 "\n\nFix the syntax error and restore the file, or set your options "
+                 "again from the launcher (a fresh settings.toml will be written).");
+         }
+-        if (us.has_skip_launcher)  skip_launcher_setting = us.skip_launcher;
++        /* sfex2p-port: a title with its own start does not use this setting. */
++        if (us.has_skip_launcher && !PSXRecompV4::first_run_provider())
++            skip_launcher_setting = us.skip_launcher;
+         /* A start that skips the launcher by this setting alone is scripted
+          * too: a refusal must not open a box there. */
+         s_start_interactive = start_is_interactive(
+@@ -21925,7 +21927,11 @@ int main(int argc, char** argv) {
+         player_settings_baseline(fast_boot,bios_hle,bios_hle_keep_intro,resolved_audio_buffer_ms,memcard_dir));
+     const bool want_launcher =
+         force_launcher ||
+-        (!std::getenv("PSX_NO_LAUNCHER") && !force_no_launcher && !skip_launcher_setting);
++        (!std::getenv("PSX_NO_LAUNCHER") && !force_no_launcher && !skip_launcher_setting &&
++         !PSXRecompV4::first_run_provider());
++    /* sfex2p-port: the title's own start replaces the launcher and the picker. */
++    const bool title_start = !want_launcher && s_start_interactive &&
++        !disc_override_path && !net_cfg.enabled && PSXRecompV4::first_run_provider();
+     if (want_launcher) {
+         launcher_boot_timing_mark("host:before_sdl_init");
+     /* Per-monitor DPI awareness, BEFORE any SDL_Init.
+@@ -22796,6 +22802,49 @@ int main(int argc, char** argv) {
+         /* The disc check shows its own box for an image it cannot open or
+          * that lacks its .sbi; a cancelled picker shows none. */
+         const unsigned disc_messages = s_player_message_seq;
++        if (title_start) {
++            PSXRecompV4::FirstRun ask;
++            ask.saves = memcard_dir;
++            ask.disc = resolved_disc;
++            if (!ask.disc.empty() && ask.disc.is_relative()) {
++                auto found = resolve_existing_runtime_path(ask.disc.string().c_str(), argv[0]);
++                if (!found.empty()) ask.disc = found;
++            }
++            std::error_code first_ec;
++            if (ask.disc.empty() || !std::filesystem::exists(ask.disc, first_ec)) {
++                auto cached = read_cached_path(argv[0], "disc.cfg");
++                if (!cached.empty())
++                    ask.disc = resolve_persisted_disc_path(cached, exe_dir_from_argv(argv[0]));
++            }
++            ask.title = window_title;
++            ask.fullscreen = g_fullscreen != 0;
++            ask.check = [&](std::filesystem::path& p) -> std::string {
++                p = normalize_disc_path_for_launch(p);
++                std::string why;
++                const DiscValidation v = validate_disc_image(p, game_id);
++                if (!v.opened) return v.detail.empty() ? "This file is not a disc image." : v.detail;
++                if (!v.has_header) return "This file is not a PlayStation disc image.";
++                if (!v.wrong_disc.empty()) return v.wrong_disc;
++                if (!PSXRecompV4::required_original_disc_matches(p, &why)) return why;
++                return {};
++            };
++            ask.remember = [&](const std::filesystem::path& p) {
++                write_cached_path(argv[0], "disc.cfg", p);
++                /* A disc remembered in settings.toml comes first: update it too. */
++                const auto settings_file = exe_dir_from_argv(argv[0]) / "settings.toml";
++                auto us = PSXRecompV4::load_user_settings(settings_file);
++                if (us.has_disc_path && !us.parse_error) {
++                    us.disc_path = p;
++                    (void)PSXRecompV4::save_user_settings(settings_file, us);
++                }
++            };
++            resolved_disc = PSXRecompV4::first_run_provider()(ask);
++            if (resolved_disc.empty()) {   /* the player quit */
++                psx_crash_trace_set_exit_origin("first_run_quit");
++                SDL_Quit();
++                return 0;
++            }
++        }
+         resolved_disc = resolve_disc_for_runtime(
+             resolved_disc, disc_override_path, game_id, argv[0]);
+         if (resolved_disc.empty() && !s_wrong_disc_sentence.empty()) {

@@ -14,6 +14,7 @@
  *   frame_trace, audio_trace, parity_trace, device_trace, event_ring,
  *   host_span_ring, host_sampler, headroom_counters, bios_phase_report,
  *   card_read_summary                 trazas de desarrollo
+ *   spu_shadow.c, audio_shadow.c     la opcion "Enhanced audio"
  *   live_commands.c                   ordenes por un archivo
  *   mouse y volante JogCon            sfex_slim_host.cpp
  *
@@ -44,6 +45,7 @@
 #include "overlay_capture.h"
 #include "parity_trace.h"
 #include "psx_openxr.h"
+#include "spu_shadow.h"
 #include "text_xlate.h"
 
 #if PSX_HAS_TCP_DEBUG || PSX_HAS_DIAGNOSTIC_RINGS
@@ -227,6 +229,13 @@ void audio_trace_note_frame(uint32_t f) { (void)f; }
 void audio_trace_pcm(int t, const int16_t* s, int n) { (void)t; (void)s; (void)n; }
 void audio_trace_set_tap_rate(int t, uint32_t r) { (void)t; (void)r; }
 void audio_trace_get_stats(AudioTraceStats* out) { if (out) memset(out, 0, sizeof *out); }
+
+/* "Enhanced audio": otro mezclador, que se apagaba con musica (docs/MENU.md). */
+bool spu_shadow_enabled(void) { return false; }
+void spu_shadow_set_enabled(int on) { (void)on; }
+void spu_shadow_reset(void) {}
+void spu_shadow_process(int16_t* mix, int frames) { (void)mix; (void)frames; }
+void spu_shadow_get_info(SpuShadowInfo* out) { if (out) memset(out, 0, sizeof *out); }
 
 uint32_t g_parity_trace_armed = 0;
 void parity_trace_arm(int on) { (void)on; }

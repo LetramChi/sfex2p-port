@@ -211,3 +211,9 @@ Tambien en este parche:
 - Con `-DPSX_REWIND=OFF`, ni una configuracion guardada ni F8 ni el boton del
   control activan el rebobinado. En main.cpp porque psx_rewind.c es parte de la
   identidad de ejecucion.
+
+## 0024-title-start.patch
+- `set_first_run_provider` (disc_path.h): el juego trae su propio arranque. Sin
+  `--launcher` se entra directo, y antes de buscar el disco se le pregunta al
+  proveedor (src/port/sfex_setup.cpp), con la comprobacion del disco y donde
+  recordarlo. Si contesta vacio, el jugador salio.

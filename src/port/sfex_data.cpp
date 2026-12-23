@@ -4,12 +4,13 @@
  *   data/disc.bin    lo que no es de ningun archivo (indice del disco, relleno)
  *   data/disc.map    donde va cada cosa; se escribe al final
  *
- * La copia parte en segundo plano apenas el launcher acepta la imagen
- * (.cue/.bin/.chd), o al jugar si no hubo launcher. Si termina antes de Play, ya
- * se juega desde la carpeta; si no, esa vez se juega desde la imagen. Al terminar se relee todo y se compara con la imagen: solo si es
- * identico, sector por sector, se escribe disc.map. Desde ahi
- * se usa la carpeta y la imagen ya no hace falta. Sin disc.map (se cerro antes,
- * falta espacio) no pasa nada: se empieza de nuevo la proxima vez.
+ * La copia se hace en la pantalla de primera vez (sfex_setup.cpp), que muestra
+ * el avance. Con el launcher (F1 > LAUNCHER) parte en segundo plano apenas acepta
+ * la imagen; si no termina antes de Play, esa vez se juega desde la imagen.
+ * Al terminar se relee todo y se compara con la imagen: solo si es identico,
+ * sector por sector, se escribe disc.map. Desde ahi se usa la carpeta y la imagen
+ * ya no hace falta. Sin disc.map (se cerro antes, falta espacio) no pasa nada: se
+ * empieza de nuevo la proxima vez.
  * El lector es disc_folder.h (patch 0021); aqui esta lo que la escribe. */
 #include <atomic>
 #include <chrono>
@@ -29,8 +30,8 @@
 #include "host_osd.h"
 #include "iso_reader.h"
 #include "psx_sha256.h"
-extern "C" {
 #include "sfex_data.h"
+extern "C" {
 #include "sfex_log.h"
 }
 
@@ -57,6 +58,9 @@ public:
     Copy(fs::path root, fs::path image, const std::atomic<bool>& stop, const std::atomic<bool>& gentle)
         : root_(std::move(root)), image_(std::move(image)), stop_(stop), gentle_(gentle) {}
 
+    /* Avance: 0..500 copiando, 500..1000 comprobando. */
+    std::atomic<int>* progress = nullptr;
+
     /* "" = lista; si no, por que no. */
     std::string run() {
         const auto r = PSXRecompV4::resolve_disc_path(image_);
@@ -75,8 +79,10 @@ public:
         fs::create_directories(root_ / "files", ec);
         if (ec) return "cannot create the folder";
         const auto space = fs::space(root_, ec);
-        if (!ec && space.available < (uint64_t)out_.sectors * cd::kRaw + (64u << 20))
-            return "not enough disk space";
+        const uint64_t need = (uint64_t)out_.sectors * cd::kRaw + (64u << 20);
+        if (!ec && space.available < need)
+            return "not enough disk space: " + std::to_string(need >> 20) + " MB needed, " +
+                   std::to_string(space.available >> 20) + " MB free";
 
         plan();
         raw_.open(root_ / "disc.bin", std::ios::binary | std::ios::trunc);
@@ -105,6 +111,7 @@ public:
                 if (!check.ReadRawSector(i, s)) return "the copy cannot be read";
                 psx_sha256_update(&hash_, s, sizeof s);
                 if (!breathe(i)) return "closed before finishing";
+                tick(i, 500);
             }
             psx_sha256_final(&hash_, digest);
         }
@@ -124,6 +131,9 @@ public:
 private:
     std::string failure() const {
         return stop_ ? "closed before finishing" : "cannot read the disc or write the copy";
+    }
+    void tick(uint32_t lba, int base) {
+        if (progress && lba % 256 == 0) *progress = base + (int)((uint64_t)lba * 500 / out_.sectors);
     }
     /* Mientras se juega: cede el disco duro cada 2 MB. */
     bool breathe(uint32_t lba) {
@@ -166,6 +176,7 @@ private:
         uint8_t s[cd::kRaw];
         for (uint32_t i = from; i < to; ++i) {
             if (!read(i, s) || !keep_raw(i, s)) return false;
+            tick(i, 0);
             psx_sha256_update(&hash_, s, sizeof s);
         }
         return true;
@@ -208,6 +219,7 @@ private:
         for (uint32_t n = 0; n < f.sectors; ++n) {
             const uint32_t lba = f.lba + n;
             if (!read(lba, s)) return false;
+            tick(lba, 0);
             psx_sha256_update(&hash_, s, sizeof s);
             bool ok;
             if (f.kind == 'd') {
@@ -256,6 +268,7 @@ struct Worker {
     std::thread thread;
     std::atomic<bool> stop{false}, done{false};
     std::atomic<bool> gentle{false};               /* ya se esta jugando */
+    std::atomic<int> progress{0};
     bool told = false;
     fs::path from;
     std::mutex lock;
@@ -269,6 +282,7 @@ struct Worker {
         if (thread.joinable()) { stop = true; thread.join(); }
         from = image;
         stop = done = told = false;
+        progress = 0;
         sfex_logf("sfex: se copia el juego a data/\n");
         thread = std::thread([this, root, image, wait] {
             /* sin launcher: que el arranque termine tranquilo */
@@ -278,6 +292,7 @@ struct Worker {
             std::string e, s;
             try {
                 Copy c(root, image, stop, gentle);
+                c.progress = &progress;
                 e = stop ? "closed before finishing" : c.run();
                 s = c.summary();
             } catch (const std::exception& x) { e = x.what(); }
@@ -308,6 +323,13 @@ bool ready(const fs::path& map, const fs::path& image) {
     return !ec && bytes == f.source_bytes && stamp(data) == f.source_mtime;
 }
 
+/* data/ va al lado de saves/. */
+fs::path root_of(const fs::path& saves) {
+    fs::path dir = saves.lexically_normal();
+    if (dir.filename().empty()) dir = dir.parent_path();       /* "saves/" */
+    return dir.parent_path() / "data";
+}
+
 /* psxrecomp pregunta que disco usar (DiscFolderAsk en disc_path.h). La copia
  * parte cuando el launcher acepta el disco, o al jugar si no hubo launcher. */
 using Ask = PSXRecompV4::DiscFolderAsk;
@@ -318,9 +340,7 @@ fs::path choose(const fs::path& saves, const fs::path& image, Ask ask) {
         if (booting) sfex_logf("sfex: datos del juego desde data/ (sin el disco)\n");
         return image;
     }
-    fs::path dir = saves.lexically_normal();
-    if (dir.filename().empty()) dir = dir.parent_path();       /* "saves/" */
-    const fs::path root = dir.parent_path() / "data", map = root / "disc.map";
+    const fs::path root = root_of(saves), map = root / "disc.map";
     const bool here = present(image);
     if (!here || ask != Ask::Look) {
         if (ready(map, image)) {
@@ -338,6 +358,40 @@ struct Register {
 } g_register;
 
 }  // namespace
+
+/* --- para la pantalla de primera vez (sfex_setup.cpp) --------------------- */
+fs::path sfex_data_ready(const fs::path& saves, const fs::path& image) {
+    const fs::path map = root_of(saves) / "disc.map";
+    return ready(map, image) ? map : fs::path{};
+}
+bool sfex_data_image_here(const fs::path& image) { return !DiscFolder::is_map(image) && present(image); }
+void sfex_data_start(const fs::path& saves, const fs::path& image) {
+    g_worker.from.clear();                          /* otra vez, aunque sea la misma */
+    g_worker.gentle = false;
+    g_worker.start(root_of(saves), image, false);
+}
+SfexDataCopy sfex_data_poll() {
+    SfexDataCopy c;
+    c.permille = g_worker.progress;
+    c.done = g_worker.done;
+    if (c.done) {
+        std::lock_guard<std::mutex> g(g_worker.lock);
+        c.error = g_worker.error;
+        if (!g_worker.told) {
+            if (c.error.empty())
+                sfex_logf("sfex: data/ lista e identica al disco en %.1f s: %s\n", g_worker.seconds,
+                          g_worker.summary.c_str());
+            else
+                sfex_logf("sfex: data/ no se pudo crear: %s\n", c.error.c_str());
+        }
+        g_worker.told = true;
+    }
+    return c;
+}
+void sfex_data_cancel() {
+    g_worker.stop = true;
+    if (g_worker.thread.joinable()) g_worker.thread.join();
+}
 
 extern "C" void sfex_data_vblank(void) {
     g_worker.gentle = true;

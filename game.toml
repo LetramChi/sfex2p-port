@@ -65,7 +65,7 @@ hidden_settings = [
     "memcard.dir", "controller.mouse_sensitivity", "controller.mouse_capture",
     "controller.anti_deadzone", "controller.experimental_jogcon_force_feedback_invert",
     "controller.select_shortcuts", "video.fmv_filter", "video.fmv_chroma_smoothing",
-    "video.pgxp_culling", "video.rewind_depth", "video.rewind_interval",
+    "video.pgxp_culling", "video.rewind", "audio.spu_hq", "video.rewind_depth", "video.rewind_interval",
     "video.pgxp_tolerance", "video.pgxp_position_fallback", "video.pgxp_preserve_projection",
     "video.pgxp_depth_buffer", "video.pgxp_depth_threshold", "video.pgxp_color_correction",
     "video.pgxp_seam", "video.pgxp_cpu_mode", "video.texture_window_batching",
