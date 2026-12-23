@@ -10,7 +10,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; Pablo en Windows: Director, clones y memory card bien |
-| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles hechos; siguen sonido, video y base del programa |
+| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles y sonido hechos; siguen video y base del programa |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
 Al terminar la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
@@ -140,7 +140,8 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - **No tocar `spu.c` ni `cdrom.c` de psxrecomp**: forman parte de la "identidad de
   ejecucion" (Street_Fighter_EX2_Plus.execution.json). Si cambian, todos los
   savestates y repeticiones anteriores dejan de abrir. Lo mismo gte.cpp, pgxp.cpp y
-  las demas de esa lista. Por eso el patch 0022 va en iso_reader_c.cpp.
+  las demas de esa lista. Por eso el patch 0022 va en iso_reader_c.cpp. `spu.c` ya no
+  se compila (etapa 6), pero la identidad se sigue calculando con el archivo.
 - Comprobado (22 dic 2026): decodificador igual al de psxrecomp en 16.000 sectores;
   la rutina contra la original en un emulador (tools/prueba/cd_contra_original.py),
   108.600 cuadros: iguales salvo que el final de la pista se nota un cuadro antes, y
@@ -228,3 +229,18 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   termina con 0 paginas de RAM distintas, con el aviso "out of sync" (los
   tiempos internos cambian). Una nueva queda en sincronia.
 - Al actualizar psxrecomp: si agrega funciones sio_*, el enlazado avisa cuales faltan.
+
+### Sonido: mezclador propio (src/port/sfex_sound.c; 23 dic 2026)
+
+- Reemplaza spu.c de psxrecomp (2.250 lineas, el chip completo). Medido en Arcade,
+  Practice, Barrel, Bison II y Director: el juego usa 24 voces ADPCM con tono, volumen
+  y envolvente, mas la musica (sfex_cd.c). Nunca pide reverberacion, ruido, modulacion,
+  barridos, captura ni interrupciones.
+- Si alguna pantalla pidiera algo de eso, sfex_port.log dice "el juego pidio un efecto
+  de sonido que no esta": avisar y agregarlo.
+- Prueba: tools/prueba/sonido/comparar.c pasa por el mezclador lo que el juego pidio
+  (grabado con spu.c, con sus tiempos) y compara el resultado: 172 s, 12,3 millones de
+  valores, 0 distintos.
+- Los estados anteriores abren (mismo formato, en cero lo que no existe). Una repeticion
+  anterior termina con 0 paginas de RAM distintas y aviso "out of sync".
+- Las voces y bancos de sonido para mods de psxrecomp no estan: ningun mod del port los usa.
