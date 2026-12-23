@@ -447,3 +447,7 @@ Otros tipos (medidos, no se muestran):
   cuadros despues de soltar atras, Somersault solo ~6.
 - 360 (Zangief): giro en 16 cuadros o menos sale, 26-30 no (sin datos entre
   medio); si termina arriba, el boton debe llegar en ~3 cuadros o salta.
+
+Director (modos 10 y 11): 0x801E6671 vale 4 durante la grabacion (tambien en
+pausa) y 15 desde que termina: "WATCH THE REPLAY?", "SAVE?" y la lista de guardado.
+La escena no cambia (5); con esto se ocultan ahi el medidor y la linea HIT / DMG.

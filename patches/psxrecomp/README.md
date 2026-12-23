@@ -223,3 +223,8 @@ Tambien en este parche:
   nucleo como si fuera una, con image_size 0 (src/port/sfex_kernel_dispatch.c), y
   con eso no se busca archivo, el launcher no muestra la fila BIOS y las
   repeticiones llevan el numero del nucleo. Los savestates van en saves/states/.
+
+## 0026-slow-controller-log.patch
+- Anota en sfex_port.log cuando buscar, abrir, leer o cerrar un control detiene el
+  hilo principal 40 ms o mas. Solo mide; sirve para el congelamiento al conectar o
+  desconectar un control en Windows.
