@@ -285,22 +285,6 @@ label = "On"
 
 [[option]]
 feature = "wide-overlay"
-id = "meter-position"
-label = "Frame meter position"
-type = "choice"
-default = "bottom"
-description = "Bottom: resting on the row of Practice's COMMAND DISPLAY, without covering it. Top: under the life bars."
-
-[[option.choice]]
-value = "bottom"
-label = "Bottom"
-
-[[option.choice]]
-value = "top"
-label = "Top"
-
-[[option]]
-feature = "wide-overlay"
 id = "bottom-band"
 label = "Bottom band"
 type = "choice"
