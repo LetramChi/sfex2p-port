@@ -10,12 +10,13 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; Pablo en Windows: Director, clones y memory card bien |
-| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles en un hilo propio |
+| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles hechos; siguen sonido, video y base del programa |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
 Al terminar la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
 hasta la 7). Netplay: el de psxrecomp depende de su consola; GekkoNet encaja
-mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo.
+mejor con esta meta. Pablo (23 dic 2026): primero el juego sin
+psxrecomp; el netplay se analiza cuando eso este listo. Licencia: PolyForm Noncommercial mientras quede codigo suyo.
 
 ## Etapa 1: save propio (src/port/sfex_saves.cpp)
 
@@ -213,3 +214,17 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   controles".
 - Prueba con un control virtual y busquedas forzadas de 2 y 1,5 s: antes el juego se
   detenia 2081 y 1543 ms; ahora no se detiene.
+
+### Controles sin puerto serie (src/port/sfex_input.c; 23 dic 2026)
+
+- Reemplaza sio.c de psxrecomp (3.700 lineas: puerto, multitap, mouse, pistola, JogCon
+  y protocolo de la memory card) por 260. El nucleo copia botones y palancas directo a
+  la memoria del juego en cada VBlank (read_pads en sfex_kernel.c).
+- El juego no usaba el puerto: su unico acceso es escribir un 0 al iniciar.
+- El juego no maneja vibracion, ni antes ni ahora: lee los controles con la funcion
+  simple de la BIOS, que no la activa.
+- La seccion de controles de un savestate conserva tamano y lugares (655 bytes), asi que los
+  estados anteriores abren y KERNEL_ID no cambia. Una repeticion de la etapa 5
+  termina con 0 paginas de RAM distintas, con el aviso "out of sync" (los
+  tiempos internos cambian). Una nueva queda en sincronia.
+- Al actualizar psxrecomp: si agrega funciones sio_*, el enlazado avisa cuales faltan.
