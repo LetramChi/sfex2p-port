@@ -13,3 +13,16 @@ extraidos, no la imagen. No incluye nada del juego.
    Cerrar siempre la corrida anterior: se queda con el teclado.
 
 El video es por software: sirve para ver que funciona, no para medir velocidad.
+
+## Identidad de ejecucion
+
+Antes de subir, comparar `Street_Fighter_EX2_Plus.execution.json` con el del build
+anterior: `identity` debe ser igual. Si cambia, los savestates y repeticiones ya
+guardados dejan de abrir. Entran en ella, entre otros, spu.c, cdrom.c y
+psx_rewind.c de psxrecomp.
+
+## Al quitar archivos de psxrecomp
+
+`python3 tools/prueba/win_simbolos.py <build> <carpeta>` compila el runtime con
+MinGW y avisa si codigo solo de Windows usaba algo quitado: en Linux no se nota
+(paso con guest_cycle_profile.c, que alimenta el informe de cuelgues).

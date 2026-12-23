@@ -10,6 +10,12 @@
  *                                     0x1F801820/4; comprobado en exe y overlays)
  *   text_xlate.cpp                    traduccion de textos
  *   cosim.c, mod_builtin_hd_textures.c
+ *   overlay_capture.c, data_shards.c  guardar overlays para compilarlos aparte
+ *   frame_trace, audio_trace, parity_trace, device_trace, event_ring,
+ *   host_span_ring, host_sampler, headroom_counters, bios_phase_report,
+ *   card_read_summary                 trazas de desarrollo
+ *   live_commands.c                   ordenes por un archivo
+ *   mouse y volante JogCon            sfex_slim_host.cpp
  *
  * Cada respuesta es la que da psxrecomp con esa funcion apagada. */
 #include <stdarg.h>
@@ -18,12 +24,25 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "audio_trace.h"
 #include "autocompile.h"
+#include "bios_phase_report.h"
+#include "card_read_summary.h"
 #include "cpu_state.h"
+#include "data_shards.h"
 #include "debug_server.h"
+#include "device_trace.h"
+#include "event_ring.h"
+#include "frame_trace.h"
 #include "gpu_fmv_hd.h"
 #include "gpu_hd_textures.h"
+#include "headroom_counters.h"
+#include "host_sampler.h"
+#include "host_span_ring.h"
+#include "live_commands.h"
 #include "mdec.h"
+#include "overlay_capture.h"
+#include "parity_trace.h"
 #include "psx_openxr.h"
 #include "text_xlate.h"
 
@@ -153,6 +172,95 @@ void autocompile_poll_main(void) {}
 void autocompile_shutdown(void) {}
 int  autocompile_report_json(char* out, int cap) { return out && cap > 2 ? snprintf(out, (size_t)cap, "{}") : 0; }
 const char* autocompile_degraded_reason(void) { return NULL; }
+
+/* --- captura de overlays --------------------------------------------------- */
+/* overlay_cache = false en game.toml: ya estaba apagada. */
+void overlay_capture_set_enabled(int on) { (void)on; }
+int  overlay_capture_set_path(const char* path) { (void)path; return 1; }
+void overlay_capture_configure_history(int on, const char* dir, const char* id) { (void)on; (void)dir; (void)id; }
+void overlay_capture_on_dma(uint32_t a, uint32_t n, const uint8_t* b) { (void)a; (void)n; (void)b; }
+void overlay_capture_before_dma(uint32_t a, uint32_t n) { (void)a; (void)n; }
+void overlay_capture_write_json(void) {}
+void overlay_capture_wait_pending(void) {}
+int  overlay_capture_count(void) { return 0; }
+void overlay_autocapture_set_enabled(int on) { (void)on; }
+void overlay_autocapture_tick(void) {}
+void overlay_autocapture_watch(void (*observer)(void)) { (void)observer; }
+void overlay_autocapture_replay_set(int paced) { (void)paced; }
+int  overlay_autocapture_replay_capture(void) { return 0; }
+int  overlay_autocapture_replay_has_work(void) { return 0; }
+void overlay_autocapture_shutdown(void) {}
+void overlay_autocapture_get_status(int* enabled, uint32_t* triggers, uint64_t* last)
+{
+    if (enabled) *enabled = 0;
+    if (triggers) *triggers = 0;
+    if (last) *last = 0;
+}
+volatile int g_ds_recording = 0;
+void ds_init(const char* dir, const char* id) { (void)dir; (void)id; }
+void ds_note_dma_write(void) {}
+void ds_note_thread_switch(void) {}
+void ds_note_read(uint32_t a, uint32_t n) { (void)a; (void)n; }
+void ds_note_write(uint32_t a, uint32_t n) { (void)a; (void)n; }
+
+/* --- trazas ---------------------------------------------------------------- */
+void psx_frame_trace_configure_from_env(void) {}
+void psx_frame_trace_set_clock(PSXFrameTraceClock fn) { (void)fn; }
+void psx_frame_trace_set_enabled(int on) { (void)on; }
+int  psx_frame_trace_enabled(void) { return 0; }
+int  psx_frame_trace_open(void) { return 0; }
+void psx_frame_trace_add(uint32_t s, uint64_t us) { (void)s; (void)us; }
+void psx_frame_trace_attempt(uint64_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
+void psx_frame_trace_commit(void) {}
+void psx_frame_trace_draw(int e, uint32_t p, uint32_t t) { (void)e; (void)p; (void)t; }
+void psx_frame_trace_eye_cycles(int e, uint32_t c) { (void)e; (void)c; }
+void psx_frame_trace_flag(uint32_t f) { (void)f; }
+void psx_frame_trace_gpu(uint64_t b, uint32_t l) { (void)b; (void)l; }
+void psx_frame_trace_gpu_sample(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
+void psx_frame_trace_note(const char* t) { (void)t; }
+void psx_frame_trace_reset(void) {}
+void psx_frame_trace_result(int p, uint64_t id, int eye, const char* why) { (void)p; (void)id; (void)eye; (void)why; }
+
+void audio_trace_init(void) {}
+void audio_trace_event(uint16_t k, uint32_t a, uint32_t b) { (void)k; (void)a; (void)b; }
+void audio_trace_note_frame(uint32_t f) { (void)f; }
+void audio_trace_pcm(int t, const int16_t* s, int n) { (void)t; (void)s; (void)n; }
+void audio_trace_set_tap_rate(int t, uint32_t r) { (void)t; (void)r; }
+void audio_trace_get_stats(AudioTraceStats* out) { if (out) memset(out, 0, sizeof *out); }
+
+uint32_t g_parity_trace_armed = 0;
+void parity_trace_arm(int on) { (void)on; }
+int  parity_trace_is_armed(void) { return 0; }
+void parity_trace_config(uint32_t tcb, uint32_t t, uint32_t e, uint32_t s, const uint32_t* w, int n)
+{ (void)tcb; (void)t; (void)e; (void)s; (void)w; (void)n; }
+void parity_trace_note_write(uint32_t a, uint32_t w, uint32_t pc) { (void)a; (void)w; (void)pc; }
+void parity_trace_record(parity_kind_t k, uint32_t pc, uint32_t ra, uint32_t sp, uint32_t t,
+                         parity_read_word_fn rd, void* ctx)
+{ (void)k; (void)pc; (void)ra; (void)sp; (void)t; (void)rd; (void)ctx; }
+
+void device_trace_arm(int on) { (void)on; }
+void device_trace_note(uint32_t s, uint32_t d) { (void)s; (void)d; }
+void event_ring_record(uint16_t k, uint8_t d) { (void)k; (void)d; }
+void event_ring_record_aux(uint16_t k, uint8_t d, uint32_t a) { (void)k; (void)d; (void)a; }
+void host_frame_stamp(uint32_t f, uint32_t i, uint32_t c) { (void)f; (void)i; (void)c; }
+uint64_t host_span_begin(void) { return 0; }
+void host_span_end(HostSpanKind k, uint64_t t0, uint32_t a) { (void)k; (void)t0; (void)a; }
+void host_sampler_start(void) {}
+void psx_headroom_record_frame(void) {}
+void bios_phase_report_install(void) {}
+void card_read_summary_record(uint8_t sl, uint8_t c, uint16_t se, uint8_t ck, uint8_t i, const uint8_t* d)
+{ (void)sl; (void)c; (void)se; (void)ck; (void)i; (void)d; }
+
+int  psx_live_parse_bool(const char* v)
+{
+    if (!v) return -1;
+    if (!strcmp(v, "1") || !strcmp(v, "on") || !strcmp(v, "ON") || !strcmp(v, "true")) return 1;
+    if (!strcmp(v, "0") || !strcmp(v, "off") || !strcmp(v, "OFF") || !strcmp(v, "false")) return 0;
+    return -1;
+}
+void psx_live_poll(uint64_t now) { (void)now; }
+int  psx_live_register(const char* key, psx_live_handler h) { (void)key; (void)h; return 0; }
+void psx_live_set_quit_handler(void (*quit)(void)) { (void)quit; }
 
 /* --- realidad virtual ------------------------------------------------------ */
 int  psx_openxr_enable(int enabled) { return !enabled; }
