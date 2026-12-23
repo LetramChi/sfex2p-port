@@ -12,7 +12,7 @@ index 9b9bf5b..0bac595 100644
          ${RUI_SRC}/consoles/n64/n64_binds.c        # N64-native input.cfg bridge (keyboard table + mirror)
          ${RUI_SRC}/consoles/n64/n64_pad_binds.c    # N64 button table over common/pad_binds.c
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index f9cd54f..0104bd5 100644
+index f9cd54f..713b672 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
 @@ -3993,7 +3993,7 @@ int avail_save(const LauncherModel* m) {
@@ -24,7 +24,15 @@ index f9cd54f..0104bd5 100644
      if (kind == SAVE_SRAM)    return m->saves_supported;
      return 0;
  }
-@@ -16043,7 +16043,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -6862,6 +6862,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+ 
+     if (s_host_controls && s_host_controls->field_count>0) { draw_host_system(m); return; }
+     eyebrow("SYSTEM");
++    if (!launcher_model_bios_applies(m)) return;  /* sfex2p-port: sin BIOS */
+ 
+     if (m->bios_name) {
+         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(14), px(8)));
+@@ -16043,7 +16044,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
  
      const ImVec2 win = ImGui::GetWindowPos();
      if (m->view == LNG_VIEW_DASHBOARD && !is_ps2_host(m)) {
@@ -2812,6 +2820,19 @@ index 9b06bb4..0cf7fbc 100644
  
  // Presentation side (psx_menu_provider_imgui.cpp; tests stub these).
  int  sdl_event(const void *sdl_event);      // main thread
+diff --git a/src/consoles/psx/psx_start_from.cpp b/src/consoles/psx/psx_start_from.cpp
+index a2a3cdf..28181c9 100644
+--- a/src/consoles/psx/psx_start_from.cpp
++++ b/src/consoles/psx/psx_start_from.cpp
+@@ -318,7 +318,7 @@ extern "C" int psx_start_scan(const char* save_root, const char* product_dir,
+     if (notes) *notes = n;
+     if (!save_root || !save_root[0] || !out || cap <= 0) return 0;
+ 
+-    static const char* const kBios[] = { "scph1001", "openbios" };
++    static const char* const kBios[] = { "states" };  /* sfex2p-port: sin BIOS */
+     std::vector<StateFile> states;
+     for (const char* bios : kBios) {
+         const fs::path dir = from_utf8(save_root) / bios;
 diff --git a/src/recomp_ui_psx_menu.h b/src/recomp_ui_psx_menu.h
 index 0b0fc25..ec3e1c6 100644
 --- a/src/recomp_ui_psx_menu.h

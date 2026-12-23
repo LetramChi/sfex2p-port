@@ -13,7 +13,7 @@ WHAT YOU NEED
   as a .cue with its .bin next to it (a Redump-style copy), or a .chd made
   from that copy.
 
-You do not need a PlayStation BIOS: the port comes with OpenBIOS, a free one.
+You do not need a PlayStation BIOS.
 The package does NOT include the game.
 
 
@@ -29,15 +29,6 @@ From then on the .exe goes straight to the game.
 
 If Windows shows "Windows protected your PC", press "More info" and then
 "Run anyway" (the .exe is not signed).
-
-
-OPTIONAL: THE SONY BIOS
------------------------
-If you have your own SCPH1001.BIN (version 2.2) you can pick it in the
-launcher (F1 menu > LAUNCHER), Settings. "Use OpenBIOS" goes back to the included one.
-- Replays and saved states only work with the BIOS they were made with.
-- The memory card works with both.
-- To play online or share replays, both players need the same BIOS.
 
 
 CONTROLS
@@ -85,8 +76,8 @@ CONTROLS
   TAKE OVER: L1 (or 1) takes P1 and L2 (or 2) takes P2 from that moment; the
   other side keeps doing what it did in the recorded fight. When that fight
   ends, or with F1 > Stop replay, you are back on the list.
-  Replays can be shared between players with the same version, the same BIOS
-  and the same game dump (one using .cue/.bin and the other .chd is fine).
+  Replays can be shared between players with the same version and the
+  same game dump (one using .cue/.bin and the other .chd is fine).
   If a replay goes out of sync, "out of sync" shows at the end: let us know.
 
 
@@ -103,7 +94,8 @@ Everything is saved inside this same folder:
 - sfex_port.log     log of the last session (and sfex_port.old.log)
 
 To move to a new version: copy saves\, data\, settings.toml, input.ini,
-keybinds.ini, bios.cfg and disc.cfg to the new folder.
+keybinds.ini and disc.cfg to the new folder. Your progress always carries over;
+states and replays may not open in another version.
 
 
 IF SOMETHING GOES WRONG

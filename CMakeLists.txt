@@ -56,6 +56,8 @@ set(PSX_SETUP_WIZARD ON CACHE BOOL
 # en una repeticion no lo usa). FORCE: un build anterior los dejo en ON.
 set(PSX_ENABLE_VULKAN OFF CACHE BOOL "" FORCE)
 set(PSX_REWIND OFF CACHE BOOL "" FORCE)
+# Sin BIOS: el nucleo es del port (src/port/sfex_kernel.c, patch 0025).
+set(PSXRECOMP_NO_BIOS ON)
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
@@ -110,6 +112,8 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_host.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel_dispatch.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_data.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_setup.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_director.c"

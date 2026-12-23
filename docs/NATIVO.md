@@ -7,8 +7,8 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 |---|---|---|
 | 1. Save propio | Progreso en archivos, sin memory card | Probada por Pablo: importa la tarjeta, un archivo por cada Director |
 | 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; probada en el juego en Linux (con y sin la imagen); y por Pablo: musica, voces, repeticiones y arranque sin disco |
-| 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica; el arranque aun lo usa la BIOS (etapa 4) |
-| 4. Sin BIOS | 28 llamadas de BIOS en el ejecutable, por reescribir | |
+| 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
+| 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; probada en Linux; falta Pablo en Windows |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos; medir antes cuanto se interpreta | |
 | 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
@@ -35,8 +35,8 @@ mejor con esta meta. Licencia: PolyForm Noncommercial mientras quede codigo suyo
   tarjeta tiene 15, asi que en ella solo cabian 2 de los 7. No van en la tarjeta:
   el port responde firstfile (existe o no) / open / lseek / read / write / close para BASLUS-01105DATA1..7
   y la cuenta de espacio del juego (menos de 11 bloques usados) siempre da. Son
-  los primeros archivos que no pasan por la BIOS (etapa 4). En red y en una
-  repeticion responde la BIOS. A un emulador caben 2 por tarjeta.
+  los primeros archivos que no pasaron por la BIOS. En red y en una
+  repeticion responde el nucleo (etapa 4), sobre la tarjeta. A un emulador caben 2 por tarjeta.
 - Guardar el progreso desde el juego (MEMORY CARD): el juego escribe 64 sectores
   o mas; el archivo se escribe una vez, cuando termina (memcard_service, 20
   cuadros quietos), y mientras tanto corre a la velocidad de Fast loading (x8).
@@ -82,7 +82,7 @@ los archivos de `data/`, antes sale una pantalla propia que:
 Se maneja con mouse, teclado o control. Con `--no-launcher` o `--disc` (pruebas,
 RESTART GAME) no sale. El launcher sigue en F1 > LAUNCHER y con `--launcher`; la
 opcion guardada "Skip launcher" ya no cuenta. Le quedan solo: Renderer (OpenGL o
-Software), la BIOS de Sony (sale en la etapa 4) y el juego en red (hasta GekkoNet).
+Software) y el juego en red (hasta GekkoNet).
 
 Al volver del launcher a una partida, los paneles tapaban el juego: sfex_hud_gl.c
 seguia usando las texturas de la ventana anterior. Corregido.
@@ -129,8 +129,8 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - Todo lo que el juego hace con el CD pasa por su rutina 0x80144F98, una vez por
   cuadro. Esta hecha de nuevo en C: copia los archivos de una vez a la RAM y
   decodifica la musica y las voces (XA), que entran al SPU por donde entraban.
-- El lector simulado queda para: la BIOS, que carga el ejecutable; un archivo que
-  no se pudiera copiar (respaldo, no visto); y las repeticiones anteriores.
+- El lector simulado queda solo para un archivo que no se pudiera copiar (respaldo,
+  no visto).
 - Antes, en red y al grabar o ver una repeticion se cargaba con los tiempos del
   lector. Ahora es directo siempre.
 - Nada se guarda fuera de la RAM del juego. Una marca de 4 bytes (MARK) dice que
@@ -144,3 +144,26 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   la rutina contra la original en un emulador (tools/prueba/cd_contra_original.py),
   108.600 cuadros: iguales salvo que el final de la pista se nota un cuadro antes, y
   pausar justo en ese final, que repite un segundo.
+
+## Etapa 4: sin BIOS (src/port/sfex_kernel.c, patch 0025; 23 dic 2026)
+
+- El port ya no trae OpenBIOS ni acepta la de Sony. El nucleo propio lee
+  SLUS_011.05 de `data/`, lo pone en la RAM y salta a su inicio: el juego esta en
+  pantalla en un cuarto de segundo (antes, varios).
+- Responde lo que el juego pide: interrupciones, hilos, eventos, controles (leidos en cada
+  VBlank por el puerto serie simulado) y memory card (contra memcard.c, con el aviso en el
+  VBlank siguiente). Se hizo mirando el codigo de OpenBIOS (MIT, licencia en licenses/).
+- Todo su estado vive en la RAM del juego (0x500-0x7FFF), asi que savestates,
+  repeticiones y rollback lo guardan sin nada extra.
+- Una llamada que no conoce se anota una vez en el log ("sfex: nucleo: llamada ...
+  sin hacer") y devuelve 0. En las pruebas no salio ninguna.
+- sfex_kernel_dispatch.c es el despachador que psxrecomp genera para una BIOS, sin
+  la tabla de la BIOS. **Al actualizar psxrecomp hay que compararlo con el nuevo**
+  (recompiler, generacion del dispatch de OpenBIOS).
+- **Si cambia el comportamiento del nucleo, subir KERNEL_ID** (el 0x53464B31 de
+  sfex_kernel_dispatch.c): sfex_kernel.c no entra en la identidad de ejecucion, y ese numero
+  es lo que evita abrir un estado o una repeticion hechos con otro nucleo.
+- La identidad de ejecucion cambio: los savestates y repeticiones anteriores no
+  abren. El progreso y los Director si. Los estados van ahora en saves/states/
+  (los viejos quedan, sin tocar, en saves/openbios/ o saves/scph1001/).
+- Salen: la fila BIOS del launcher, `-Bios` de build.ps1 y la carpeta bios/.

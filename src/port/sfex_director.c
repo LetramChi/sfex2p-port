@@ -12,7 +12,7 @@
  * nombre exacto; con "*" cuenta los bloques usados y eso queda en la BIOS),
  * abrir, posicionar, leer 0x9E00 bytes o escribir 0xA000, y cerrar. Los saltos a la BIOS
  * estan en cada overlay que las usa (misma tanda, distinta base); write esta
- * en el ejecutable. En red y viendo una repeticion responde la BIOS. */
+ * en el ejecutable. En red y viendo una repeticion responde el nucleo (sfex_kernel.c). */
 #include <stdint.h>
 #include <string.h>
 

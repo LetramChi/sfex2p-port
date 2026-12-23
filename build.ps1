@@ -6,17 +6,13 @@
     2. Este script instala los paquetes que faltan con pacman.
 
   Uso (PowerShell, en la carpeta del repo):
-    .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue" -Bios "D:\PS1\SCPH1001.BIN"
+    .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
     (-Disc tambien acepta un .chd)
-
-  -Bios es opcional: el port trae OpenBIOS. Con ella, la de Sony tambien se
-  puede elegir en Settings.
 
   Opcional: -GekkoNet para compilar con el netplay en desarrollo.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Disc,
-    [string]$Bios = "",
     [string]$Msys = "C:\msys64",
     [switch]$GekkoNet
 )
@@ -28,7 +24,6 @@ if (-not (Test-Path $bash)) {
     exit 1
 }
 if (-not (Test-Path $Disc)) { Write-Host "No existe el disco: $Disc" -ForegroundColor Red; exit 1 }
-if ($Bios -and -not (Test-Path $Bios)) { Write-Host "No existe la BIOS: $Bios" -ForegroundColor Red; exit 1 }
 
 # Con el juego abierto Windows no deja reemplazar el .exe y el build fallaria
 # recien al final (Permission denied).
@@ -56,10 +51,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $repo = To-Posix $PSScriptRoot
 $discP = To-Posix $Disc
-$biosP = if ($Bios) { To-Posix $Bios } else { "" }
 $gk = if ($GekkoNet) { "ON" } else { "OFF" }
 
 # La toolchain de MinGW64 va primero en PATH (ver psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md)
-$cmd = "export PATH=/mingw64/bin:`$PATH; export SFEX_GEKKONET=$gk; cd '$repo' && ./build.sh '$discP' '$biosP'"
+$cmd = "export PATH=/mingw64/bin:`$PATH; export SFEX_GEKKONET=$gk; cd '$repo' && ./build.sh '$discP'"
 & $bash -lc $cmd
 exit $LASTEXITCODE

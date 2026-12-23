@@ -34,7 +34,7 @@ strict = true
 # 0x80147EF4 y 0x80135E1C: escenario de Practice (sfex_practice_stage.c).
 # 0x80133E80: clones de Shadowgeist (src/port/sfex_clones.c).
 # 0x801446EC: el juego vacia su memoria de efectos (sfex_heap.h).
-# 0x801C18A8: write de la BIOS (guardados de Director, sfex_director.c).
+# 0x801C18A8: write de la biblioteca (guardados de Director, sfex_director.c).
 mod_function_entry_funcs = ["0x801CAB38", "0x80145A7C", "0x80144F98", "0x801789D8", "0x801669A4", "0x801B6488", "0x80147EF4", "0x80135E1C", "0x80133E80", "0x801446EC", "0x801C18A8"]
 # Color de la sangre (US la pinta verde): justo despues de escribirlo.
 # 0x801BA050: US cambia el escenario 0x0A por el 1 (src/port/sfex_jp_stage.c).
@@ -43,18 +43,15 @@ mod_instruction_sites = ["0x80166BC4", "0x801670E4", "0x801BA050"]
 [runtime]
 window_title = "Street Fighter EX2 Plus"
 memcard_dir = "saves"
-# OpenBIOS (libre, viene con el port) por defecto; la SCPH-1001 de cada uno es
-# opcional y se elige en Settings. Probado el 22 dic 2026 con OpenBIOS: Reset a
-# Mode Select varias veces, peleas seguidas en Arcade y memory card.
-# Los savestates y repeticiones solo abren con la BIOS con que se hicieron.
+# Sin BIOS: el port trae su propio nucleo (src/port/sfex_kernel.c). bios_hle es
+# otra cosa (atajos de psxrecomp sobre una BIOS) y debe quedar apagado; openbios
+# solo evita que psxrecomp pida una de Sony al generar el C.
 bios_hle = false
 openbios = true
 # Los mods marcados como ocultos (servidor de depuracion, bezel, repeticiones de
 # psxrecomp) no se ofrecen en el launcher.
 hide_hidden_mod_features = true
-# Saltar la animacion de arranque de la BIOS (logos SONY y PlayStation).
-# Solo se salta el "shell" de la BIOS: el kernel y la carga del juego siguen
-# corriendo con la BIOS elegida, asi que no cambia el comportamiento del juego.
+# Sin animacion de arranque: no hay BIOS que la muestre.
 fast_boot = true
 # Ajustes de psxrecomp que no salen en el menu ni en Settings: el juego no los
 # usa (mouse, JogCon, analogo, videos), cambian como corre, o son tan tecnicos
