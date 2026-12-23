@@ -10,7 +10,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; Pablo en Windows: Director, clones y memory card bien |
-| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles y sonido hechos; siguen video y base del programa |
+| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles, sonido y CD hechos; siguen video y base del programa |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
 Al terminar la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
@@ -135,13 +135,14 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - Antes, en red y al grabar o ver una repeticion se cargaba con los tiempos del
   lector. Ahora es directo siempre.
 - Nada se guarda fuera de la RAM del juego. Una marca de 4 bytes (MARK) dice que
-  el port lleva el CD: las repeticiones grabadas antes no la traen y usan el lector.
+  el port lleva el CD; un estado que no la trae se adopta.
   Un savestate anterior, en cambio, se adopta: la musica sigue donde iba.
 - **No tocar `spu.c` ni `cdrom.c` de psxrecomp**: forman parte de la "identidad de
   ejecucion" (Street_Fighter_EX2_Plus.execution.json). Si cambian, todos los
   savestates y repeticiones anteriores dejan de abrir. Lo mismo gte.cpp, pgxp.cpp y
   las demas de esa lista. Por eso el patch 0022 va en iso_reader_c.cpp. `spu.c` ya no
-  se compila (etapa 6), pero la identidad se sigue calculando con el archivo.
+  se compila (etapa 6), pero la identidad se sigue calculando con el archivo
+  (igual `cdrom.c` y `sio.c`).
 - Comprobado (22 dic 2026): decodificador igual al de psxrecomp en 16.000 sectores;
   la rutina contra la original en un emulador (tools/prueba/cd_contra_original.py),
   108.600 cuadros: iguales salvo que el final de la pista se nota un cuadro antes, y
@@ -244,3 +245,15 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - Los estados anteriores abren (mismo formato, en cero lo que no existe). Una repeticion
   anterior termina con 0 paginas de RAM distintas y aviso "out of sync".
 - Las voces y bancos de sonido para mods de psxrecomp no estan: ningun mod del port los usa.
+
+### Lector de CD (src/port/sfex_disc.c; 23 dic 2026)
+
+- Reemplaza cdrom.c de psxrecomp (4.100 lineas). Los archivos y la musica ya eran del
+  port (sfex_cd.c): el juego solo saluda al lector al iniciar (CdInit) y espera sus
+  avisos. sfex_disc.c los da y deja montada la imagen o data/ para leer.
+- Si un archivo no se puede leer ya no hay lector al que recurrir: se reintenta en cada
+  cuadro y queda en sfex_port.log ("carga: no se pudo leer el sector").
+- Pendiente: 1 de cada varias repeticiones nuevas avisa "out of sync" desde el cuadro 0
+  (parte "core") aunque termina con 0 paginas distintas. Visto 1 vez en 4 grabaciones;
+  no se sabe si ya pasaba antes. Buscar que dato no viaja en el estado (interrupts,
+  timers, i-cache o bitmap de paginas).
