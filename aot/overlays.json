@@ -1,0 +1,1313 @@
+{
+ "schema": "psxrecomp AOT methods v1",
+ "game_id": "SLUS-01105",
+ "static_output": "generated/overlays_static.c",
+ "disc_hashes": {
+  "sha1": "11fec42e8f588cac0f51461ea8a67969488f8f0b"
+ },
+ "cross_image_call_roots": true,
+ "images": [
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL00_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003b838",
+     "end": "0x8003b9cc",
+     "sha256": "053c7e31c359a6b8ae0e7b9c7019651a315cfa9cd82e474b557e0657b6e0bdf3",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL01_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003aa9c",
+     "end": "0x8003aca8",
+     "sha256": "b663b4459413b09011f3167a802c956bc11bbadb42c241de4c52c9dba0e139fd",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL02_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80038efc",
+     "end": "0x800391d4",
+     "sha256": "d7a254b0fb23c2702c5fc69ef64438ee555b96b68a26c549abbca2a13a76a277",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL03_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80038114",
+     "end": "0x80038484",
+     "sha256": "5d800812748c25def702ba77f6fccaa4b2145772add926f86b8d27755598bbfd",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL04_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003889c",
+     "end": "0x80038aac",
+     "sha256": "b7d299853db66f059a64f7f37783ea78994f984b3afd132d8f2e04db5034c633",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL05_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80036440",
+     "end": "0x80036670",
+     "sha256": "b0bed9810197ff98c7cdc9ff87936fd21af1bac16d8290815fe0f70e06258a05",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL06_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003dcc8",
+     "end": "0x8003dedc",
+     "sha256": "0e69fdbdfb07e0b6e93a3b50ef2504347282ba0ccd2080368003ffa275e2edf1",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL07_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003ac64",
+     "end": "0x8003ae00",
+     "sha256": "357bf7db0ba4f2633d4aad54e2c75cda063e994532acbd9158e2ea22fc505b63",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL08_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800388d0",
+     "end": "0x80038abc",
+     "sha256": "545b5ea3175034da9896be613c2e08972df94028ce0b13429c947708e7b80547",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL09_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80033950",
+     "end": "0x800339ec",
+     "sha256": "b8759c27a81ee019dd4cd8a20702a42675c4972975baa387ad32724e1105d481",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL0A_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80037b7c",
+     "end": "0x80037cf0",
+     "sha256": "c75d47c5e559d73c37a443a91e420e5b90382f8c661228a8f65803b0e4f70c52",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL0B_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80037f5c",
+     "end": "0x80038064",
+     "sha256": "4f6739a8d3024d4014865d7c851d6f652b47f2d9f1b4b85d856d19735e5e734c",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL0C_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80038b38",
+     "end": "0x80038c38",
+     "sha256": "eabfa0438a0bde5e2400c80ea190bc984f54be2e53441a8d3eef3d7db70ba072",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL0D_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80037c34",
+     "end": "0x80037e1c",
+     "sha256": "0d369fdc2976565c5f47326c19eaa96fdcd2fcb13b8f3fa10416ebbb51af6e6f",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL0E_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80033d38",
+     "end": "0x80033d88",
+     "sha256": "4b7d5279449fd45f452de41504e7f9cb9aa92113e1cd65e870d988edef5d4881",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL0F_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003443c",
+     "end": "0x800344f0",
+     "sha256": "22eb4fd3d0f4d17769b5ebbd0c96fc739644fd924bb41ea622e74de5b66a4fd1",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL10_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80034fe8",
+     "end": "0x80035084",
+     "sha256": "73b7aeb8c884e0a048e9f78c3be183fcf86b493de64f6b73f4527c4bc1b9a1fa",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL11_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800388c8",
+     "end": "0x800389a0",
+     "sha256": "6da45303f89d9564c56e7b863705d555fd75201ec830a657497f2477c88ddcbf",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL12_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003b838",
+     "end": "0x8003b9cc",
+     "sha256": "053c7e31c359a6b8ae0e7b9c7019651a315cfa9cd82e474b557e0657b6e0bdf3",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL13_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003ac64",
+     "end": "0x8003ae00",
+     "sha256": "2be36cab570cbc63212fd470ec44970d01cb777749784a20a31d54ee9215b8b8",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL14_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80037f5c",
+     "end": "0x80038064",
+     "sha256": "4f6739a8d3024d4014865d7c851d6f652b47f2d9f1b4b85d856d19735e5e734c",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL15_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800367a0",
+     "end": "0x80036940",
+     "sha256": "81ec882ac67879c4744b9613f5f3218f7e39fd497b242b9c400916a06b88fc29",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL16_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800381ac",
+     "end": "0x8003840c",
+     "sha256": "486768abbd4afc5f5a97fa3fd1b7deb8c985b688ea7d97b28065484548e4038e",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL17_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80036c8c",
+     "end": "0x80036f04",
+     "sha256": "d4527018e9b9fb18d9c187454c9e3faac5fbe2faccb4aa8b4882d448156ca64d",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL18_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8002c000",
+     "end": "0x8002dbe4",
+     "sha256": "415b79b33a01730c11f654d753e49654c959f1f883ff1b8afa70a69514c6e172",
+     "reason": "tables before the first function"
+    },
+    {
+     "start": "0x80036db4",
+     "end": "0x80036e94",
+     "sha256": "940c7cf911ff9dbe533d71a97357a40532bf7e149cc3aa9bf7f56e2845eb5cbf",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL19_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80036a70",
+     "end": "0x80036c08",
+     "sha256": "f91e26a52cf3192870aa6d8d96d5a793fea61cff854dc902384cb24c0a431aa0",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL1A_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800373d8",
+     "end": "0x80037578",
+     "sha256": "c1597a3f890323492610597c67e899fcadbeeac9b4542c30dc3c58e633515836",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL1B_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8003ad48",
+     "end": "0x8003af48",
+     "sha256": "6a3fd0fbe6d440c0bec0d82487fe7fe12df030a69398a416057caad2ac2d2850",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL1C_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800381ac",
+     "end": "0x8003840c",
+     "sha256": "486768abbd4afc5f5a97fa3fd1b7deb8c985b688ea7d97b28065484548e4038e",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL/PL1E_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80035d24",
+     "end": "0x80035de0",
+     "sha256": "12fa8901f718484f50810ad65712cea0438fbe972b22f8a3cf2d305ae2bd4f9a",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/PL1D_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800372b8",
+     "end": "0x800375d4",
+     "sha256": "e43fdcdce5b48270146cfca9f9c4f15e9fe5c48804aa019052e243d65b0deeb3",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/PL1F_1.OVL"
+   ],
+   "load_addr": "0x8002C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80042310",
+     "end": "0x800437b8",
+     "sha256": "5b7a9f05856831502b05e614a7a109bc7fe9d8bcbe92611117bf74dcbdfd313c",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL00_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007b838",
+     "end": "0x8007b9cc",
+     "sha256": "0c7dfad1aaefbf8d45f3a4961acf0b7377f0bea986ced81d57145fea19806c0a",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL01_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007aa9c",
+     "end": "0x8007aca8",
+     "sha256": "2b62f5368b072a0529693d7fa0cb84ed6f3c8028a0d46c397d3a125b1676e134",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL02_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80078efc",
+     "end": "0x800791d4",
+     "sha256": "8cb45216ab7a7fb1c7819f82cb0f7929d4b6e372f40c2ef79b78bfa91fe5bcb8",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL03_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80078114",
+     "end": "0x80078484",
+     "sha256": "da36cf4476b790475b752304a21a91acb5d5c4169c55245831326fbf972f31df",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL04_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007889c",
+     "end": "0x80078aac",
+     "sha256": "3f400f05c4612df2e379f752a6ccca0709c105202b9b88fcfed31bf8091de1cd",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL05_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80076440",
+     "end": "0x80076670",
+     "sha256": "0c8a5666ed62735f050d0930f03126759a541e7472f03f8894fd6cefa1d3de72",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL06_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007dcc8",
+     "end": "0x8007dedc",
+     "sha256": "3baf2f841e155fc1e4ae7a9d4ab5ed2a3de8ca38b2da28af4bbbde08a1755947",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL07_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007ac64",
+     "end": "0x8007ae00",
+     "sha256": "c4d1edaa980419fdcd2f6507ae70a25277bef550a741eb3c98a155d35f242277",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL08_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800788d0",
+     "end": "0x80078abc",
+     "sha256": "220fd6003b85ac650bffb654c022af58674a1dfc6887e7896318828a17cd1238",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL09_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80073950",
+     "end": "0x800739ec",
+     "sha256": "ca0ede92adc44b5fd1405f7b5404101e6640757fd75e2c2e4d719f0b6c90fd86",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL0A_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80077b7c",
+     "end": "0x80077cf0",
+     "sha256": "8207e3b8bb5bf570f3bca297ed80e4e324b8e7b74479cc0ac7a5b78fae6e3cd5",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL0B_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80077f5c",
+     "end": "0x80078064",
+     "sha256": "19188d4cd5e04f4b70dcc8cc37c899fddccdcb6e6b1ddab3b846e3fd7559380d",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL0C_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80078b38",
+     "end": "0x80078c38",
+     "sha256": "b03b034d14c974a5023315d0aedaa054572c89760d04f5177c9b454b5e0f58d2",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL0D_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80077c34",
+     "end": "0x80077e1c",
+     "sha256": "6bbeda811a80c6d0701ce9dc0ad61528b0bfc3740637dd5a490d3ccf93ac9320",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL0E_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80073d38",
+     "end": "0x80073d88",
+     "sha256": "3a0e43650086593ab352d31f93970cbf00ba4e7cd06609a5889556fd0e0f40fb",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL0F_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007443c",
+     "end": "0x800744f0",
+     "sha256": "e50d786f92938df0e1c7c0c3fb6d15637dac44179a890fb491071287efecbaa1",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL10_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80074fe8",
+     "end": "0x80075084",
+     "sha256": "b13bec444a2fe390271b12ec18f654cdf18b6818edd7856d016766b2f05862b5",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL11_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800788c8",
+     "end": "0x800789a0",
+     "sha256": "02153124893f9422e7c5192907fe6f08322514e1f39d6ae49a2ecc2f49aa292b",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL12_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007b838",
+     "end": "0x8007b9cc",
+     "sha256": "0c7dfad1aaefbf8d45f3a4961acf0b7377f0bea986ced81d57145fea19806c0a",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL13_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007ac64",
+     "end": "0x8007ae00",
+     "sha256": "62460dc3526f21fc1047a23ebf1f54c9db7045956e6f5ead65b708c6d5e483bf",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL14_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80077f5c",
+     "end": "0x80078064",
+     "sha256": "19188d4cd5e04f4b70dcc8cc37c899fddccdcb6e6b1ddab3b846e3fd7559380d",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL15_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800767a0",
+     "end": "0x80076940",
+     "sha256": "7126325865ed4d9278bd251c67bab47c3135b92e0e706a2dc25cea0e830e17be",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL16_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800781ac",
+     "end": "0x8007840c",
+     "sha256": "147b8d4060f2d89a73d2ed4e26f33bb5f60024223126bd4d8159e6a402c3bfba",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL17_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80076c8c",
+     "end": "0x80076f04",
+     "sha256": "6d873f462c39b5fee2d65e1996d98e125a165f1d96a871dccc93c8850cde1750",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL18_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8006c000",
+     "end": "0x8006dbe4",
+     "sha256": "e233c013bc20f7dfdf2bf8ea4ea8d40c0cc844edd4bf3ec1f1c58ee487249898",
+     "reason": "tables before the first function"
+    },
+    {
+     "start": "0x80076db4",
+     "end": "0x80076e94",
+     "sha256": "1b3aecc6ee94d868312663b0cb2ce472d5a354f53400181bf9339566b849af1c",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL19_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80076a70",
+     "end": "0x80076c08",
+     "sha256": "8b3b10b36b9ec4454565237421aaa02ef383550ce45a902737aeef5112d10b96",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL1A_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800773d8",
+     "end": "0x80077578",
+     "sha256": "4e49b8364b7baa481cf60633f4c8aef6cb657853e33efffc3f1c800d11f1bc0f",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL1B_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8007ad48",
+     "end": "0x8007af48",
+     "sha256": "ad8117be1bc7d7aec7e811f00090307dcbd444b09e89b57e99eeb94906830200",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL1C_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800781ac",
+     "end": "0x8007840c",
+     "sha256": "147b8d4060f2d89a73d2ed4e26f33bb5f60024223126bd4d8159e6a402c3bfba",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL2/PL1E_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80075d24",
+     "end": "0x80075de0",
+     "sha256": "c0ec8f0eba4b4c2c18b637ad579e21670665efcd84b7285d5451d6b689336c85",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/PL1D_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800772b8",
+     "end": "0x800775d4",
+     "sha256": "2b3d7a4b46ce06f3d9385339e9eec441e21298b5575ee6dcba44d6f66d2f210e",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/PL1F_2.OVL"
+   ],
+   "load_addr": "0x8006C000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80082310",
+     "end": "0x800837b8",
+     "sha256": "0275cb326c2914d0bdac4262ff30a6aeeb4d627bb9dd13467542399df6080d78",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ARCADE.OVL"
+   ],
+   "load_addr": "0x80100000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80110ee0",
+     "end": "0x801135ec",
+     "sha256": "e8d945d2f479fecde9cf18899e0a3549f41a96219e2627f940689dbeb919f469",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/DEMO.OVL"
+   ],
+   "load_addr": "0x80100000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8010aa54",
+     "end": "0x8010ae9c",
+     "sha256": "5aa45a99d8946475bb4d0fb80e94e07c894e8b0ae85137c905a816c399aef8ac",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/MENU.OVL"
+   ],
+   "load_addr": "0x80100000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8011d5b8",
+     "end": "0x8011e85c",
+     "sha256": "548b3c10c8e2bfb713ff080272f72357c60d77464ce2cd9728cafc0455c5b8fe",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/RECORD.OVL"
+   ],
+   "load_addr": "0x80100000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80116634",
+     "end": "0x80117df4",
+     "sha256": "4deafa1f07c43da4a09f63ebb726904d2c21c7e48de6626004bd58f461429320",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/BONUSLD.OVL"
+   ],
+   "load_addr": "0x800AC800",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x800b45e4",
+     "end": "0x800b55f8",
+     "sha256": "f25b803c89eacaccf504beb005f8d4300e07c90260c13ac6f5e5270178c15cee",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/CARD.OVL"
+   ],
+   "load_addr": "0x80120000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80125d30",
+     "end": "0x801269ec",
+     "sha256": "bc07cce2d8f6967115a9b36761738c1f9563e163b98be3ac0bfe3d34523e530c",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/END.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80119790",
+     "end": "0x8011993c",
+     "sha256": "47f51891d16193f8d41e5985e7ae55edf1ee1b3d27e5b36cd4f9522fe16b0a95",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/QUES.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8011edf0",
+     "end": "0x8011f0e4",
+     "sha256": "c4356b7ad7af6f910537ebce22b3d48727c1a0d274e7c37f1ed3e274188618b6",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/SELECT.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8011d0dc",
+     "end": "0x8011d110",
+     "sha256": "e3f5909e5260f19a7b3d15ae2c7af61ac668cc15f8d1867daee41b32dc4def5f",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/VSMOVE.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x8011b848",
+     "end": "0x8011b978",
+     "sha256": "e68f0cfc219cbdd533a7a217d97df9f343c5af2b7d01bb291fc035d9bdb00e33",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST01.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST02.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST04.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST05.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST06.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST07.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST08.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST0A.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST0D.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST0E.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x801194d8",
+     "end": "0x801194f0",
+     "sha256": "b0ad270a91e32479333cb47cc72bfe1c9420e1c64273c99b12b78fc6fb0335e8",
+     "reason": "data after the last function"
+    }
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST12.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST13.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true
+  }
+ ],
+ "expected_records": 86,
+ "strict_bounds": true
+}

@@ -91,6 +91,9 @@ psxrecomp_add_game_runtime(psx-runtime
     # it fails instead of building a setup host.
     GEN_MARKER "generated/SLUS_011.05_dispatch.c"
     GEN_FULL_GLOB "generated/SLUS_011.05_full_*.c"
+    # Los modulos del disco (personajes, menus, escenarios), dentro del ejecutable:
+    # aot/overlays.json dice cuales y donde se cargan; los genera build.sh.
+    GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays_static.c"
     CODEGEN_SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/codegen_setup.c"
     # Codigo propio del port (paquete mods/preloaded/packages/sfex.port):
     # salida con confirmacion, cargas rapidas.
