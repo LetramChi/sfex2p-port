@@ -9,6 +9,7 @@ El port usa psxrecomp y recomp-ui oficiales como submodulos. Lo propio va en
 | psxrecomp | 0002-player-settings | filas de Settings del menu F1, ajuste port_log |
 | psxrecomp | 0003-rollback-tools | ganchos netbench y selfcheck del rollback |
 | psxrecomp | 0004-windows-relaunch | Restart game sin dejar la ventana vieja (Windows) |
+| psxrecomp | 0005 a 0025 | uno por uno en patches/psxrecomp/README.md |
 | recomp-ui | 0001-launcher | ventana sin flash blanco, preset Modern |
 | recomp-ui | 0002-menu-f10 | menu F1 completo (panel, Controls, navegacion) |
 
@@ -52,6 +53,8 @@ con el recompilador nuevo) y probar: arranque, menu F1, overlay 16:9, una
 pelea. Commitear el submodulo y `patches/` juntos.
 
 Cosas que revisar en cada actualizacion:
+- `src/port/sfex_kernel_dispatch.c` es copia del despachador que genera
+  psxrecomp: compararlo con el que genere la version nueva.
 - Claves de `game.toml` que upstream haya retirado
   (`recompiler/src/config_loader.cpp`).
 - Ids de ajustes del launcher que use el preset Modern

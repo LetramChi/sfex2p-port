@@ -217,3 +217,9 @@ Tambien en este parche:
   `--launcher` se entra directo, y antes de buscar el disco se le pregunta al
   proveedor (src/port/sfex_setup.cpp), con la comprobacion del disco y donde
   recordarlo. Si contesta vacio, el jugador salio.
+
+## 0025-own-kernel.patch
+- `PSXRECOMP_NO_BIOS`: no se compila ni se copia ninguna BIOS. El juego registra su
+  nucleo como si fuera una, con image_size 0 (src/port/sfex_kernel_dispatch.c), y
+  con eso no se busca archivo, el launcher no muestra la fila BIOS y las
+  repeticiones llevan el numero del nucleo. Los savestates van en saves/states/.

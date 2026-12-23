@@ -6,7 +6,7 @@ Uso:  python tools/make_portable.py [build-release] [--out-dir dist]
 Copia junto al .exe solo lo que el juego necesita para correr y lo empaqueta en
 dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip (una carpeta SFEX2Plus/
 adentro) con su .sha256 al lado. Nunca incluye el disco, la BIOS retail, saves,
-ajustes personales ni logs: cada tester pone su propio disco. La BIOS es OpenBIOS.
+ajustes personales ni logs: cada tester pone su propio disco.
 
 Por que los saves quedan junto al .exe: el runtime toma como raiz del juego la
 carpeta del game.toml, salvo que suba hasta encontrar .git / .gitignore /
@@ -110,13 +110,6 @@ def stage_payload(build, stage, version, commit):
     if (build / 'overlay_toolchain').is_dir():
         shutil.copytree(build / 'overlay_toolchain', stage / 'overlay_toolchain')
 
-    # OpenBIOS es la BIOS por defecto ([runtime] openbios = true); la retail es
-    # opcional y la pone cada tester.
-    for name in ('openbios.bin', 'OpenBIOS.LICENSE'):
-        if not (build / 'bios' / name).is_file():
-            die('falta bios/%s junto al ejecutable' % name)
-        copy(build / 'bios' / name, stage / 'bios' / name)
-
     # Catalogo de mods tal como lo declaro el build, sin installed/ ni state.toml.
     release_stage.stage_mods(str(build), str(stage), runtime_target=TARGET)
     # El runtime lee el valor por defecto de una opcion booleana como texto:
@@ -138,6 +131,8 @@ def stage_payload(build, stage, version, commit):
     if (FRAMEWORK / 'THIRD_PARTY_ATTRIBUTION.md').is_file():
         copy(FRAMEWORK / 'THIRD_PARTY_ATTRIBUTION.md', lic / 'psxrecomp-THIRD_PARTY_ATTRIBUTION.md')
     copy(UI / 'LICENSE', lic / 'recomp-ui-LICENSE')
+    # El nucleo propio (src/port/sfex_kernel.c) se hizo mirando OpenBIOS (MIT).
+    copy(FRAMEWORK / 'bios/OpenBIOS.LICENSE', lic / 'OpenBIOS-LICENSE')
     for sub in ('fonts', 'img'):
         notice = UI / 'assets/common' / sub / 'NOTICE.md'
         if notice.is_file():
@@ -167,7 +162,7 @@ def gate(stage):
         suffix = p.suffix.lower()
         if low in PERSONAL_NAMES or suffix in DISC_SUFFIXES or suffix in NEVER_SUFFIXES:
             bad.append(rel)
-        elif suffix in ('.bin', '.rom') and rel.lower() != 'bios/openbios.bin':
+        elif suffix in ('.bin', '.rom'):
             bad.append(rel)
         elif low.startswith('scph'):
             bad.append(rel)

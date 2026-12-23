@@ -18,7 +18,8 @@ El video es por software: sirve para ver que funciona, no para medir velocidad.
 
 Antes de subir, comparar `Street_Fighter_EX2_Plus.execution.json` con el del build
 anterior: `identity` debe ser igual. Si cambia, los savestates y repeticiones ya
-guardados dejan de abrir. Entran en ella, entre otros, spu.c, cdrom.c y
+guardados dejan de abrir (paso a proposito el 23 dic 2026, al sacar la BIOS). El
+nucleo propio no entra: tiene su numero, KERNEL_ID en sfex_kernel_dispatch.c. Entran en ella, entre otros, spu.c, cdrom.c y
 psx_rewind.c de psxrecomp.
 
 ## Al quitar archivos de psxrecomp

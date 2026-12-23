@@ -13,7 +13,7 @@ QUE NECESITAS
   como .cue con su .bin al lado (una copia tipo Redump), o un .chd hecho
   desde esa copia.
 
-No necesitas una BIOS de PlayStation: el port trae OpenBIOS, que es libre.
+No necesitas una BIOS de PlayStation.
 El paquete NO trae el juego.
 
 
@@ -29,16 +29,6 @@ Desde ahi, el .exe entra directo al juego.
 
 Si Windows muestra "Windows protegio su PC", presiona "Mas informacion" y
 luego "Ejecutar de todas formas" (el .exe no esta firmado).
-
-
-OPCIONAL: LA BIOS DE SONY
--------------------------
-Si tienes tu propia SCPH1001.BIN (version 2.2) puedes elegirla en el
-launcher (menu F1 > LAUNCHER), en Settings. "Use OpenBIOS" vuelve a la que viene incluida.
-- Las repeticiones y los estados guardados solo sirven con la BIOS con que se
-  hicieron.
-- La memory card sirve con las dos.
-- Para jugar en red o compartir repeticiones, los dos deben usar la misma.
 
 
 CONTROLES
@@ -87,8 +77,8 @@ CONTROLES
   TAKE OVER: L1 (o 1) toma P1 y L2 (o 2) toma P2 desde ese momento; el otro
   lado sigue haciendo lo que hizo en la pelea grabada. Al terminar esa pelea,
   o con F1 > Stop replay, vuelves a la lista.
-  Las repeticiones se pueden compartir entre jugadores con la misma version,
-  la misma BIOS y el mismo dump del juego (da igual si uno usa .cue/.bin y otro .chd).
+  Las repeticiones se pueden compartir entre jugadores con la misma version
+  y el mismo dump del juego (da igual si uno usa .cue/.bin y otro .chd).
   Si una repeticion se desincroniza, al final aparece "out of sync": avisanos.
 
 
@@ -105,7 +95,8 @@ Todo se guarda dentro de esta misma carpeta:
 - sfex_port.log     registro de la ultima partida (y sfex_port.old.log)
 
 Para pasar a una version nueva: copia saves\, data\, settings.toml, input.ini,
-keybinds.ini, bios.cfg y disc.cfg a la carpeta nueva.
+keybinds.ini y disc.cfg a la carpeta nueva. El progreso siempre pasa; los estados
+y las repeticiones pueden no abrir en otra version.
 
 
 SI ALGO FALLA
