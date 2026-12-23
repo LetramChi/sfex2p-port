@@ -74,6 +74,8 @@ psxrecomp_add_game_runtime(psx-runtime
     WINDOW_TITLE "Street Fighter EX2 Plus"
     DEFAULT_GAME_CONFIG_PATH "game.toml"
     MAX_PLAYERS 2
+    # Paquetes de lo que se quita mas abajo (SFEX_SLIM_OUT).
+    EXCLUDE_BUILTIN_MODS psx.integration.debug-server psx.enhancement.hd-textures
     # LAUNCHER_BOXART "${CMAKE_CURRENT_SOURCE_DIR}/launcher_assets/img/boxart.tga"
     APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/psxrecomp.ico"
     # Committed game C (psxrecomp_cli.py generate; git add generated). Release
@@ -100,6 +102,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_clones.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_autosave.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_data.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_director.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_loads.c"
@@ -110,6 +113,47 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_wide.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_training.c"
 )
+
+# Lo que este juego no usa de psxrecomp sale del build; lo minimo que otros
+# archivos les piden esta en src/port/sfex_slim.c (docs/NATIVO.md, "Limpieza").
+set(SFEX_SLIM_OUT
+    runtime/src/debug_server.c runtime/src/debug_bulk_write.c
+    runtime/src/tas_checkpoint.c runtime/src/cosim.c
+    runtime/src/autocompile.c
+    runtime/src/psx_openxr.c
+    runtime/src/mdec.c runtime/src/gpu_fmv_hd.c
+    runtime/src/text_xlate.cpp
+    runtime/src/gpu_hd_textures.cpp runtime/src/hd_texture_pack.cpp
+    runtime/src/duckstation_texture_pack.cpp runtime/src/texture_pack_install.cpp
+    runtime/src/mod_builtin_hd_textures.c)
+get_target_property(_sfex_sources psx-runtime SOURCES)
+foreach(_out ${SFEX_SLIM_OUT})
+    set(_left "")
+    set(_seen FALSE)
+    foreach(_src ${_sfex_sources})
+        if(_src STREQUAL "${PSXRECOMP_ROOT}/${_out}")
+            set(_seen TRUE)
+        else()
+            list(APPEND _left "${_src}")
+        endif()
+    endforeach()
+    if(NOT _seen)
+        message(FATAL_ERROR "SFEX_SLIM_OUT: ${_out} ya no esta en psxrecomp")
+    endif()
+    set(_sfex_sources "${_left}")
+endforeach()
+set_target_properties(psx-runtime PROPERTIES SOURCES "${_sfex_sources}")
+
+# Sin servidor de depuracion ni historiales: en modo desarrollo psxrecomp los
+# deja puestos y anotan cada escritura de memoria del juego.
+get_target_property(_sfex_defs psx-runtime COMPILE_DEFINITIONS)
+foreach(_def PSX_HAS_TCP_DEBUG PSX_HAS_DIAGNOSTIC_RINGS)
+    if(NOT "${_def}=1" IN_LIST _sfex_defs)
+        message(FATAL_ERROR "${_def}=1 ya no esta en psxrecomp")
+    endif()
+    list(TRANSFORM _sfex_defs REPLACE "^${_def}=1$" "${_def}=0")
+endforeach()
+set_target_properties(psx-runtime PROPERTIES COMPILE_DEFINITIONS "${_sfex_defs}")
 
 # Mapa del enlazador junto al exe: el perfil por muestreo (SFEX_PROFILE=1,
 # src/port/sfex_prof.c) lo lee para poner nombre a las direcciones.

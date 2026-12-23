@@ -6,7 +6,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | Etapa | Que cambia | Estado |
 |---|---|---|
 | 1. Save propio | Progreso en archivos, sin memory card | Probada por Pablo: importa la tarjeta, un archivo por cada Director |
-| 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; falta probarla en el juego |
+| 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; probada en el juego en Linux (con y sin la imagen); falta en el PC de Pablo |
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | |
 | 4. Sin BIOS | 28 llamadas de BIOS en el ejecutable, por reescribir | |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos; medir antes cuanto se interpreta | |
@@ -78,3 +78,24 @@ directo. La extraccion ya no depende del launcher. Falta:
   espacio); hoy la copia es silenciosa;
 - mover al menu F1 lo que solo esta en el launcher (Renderer, asignacion de
   controles, BIOS y netplay) antes de quitarlo.
+
+## Limpieza: lo que se quito de psxrecomp (22 dic 2026)
+
+CMakeLists.txt (SFEX_SLIM_OUT) saca del build 14 archivos que este juego no usa
+y src/port/sfex_slim.c responde lo minimo que otros les piden: servidor de
+depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
+(MDEC) y su version HD, texturas HD y traduccion de textos.
+
+- psxrecomp armaba el port en modo desarrollo: anotaba cada escritura de memoria
+  del juego en historiales de cientos de MB. Ahora PSX_HAS_TCP_DEBUG y
+  PSX_HAS_DIAGNOSTIC_RINGS van en 0. En pelea, en Linux: de 748 a 344 MB.
+- A cambio, psx_crash.txt y los informes de cuelgue traen menos detalle.
+- MDEC: ni el ejecutable ni los overlays tocan 0x1F801820/4. Su seccion en
+  savestates y repeticiones se conserva byte por byte: un estado de la version
+  anterior abre y sigue.
+- Una configuracion guardada que nombre los paquetes quitados se ignora sin error.
+- Codigo interpretado en una pelea de Arcade: 1,2 % de las instrucciones (dato
+  para la etapa 5).
+- Quedan para despues: Vulkan, netplay y lobby (al pasar a GekkoNet), launcher y
+  el sistema de mods.
+- Pruebas sin el disco original: tools/prueba/README.md.

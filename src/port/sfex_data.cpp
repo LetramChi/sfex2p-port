@@ -314,7 +314,10 @@ using Ask = PSXRecompV4::DiscFolderAsk;
 fs::path choose(const fs::path& saves, const fs::path& image, Ask ask) {
     const bool booting = ask == Ask::Boot;
     if (booting) g_worker.gentle = true;
-    if (DiscFolder::is_map(image)) return image;
+    if (DiscFolder::is_map(image)) {
+        if (booting) sfex_logf("sfex: datos del juego desde data/ (sin el disco)\n");
+        return image;
+    }
     fs::path dir = saves.lexically_normal();
     if (dir.filename().empty()) dir = dir.parent_path();       /* "saves/" */
     const fs::path root = dir.parent_path() / "data", map = root / "disc.map";
