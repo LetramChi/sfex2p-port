@@ -53,6 +53,7 @@ con el recompilador nuevo) y probar: arranque, menu F1, overlay 16:9, una
 pelea. Commitear el submodulo y `patches/` juntos.
 
 Cosas que revisar en cada actualizacion:
+- `aot/overlays.json`: formato y pasos en `psxrecomp/docs/AOT_SHARDING.md`.
 - `src/port/sfex_kernel_dispatch.c` es copia del despachador que genera
   psxrecomp: compararlo con el que genere la version nueva.
 - Claves de `game.toml` que upstream haya retirado

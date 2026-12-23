@@ -78,6 +78,7 @@ Para volver a armarlo sin compilar: `python tools/make_portable.py build-release
 ```text
 game.toml              configuracion del juego (identidad, video, control)
 build.ps1 / build.sh   generar + compilar desde tu disco
+aot/overlays.json      modulos del disco que van compilados en el ejecutable
 src/port/              funciones del port: salida con confirmacion, cargas rapidas
 mods/preloaded/        paquete sfex.port (opciones en el launcher, grupo Port)
 src/net/               netplay GekkoNet (adaptador + puente con el runtime)

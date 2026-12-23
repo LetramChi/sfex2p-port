@@ -35,7 +35,17 @@ strict = true
 # 0x80133E80: clones de Shadowgeist (src/port/sfex_clones.c).
 # 0x801446EC: el juego vacia su memoria de efectos (sfex_heap.h).
 # 0x801C18A8: write de la biblioteca (guardados de Director, sfex_director.c).
-mod_function_entry_funcs = ["0x801CAB38", "0x80145A7C", "0x80144F98", "0x801789D8", "0x801669A4", "0x801B6488", "0x80147EF4", "0x80135E1C", "0x80133E80", "0x801446EC", "0x801C18A8"]
+mod_function_entry_funcs = ["0x801CAB38", "0x80145A7C", "0x80144F98", "0x801789D8", "0x801669A4", "0x801B6488", "0x80147EF4", "0x80135E1C", "0x80133E80", "0x801446EC", "0x801C18A8",
+    # En los modulos del disco (aot/overlays.json): archivos de Director en CARD,
+    # RECORD, BONUSLD y PL1F; rayos de los clones; sangre de Hayate y Shadowgeist.
+    "0x8012597C", "0x8012598C", "0x8012599C", "0x801259AC", "0x801259DC",
+    "0x80116280", "0x80116290", "0x801162A0", "0x801162B0", "0x801162E0",
+    "0x800B4230", "0x800B4240", "0x800B4250", "0x800B4260", "0x800B4290",
+    "0x80041F5C", "0x80041F6C", "0x80041F7C", "0x80041F8C", "0x80041FBC",
+    "0x80081F5C", "0x80081F6C", "0x80081F7C", "0x80081F8C", "0x80081FBC",
+    "0x80031F38", "0x80071F38", "0x80031CA0", "0x80071CA0", "0x800338E8",
+    "0x800738E8",
+]
 # Color de la sangre (US la pinta verde): justo despues de escribirlo.
 # 0x801BA050: US cambia el escenario 0x0A por el 1 (src/port/sfex_jp_stage.c).
 mod_instruction_sites = ["0x80166BC4", "0x801670E4", "0x801BA050"]

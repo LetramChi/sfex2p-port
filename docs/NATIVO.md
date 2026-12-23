@@ -9,7 +9,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; probada en el juego en Linux (con y sin la imagen); y por Pablo: musica, voces, repeticiones y arranque sin disco |
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
-| 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos; medir antes cuanto se interpreta | |
+| 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; probada en Linux; falta Pablo en Windows |
 | 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
@@ -167,3 +167,27 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   abren. El progreso y los Director si. Los estados van ahora en saves/states/
   (los viejos quedan, sin tocar, en saves/openbios/ o saves/scph1001/).
 - Salen: la fila BIOS del launcher, `-Bios` de build.ps1 y la carpeta bios/.
+
+## Etapa 5: todo el codigo compilado (aot/overlays.json; 23 dic 2026)
+
+- El ejecutable del juego ya se traducia a C; los 86 modulos que carga del disco
+  (personajes, menus, escenarios, Director...) se interpretaban. Ahora
+  `psxrecomp_cli.py generate` los lee del disco y los traduce tambien
+  (tools/aot_overlay_pipeline.py, `static`), y van dentro del .exe.
+- aot/overlays.json dice cada archivo y donde se carga, siempre fijo: jugador 1
+  0x8002C000, jugador 2 0x8006C000, ARCADE / DEMO / MENU / RECORD 0x80100000, escenarios y
+  pantallas 0x80118000, CARD 0x80120000, BONUSLD 0x800AC800. `excluded_ranges` son
+  tablas de datos al final (y al principio de PL18_1), con su suma.
+- Interpretado en una pelea de Arcade: de 4,9 % a 156 instrucciones de 1.900
+  millones. En las mismas pruebas avanza cerca de 25 % mas en igual tiempo.
+- Costo: unos 535 MB en generated/, el .exe pasa de 23 a 82 MB (zip: +20 MB) y la
+  primera compilacion tarda mas.
+- **Un enganche del port en una funcion de estos modulos debe estar en game.toml,
+  mod_function_entry_funcs**; interpretada bastaba con registrarlo.
+- El codigo que el port cambia en RAM (Camera Edit de Director) no calza con el
+  compilado y se sigue interpretando: psxrecomp compara los bytes antes de entrar.
+- La identidad de ejecucion no cambia: los estados de la etapa 4 abren. Sus
+  repeticiones se ven, y en la probada la RAM termina igual, pero avisan "out of
+  sync": la comprobacion incluye datos internos (ciclos, cache, codigo interpretado).
+- Desde un .chd no se generan (la herramienta lee .cue): build.sh avisa.
+- Lo que falta para no depender de psxrecomp al correr es la etapa 6.

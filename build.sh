@@ -51,8 +51,17 @@ esac
 "$PY" tools/apply_probe.py disc/probe.json game.toml
 
 echo "== 4/6 generar el C del juego (tarda varios minutos la primera vez)"
+# Tambien los modulos del disco (aot/overlays.json): personajes, menus, escenarios.
+# Se leen de un .cue; desde un .chd quedan sin compilar y el juego los interpreta.
+AOT=()
+case "$DISC" in
+    *.chd|*.CHD)
+        AOT=(--no-aot-static)
+        rm -f generated/overlays_static*
+        echo "aviso: con un .chd el juego corre algo mas lento; conviene compilar desde el .cue";;
+esac
 "$PY" psxrecomp/psxrecomp_cli.py generate \
-    --config game.toml --project-root . --disc "$DISC"
+    --config game.toml --project-root . --disc "$DISC" ${AOT[@]+"${AOT[@]}"}
 
 echo "== 5/6 compilar"
 cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
