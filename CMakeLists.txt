@@ -52,6 +52,11 @@ endif()
 option(SFEX_GEKKONET "Activar netplay GekkoNet (en pausa)" OFF)
 set(PSX_SETUP_WIZARD ON CACHE BOOL
     "Advertise first-run setup wizard + Generate & rebuild in recomp-ui" FORCE)
+# Video: OpenGL, y software de respaldo. Sin rebobinar durante el juego (retroceder
+# en una repeticion no lo usa). FORCE: un build anterior los dejo en ON.
+set(PSX_ENABLE_VULKAN OFF CACHE BOOL "" FORCE)
+set(PSX_REWIND OFF CACHE BOOL "" FORCE)
+
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
 # This project's own mod catalog. The FRAMEWORK stages it -- together with its
@@ -76,6 +81,7 @@ psxrecomp_add_game_runtime(psx-runtime
     MAX_PLAYERS 2
     # Paquetes de lo que se quita mas abajo (SFEX_SLIM_OUT).
     EXCLUDE_BUILTIN_MODS psx.integration.debug-server psx.enhancement.hd-textures
+                         psx.enhancement.8mb-ram
     # LAUNCHER_BOXART "${CMAKE_CURRENT_SOURCE_DIR}/launcher_assets/img/boxart.tga"
     APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/psxrecomp.ico"
     # Committed game C (psxrecomp_cli.py generate; git add generated). Release
@@ -103,6 +109,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_autosave.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_host.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_data.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_director.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_cd.c"
@@ -126,7 +133,21 @@ set(SFEX_SLIM_OUT
     runtime/src/text_xlate.cpp
     runtime/src/gpu_hd_textures.cpp runtime/src/hd_texture_pack.cpp
     runtime/src/duckstation_texture_pack.cpp runtime/src/texture_pack_install.cpp
-    runtime/src/mod_builtin_hd_textures.c)
+    runtime/src/mod_builtin_hd_textures.c
+    runtime/src/overlay_capture.c runtime/src/data_shards.c
+    runtime/src/frame_trace.c runtime/src/audio_trace.c
+    runtime/src/parity_trace.c runtime/src/device_trace.c
+    runtime/src/debug_trace_ranges.c runtime/src/event_ring.c
+    runtime/src/host_span_ring.c runtime/src/host_sampler.c
+    runtime/src/headroom_counters.c
+    runtime/src/bios_phase_report.c runtime/src/card_read_summary.c
+    runtime/src/cosim_state.c runtime/src/present_image_ring.c
+    runtime/src/live_commands.c
+    runtime/src/local_mouse_policy.cpp runtime/src/local_mouse_sdl.cpp
+    runtime/src/psx_jogcon_ffb_sdl.cpp
+    runtime/src/vr_geometry_math.c runtime/src/vr_pose_math.c
+    runtime/src/nd_intro_ot.c
+    runtime/src/mod_builtin_ram.c runtime/src/mod_builtin_debug.c)
 get_target_property(_sfex_sources psx-runtime SOURCES)
 foreach(_out ${SFEX_SLIM_OUT})
     set(_left "")
@@ -155,6 +176,9 @@ foreach(_def PSX_HAS_TCP_DEBUG PSX_HAS_DIAGNOSTIC_RINGS)
     list(TRANSFORM _sfex_defs REPLACE "^${_def}=1$" "${_def}=0")
 endforeach()
 set_target_properties(psx-runtime PROPERTIES COMPILE_DEFINITIONS "${_sfex_defs}")
+# "Enhanced audio" (spu_shadow.c) se alimenta de spu.c bajo esa misma marca.
+set_property(SOURCE "${PSXRECOMP_ROOT}/runtime/src/spu.c" APPEND PROPERTY COMPILE_OPTIONS
+    -UPSX_HAS_DIAGNOSTIC_RINGS -DPSX_HAS_DIAGNOSTIC_RINGS=1)
 
 # Mapa del enlazador junto al exe: el perfil por muestreo (SFEX_PROFILE=1,
 # src/port/sfex_prof.c) lo lee para poner nombre a las direcciones.

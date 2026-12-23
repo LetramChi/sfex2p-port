@@ -1,0 +1,56 @@
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index a8247f71..b80b2f32 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -1473,6 +1473,15 @@ static int           g_auto_skip_fmv  = 0;   /* skip FMVs the instant they're de
+  * session's values come from the player's Rewind settings (settings.toml);
+  * session_host_look() sets them, off by default. */
+ static int           g_rewind_enabled = 0;
++/* sfex2p-port: built with -DPSX_REWIND=OFF. The menu hides the controls; a
++ * saved setting, F8 or the pad shortcut must not turn it on either. Not in
++ * psx_rewind.c: that file is part of the execution identity. */
++#if defined(RECOMP_UI_PSX_HAS_REWIND) && !RECOMP_UI_PSX_HAS_REWIND
++static constexpr bool kRewindBuilt = false;
++#else
++static constexpr bool kRewindBuilt = true;
++#endif
++static void rewind_toggle(void) { if (kRewindBuilt) (void)psx_rewind_toggle(); }
+ static int           g_rewind_depth  = 50;  /* local rewind snap count (50/100/150/200) */
+ static int           g_rewind_interval = 15; /* frames between snaps (1/4/8/12/15) */
+ /* The title's look: its game.toml [video] screen_kind / scanlines /
+@@ -9702,7 +9711,7 @@ static void rewind_poll_toggle_buttons(void) {
+     int down = rewind_toggle_buttons_down();
+     if (down && !was_down && !psx_rewind_is_open()) {
+         psx_local_mouse_reset();
+-        psx_rewind_toggle();
++        rewind_toggle();
+     }
+     was_down = down;
+ }
+@@ -10109,7 +10118,7 @@ static void rewind_host_pause_loop(void) {
+                 if (!repeat &&
+                     host_keymap_match_event(HOST_KEYMAP_REWIND, (int)key,
+                                             (int)scancode, (int)mod)) {
+-                    psx_rewind_toggle();
++                    rewind_toggle();
+                 }
+             }
+         }
+@@ -10540,7 +10549,7 @@ static bool drain_host_events() {
+                 host_keymap_match_event(HOST_KEYMAP_REWIND, (int)key,
+                                         (int)scancode, (int)mod)) {
+                 psx_local_mouse_reset();
+-                psx_rewind_toggle();
++                rewind_toggle();
+             }
+             else if (!key_repeat &&
+                      host_keymap_match_event(HOST_KEYMAP_SAVE_STATE_MENU,
+@@ -12546,7 +12555,7 @@ static void session_host_look(void) {
+     g_video_post_aa = g_video_post_aa_env >= 0 ? g_video_post_aa_env : post.antialiasing;
+     g_video_bloom = post.bloom;
+     g_video_post_shader = post.shader ? post.shader : "";
+-    g_rewind_enabled = req.rewind ? 1 : 0;
++    g_rewind_enabled = kRewindBuilt && req.rewind ? 1 : 0;
+     g_rewind_depth = req.rewind ? req.rewind_depth : PSX_HOST_ENH_REWIND_DEPTH_DEFAULT;
+     g_rewind_interval = req.rewind ? req.rewind_interval
+                                    : PSX_HOST_ENH_REWIND_INTERVAL_DEFAULT;

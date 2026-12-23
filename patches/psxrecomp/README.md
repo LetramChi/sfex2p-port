@@ -206,3 +206,8 @@ Tambien en este parche:
 - `iso_mounted_read_raw`: lee un sector del disco montado sin pasar por el lector
   simulado (src/port/sfex_cd.c). En iso_reader_c.cpp porque cdrom.c y spu.c son
   parte de la identidad de ejecucion.
+
+## 0023-rewind-built-out.patch
+- Con `-DPSX_REWIND=OFF`, ni una configuracion guardada ni F8 ni el boton del
+  control activan el rebobinado. En main.cpp porque psx_rewind.c es parte de la
+  identidad de ejecucion.

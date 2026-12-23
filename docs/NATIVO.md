@@ -96,9 +96,24 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - Una configuracion guardada que nombre los paquetes quitados se ignora sin error.
 - Codigo interpretado en una pelea de Arcade: 1,2 % de las instrucciones (dato
   para la etapa 5).
-- Quedan para despues: Vulkan, netplay y lobby (al pasar a GekkoNet), launcher y
+- Quedan para despues: netplay y lobby (al pasar a GekkoNet), launcher y
   el sistema de mods.
 - Pruebas sin el disco original: tools/prueba/README.md.
+
+### Segunda limpieza (23 dic 2026)
+
+- Otros 24 archivos fuera (5.900 lineas): captura de overlays, trazas de
+  desarrollo que quedaban, ordenes por archivo, mouse, volante JogCon, 8 MB de RAM y restos de realidad virtual.
+  Los reemplazos van en sfex_slim.c y sfex_slim_host.cpp.
+- Vulkan (5.400 lineas) con PSX_ENABLE_VULKAN=OFF. Quedan OpenGL y software; una
+  configuracion guardada con Vulkan abre en OpenGL.
+- Rebobinar durante el juego (F8), con PSX_REWIND=OFF y el patch 0023, que lo deja
+  apagado aunque estuviera guardado como activo. El codigo de psx_rewind.c sigue:
+  de ahi cuelga la medicion de sfex_netbench.c, que se usara para GekkoNet.
+  Retroceder dentro de una repeticion es otra cosa y sigue.
+- La identidad de ejecucion no cambia: savestates y repeticiones siguen abriendo.
+- Los archivos del launcher para otras consolas salen junto con el launcher: su
+  codigo usa mas de 30 funciones de ellos.
 
 ## Etapa 3: sin lector de CD (src/port/sfex_cd.c, patch 0022)
 

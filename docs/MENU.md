@@ -59,7 +59,6 @@ que START + golpe y el reinicio L1+L2+R1+R2+START+SELECT siguen igual.
 | F5 / Shift+F5 | Guardar / cargar estado rapido |
 | F6 / Ctrl+F6 | Scanlines / intercambiar puertos |
 | F7 | Estados |
-| F8 | Retroceder |
 | F9 | Avance rapido |
 | F11, F12 | Libres |
 
@@ -76,7 +75,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | GAME | Everything unlocked, Secret challengers |
 | CONTROLS | Player, Device, Change buttons, Quick remap, Test controller (ver abajo), Menu button, Controller 1 port |
 | SYSTEM | Sonido y el resto del System del runtime; Pause in menu |
-| ADVANCED | Render thread, Present thread, Low latency input, Audio buffer, Enhanced audio, Save log, Rewind, Mods, Hotkeys |
+| ADVANCED | Render thread, Present thread, Low latency input, Audio buffer, Enhanced audio, Save log, Mods, Hotkeys |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 
 RESUME, RESTART GAME, LAUNCHER y QUIT GAME van en la columna izquierda; las
@@ -94,7 +93,7 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
 - Cambian como corre el juego (replays, red): Projection scale, PGXP precise
   culling, BIOS kernel HLE y Keep BIOS intro.
 - Sin utilidad para el jugador: Skip BIOS boot animation (siempre encendido),
-  carpeta de la memory card (siempre `saves`), tamano e intervalo de Rewind.
+  carpeta de la memory card (siempre `saves`).
 - Demasiado tecnicos, vale el valor de game.toml: los demas de PGXP (tolerance,
   position fallback, projection, depth buffer y su umbral, color, seam, CPU),
   Texture window batching, Accurate blending, Post shader, Supersample y los
