@@ -1298,7 +1298,7 @@ index 0000000..1b7ad33
 +
 +}  // namespace rui_psx
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..730661e 100644
+index a8f9032..fd006a1 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -14,12 +14,24 @@
@@ -1335,7 +1335,60 @@ index a8f9032..730661e 100644
  
  // The game's look comes from the runtime's look rows (psxrecomp's bundled
  // mods and [video] settings) when it has them; FMV filtering stays on the
-@@ -163,7 +175,766 @@ void apply_video() {
+@@ -43,7 +55,7 @@ const char* const kVsync[] = {"Off", "On", "Adaptive", "VRR"};
+ const int kVsyncValues[] = {0, 1, -1, 2};
+ int g_renderers = 2;
+ bool g_vsync_overridden = false;
+-enum { RENDERER, RENDER_THREAD, PRESENT_THREAD,
++enum { RENDERER,
+ #ifdef PSX_HOST_VIDEO_HAS_VSYNC
+        VSYNC,
+ #endif
+@@ -51,12 +63,6 @@ enum { RENDERER, RENDER_THREAD, PRESENT_THREAD,
+ RecompRuntimeUiItem g_extra[] = {
+     {"graphics.renderer", "Graphics", "Renderer", "Applies with a restart when the menu closes.",
+      RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kRenderers, 2, kRendererValues},
+-    {"graphics.render_thread", "Graphics", "Render thread",
+-     "Use a second CPU thread for OpenGL; restarts when this menu closes.",
+-     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+-    {"graphics.present_thread", "Graphics", "Present thread",
+-     "Present OpenGL frames on another thread. Requires Render thread; restarts when this menu closes.",
+-     RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+ #ifdef PSX_HOST_VIDEO_HAS_VSYNC
+     {"graphics.vsync", "Graphics", "VSync", "Driver synchronization and variable-refresh presentation.",
+      RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kVsync, 3, kVsyncValues},
+@@ -69,7 +75,7 @@ RecompRuntimeUiItem g_extra[] = {
+ 
+ // Session rows: only when the runtime offers them (PsxMenuHost session_*).
+ const char *const kPortChoices[] = {"Port 1", "Port 2"};
+-const char *const kIresChoices[] = {"1x (Native)", "2x", "3x", "4x", "5x", "6x", "8x"};
++const char *const kIresChoices[] = {"1x (Native)", "2x", "3x", "4x", "5x", "6x", "8x", "Match display"};
+ const char *const kAaChoices[] = {"Off", "FXAA", "FXAA (high quality)"};
+ const char *const kSmoothChoices[] = {"Game default", "Smooth", "Sharp"};
+ const char *const kTextureChoices[] = {"Game default", "Nearest", "Bilinear", "xBR"};
+@@ -87,7 +93,7 @@ const RecompRuntimeUiItem g_session_rows[] = {
+      RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+     {"graphics.internal_resolution", "Graphics", "Internal resolution",
+      "Render the 3D picture at a higher scale. Higher is sharper and uses more GPU.",
+-     RECOMP_RUNTIME_UI_CHOICE, 0, 6, 1, kIresChoices, 7, nullptr},
++     RECOMP_RUNTIME_UI_CHOICE, 0, 7, 1, kIresChoices, 8, nullptr},
+     {"graphics.pgxp", "Graphics", "PGXP precision",
+      "Steadier 3D: polygons stop wobbling and textures stop warping. Applies with a quick restart.",
+      RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr},
+@@ -124,7 +130,6 @@ int session_of(const RecompRuntimeUiItem *item) {
+ #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
+     static const struct { const char *key; int setting; } kLook[] = {
+         {"system.restart_game", PSX_MENU_SESSION_RESTART_GAME},
+-        {"graphics.internal_resolution", PSX_MENU_SESSION_INTERNAL_RESOLUTION},
+         {"graphics.pgxp", PSX_MENU_SESSION_PGXP},
+         {"graphics.antialiasing", PSX_MENU_SESSION_ANTIALIASING},
+         {"graphics.crt_filter", PSX_MENU_SESSION_CRT_FILTER},
+@@ -159,18 +164,796 @@ void apply_video() {
+         return;  // never relaunch during netplay
+     }
+     g_restart = (g_restart & kSessionRestart) |
+-                (bits & (PSX_VIDEO_RESTART_RENDERER | PSX_VIDEO_RESTART_RESOLUTION | PSX_VIDEO_RESTART_THREADS));
++                (bits & PSX_VIDEO_RESTART_RENDERER);   // sfex2p-port: the resolution always applies live
      if (g_restart) status("Applies with a quick restart when you close the menu");
  }
  
@@ -1733,7 +1786,6 @@ index a8f9032..730661e 100644
 +// Existing rows, in the launcher's sections.
 +const char *launcher_section(const RecompRuntimeUiItem &it) {
 +    static const struct { const char *key, *section; } kMap[] = {
-+        {"graphics.render_thread", "General"}, {"graphics.present_thread", "General"},
 +        {"graphics.vsync", "Display"},
 +        {"graphics.internal_resolution", "Display"}, {"graphics.antialiasing", "Display"},
 +        {"display.scanlines", "Display/CRT filter"}, {"display.smoothing", "Display/Image filtering"},
@@ -1888,21 +1940,37 @@ index a8f9032..730661e 100644
 +        *setting = PSX_MENU_SESSION_DITHERING;
 +        return !std::strcmp(value, "fine") ? 2 : !std::strcmp(value, "on") ? 1 : 0;
 +    }
-+    if (!std::strcmp(opt, "video.internal_resolution")) {
-+        *setting = PSX_MENU_SESSION_INTERNAL_RESOLUTION;
-+        static const char *const k[] = {"1x", "2x", "3x", "4x", "5x", "6x", "8x"};
-+        for (int i = 0; i < 7; ++i) if (!std::strcmp(value, k[i])) return i;
-+        return 0;
-+    }
 +#endif
 +    (void)opt; (void)value;
 +    *setting = 0;
++    return 0;
++}
++// sfex2p-port: Internal resolution goes through the video settings (applied
++// live and saved), not a mod package. Values as in internal_resolution.h.
++constexpr int kIresDisplay = 7;
++const int kIresScales[] = {1, 2, 3, 4, 5, 6, 8};
++int ires_value(int index) { return index == kIresDisplay ? -1 : -100 - kIresScales[index]; }
++int ires_index() {
++    const int v = g_video.internal_resolution;
++    int scale = v <= -101 ? -100 - v : v == 0 ? g_video.supersampling : v > 1 ? v / 240 : v;
++    if (scale < 0) return kIresDisplay;
++    int best = 0;
++    for (int i = 0; i < kIresDisplay; ++i) if (kIresScales[i] <= scale) best = i;
++    return best;
++}
++int ires_index_of(const char *id) {
++    const int scale = std::atoi(id);
++    for (int i = 0; i < kIresDisplay; ++i) if (kIresScales[i] == scale) return i;
 +    return 0;
 +}
 +bool preset_matches(int preset) {
 +    for (const PresetValue &p : kPresets) {
 +        const char *want = p.v[preset];
 +        if (!want) continue;
++        if (!std::strcmp(p.opt, "video.internal_resolution")) {
++            if (ires_index() != ires_index_of(want)) return false;
++            continue;
++        }
 +        int setting = 0;
 +        const int sv = session_value(p.opt, want, &setting);
 +        if (setting && has_session()) {
@@ -1929,6 +1997,11 @@ index a8f9032..730661e 100644
 +    for (const PresetValue &p : kPresets) {
 +        const char *want = p.v[preset];
 +        if (!want) continue;
++        if (!std::strcmp(p.opt, "video.internal_resolution")) {
++            g_video.internal_resolution = ires_value(ires_index_of(want));
++            apply_video();
++            continue;
++        }
 +        if (DynRow *r = find_dyn(p.pkg, p.feat, p.opt)) {
 +            if (r->value != want) dyn_post(*r, want);
 +        } else {
@@ -2102,7 +2175,15 @@ index a8f9032..730661e 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
  #endif
-@@ -181,6 +952,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
+     if (is(item, RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) *out = g_video.fullscreen;
+     else if (is(item, "graphics.renderer")) *out = g_video.renderer;
+-    else if (is(item, "graphics.render_thread")) *out = g_video.render_thread;
+-    else if (is(item, "graphics.present_thread")) *out = g_video.present_thread;
++    else if (is(item, "graphics.internal_resolution")) *out = ires_index();
+ #ifdef PSX_HOST_VIDEO_HAS_VSYNC
+     else if (is(item, "graphics.vsync")) *out = g_video.vsync;
+ #endif
+@@ -181,6 +964,8 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
  }
  
  int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
@@ -2111,7 +2192,21 @@ index a8f9032..730661e 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) {
          const int rc = has_session() ? g_host->session_set(s, v) : 0;
-@@ -223,10 +996,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
+@@ -199,8 +984,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
+         if (v < 0 || v >= g_renderers) return 0;
+         g_video.renderer = v;
+     }
+-    else if (is(item, "graphics.render_thread")) g_video.render_thread = v ? 1 : 0;
+-    else if (is(item, "graphics.present_thread")) g_video.present_thread = v ? 1 : 0;
++    else if (is(item, "graphics.internal_resolution")) {
++        if (v < 0 || v > kIresDisplay) return 0;
++        if (netplay()) { status("Unavailable online"); return 0; }
++        g_video.internal_resolution = ires_value(v);
++    }
+ #ifdef PSX_HOST_VIDEO_HAS_VSYNC
+     else if (is(item, "graphics.vsync")) g_video.vsync = v;
+ #endif
+@@ -223,10 +1011,11 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
      return 1;
  }
  
@@ -2124,7 +2219,7 @@ index a8f9032..730661e 100644
  #if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
      if (is(item, "system.restart_game")) {
          if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
-@@ -252,6 +1026,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -252,6 +1041,26 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      }
  #endif
      g_restart_armed = false;
@@ -2151,7 +2246,7 @@ index a8f9032..730661e 100644
      if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
          close_menu();
      } else if (is(item, RECOMP_RUNTIME_UI_KEY_RETURN_TO_LAUNCHER)) {
-@@ -279,10 +1073,39 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
+@@ -279,12 +1088,40 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
      return 0;  // keep our own status instead of the generic "Done"
  }
  
@@ -2185,13 +2280,16 @@ index a8f9032..730661e 100644
  #if defined(PSX_MENU_HOST_HAS_SESSION)
      if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
  #endif
+-    if (is(item, "graphics.render_thread")) return g_video.renderer == 1;
+-    if (is(item, "graphics.present_thread")) return g_video.renderer == 1 && g_video.render_thread;
 +    if (replay_row(item) >= 0)
 +        return !replay_playing() && g_rp_page * kReplayRows + replay_row(item) < replay_count();
 +    if (is(item, "replay.stop")) return replay_playing();
-     if (is(item, "graphics.render_thread")) return g_video.renderer == 1;
-     if (is(item, "graphics.present_thread")) return g_video.renderer == 1 && g_video.render_thread;
++    if (is(item, "graphics.internal_resolution")) return g_video.renderer == 1 && !netplay();
      if (is(item, "graphics.vsync")) return !g_vsync_overridden;
-@@ -293,17 +1116,22 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
+     if (item && item->key && !std::strncmp(item->key, "media.", 6)) return disc_count() > 1 && !netplay();
+     return 1;
+@@ -293,17 +1130,22 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
  void cb_visibility(void *, int open) {
      if (!g_host) return;
      if (open) {
@@ -2220,7 +2318,7 @@ index a8f9032..730661e 100644
          g_paused = false;
          if (g_pause_in_menu && g_host->set_paused) {
              g_paused = g_host->set_paused(1) != 0;
-@@ -329,6 +1157,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -329,6 +1171,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
  #endif
      g_host = host;
      if (g_ui) recomp_runtime_ui_destroy(g_ui);
@@ -2228,7 +2326,7 @@ index a8f9032..730661e 100644
      const int discs = disc_count();
      g_extra[DISC].maximum = discs > 1 ? discs : 1;
      RecompLauncherCGameInfo gi{};
-@@ -351,7 +1180,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -351,7 +1194,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
          }
      }
      RecompRuntimeUiStandardConfig cfg{};
@@ -2237,7 +2335,7 @@ index a8f9032..730661e 100644
      cfg.menu.subtitle = g_subtitle;
      cfg.menu.theme = "psx";
      cfg.menu.accept_label = "Enter / Cross";
-@@ -374,15 +1203,52 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
+@@ -374,15 +1217,52 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
      const size_t base = discs > 1 ? INSERT + 1 : DISC;
      for (size_t i = 0; i < base; ++i) g_items[n++] = g_extra[i];
      if (session) {
@@ -2293,7 +2391,7 @@ index a8f9032..730661e 100644
      if (!g_ui) { g_host = nullptr; return 0; }
      return 1;
  }
-@@ -392,11 +1258,49 @@ int p_is_open(void *) {
+@@ -392,11 +1272,49 @@ int p_is_open(void *) {
      std::lock_guard<std::mutex> lk(lock());
      return g_ui && recomp_runtime_ui_is_open(g_ui);
  }
@@ -2345,7 +2443,7 @@ index a8f9032..730661e 100644
  }
  void p_draw(void *, int w, int h) { draw(w, h); }
  void p_detach(void *) {
-@@ -410,6 +1314,9 @@ void p_detach(void *) {
+@@ -410,6 +1328,9 @@ void p_detach(void *) {
      g_host = nullptr;
  }
  
@@ -2355,7 +2453,7 @@ index a8f9032..730661e 100644
  const PsxMenuProvider g_provider = {
      PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
      p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
-@@ -425,16 +1332,253 @@ RecompRuntimeUi *model() { return g_ui; }
+@@ -425,16 +1346,253 @@ RecompRuntimeUi *model() { return g_ui; }
  void input(int in) {
      if (!g_ui) return;
      if (in == RECOMP_RUNTIME_UI_INPUT_TOGGLE) {
@@ -2363,8 +2461,9 @@ index a8f9032..730661e 100644
 -        else recomp_runtime_ui_open(g_ui);
 +        if (recomp_runtime_ui_is_open(g_ui)) close_menu();
 +        else open_menu();
-+        return;
-+    }
+         return;
+     }
+-    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
 +    nav(in, 0);
 +}
 +void menu_status(const char *text) { status(text); }
@@ -2535,9 +2634,8 @@ index a8f9032..730661e 100644
 +    }
 +    if (g_ui->editing_text) {
 +        recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
-         return;
-     }
--    recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, 0);
++        return;
++    }
 +    // Moving on: the last message gives way to the new line's description.
 +    if (in == RECOMP_RUNTIME_UI_INPUT_UP || in == RECOMP_RUNTIME_UI_INPUT_DOWN || in == RECOMP_RUNTIME_UI_INPUT_BACK)
 +        g_ui->status_frames = 0;

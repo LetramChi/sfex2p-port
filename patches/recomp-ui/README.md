@@ -35,4 +35,7 @@ El menu completo (F1) (diseno en docs/MENU.md):
 - Controls: Player 1 / 2 con Device, Quick remap, Test controller (panel
   arcade), una fila por boton con la accion del juego
   (`recomp_ui_psx_menu_set_attack_buttons`) y Reset. Archivo: `src/consoles/psx/psx_menu_controls.cpp`.
+- Internal resolution por los ajustes de video (en vivo y guardada, con Match
+  display), no por el paquete de mods que ya no existe. Sin Render thread ni
+  Present thread: el dibujo propio no los usa.
 - Navegacion en dos columnas, mouse, F1 y PS / Guide. Ver docs/MENU.md.

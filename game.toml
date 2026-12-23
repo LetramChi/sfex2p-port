@@ -76,7 +76,7 @@ hidden_settings = [
     "video.pgxp_tolerance", "video.pgxp_position_fallback", "video.pgxp_preserve_projection",
     "video.pgxp_depth_buffer", "video.pgxp_depth_threshold", "video.pgxp_color_correction",
     "video.pgxp_seam", "video.pgxp_cpu_mode", "video.texture_window_batching",
-    "video.accurate_blending", "video.post_shader", "video.dynamic_resolution_min",
+    "video.accurate_blending", "video.post_shader", "video.dynamic_resolution_min", "video.dynamic_resolution",
     "video.match_display_max_lines", "video.supersample", "video.supersample_disable_at_lines",
 ]
 overlay_cache = false
@@ -90,6 +90,8 @@ aspect_ratio = "4:3"
 # Resolucion interna 4x (960 lineas): nitido y liviano para graficos
 # integrados (Iris Xe). "display" iguala la pantalla, mas pesado.
 internal_resolution = "4x"
+# El dibujo propio no usa otro hilo: sin esas filas en el launcher.
+offer_render_pipeline = false
 resolution_reference_lines = 240
 # PGXP: texturas con perspectiva correcta (sin deformacion del suelo).
 # Correccion de geometria (vertices sin temblor), color y proyeccion con
