@@ -56,7 +56,6 @@ static int s_history_on = 1;
 static int s_style = SFEX_STYLE_ARCADE;
 static int s_band = SFEX_BAND_INFO;
 static int s_meter_on;      /* medidor de cuadros (recuadro sobre la imagen) */
-static int s_meter_top;     /* opcion meter-position: 0 sobre el COMMAND DISPLAY, 1 bajo las barras de vida */
 static int s_resized;           /* ya se ensancho la ventana esta sesion */
 /* Se ensancha recien cuando el juego presenta cuadros seguido: si se hace en
  * el arranque (pantalla apagada, sin presents) Windows pinta de blanco la
@@ -382,6 +381,7 @@ static void update_characters(void)
 #define MODE_OPTIONS  7
 #define MODE_BONUS    9     /* VS Bison II corre en el modo 1 y vuelve al 9 entre peleas */
 #define RAM_MENU_SUB  0x800D0553u   /* escena 4: 0 grilla de MODE SELECT, 2 menu de Bonus */
+#define BAND_ROWS     12              /* linea de dano sobre la imagen, abajo */
 #define GRID_FRAMES   30
 /* "00 WIN 04" de la seleccion: lo lleva el juego (ARCADE.OVL 0x801099F8), uno
  * solo para VS Battle y VS Bison II, y no lo borra nunca. Team Battle es el
@@ -697,7 +697,6 @@ static size_t s_band_cap;
 static int s_band_w, s_band_h;
 static uint32_t s_band_drawn[2], s_band_ver;
 static int s_band_shown;
-static int s_meter_y;                 /* donde quedo el medidor (ventana) */
 static uint8_t s_round = 0xFF;
 
 static void hide_band(void)
@@ -803,11 +802,12 @@ static void update_meter(void)
     int bh = sfex_meter_box_height(s);
     int band = H * sfex_image_shift_rows() / FIELD_ROWS;     /* franja negra de abajo */
     int x = (W - bw) / 2;
-    /* Bottom: apoyado sobre la fila del COMMAND DISPLAY de Practice (sus
-     * flechas ocupan las ultimas ~32 filas de la imagen), sin taparla.
-     * Top: bajo las barras de vida (terminan cerca de la fila 37). */
-    int y = s_meter_top ? H * 38 / FIELD_ROWS
-                        : H - band - H * 32 / FIELD_ROWS - bh;
+    /* Apoyado sobre la fila del COMMAND DISPLAY de Practice (sus flechas ocupan
+     * las ultimas ~32 filas de la imagen); en los demas modos, sobre la linea
+     * de dano. */
+    int under = psx_mod_read_byte(RAM_MODE) == MODE_PRACTICE ? 32
+              : sfex_image_full() && s_band == SFEX_BAND_INFO ? BAND_ROWS : 4;
+    int y = H - band - H * under / FIELD_ROWS - bh;
     if (y < 0) { hide_meter(); return; }
     if (bw != s_meter_w || bh != s_meter_h || s_meter_drawn != s_meter.version) {
         size_t need = (size_t)bw * bh * 4;
@@ -836,7 +836,6 @@ static void update_meter(void)
     sfex_hud_layer_publish(SFEX_HUD_LAYER_METER, 1, s_meter_img, bw, bh, s_meter_ver,
                            x, y, bw, bh);
     s_meter_shown = 1;
-    s_meter_y = y;
 }
 
 /* Pantalla de guardados de Director: puede seguir en la escena de la pelea. */
@@ -865,7 +864,7 @@ static void update_band(void)
 
     if (!hud_visible()) { hide_band(); return; }
     const int full = sfex_image_full();
-    int rows = full ? 12 : sfex_image_shift_rows();
+    int rows = full ? BAND_ROWS : sfex_image_shift_rows();
     int W = 0, H = 0;
     sfex_hud_drawable(&W, &H);
     if (rows <= 0 || W <= 0 || H <= 0) { hide_band(); return; }
@@ -896,12 +895,9 @@ static void update_band(void)
         s_band_drawn[1] = s_combo[1].version;
         s_band_ver++;
     }
-    /* Sin franja negra el texto va sobre la imagen: encima del medidor, o de la
-     * fila del COMMAND DISPLAY en Practice. */
+    /* Siempre abajo del todo: el COMMAND DISPLAY de Practice termina justo
+     * encima, y el medidor se apoya arriba de los dos. */
     int y = H - bh;
-    if (full && s_meter_shown && !s_meter_top) y = s_meter_y - bh;
-    else if (full && psx_mod_read_byte(RAM_MODE) == MODE_PRACTICE) y -= H * 32 / FIELD_ROWS;
-    if (y < 0) y = 0;
     sfex_hud_layer_publish(SFEX_HUD_LAYER_BAND, 1, s_band_img, gw, bh, s_band_ver,
                            (W - gw) / 2, y, gw, bh);
     s_band_shown = 1;
@@ -999,9 +995,6 @@ int sfex_wide_option_changed(const char* option_id, const char* value)
     else if (!strcmp(option_id, "frame-meter")) {
         s_meter_on = strcmp(value, "on") == 0;
         s_meter_w = s_meter_h = 0;
-    } else if (!strcmp(option_id, "meter-position")) {
-        s_meter_top = strcmp(value, "top") == 0;
-        s_meter_w = s_meter_h = 0;
     } else if (!strcmp(option_id, "bottom-band")) {
         /* "meter" era la franja con el medidor: ahora franja de info + medidor */
         if (!strcmp(value, "meter")) s_meter_on = 1;
@@ -1035,8 +1028,6 @@ void sfex_wide_activate(void)
     }
     if (psx_mod_current_option_value("frame-meter", v, sizeof(v)) && strcmp(v, "on") == 0)
         s_meter_on = 1;
-    s_meter_top = psx_mod_current_option_value("meter-position", v, sizeof(v)) &&
-                  strcmp(v, "top") == 0;
     sfex_image_shape_refresh();         /* antes de elegir la ventana */
     s_resized = 0;
     s_steady = 0;
