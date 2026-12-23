@@ -197,6 +197,8 @@ Tambien en este parche:
   loading. Solo cambia el ritmo en la ventana, no los cuadros del juego.
 
 ## 0021-disc-folder.patch
+
+La firma del disco se toma de disc.map en vez de releer todo data/ en cada apertura.
 - `disc_folder.h`: un disco de una pista guardado como carpeta de archivos
   (`disc.map`). `PS1::ISOReader` abre ese indice igual que un .cue o .chd.
 - `set_disc_folder_provider`: el juego dice que disco usar, antes del launcher

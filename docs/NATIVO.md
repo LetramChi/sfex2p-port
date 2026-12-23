@@ -10,7 +10,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; Pablo en Windows: Director, clones y memory card bien |
-| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles, sonido y CD hechos; siguen video y base del programa |
+| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles, sonido, CD y ordenes de video hechos; siguen el dibujo con OpenGL y la base del programa |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
 Al terminar la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
@@ -142,7 +142,7 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   savestates y repeticiones anteriores dejan de abrir. Lo mismo gte.cpp, pgxp.cpp y
   las demas de esa lista. Por eso el patch 0022 va en iso_reader_c.cpp. `spu.c` ya no
   se compila (etapa 6), pero la identidad se sigue calculando con el archivo
-  (igual `cdrom.c` y `sio.c`).
+  (igual `cdrom.c`, `sio.c` y `gpu.c`).
 - Comprobado (22 dic 2026): decodificador igual al de psxrecomp en 16.000 sectores;
   la rutina contra la original en un emulador (tools/prueba/cd_contra_original.py),
   108.600 cuadros: iguales salvo que el final de la pista se nota un cuadro antes, y
@@ -257,3 +257,32 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   (parte "core") aunque termina con 0 paginas distintas. Visto 1 vez en 4 grabaciones;
   no se sabe si ya pasaba antes. Buscar que dato no viaja en el estado (interrupts,
   timers, i-cache o bitmap de paginas).
+
+### Video, parte 1: las ordenes de dibujo (src/port/sfex_gpu.c; 23 dic 2026)
+
+- Reemplaza gpu.c de psxrecomp (9.100 lineas). El juego usa 20 ordenes de dibujo mas
+  copias, envios de textura y ajustes; no lee de vuelta la memoria de video ni usa 24
+  bits (si lo hiciera queda en sfex_port.log). Una funcion atiende todos los poligonos y
+  otra todos los rectangulos. PGXP sigue igual.
+- Las filas de arriba reveladas y las paginas enteras (parches propios de gpu.c) ahora
+  viven aqui.
+- sfex_gpu_none.c: 165 funciones de pantalla ancha y peliculas que psxrecomp aun
+  consulta; responden "sin cambios". Se va con la base.
+- Prueba: tools/prueba/video/armar.sh enlaza un ejecutable con los dos modulos, que
+  corren a la vez y comparan cada llamada, cada respuesta y el estado en cada cuadro:
+  11 millones de comparaciones (Arcade, Practice, bonus, Bison II, Director, menus;
+  software y OpenGL), 0 distintas. Un error puesto a proposito aparece.
+- Los estados anteriores abren.
+
+Lo que sigue del video:
+
+2. El dibujo: gpu_gl_renderer.c (12.400 lineas), gpu_sw_renderer.c (2.100) y gpu_render.c.
+   Mismo metodo: comparar la imagen de cada cuadro contra la de hoy.
+3. La presentacion en ventana: va con la base del programa (main.cpp).
+
+### Arranque
+
+En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma
+(3,7 s en la maquina de pruebas). El patch 0021 usa la firma que ya trae disc.map,
+comprobada al crear la copia; al abrir se revisa el tamano de cada archivo. Desde un
+.cue no cambia nada.
