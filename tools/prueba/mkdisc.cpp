@@ -1,5 +1,6 @@
-// disco sintetico con los archivos reales de US en sus LBA, XA inventado y un sector dañado
+// disco sintetico con los archivos reales de US en sus LBA, XA con un tono por canal y un sector dañado
 #include "iso_reader.h"
+#include <cmath>
 #include <cstdlib>
 #include <map>
 #include <set>
@@ -30,9 +31,9 @@ int main(int c,char**a){ // base files.txt out
   auto blk=[&](uint32_t b,const std::vector<uint8_t>&d){if(i>=b&&i<b+d.size()/2048)memcpy(s+24,&d[(i-b)*2048],2048);};
   if(i==16)memcpy(s+24,pvd.data(),2048);blk(rl,root);blk(pl,pt);for(auto&d:D)blk(d.second.first,d.second.second);
   if(k<v.size()&&i>=v[k].lba){const E&e=v[k];uint32_t n=i-e.lba,ns=(e.size+2047)/2048;
-   if(e.xa){f2=true;srand(i);s[16]=s[20]=1;s[17]=s[21]=i%8;s[18]=s[22]=0x64;s[19]=s[23]=1;for(int j=24;j<2348;j++)s[j]=rand();cd::header(i,s);uint32_t x=cd::edc(s+16,2332);memcpy(s+2348,&x,4);}
+   if(e.xa){f2=true;srand(i);s[16]=s[20]=1;s[17]=s[21]=i%8;s[18]=s[22]=0x64;s[19]=s[23]=1;{double f=200+60*(i%8);uint32_t base=(n/8)*2016;for(int g=0;g<18;g++)for(int u=0;u<8;u++){s[24+g*128+4+u]=0;for(int m=0;m<28;m++){double t=(base+(g*4+u/2)*28+m)/37800.0;int v=(int)lround(5*sin(6.283185307*f*t))&15;s[24+g*128+16+u/2+m*4]|=v<<(u&1?4:0);}}}cd::header(i,s);uint32_t x=cd::edc(s+16,2332);memcpy(s+2348,&x,4);}
    else{if(cur!=&e){f.close();f.clear();f.open(std::string(a[1])+"/"+e.n,std::ios::binary);cur=&e;}f.read((char*)s+24,2048);if(n+1==ns)sub=0x008900;}}
-  if(i>=total-150){f2=true;cd::header(i,s);s[18]=s[22]=0x20;}
+  if(i>=total-120){f2=true;cd::header(i,s);s[18]=s[22]=0x20;}
   if(!f2){cd::finish_form1(i,sub,s);if(i%977==0){uint8_t t[2352];memcpy(t,s,2352);memset(t+12,0,4);memset(t+2076,0,276);ecc_generate(t);if(memcmp(t+2076,s+2076,276))eccbad++;}}
   if(i==700||i==12860)s[2100]^=0x55; // ecc rara dentro de dos archivos
   o.write((char*)s,2352);}

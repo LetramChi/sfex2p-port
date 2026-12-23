@@ -201,3 +201,8 @@ Tambien en este parche:
   (`disc.map`). `PS1::ISOReader` abre ese indice igual que un .cue o .chd.
 - `set_disc_folder_provider`: el juego dice que disco usar, antes del launcher
   (si falta la imagen) y al partir. Lo usa src/port/sfex_data.cpp.
+
+## 0022-mounted-disc-reader.patch
+- `iso_mounted_read_raw`: lee un sector del disco montado sin pasar por el lector
+  simulado (src/port/sfex_cd.c). En iso_reader_c.cpp porque cdrom.c y spu.c son
+  parte de la identidad de ejecucion.

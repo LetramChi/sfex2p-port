@@ -1,0 +1,41 @@
+diff --git a/runtime/src/iso_reader_c.cpp b/runtime/src/iso_reader_c.cpp
+index f26415c9..f50a9602 100644
+--- a/runtime/src/iso_reader_c.cpp
++++ b/runtime/src/iso_reader_c.cpp
+@@ -12,15 +12,28 @@
+ 
+ extern "C" {
+ 
++int iso_read_raw_sector(void* handle, uint32_t lba, uint8_t* buffer, int size);
++
++/* sfex2p-port: the disc the drive has mounted, for a title that plays its own
++ * files (src/port/sfex_cd.c). Kept here and not in cdrom.c: that file and spu.c
++ * are part of the execution identity, and changing them voids every savestate
++ * and replay made before. */
++static void* s_mounted;
++
+ void* iso_open(const char* path) {
+     auto* reader = new PS1::ISOReader();
+     if (!reader->Open(path)) {
+         delete reader;
+         return nullptr;
+     }
++    s_mounted = reader;
+     return reader;
+ }
+ 
++int iso_mounted_read_raw(uint32_t lba, uint8_t* buffer) {
++    return iso_read_raw_sector(s_mounted, lba, buffer, 2352);
++}
++
+ int iso_read_sector(void* handle, uint32_t lba, uint8_t* buffer, int size) {
+     if (!handle || !buffer || size < 2048) return 0;
+     auto* reader = static_cast<PS1::ISOReader*>(handle);
+@@ -106,6 +119,7 @@ int iso_track_is_audio(void* handle, int track) {
+ 
+ void iso_close(void* handle) {
+     if (!handle) return;
++    if (handle == s_mounted) s_mounted = nullptr;
+     auto* reader = static_cast<PS1::ISOReader*>(handle);
+     reader->Close();
+     delete reader;
