@@ -12,7 +12,7 @@ index 9b9bf5b..0bac595 100644
          ${RUI_SRC}/consoles/n64/n64_binds.c        # N64-native input.cfg bridge (keyboard table + mirror)
          ${RUI_SRC}/consoles/n64/n64_pad_binds.c    # N64 button table over common/pad_binds.c
 diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
-index f9cd54f..51bc87b 100644
+index f9cd54f..0104bd5 100644
 --- a/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/src/common/backends/imgui/launcher_imgui.cpp
 @@ -3993,7 +3993,7 @@ int avail_save(const LauncherModel* m) {
@@ -24,6 +24,15 @@ index f9cd54f..51bc87b 100644
      if (kind == SAVE_SRAM)    return m->saves_supported;
      return 0;
  }
+@@ -16043,7 +16043,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+ 
+     const ImVec2 win = ImGui::GetWindowPos();
+     if (m->view == LNG_VIEW_DASHBOARD && !is_ps2_host(m)) {
+-        if (!s_host_controls || !s_host_controls->hide_skip_launcher) {
++        if (false) {   /* sfex2p-port: the game always starts without the launcher */
+         bool skip = m->s.skip_launcher != 0;
+         ImGui::SetCursorScreenPos(ImVec2(origin.x, cta_y + (play_h - ImGui::GetFrameHeight()) * 0.5f));
+         if (ImGui::Checkbox(ui_text("Skip launcher on boot"), &skip))
 diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
 index c48b324..994d375 100644
 --- a/src/common/launcher_model.c

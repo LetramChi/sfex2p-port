@@ -111,6 +111,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_host.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_data.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_setup.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_director.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_cd.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_loads.c"
@@ -136,6 +137,7 @@ set(SFEX_SLIM_OUT
     runtime/src/mod_builtin_hd_textures.c
     runtime/src/overlay_capture.c runtime/src/data_shards.c
     runtime/src/frame_trace.c runtime/src/audio_trace.c
+    runtime/src/spu_shadow.c runtime/src/audio_shadow.c
     runtime/src/parity_trace.c runtime/src/device_trace.c
     runtime/src/debug_trace_ranges.c runtime/src/event_ring.c
     runtime/src/host_span_ring.c runtime/src/host_sampler.c
@@ -176,9 +178,6 @@ foreach(_def PSX_HAS_TCP_DEBUG PSX_HAS_DIAGNOSTIC_RINGS)
     list(TRANSFORM _sfex_defs REPLACE "^${_def}=1$" "${_def}=0")
 endforeach()
 set_target_properties(psx-runtime PROPERTIES COMPILE_DEFINITIONS "${_sfex_defs}")
-# "Enhanced audio" (spu_shadow.c) se alimenta de spu.c bajo esa misma marca.
-set_property(SOURCE "${PSXRECOMP_ROOT}/runtime/src/spu.c" APPEND PROPERTY COMPILE_OPTIONS
-    -UPSX_HAS_DIAGNOSTIC_RINGS -DPSX_HAS_DIAGNOSTIC_RINGS=1)
 
 # Mapa del enlazador junto al exe: el perfil por muestreo (SFEX_PROFILE=1,
 # src/port/sfex_prof.c) lo lee para poner nombre a las direcciones.

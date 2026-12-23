@@ -194,7 +194,17 @@ void sfex_hud_draw(int width, int height, void* ctx)
     atomic_fetch_add(&s_presents, 1u);
     atomic_store(&s_draw_w, width);
     atomic_store(&s_draw_h, height);
-    if (!atomic_load(&s_window)) atomic_store(&s_window, (void*)SDL_GL_GetCurrentWindow());
+    /* Ventana nueva (se paso por el launcher): los objetos GL eran de la otra. El
+     * numero de ventana no se repite; los punteros si pueden repetirse. */
+    static uint32_t s_window_id;
+    SDL_Window* const win = SDL_GL_GetCurrentWindow();
+    const uint32_t id = win ? (uint32_t)SDL_GetWindowID(win) : 0;
+    if (id && id != s_window_id) {
+        s_window_id = id;
+        atomic_store(&s_window, (void*)win);
+        s_gl_ready = s_gl_failed = 0;
+        for (int i = 0; i < SFEX_HUD_LAYERS; i++) s_tex_w[i] = s_tex_h[i] = 0;
+    }
     if (s_gl_failed || width <= 0 || height <= 0) return;
 
     /* Copia local de lo publicado (solo pixeles de capas que cambiaron). */

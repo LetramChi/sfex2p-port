@@ -22,7 +22,10 @@ FIRST START
 1. Unzip the SFEX2Plus folder wherever you like (Desktop, Documents, a USB
    drive). Do not move the .exe out of the folder.
 2. Open @EXE@.
-3. On the home screen pick your disc (.cue or .chd) and press Play.
+3. Choose your disc (.cue or .chd), or drop the file on the window. The game
+   files are copied once (you see the progress) and the game starts.
+
+From then on the .exe goes straight to the game.
 
 If Windows shows "Windows protected your PC", press "More info" and then
 "Run anyway" (the .exe is not signed).
@@ -31,7 +34,7 @@ If Windows shows "Windows protected your PC", press "More info" and then
 OPTIONAL: THE SONY BIOS
 -----------------------
 If you have your own SCPH1001.BIN (version 2.2) you can pick it in the
-launcher, Settings. "Use OpenBIOS" goes back to the included one.
+launcher (F1 menu > LAUNCHER), Settings. "Use OpenBIOS" goes back to the included one.
 - Replays and saved states only work with the BIOS they were made with.
 - The memory card works with both.
 - To play online or share replays, both players need the same BIOS.
@@ -91,9 +94,9 @@ WHERE EVERYTHING GOES
 ---------------------
 Everything is saved inside this same folder:
 - saves\            your progress, replays and states
-- data\             the game files, copied from your disc as soon as you pick it
-                    (about 420 MB). Once the game says "Game files
-                    ready", the disc image is no longer needed. Do not share it.
+- data\             the game files, copied from your disc the first time
+                    (about 420 MB). After that the disc image is no
+                    longer needed. Do not share it.
 - settings.toml     launcher and menu settings
 - input.ini         controller buttons
 - keybinds.ini      keyboard keys
