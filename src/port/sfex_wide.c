@@ -379,6 +379,10 @@ static void update_characters(void)
 #define MODE_VERSUS   1
 #define MODE_PRACTICE 5
 #define MODE_OPTIONS  7
+#define MODE_PERFORM  10
+#define MODE_DIRECTOR 11
+#define RAM_ARC_STEP  0x801E6671u     /* paso del modulo (0x801E6670) */
+#define STEP_DIRECTOR_END 15
 #define MODE_BONUS    9     /* VS Bison II corre en el modo 1 y vuelve al 9 entre peleas */
 #define RAM_MENU_SUB  0x800D0553u   /* escena 4: 0 grilla de MODE SELECT, 2 menu de Bonus */
 #define BAND_ROWS     12              /* linea de dano sobre la imagen, abajo */
@@ -403,6 +407,16 @@ static int in_fight_now(uint8_t sc)
 {
     return chars_valid() &&
            sc != SCENE_MENUS && sc != SCENE_CONT && sc != SCENE_TITLE;
+}
+
+/* Director: grabada la pelea siguen "WATCH THE REPLAY?", "SAVE?" y la lista de
+ * guardado, con los personajes aun cargados; el paso del modulo pasa de 4 a 15. */
+static int fight_on_screen(void)
+{
+    uint8_t mode = psx_mod_read_byte(RAM_MODE);
+    if ((mode == MODE_PERFORM || mode == MODE_DIRECTOR) &&
+        psx_mod_read_byte(RAM_ARC_STEP) == STEP_DIRECTOR_END) return 0;
+    return in_fight_now(psx_mod_read_byte(RAM_SCENE_ID));
 }
 
 static void publish_wins(void)
@@ -752,7 +766,7 @@ static void update_meter(void)
 {
     /* fuera de la pelea (continue, ganador, menus) se borra: la pelea
      * siguiente parte de cero aunque el round no cambie */
-    if (!s_meter_on || !in_fight_now(psx_mod_read_byte(RAM_SCENE_ID))) {
+    if (!s_meter_on || !fight_on_screen()) {
         sfex_fm_reset(&s_meter);
         s_meter_round = 0xFF;
         hide_meter();
@@ -846,7 +860,7 @@ static void update_band(void)
     if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
     /* En los menus, el continue y la pantalla del ganador los personajes siguen
      * validos en RAM: sin mirar la escena quedaba el ultimo combo. */
-    int in_fight = in_fight_now(psx_mod_read_byte(RAM_SCENE_ID));
+    int in_fight = fight_on_screen();
     if (!in_fight) { reset_combos(); s_round = 0xFF; hide_band(); return; }
 
     uint8_t round = psx_mod_read_byte(RAM_ROUND);
@@ -938,8 +952,20 @@ static void update_motion(void)
     }
 }
 
+/* Pausa larga entre dos cuadros: junto a los mensajes "control:" dice si un
+ * congelamiento viene del control o de otra parte. */
+static void note_stall(void)
+{
+    static uint64_t last;
+    uint64_t now = (uint64_t)SDL_GetTicks();
+    if (last && now - last >= 300)
+        sfex_logf("sfex: el juego estuvo detenido %u ms\n", (unsigned)(now - last));
+    last = now;
+}
+
 void sfex_wide_vblank(void)
 {
+    note_stall();
     sfex_select_hold_vblank();   /* SELECT mantenido: menu F10 (sfex_port.c) */
     sfex_wide_note_vblank();
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());

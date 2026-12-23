@@ -1,0 +1,61 @@
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 23dc2a0d..1f7f692b 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -6695,7 +6695,26 @@ static void close_player(PlayerInput& p) {
+     p.steering_wheel = false;
+ }
+ 
++/* sfex2p-port: que paso con un control se demoro (conectar o desconectar puede
++ * detener el hilo principal dentro de SDL). Va a sfex_port.log. */
++extern "C" void sfex_logf(const char* fmt, ...);
++struct SlowInputStep {
++    const char* what;
++    uint64_t t0;
++    explicit SlowInputStep(const char* w) : what(w), t0(SDL_GetTicks64()) {}
++    ~SlowInputStep() {
++        const uint64_t ms = SDL_GetTicks64() - t0;
++        if (ms >= 40)
++            sfex_logf("sfex: control: %s tardo %u ms\n", what, (unsigned)ms);
++    }
++};
++static bool poll_event_timed(SDL_Event* ev) {
++    SlowInputStep step("SDL (buscar controles y eventos)");
++    return SDL_PollEvent(ev);
++}
++
+ static void close_controller(void) {
++    SlowInputStep step("cerrar");
+     for (int s = 0; s < PSX_MAX_PLAYERS; s++)
+         close_player(g_players[s]);
+ }
+@@ -6963,6 +6982,7 @@ static int assert_sio_pad_profile(int s, bool dev_here) {
+  * While delay-sync netplay is active, SIO connection/type are owned by
+  * psx_netplay (session slots stay plugged); only refresh host SDL handles. */
+ static void refresh_player_devices(void) {
++    SlowInputStep step("abrir / asignar");
+     struct Presentation {
+         int source = -1, device = -1;
+         SDL_JoystickID instance = 0;
+@@ -10480,7 +10500,10 @@ static void toggle_live_pad_mode(int s) {
+ 
+ static bool drain_host_events() {
+     SDL_Event ev;
+-    while (SDL_PollEvent(&ev)) {
++    while (poll_event_timed(&ev)) {
++        if (ev.type == SDL_CONTROLLERDEVICEADDED || ev.type == SDL_CONTROLLERDEVICEREMOVED)
++            sfex_logf("sfex: control %s\n",
++                      ev.type == SDL_CONTROLLERDEVICEADDED ? "conectado" : "desconectado");
+         if (steam_desktop_echo_event(ev)) continue;
+         if (psx_local_mouse_event(ev)) continue;
+         /* In-game overlay provider sees events first (host_overlay.h P3). */
+@@ -11875,7 +11898,8 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+          * Self-check record keeps pads boundary-latched (netplay tick
+          * semantics) — the mid-frame re-sample would fork the resim. */
+         if (g_low_latency_input && !psx_selfcheck_input_locked()) {
+-            SDL_GameControllerUpdate();  /* refresh pad state after the wait */
++            { SlowInputStep step("SDL (leer controles)");
++            SDL_GameControllerUpdate(); }  /* refresh pad state after the wait */
+             if (psx_local_mouse_installed()) {
+                 psx_local_mouse_begin(sdl_window, !mouse_seat_configured() && local_mouse_live(override));
+                 if (!drain_host_events()) return ep;

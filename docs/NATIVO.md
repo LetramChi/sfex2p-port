@@ -9,7 +9,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 2. Datos extraidos | El primer inicio saca los archivos del disco a data/ | Hecha; probada en el juego en Linux (con y sin la imagen); y por Pablo: musica, voces, repeticiones y arranque sin disco |
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
-| 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; probada en Linux; falta Pablo en Windows |
+| 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; Pablo en Windows: Director, clones y memory card bien |
 | 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
