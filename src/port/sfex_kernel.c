@@ -19,6 +19,7 @@
 #include "cpu_state.h"
 #include "memcard.h"
 #include "psx_cycles.h"
+#include "sfex_input.h"
 #include "sfex_kernel.h"
 #include "sfex_log.h"
 
@@ -81,7 +82,6 @@ static const char k_exe[] = "SLUS_011.05;1";
 #define I_STAT 0x1F801070u
 #define I_MASK 0x1F801074u
 #define IRQ_VBLANK 0x01u
-#define IRQ_PAD    0x80u
 
 enum { AT = 1, V0, V1, A0, A1, A2, A3, T1 = 9, K0 = 26, K1, GP, SP, FP, RA };
 #define C0_SR 12
@@ -103,7 +103,6 @@ static uint32_t rd(uint32_t a) { return s_cpu->read_word(a); }
 static void     wr(uint32_t a, uint32_t v) { s_cpu->write_word(a, v); }
 static uint8_t  rb(uint32_t a) { return s_cpu->read_byte(a); }
 static void     wb(uint32_t a, uint8_t v) { s_cpu->write_byte(a, v); }
-static uint16_t rh(uint32_t a) { return s_cpu->read_half(a); }
 static void     wh(uint32_t a, uint16_t v) { s_cpu->write_half(a, v); }
 static void     spend(uint32_t cycles) { psx_advance_cycles(cycles); }
 
@@ -293,69 +292,21 @@ static void exception(void)
 }
 
 /* --- mandos: se leen una vez por cuadro, en el VBlank -------------------------- */
-#define SIO_DATA 0x1F801040u
-#define SIO_STAT 0x1F801044u
-#define SIO_MODE 0x1F801048u
-#define SIO_CTRL 0x1F80104Au
-#define SIO_BAUD 0x1F80104Eu
+static void read_pads(void)
+{
+    for (uint32_t port = 0; port < 2u; port++) {
+        const uint32_t to = rd(K_PADBUF + port * 4u);
+        uint8_t in[7];
+        if (!to) continue;
+        const int n = sfex_input_read(port, in);
+        wb(to, n ? 0 : 0xFF);       /* 0xFF = sin control */
+        for (int i = 0; i < n; i++) wb(to + 1u + (uint32_t)i, in[i]);
+    }
+}
 
-static int pad_wait(uint32_t address, uint32_t bit, uint32_t tries)
-{
-    while (!(rd(address) & bit)) {
-        if (!tries--) return 0;
-        spend(16);
-    }
-    return 1;
-}
-/* Manda un byte y recibe otro; last = no se espera que el mando pida mas. */
-static int pad_byte(uint8_t out, uint8_t* in, int last)
-{
-    wr(I_STAT, ~IRQ_PAD);
-    wb(SIO_DATA, out);
-    spend(40);
-    wh(SIO_CTRL, (uint16_t)(rh(SIO_CTRL) | 0x10u));
-    if (!pad_wait(SIO_STAT, 2u, 400)) return 0;
-    *in = rb(SIO_DATA);
-    return last || pad_wait(I_STAT, IRQ_PAD, 80);
-}
-static void read_pad(uint32_t port)
-{
-    const uint32_t to = rd(K_PADBUF + port * 4u);
-    const uint16_t select = port ? 0x2000u : 0;
-    uint8_t b = 0, id = 0;
-    if (!to) return;
-    wb(to, 0xFF);
-    wh(SIO_CTRL, select | 0x0002u);
-    (void)rb(SIO_DATA);
-    spend(80);
-    wh(SIO_CTRL, select | 0x1003u);
-    int ok = pad_byte(0x01, &b, 0) && pad_byte(0x42, &id, 0);
-    if (ok) {
-        wb(to + 1u, id);
-        ok = pad_byte(0, &b, 0) && b == 0x5A;
-    }
-    const uint32_t bytes = ((id & 15u) ? (id & 15u) : 16u) * 2u;
-    for (uint32_t i = 0; ok && i < bytes; i++) {
-        ok = pad_byte(0, &b, i + 1u == bytes);
-        if (ok) wb(to + 2u + i, b);
-    }
-    if (ok) wb(to, 0);
-    wh(SIO_CTRL, 0);
-    wr(I_STAT, ~IRQ_PAD);
-}
-static void read_pads(void) { read_pad(0); read_pad(1); }
-
-static void sio_setup(void)
-{
-    wh(SIO_CTRL, 0x40);
-    wh(SIO_BAUD, 0x88);
-    wh(SIO_MODE, 13);
-    wh(SIO_CTRL, 0);
-}
 /* El manejador de VBlank propio, puesto de nuevo al frente. */
 static void vblank_on(void)
 {
-    sio_setup();
     dequeue(2, NODE(N_PAD));
     enqueue(2, NODE(N_PAD));
     wr(I_MASK, rd(I_MASK) | IRQ_VBLANK);
