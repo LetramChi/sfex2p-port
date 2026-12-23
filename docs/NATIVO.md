@@ -10,7 +10,7 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; Pablo en Windows: Director, clones y memory card bien |
-| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | |
+| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles en un hilo propio |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
 Al terminar la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
@@ -191,3 +191,25 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   sync": la comprobacion incluye datos internos (ciclos, cache, codigo interpretado).
 - Desde un .chd no se generan (la herramienta lee .cue): build.sh avisa.
 - Lo que falta para no depender de psxrecomp al correr es la etapa 6.
+
+## Etapa 6: controles, sonido y video (en curso)
+
+### Controles en un hilo aparte (src/port/sfex_pads.cpp; 23 dic 2026)
+
+- Problema: al conectar o desconectar un control el juego se congelaba unos segundos.
+  SDL busca, abre y lee los controles dentro de SDL_PollEvent, en el hilo que dibuja, y
+  Windows vuelve a recorrer todos los dispositivos. Misma causa y mismo arreglo que en
+  Hyper SFA MAX y KOF XI: es transversal a los ports.
+- Un hilo propio hace todo eso cada 1 ms y guarda una copia (botones, ejes, nombre,
+  GUID); el juego y el menu F1 leen la copia. La vibracion se le pide al hilo.
+- Sin parches: CMakeLists.txt antepone sfex_pads.h a main.cpp, imgui_impl_sdl3.cpp y
+  psx_menu_controls.cpp, y ahi los nombres de SDL pasan a las funciones sfex_pads_*. Si
+  psxrecomp empieza a usar otra funcion de controles de SDL, agregarla a esa lista.
+- Mientras Windows busca (mas de 200 ms) los botones cuentan como sueltos, para que no
+  quede uno apretado; el teclado sigue funcionando.
+- El hilo arranca con el primer cuadro y para al cerrar la ventana del juego: el
+  launcher y la pantalla de instalacion usan SDL directo.
+- sfex_port.log: "control conectado / desconectado" y "Windows tardo N ms en revisar los
+  controles".
+- Prueba con un control virtual y busquedas forzadas de 2 y 1,5 s: antes el juego se
+  detenia 2081 y 1543 ms; ahora no se detiene.

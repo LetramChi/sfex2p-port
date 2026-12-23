@@ -126,6 +126,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_log.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_prof.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_pads.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_wide.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_training.c"
 )
@@ -174,6 +175,20 @@ foreach(_out ${SFEX_SLIM_OUT})
     set(_sfex_sources "${_left}")
 endforeach()
 set_target_properties(psx-runtime PROPERTIES SOURCES "${_sfex_sources}")
+
+# Controles en un hilo aparte (src/port/sfex_pads.h): los fuentes que los leen
+# durante el juego usan la copia en vez de SDL.
+set(_sfex_pads_seen 0)
+foreach(_src ${_sfex_sources})
+    if(_src MATCHES "/runtime/src/main\\.cpp$|/imgui_impl_sdl3\\.cpp$|/psx_menu_controls\\.cpp$")
+        math(EXPR _sfex_pads_seen "${_sfex_pads_seen} + 1")
+        set_property(SOURCE "${_src}" APPEND PROPERTY COMPILE_OPTIONS
+            -DSFEX_PADS_REPLACE -include "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_pads.h")
+    endif()
+endforeach()
+if(NOT _sfex_pads_seen EQUAL 3)
+    message(FATAL_ERROR "sfex_pads: se esperaban 3 fuentes de controles y hay ${_sfex_pads_seen}")
+endif()
 
 # Sin servidor de depuracion ni historiales: en modo desarrollo psxrecomp los
 # deja puestos y anotan cada escritura de memoria del juego.

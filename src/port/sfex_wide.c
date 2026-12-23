@@ -12,6 +12,8 @@
  */
 #include "sfex_log.h"
 #include "sfex_wide.h"
+
+void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 #include "sfex_exit_dialog.h"
 #include "sfex_hud_gl.h"
 #include "sfex_panel.h"
@@ -952,8 +954,7 @@ static void update_motion(void)
     }
 }
 
-/* Pausa larga entre dos cuadros: junto a los mensajes "control:" dice si un
- * congelamiento viene del control o de otra parte. */
+/* Pausa larga entre dos cuadros, para saber si el juego se congelo. */
 static void note_stall(void)
 {
     static uint64_t last;
@@ -966,6 +967,7 @@ static void note_stall(void)
 void sfex_wide_vblank(void)
 {
     note_stall();
+    sfex_pads_vblank();
     sfex_select_hold_vblank();   /* SELECT mantenido: menu F10 (sfex_port.c) */
     sfex_wide_note_vblank();
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
