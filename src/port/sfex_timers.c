@@ -168,3 +168,13 @@ void timers_set_snapshot(const uint16_t count[3], const uint32_t mode[3], const 
         s_t[t].part = part[t];
     }
 }
+
+/* Solo para el informe de cuelgue de Windows (freeze_heartbeat.c). */
+void timers_get_debug(int t, uint16_t* count, uint16_t* target, uint32_t* mode, uint64_t* told)
+{
+    if (t < 0 || t > 2) return;
+    if (count) *count = (uint16_t)s_t[t].count;
+    if (target) *target = (uint16_t)s_t[t].target;
+    if (mode) *mode = s_t[t].mode;
+    if (told) *told = s_t[t].told;
+}
