@@ -391,6 +391,19 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
   sincronia, los 30 controles de memoria iguales y el mismo ciclo final (4.220.052.480).
   Ademas: estados viejos, reinicio desde el menu y una pelea nueva grabada y repetida.
 
+**Memoria (src/port/sfex_memory.c; 24 dic 2026)**
+
+- Reemplaza memory.c y kernel_patch_ranges.c (3.160 lineas) con unas 480: los 2 MB, el
+  1 KB rapido, el reparto a los dispositivos y la vigilancia del codigo (si alguien
+  escribe encima del programa, esa parte ya no corre traducida).
+- Fuera: BIOS en archivo, 8 MB, memoria aparte para mods, aislar la cache, modos de
+  prueba y arreglos de otros juegos. Un acceso que nadie esperaba queda en sfex_port.log
+  ("memoria: ... no estaba prevista", con el PC); en las pruebas no aparecio ninguno.
+- Prueba: tools/prueba/memoria/comparar.sh, accesos y consultas al azar por los dos: 100
+  millones de pasos, 0 distintos en datos, ciclos, avisos, paginas y pedidos a los
+  dispositivos. Peleas vieja y nueva en sincronia, con el mismo ciclo final.
+- La velocidad no cambia de forma medible.
+
 ### Arranque
 
 En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma
