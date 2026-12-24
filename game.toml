@@ -1,6 +1,6 @@
 # Street Fighter EX2 Plus (PS1, USA, SLUS-01105) - configuracion del port.
 # Los valores de [game] salen de la cabecera PS-X EXE de SLUS_011.05.
-# [prepare_disc] y [netplay] los completa tools/apply_probe.py con TU disco
+# [prepare_disc] lo completa tools/apply_probe.py con TU disco
 # (build.ps1 lo corre solo). Ver psxrecomp/docs/config_schema.md.
 
 [game]
@@ -130,12 +130,3 @@ multitap_analog = false
 # SELECT lo usan el juego (Practice) y el menu (SELECT + START): los atajos
 # SELECT + R3 / R1 / L1 de psxrecomp parten sin asignar.
 select_shortcuts = false
-
-[netplay]
-# Puerta de identidad del disco para jugar en red (netplay de psxrecomp): los
-# dos jugadores deben tener el mismo dump; se compara la tabla de pistas del
-# disco (disc_fp), asi que vale un .cue/.bin o un .chd hecho desde el mismo
-# dump. Valores escritos por tools/apply_probe.py.
-require_cue = false
-required_tracks = 1
-required_disc_fp = "d43954de7382dc08eb10433b25c8a3d9d8622af8c4f15f456e4cdc721db476d5"

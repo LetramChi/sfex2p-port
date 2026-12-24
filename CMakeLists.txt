@@ -36,19 +36,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_sfex_patch_fil
 # picker; releases are compiled from the committed generated/ C, so it never
 # needs to generate or rebuild anything on a player's machine.
 # recomp-ui submodule present (PSX_RECOMP_UI defaults ON).
-# Netplay: el de psxrecomp (recomp-net + rbengine, en psxrecomp/lib): rollback,
-# LAN, IP directa y lobby en linea. Tiene que quedar fijado ANTES de incluir
-# runtime.cmake (ahi se decide si el netplay compila de verdad o como stub).
-# SFEX_NETPLAY=OFF lo apaga. El adaptador GekkoNet propio (src/net/,
-# SFEX_GEKKONET) queda como alternativa en pausa. Ver docs/NETPLAY_GEKKONET.md.
-option(SFEX_NETPLAY "Netplay de psxrecomp (rollback, LAN, lobby)" ON)
-if(SFEX_NETPLAY AND EXISTS "${PSXRECOMP_ROOT}/lib/recomp-net/CMakeLists.txt"
-   AND EXISTS "${PSXRECOMP_ROOT}/lib/retcomm-rbengine/CMakeLists.txt")
-    set(PSX_NETPLAY ON CACHE BOOL "" FORCE)
-    set(RECOMP_NET_ROOT "${PSXRECOMP_ROOT}/lib/recomp-net" CACHE PATH "" FORCE)
-else()
-    set(PSX_NETPLAY OFF CACHE BOOL "" FORCE)
-endif()
+# Sin el juego en red de psxrecomp (recomp-net, rbengine, lobby): el del port sera
+# con GekkoNet (src/net/, SFEX_GEKKONET; docs/NETPLAY_GEKKONET.md). FORCE: un build
+# anterior lo dejo en ON.
+set(PSX_NETPLAY OFF CACHE BOOL "" FORCE)
+unset(SFEX_NETPLAY CACHE)
 option(SFEX_GEKKONET "Activar netplay GekkoNet (en pausa)" OFF)
 set(PSX_SETUP_WIZARD ON CACHE BOOL
     "Advertise first-run setup wizard + Generate & rebuild in recomp-ui" FORCE)
@@ -75,8 +67,6 @@ endif()
 
 psxrecomp_add_game_runtime(psx-runtime
     PRELOADED_MODS_DIR "${PSX_PRELOADED_MODS}"
-    ENABLE_NETPLAY_IF_PRESENT
-
     ENABLE_SETUP_WIZARD
     WINDOW_TITLE "Street Fighter EX2 Plus"
     DEFAULT_GAME_CONFIG_PATH "game.toml"
@@ -115,6 +105,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_more.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_net.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_host.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel_dispatch.c"
@@ -184,7 +175,23 @@ set(SFEX_SLIM_OUT
     runtime/src/input_replay.c runtime/src/input_replay_format.c
     runtime/src/latency_ring.c runtime/src/gpu_timeline.c runtime/src/host_vblank.c
     runtime/src/guest_tty.c runtime/src/game_options.c runtime/src/color_lut.c
-    runtime/src/static_code_validity.c runtime/src/stub_interpreter.c)
+    runtime/src/static_code_validity.c runtime/src/stub_interpreter.c
+    # el juego en red: sfex_slim_net.c. (netplay_state_digest.c se queda: con el se
+    # comprueban las repeticiones.)
+    runtime/src/psx_netplay.c runtime/src/psx_netplay_rb.c runtime/src/psx_netplay_sched.c
+    runtime/src/psx_lobby_client.c runtime/src/mod_netplay.c runtime/src/psx_net_pad.c
+    runtime/src/netplay_exit_reason.c runtime/src/netplay_host_profile.c
+    runtime/src/netplay_host_gate.c runtime/src/netplay_host_cpu_sdl3.c
+    runtime/src/netplay_snap_ring.c runtime/src/netplay_input_hist.c
+    runtime/src/netplay_bios_settle.c runtime/src/netplay_lan_version.c
+    runtime/src/netplay_ice_hub.c runtime/src/host_session_nonce.c
+    runtime/src/psx_selfcheck.c)
+# La identidad de estados y repeticiones es del port, no de los fuentes de psxrecomp.
+get_target_property(_sfex_defs psx-runtime COMPILE_DEFINITIONS)
+list(FILTER _sfex_defs EXCLUDE REGEX "^PSX_EXECUTION_PROFILE_CONFIG=")
+list(APPEND _sfex_defs
+    "PSX_EXECUTION_PROFILE_CONFIG=\"${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_execution.h\"")
+set_property(TARGET psx-runtime PROPERTY COMPILE_DEFINITIONS "${_sfex_defs}")
 get_target_property(_sfex_sources psx-runtime SOURCES)
 foreach(_out ${SFEX_SLIM_OUT})
     set(_left "")

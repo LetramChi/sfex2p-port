@@ -4,7 +4,6 @@
 Solo toca estas claves y deja el resto del archivo como esta:
   [game]          disc
   [prepare_disc]  bin_name, cue_name, known_sizes, known_md5, known_sha1
-  [netplay]       required_tracks, required_disc_fp
 
 Uso: python tools/apply_probe.py disc/probe.json [game.toml]
 """
@@ -83,10 +82,6 @@ def main() -> int:
         "known_sizes": [int(probe["data_track_size"])],
         "known_md5": [probe["data_track_md5"]],
         "known_sha1": [probe["data_track_sha1"]],
-    })
-    text = set_keys(text, "netplay", {
-        "required_tracks": tracks,
-        "required_disc_fp": probe["required_disc_fp"],
     })
     # Siempre LF (.gitattributes: *.toml eol=lf). En Windows write_text pasaria
     # cada linea a CRLF y GitHub Desktop mostraria game.toml como modificado.

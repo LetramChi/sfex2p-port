@@ -29,7 +29,7 @@ for e in db:
             i += 2
             continue
         if a[i] != "-MD":
-            args.append(a[i])
+            args.append("-O0" if re.fullmatch(r"-O\w", a[i]) else a[i])
         i += 1
     jobs.append((f, out / (re.sub(r"\W", "_", f) + ".o"), args))
 
