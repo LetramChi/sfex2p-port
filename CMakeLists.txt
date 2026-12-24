@@ -78,7 +78,7 @@ psxrecomp_add_game_runtime(psx-runtime
     MAX_PLAYERS 2
     # Paquetes de lo que se quita mas abajo (SFEX_SLIM_OUT).
     EXCLUDE_BUILTIN_MODS psx.integration.debug-server psx.enhancement.hd-textures
-                         psx.enhancement.8mb-ram
+                         psx.enhancement.8mb-ram psx.integration.playable-replays
     # LAUNCHER_BOXART "${CMAKE_CURRENT_SOURCE_DIR}/launcher_assets/img/boxart.tga"
     APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/psxrecomp.ico"
     # Committed game C (psxrecomp_cli.py generate; git add generated). Release
@@ -116,6 +116,8 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_timers.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_memory.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_code.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_state.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_record.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_time.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_irq.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_threads.c"
@@ -155,6 +157,12 @@ set(SFEX_SLIM_OUT
     runtime/src/dirty_ram_interp.c runtime/src/overlay_loader.c runtime/src/overlay_backend.c
     runtime/src/overlay_path_canon.c runtime/src/overlay_posix.c runtime/src/code_provider.c
     runtime/src/interp_report.c runtime/src/psx_segment_miss.c runtime/src/game_dispatch_compat.c
+    runtime/src/boot_state_capture_jobs.c runtime/src/savestate.c runtime/src/mod_snapshot.c
+    runtime/src/psx_rewind.c runtime/src/gpu_vram_dirty.c
+    runtime/src/replay_session.c runtime/src/replay_file.c runtime/src/replay_identity.c
+    runtime/src/replay_frontend.cpp runtime/src/replay_checkpoint.cpp runtime/src/replay_input_scope.c
+    runtime/src/replay_recording_policy.c runtime/src/mod_builtin_replay.c
+    runtime/src/netplay_state_digest.c
     runtime/src/sio.c runtime/src/spu.c runtime/src/cdrom.c
     runtime/src/gpu.c runtime/src/gpu_gl_renderer.c
     runtime/src/present_thread.c
@@ -197,8 +205,7 @@ set(SFEX_SLIM_OUT
     runtime/src/latency_ring.c runtime/src/gpu_timeline.c runtime/src/host_vblank.c
     runtime/src/guest_tty.c runtime/src/game_options.c runtime/src/color_lut.c
     runtime/src/static_code_validity.c runtime/src/stub_interpreter.c
-    # el juego en red: sfex_slim_net.c. (netplay_state_digest.c se queda: con el se
-    # comprueban las repeticiones.)
+    # el juego en red: sfex_slim_net.c.
     runtime/src/psx_netplay.c runtime/src/psx_netplay_rb.c runtime/src/psx_netplay_sched.c
     runtime/src/psx_lobby_client.c runtime/src/mod_netplay.c runtime/src/psx_net_pad.c
     runtime/src/netplay_exit_reason.c runtime/src/netplay_host_profile.c

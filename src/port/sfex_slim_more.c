@@ -12,7 +12,9 @@
  *   psx_capture.c, input_replay*.c, gpu_render_record.c   grabaciones de prueba
  *   latency_ring.c, gpu_timeline.c, host_vblank.c, guest_tty.c   medidores
  *   game_options.c             opciones leidas de la memoria del juego
- *   color_lut.c, static_code_validity.c, stub_interpreter.c   sin uso */
+ *   color_lut.c, static_code_validity.c, stub_interpreter.c   sin uso
+ *   psx_rewind.c   retroceder jugando; sus ganchos de medicion los usa sfex_netbench.c
+ *   gpu_vram_dirty.c   que filas de la imagen cambiaron, para copiar menos */
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -144,3 +146,28 @@ int rt_held(void) { return 0; }
 void rt_kick(void) {}
 uint64_t rt_now_ns(void) { return 0; }
 void rt_release(void) {}
+
+/* --- retroceder jugando ---------------------------------------------------- */
+#include "gpu_vram_dirty.h"
+#include "psx_rewind.h"
+const PsxNetbenchHooks* g_psx_netbench;
+void  psx_rewind_configure(uint32_t kernel, uint32_t entry) { if (g_psx_netbench && g_psx_netbench->configure) g_psx_netbench->configure(kernel, entry); }
+void  psx_rewind_set_depth(uint32_t n) { (void)n; }
+void  psx_rewind_set_interval(uint32_t n) { (void)n; }
+void  psx_rewind_set_enabled(int on) { (void)on; }
+void  psx_rewind_set_title_blocked(int blocked) { (void)blocked; }
+int   psx_rewind_title_blocked(void) { return 0; }
+void  psx_rewind_shutdown(void) {}
+uint32_t psx_rewind_discard_history(void) { return 0; }
+int   psx_rewind_is_open(void) { return 0; }
+int   psx_rewind_needs_present(void) { return 0; }
+void  psx_rewind_note_frame(void) {}
+int   psx_rewind_toggle(void) { return 0; }
+void  psx_rewind_nav_held(int left, int right, int ok, int back, uint32_t now) { (void)left; (void)right; (void)ok; (void)back; (void)now; }
+void  psx_rewind_present_tick(uint32_t now) { (void)now; }
+int   psx_rewind_overlay_image(const uint32_t** px, int* w, int* h) { (void)px; (void)w; (void)h; return 0; }
+float psx_rewind_slide(void) { return 0.0f; }
+int  g_psx_vram_dirty_tracking;
+void gpu_vram_dirty_mark_row_impl(uint32_t y) { (void)y; }
+void gpu_vram_dirty_mark_rect(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
+void gpu_vram_dirty_mark_all(void) {}

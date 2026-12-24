@@ -353,7 +353,6 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
 - Salen psx_netplay*.c, las salas, recomp-net, rbengine y libjuice: 17 archivos y tres
   bibliotecas. Lo que el resto pregunta esta en sfex_slim_net.c ("no hay partida"). El
   launcher ya no muestra NETPLAY. El que viene es con GekkoNet.
-- netplay_state_digest.c se queda pese al nombre: con el se comprueban las repeticiones.
 - La identidad de estados y repeticiones queda fija en src/port/sfex_execution.h. Antes
   la calculaba psxrecomp con sus fuentes: al apagar la red cambiaba y los estados viejos
   no abrian. Tocar gte.cpp y los demas de aquella lista ya no la cambia; lo que manda
@@ -429,6 +428,38 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
 - Pruebas: cuatro peleas (tres grabadas con versiones que interpretaban) en sincronia y con
   el mismo ciclo final, estados viejos, reinicio, los 9 escenarios de Practice y Camera
   Edit (carrusel 1, 19, 18 y pelea en el 10).
+
+### Base del programa, paso 3: estados y repeticiones (24 dic 2026)
+
+**Savestates (src/port/sfex_state.c)**
+
+- Reemplaza boot_state.c, savestate.c, mod_snapshot.c, psx_rewind.c y gpu_vram_dirty.c
+  (4.700 lineas) con unas 690. El archivo .pst es el mismo, bloque por bloque.
+- El archivo se revisa entero antes de aplicar nada; danado o de otra version se rechaza y
+  la partida sigue. Al abrir ya no se mira la firma del traductor (basta con la identidad de
+  sfex_execution.h, el numero del nucleo y el juego).
+- Prueba: un ejecutable con los dos codigos juntos guardo y cargo en el mismo instante:
+  bytes identicos, comprimidos y sin comprimir, en cinco estados viejos y cuatro nuevos.
+- sfex_netbench.c (SFEX_NET_BENCH=1) vuelve a medir: habia quedado sin su gancho al cambiar
+  las interrupciones. Guardar en memoria: 0,8 ms, 3,6 MB (maquina de pruebas).
+
+**Repeticiones (src/port/sfex_record.c)**
+
+- Reemplaza replay_session.c, replay_file.c, replay_identity.c, replay_frontend.cpp,
+  replay_checkpoint.cpp, replay_input_scope.c, replay_recording_policy.c, mod_builtin_replay.c
+  y netplay_state_digest.c (2.780 lineas) con unas 740. sfex_replay.c (cuando grabar, nombres, visor) no cambia.
+- Mismo archivo .psxrpl: las viejas se ven, y las nuevas se abren con la version anterior.
+- Grabando, cada segundo se calculaba la firma de los 2 MB de memoria, aunque solo se usa la
+  ultima. Ahora se guarda una copia y la firma se calcula al terminar. Tampoco se lee el .exe
+  completo para anotar su firma en la primera grabacion.
+- Sale el aviso "Replay from a different build": se comprueba al final, que es lo que importa.
+- Sale el paquete Playable Replays (grabar desde el arranque); el port tiene las suyas.
+- Pruebas: cinco peleas en sincronia; ocho archivos danados o de otro juego, rechazados con su
+  motivo; TAKE OVER de P1 y P2; cargar un estado mientras graba deja guardado lo jugado.
+
+**Teclas del port**: desde el 14 dic (Loading... desde el primer cuadro) el menu F1 se quedaba con
+las teclas: Esc, los atajos del visor y F2 / F4 de Practice no llegaban. sfex_hooks_ensure
+las toma de nuevo en cada cuadro.
 
 ### Arranque
 

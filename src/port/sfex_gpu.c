@@ -17,7 +17,6 @@
 #include "display_scanout.h"
 #include "gpu_primitive_reject.h"
 #include "gpu_render.h"
-#include "gpu_vram_dirty.h"
 #include "interrupts.h"
 #include "mod_plugins.h"
 #include "mod_runtime.h"
@@ -505,7 +504,6 @@ static void upload(uint32_t word)
         const uint32_t x = (uint32_t)(s_up_x + s_up_col) % VRAM_W, y = (uint32_t)(s_up_y + s_up_row) % VRAM_H;
         if (!s_mask_check || !(gr_vram_read((int)x, (int)y) & 0x8000)) {
             s_vram[y * VRAM_W + x] = (uint16_t)(word | (s_mask_set ? 0x8000u : 0u));
-            gpu_vram_dirty_mark_row(y);
         }
         if (++s_up_col == s_up_w) {
             s_up_col = 0;
@@ -675,7 +673,6 @@ static void reset(int clear)
 {
     if (clear) {
         memset(s_vram, 0, sizeof(s_vram));
-        gpu_vram_dirty_mark_all();
     }
     gr_init(s_vram);
     memset(s_cmd, 0, sizeof(s_cmd));
