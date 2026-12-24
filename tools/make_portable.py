@@ -21,6 +21,7 @@ solamente, canal public/playtest) queda para una version publica.
 """
 import argparse
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -93,11 +94,12 @@ def stage_payload(build, stage, version, commit):
             die('no hay DLL junto al .exe: corre tools/copy_dlls.sh antes')
         for dll in dlls:
             copy(dll, stage / dll.name)
-    # El contrato de ejecucion se vuelve a atar al .exe copiado.
-    sidecar = exe.with_name(exe.stem + '.execution.json')
-    if sidecar.is_file():
-        release_stage.stage_execution(str(stage / exe.name), str(sidecar),
-                                      str(stage / sidecar.name))
+    # La identidad de estados y repeticiones es la fija del port, no la que calcula
+    # psxrecomp en su .execution.json: ese archivo no va en el paquete.
+    header = (ROOT / 'src/port/sfex_execution.h').read_text(encoding='utf-8')
+    identity = re.search(r'PSX_EXECUTION_ID "([0-9a-f]{64})"', header).group(1)
+    if identity.encode('ascii') not in exe.read_bytes():
+        die('el ejecutable no lleva la identidad de src/port/sfex_execution.h (compila de nuevo)')
     for name in ('psx_game_version.txt', 'game.toml', 'game_options.toml'):
         if not (build / name).is_file():
             die('falta %s junto al ejecutable' % name)
