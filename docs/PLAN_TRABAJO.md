@@ -313,3 +313,12 @@ Guardar con F7 un savestate en plena pelea y cargarlo en cada prueba:
 - Info line: ultimo combo de P1 (izq) y P2 (der), avisos al centro; en red ping/delay/rollback.
 - Frame meter estilo SF6 (opcional). Ambos requieren RAM (fase 3b, savestates A-F).
 - Esquinas superiores de los paneles: nombre de personaje (y jugador en red), victorias de la sesion.
+
+## Pendientes anotados
+
+- Repeticiones: controles de reproduccion (pedido de Pablo, 24 dic 2026; mas adelante). Hoy
+  hay teclas sin nada en pantalla: START pausa, derecha avanza un cuadro, arriba / abajo
+  velocidad, R1 round siguiente, L1 / L2 tomar el control. Falta una barra visible con
+  tiempo, y retroceder / saltar.
+- Ordenar la carpeta de trabajo cuando ya no quede nada de psxrecomp (24 dic 2026): sacar
+  psxrecomp, recomp-ui y patches; el traductor queda recortado en tools/, con su licencia.

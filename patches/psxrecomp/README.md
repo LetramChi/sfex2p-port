@@ -225,3 +225,6 @@ La firma del disco se toma de disc.map en vez de releer todo data/ en cada apert
   nucleo como si fuera una, con image_size 0 (src/port/sfex_kernel_dispatch.c), y
   con eso no se busca archivo, el launcher no muestra la fila BIOS y las
   repeticiones llevan el numero del nucleo. Los savestates van en saves/states/.
+
+## 0027-restart-in-place.patch
+- Restart game sin relanzar (src/port/sfex_restart.c) y `psx_starts_from_file()`.

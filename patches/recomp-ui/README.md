@@ -39,3 +39,6 @@ El menu completo (F1) (diseno en docs/MENU.md):
   display), no por el paquete de mods que ya no existe. Sin Render thread ni
   Present thread: el dibujo propio no los usa.
 - Navegacion en dos columnas, mouse, F1 y PS / Guide. Ver docs/MENU.md.
+
+## 0003-restart-in-place.patch
+- RESTART GAME pide seguir en la misma ventana si ningun cambio espera reinicio.

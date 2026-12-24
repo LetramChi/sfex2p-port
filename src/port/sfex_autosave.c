@@ -41,6 +41,7 @@
 #include "psx_netplay.h"
 #include "sfex_log.h"
 #include "sfex_replay.h"
+#include "sfex_restart.h"
 #include "sfex_saves.h"
 
 #define RAM_DIRTY      0x801EEB10u   /* el juego lo pone en 1 con cada cambio */
@@ -391,7 +392,11 @@ static void boot_load_entry(struct CPUState* cpu, uint32_t address)
 }
 
 /* Estado cargado: sus records pueden ser de otro momento. */
-static void state_loaded(void) { s_linked = s_settled = s_other = s_in_screen = 0; }
+static void state_loaded(void)
+{
+    s_linked = s_settled = s_other = s_in_screen = 0;
+    if (sfex_restart_state_loaded()) s_booted = s_have_kept = s_told = 0;    /* Restart game: vuelve a cargar solo */
+}
 
 static void activate(void)
 {
