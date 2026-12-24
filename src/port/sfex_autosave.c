@@ -23,7 +23,12 @@
  * Para no pisar un progreso bueno, solo guarda si lo que hay en RAM viene de
  * esa tarjeta: hasta que RAM y archivo no coinciden una vez (la carga del
  * arranque, o cargar / guardar a mano) no se toca. Cargar un estado
- * trae records de otro momento, asi que ahi se vuelve a pedir lo mismo. */
+ * trae records de otro momento, asi que ahi se vuelve a pedir lo mismo.
+ *
+ * Lo automatico es siempre la ranura 1. La 2 es solo a mano, desde el juego: si
+ * el jugador carga el progreso de la 2, el guardado automatico se detiene (si
+ * no, lo escribiria encima del de la 1) hasta que cargue o guarde en la 1, o
+ * vuelva a abrir el juego. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,6 +57,8 @@
 #define SAVED_BYTES    0x0880u        /* hasta el sector de la verificacion */
 #define SECTOR         128u
 #define BLOCK_SECTORS  64
+#define AUTO_CARD      0             /* ranura 1 */
+#define OTHER_CARD     1
 static const char k_name[] = "BASLUS-01105SYSTEM";
 
 #define FN_LOAD_FILE   0x80145A7Cu   /* a0 = ruta, a1 = destino */
@@ -92,6 +99,8 @@ static int s_settled, s_told;
 static uint8_t s_now[SAVED_BYTES];    /* lo ultimo leido */
 static uint8_t s_kept[SAVED_BYTES];   /* lo ultimo leido estando enlazado */
 static int s_have_kept;
+static int s_in_screen;               /* la pantalla de la tarjeta estaba abierta */
+static int s_other;                   /* en RAM esta el progreso de la ranura 2 */
 
 /* Copia de la RAM en el formato del archivo (0x21A..0x85B). */
 static void gather(uint8_t* out)
@@ -223,15 +232,33 @@ static int read_backup(uint8_t* file)
 
 static void save_if_needed(void);
 
+/* Al salir de la pantalla de la tarjeta: si la RAM cambio y no es lo de la
+ * ranura 1, el jugador cargo la 2. */
+static void screen_closed(const uint8_t* before, const uint8_t* now)
+{
+    static uint8_t file[SAVED_BYTES];
+    int block;
+    if (same(before, now)) return;                    /* no cargo nada (o guardo) */
+    block = find_file(AUTO_CARD, NULL);
+    if (block > 0 && read_file(AUTO_CARD, block, file) && same(now, file)) return;
+    block = find_file(OTHER_CARD, NULL);
+    if (block <= 0 || !read_file(OTHER_CARD, block, file)) return;
+    s_linked = 0;
+    s_other = s_told = 1;
+    host_osd_push("Slot 2 loaded: auto save is off", 3600);
+    sfex_logf("sfex: guardado automatico: cargado a mano de la ranura 2, en pausa\n");
+}
+
 static void vblank(void)
 {
     static uint8_t before[SAVED_BYTES];
     if (!s_on || !sfex_replay_idle() || psx_netplay_active() || !psx_mod_game_started()) return;
     if (psx_mod_feature_active("sfex.port", "unlock-all")) s_forced = 1;
-    if (psx_mod_read_half(RAM_CARD_BUSY)) { s_settled = 0; return; }
+    if (psx_mod_read_half(RAM_CARD_BUSY)) { s_settled = 0; s_in_screen = 1; return; }
 
     memcpy(before, s_now, sizeof before);
     gather(s_now);
+    if (s_in_screen) { s_in_screen = 0; screen_closed(before, s_now); }
     if (!same(before, s_now)) { s_settled = 0; return; }
     if (s_settled < SETTLE) { s_settled++; return; }
     if (s_linked && s_have_kept && same(s_now, s_kept)) return;      /* nada nuevo */
@@ -254,18 +281,15 @@ static void closing(void)
 static void save_if_needed(void)
 {
     static uint8_t file[SAVED_BYTES];
-    int card = 0, block = 0, room = 0, room_card = -1, room_block = 0;
-    for (card = 0; card < 2; card++) {
-        block = find_file(card, &room);
-        if (block > 0) break;
-        if (block == 0 && room && room_card < 0) { room_card = card; room_block = room; }
-    }
+    const int card = AUTO_CARD;
+    int room = 0, block = find_file(card, &room);
     const int dirty = psx_mod_read_byte(RAM_DIRTY) != 0;
     int is_new = 0;
-    if (block > 0 && card < 2) {
+    if (block > 0) {
         const int good = read_file(card, block, file);
         if (good && same(s_now, file)) {              /* ya esta guardado */
             s_linked = 1;
+            s_other = 0;
         } else if (!s_linked && s_have_kept && same(s_now, s_kept)) {
             s_linked = 1;                             /* volvio de un estado con lo mismo */
         }
@@ -279,10 +303,9 @@ static void save_if_needed(void)
             return;
         }
     } else {
-        if (!dirty) return;                           /* recien arrancado: nada que guardar */
-        if (room_card < 0) { tell_once("Auto save: no room, could not save"); return; }
-        card = room_card;
-        block = room_block;
+        if (s_other || !dirty) return;                /* recien arrancado: nada que guardar */
+        if (block < 0 || !room) { tell_once("Auto save: no room, could not save"); return; }
+        block = room;
         is_new = 1;
         if (!new_header(file)) { tell_once("Auto save: could not create the file"); return; }
     }
@@ -346,15 +369,8 @@ static void boot_load_entry(struct CPUState* cpu, uint32_t address)
         if (psx_mod_read_byte(cpu->gpr[4] + i) != (uint8_t)k_boot_file[i]) return;
     s_booted = 1;
     if (!sfex_replay_idle() || psx_netplay_active()) return;
-    int bad_card = -1, bad_block = 0;
-    for (int card = 0; card < 2; card++) {
-        const int block = find_file(card, NULL);
-        if (block <= 0) continue;
-        if (!read_file(card, block, file)) {
-            sfex_logf("sfex: carga automatica: archivo danado (tarjeta %d, bloque %d)\n", card + 1, block);
-            if (bad_card < 0) { bad_card = card; bad_block = block; }
-            continue;
-        }
+    const int card = AUTO_CARD, block = find_file(card, NULL);
+    if (block > 0 && read_file(card, block, file)) {
         use_file(file);
         if (!sfex_saves_backup()) sfex_logf("sfex: respaldo: no se pudo escribir\n");
         host_osd_push(sfex_saves_note()[0] ? sfex_saves_note() : "Progress loaded",
@@ -362,10 +378,10 @@ static void boot_load_entry(struct CPUState* cpu, uint32_t address)
         sfex_logf("sfex: carga automatica: tarjeta %d, bloque %d\n", card + 1, block);
         return;
     }
-    if (bad_card < 0) {
+    if (block <= 0) {
         if (sfex_saves_note()[0]) host_osd_push(sfex_saves_note(), 3600);
         sfex_logf("sfex: carga automatica: no hay archivo guardado\n");
-    } else if (read_backup(file) && write_file(bad_card, bad_block, 1, file)) {
+    } else if (read_backup(file) && write_file(card, block, 1, file)) {
         use_file(file);
         host_osd_push("Save data was damaged: backup restored", 3600);
         sfex_logf("sfex: carga automatica: recuperado del respaldo\n");
@@ -375,12 +391,12 @@ static void boot_load_entry(struct CPUState* cpu, uint32_t address)
 }
 
 /* Estado cargado: sus records pueden ser de otro momento. */
-static void state_loaded(void) { s_linked = 0; s_settled = 0; }
+static void state_loaded(void) { s_linked = s_settled = s_other = s_in_screen = 0; }
 
 static void activate(void)
 {
     s_on = 1;
-    s_linked = s_settled = s_told = s_have_kept = s_forced = s_booted = 0;
+    s_linked = s_settled = s_told = s_have_kept = s_forced = s_booted = s_other = s_in_screen = 0;
     psx_mod_set_closing_callback(closing);
 }
 static void reset(void) { s_on = 0; }

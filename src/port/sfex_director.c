@@ -1,10 +1,10 @@
-/* sfex2p-port: los 7 guardados de Director, sin el limite de la tarjeta.
+/* sfex2p-port: los guardados de Director, 7 por ranura, sin el limite de la tarjeta.
  *
  * Cada uno ocupa 5 bloques y una tarjeta tiene 15: con el progreso (1) solo
  * caben 2, y el juego dice "not enough MEMORY CARD blocks". Aca viven fuera de
  * la tarjeta: el juego los abre por nombre ("bu00:BASLUS-01105DATA3") con las
  * funciones de archivo de la BIOS, y el port responde por ella con
- * saves/director1..7.mcs. En la tarjeta queda solo el progreso, asi que la
+ * saves/director1..7.mcs (ranura 2, "bu10:": director8..14.mcs). En la tarjeta queda solo el progreso, asi que la
  * cuenta de espacio del juego (0x80121B70, menos de 11 bloques usados) siempre
  * da; y no se espera la velocidad de la tarjeta.
  *
@@ -40,12 +40,12 @@ static const uint32_t k_open[] = {
 };
 enum { OP_OPEN = 0x32, OP_LSEEK, OP_READ, OP_CLOSE = 0x36 };
 
-static const char k_prefix[] = "bu00:";
+#define PREFIX       5u                  /* "bu00:" */
 #define NAME_MAX_LEN 20
 #define O_CREATE     0x200u
 #define FD_FIRST     0x70u               /* la BIOS usa 0..15 */
 #define FDS          4u
-static struct { int used; char id[NAME_MAX_LEN + 1]; uint32_t pos; } s_fd[FDS];
+static struct { int used, slot; char id[NAME_MAX_LEN + 1]; uint32_t pos; } s_fd[FDS];
 static int s_on;
 
 static int usable(void)
@@ -69,13 +69,16 @@ static int fd_of(uint32_t fd)
 }
 
 /* "bu00:BASLUS-01105DATA3" -> id, si es uno de los de aca. */
-static int direct_path(uint32_t path, char id[NAME_MAX_LEN + 1])
+static int direct_path(uint32_t path, int* slot, char id[NAME_MAX_LEN + 1])
 {
-    for (uint32_t i = 0; i < sizeof k_prefix - 1u; i++)
-        if (psx_mod_read_byte(path + i) != (uint8_t)k_prefix[i]) return 0;
+    const uint8_t digit = psx_mod_read_byte(path + 2u);
+    if (psx_mod_read_byte(path) != 'b' || psx_mod_read_byte(path + 1u) != 'u' ||
+        (digit != '0' && digit != '1') || psx_mod_read_byte(path + 3u) != '0' ||
+        psx_mod_read_byte(path + 4u) != ':') return 0;
+    *slot = digit == '1';
     for (uint32_t i = 0; i <= NAME_MAX_LEN; i++) {
-        id[i] = (char)psx_mod_read_byte(path + (uint32_t)sizeof k_prefix - 1u + i);
-        if (!id[i]) return sfex_saves_is_direct(id);   /* el progreso sigue en la tarjeta */
+        id[i] = (char)psx_mod_read_byte(path + PREFIX + i);
+        if (!id[i]) return sfex_saves_is_direct(*slot, id);   /* el progreso sigue en la tarjeta */
     }
     return 0;
 }
@@ -84,13 +87,14 @@ static int direct_path(uint32_t path, char id[NAME_MAX_LEN + 1])
 static void first_entry(struct CPUState* cpu, uint32_t address)
 {
     char id[NAME_MAX_LEN + 1];
+    int slot;
     const uint32_t out = cpu->gpr[5];
     if (!usable() || psx_mod_read_word(address) != 0x27BDFFD8u ||
         psx_mod_read_word(address + 4u) != 0xAFB20018u ||
         psx_mod_read_word(address + 8u) != 0x00809021u) return;
-    if (!direct_path(cpu->gpr[4], id)) return;
+    if (!direct_path(cpu->gpr[4], &slot, id)) return;
     sfex_wide_clear_combo();                           /* ya no es la pelea */
-    const uint32_t size = sfex_saves_size(id);
+    const uint32_t size = sfex_saves_size(slot, id);
     if (!size) { answer(cpu, 0); return; }
     for (uint32_t i = 0; i < 0x28u; i++) psx_mod_write_byte(out + i, 0);
     for (uint32_t i = 0; id[i]; i++) psx_mod_write_byte(out + i, (uint8_t)id[i]);
@@ -102,21 +106,23 @@ static void first_entry(struct CPUState* cpu, uint32_t address)
 static void open_entry(struct CPUState* cpu, uint32_t address)
 {
     char id[NAME_MAX_LEN + 1];
+    int slot;
     const uint32_t flags = cpu->gpr[5];
-    if (!usable() || !is_jump(address, OP_OPEN) || !direct_path(cpu->gpr[4], id)) return;
+    if (!usable() || !is_jump(address, OP_OPEN) || !direct_path(cpu->gpr[4], &slot, id)) return;
     if (flags & O_CREATE) {                          /* bloques en la mitad alta */
-        if (!sfex_saves_create(id, flags >> 16)) {
-            sfex_logf("sfex: director: no se pudo crear %s\n", id);
+        if (!sfex_saves_create(slot, id, flags >> 16)) {
+            sfex_logf("sfex: director: no se pudo crear %s (ranura %d)\n", id, slot + 1);
             answer(cpu, -1);
             return;
         }
-    } else if (!sfex_saves_size(id)) {
+    } else if (!sfex_saves_size(slot, id)) {
         answer(cpu, -1);
         return;
     }
     for (uint32_t f = 0; f < FDS; f++) {
         if (s_fd[f].used) continue;
         s_fd[f].used = 1;
+        s_fd[f].slot = slot;
         s_fd[f].pos = 0;
         memcpy(s_fd[f].id, id, sizeof id);
         answer(cpu, (int32_t)(FD_FIRST + f));
@@ -131,7 +137,7 @@ static void lseek_entry(struct CPUState* cpu, uint32_t address)
     const int f = fd_of(cpu->gpr[4]);
     if (f < 0 || !is_jump(address, OP_LSEEK)) return;
     const uint32_t to = cpu->gpr[5] + (cpu->gpr[6] == 1u ? s_fd[f].pos : 0u);
-    if (cpu->gpr[6] > 1u || to > sfex_saves_size(s_fd[f].id)) { answer(cpu, -1); return; }
+    if (cpu->gpr[6] > 1u || to > sfex_saves_size(s_fd[f].slot, s_fd[f].id)) { answer(cpu, -1); return; }
     s_fd[f].pos = to;
     answer(cpu, (int32_t)to);
 }
@@ -140,8 +146,8 @@ static void read_entry(struct CPUState* cpu, uint32_t address)
 {
     const int f = fd_of(cpu->gpr[4]);
     if (f < 0 || !is_jump(address, OP_READ)) return;
-    const uint8_t* data = sfex_saves_data(s_fd[f].id);
-    const uint32_t size = sfex_saves_size(s_fd[f].id), to = cpu->gpr[5], bytes = cpu->gpr[6];
+    const uint8_t* data = sfex_saves_data(s_fd[f].slot, s_fd[f].id);
+    const uint32_t size = sfex_saves_size(s_fd[f].slot, s_fd[f].id), to = cpu->gpr[5], bytes = cpu->gpr[6];
     if (!data || bytes > size || s_fd[f].pos > size - bytes) { answer(cpu, -1); return; }
     for (uint32_t i = 0; i < bytes; i++) psx_mod_write_byte(to + i, data[s_fd[f].pos + i]);
     s_fd[f].pos += bytes;
@@ -158,13 +164,13 @@ static void write_entry(struct CPUState* cpu, uint32_t address)
     const uint32_t from = cpu->gpr[5], bytes = cpu->gpr[6];
     if (bytes > sizeof buffer) { answer(cpu, -1); return; }
     for (uint32_t i = 0; i < bytes; i++) buffer[i] = psx_mod_read_byte(from + i);
-    if (!sfex_saves_write(s_fd[f].id, s_fd[f].pos, buffer, bytes)) {
-        sfex_logf("sfex: director: no se pudo guardar %s\n", s_fd[f].id);
+    if (!sfex_saves_write(s_fd[f].slot, s_fd[f].id, s_fd[f].pos, buffer, bytes)) {
+        sfex_logf("sfex: director: no se pudo guardar %s (ranura %d)\n", s_fd[f].id, s_fd[f].slot + 1);
         answer(cpu, -1);
         return;
     }
     s_fd[f].pos += bytes;
-    sfex_logf("sfex: director: %s guardado (%u bytes)\n", s_fd[f].id, (unsigned)bytes);
+    sfex_logf("sfex: director: %s guardado, ranura %d (%u bytes)\n", s_fd[f].id, s_fd[f].slot + 1, (unsigned)bytes);
     answer(cpu, (int32_t)bytes);
 }
 
@@ -180,7 +186,6 @@ static void activate(void)
 {
     s_on = 1;
     memset(s_fd, 0, sizeof s_fd);
-    sfex_logf("sfex: director: %d de 7 guardados\n", sfex_saves_direct_count());
 }
 static void reset(void) { s_on = 0; memset(s_fd, 0, sizeof s_fd); }
 static void state_loaded(void) { memset(s_fd, 0, sizeof s_fd); }

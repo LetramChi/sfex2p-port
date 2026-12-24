@@ -23,8 +23,17 @@ psxrecomp; el netplay se analiza cuando eso este listo. Licencia: PolyForm Nonco
 - `saves/progress.mcs` (BASLUS-01105SYSTEM) y `saves/director1..7.mcs`
   (BASLUS-01105DATA1..7, de Director y Bonus). `.mcs` = entrada de directorio de
   128 bytes + bloques de 8 KB: el formato comun de un save suelto de PS1.
-- El juego sigue viendo una tarjeta en el slot 1, armada en memoria al abrir; al
-  guardar se escribe solo el archivo que cambio (el progreso). Slot 2 sin tarjeta.
+- El juego sigue viendo dos tarjetas, armadas en memoria al abrir; al guardar se
+  escribe solo el archivo que cambio.
+- Ranura 2 (23 dic 2026): `saves/progress2.mcs` y `saves/director8..14.mcs`. Por
+  dentro llevan los mismos nombres que los de la 1 (el juego usa "bu10:" en vez de
+  "bu00:"). Lo automatico es siempre la 1; la 2 se guarda y se carga a mano. Con el
+  progreso de la 2 cargado, el guardado automatico se detiene (aviso "Slot 2 loaded:
+  auto save is off") para no pisar el de la 1, hasta cargar o guardar en la 1 o
+  reabrir. Lo que se importa va a la 1.
+- Borrar un `directorN.mcs` con el juego cerrado deja ese espacio en NO DATA; los
+  demas no se mueven. No se renombran para cambiarlos de espacio: el numero tambien
+  va por dentro.
 - Al abrir, las tarjetas `.mcd` / `.mcr` / `.mc` y los `.mcs` de otro nombre que
   haya en saves/ con datos de este juego se importan y pasan, intactos, a
   saves/imported/. Lo reemplazado queda en saves/backup/. Asi migra tambien el
@@ -33,7 +42,7 @@ psxrecomp; el netplay se analiza cuando eso este listo. Licencia: PolyForm Nonco
 - Volver a una version anterior del port: copiar saves/imported/card1.mcd a
   saves/ (con el progreso de ese momento).
 - Director (src/port/sfex_director.c): cada guardado ocupa 5 bloques y una
-  tarjeta tiene 15, asi que en ella solo cabian 2 de los 7. No van en la tarjeta:
+  tarjeta tiene 15, asi que en ella solo cabian 2 de los 7 de cada ranura. No van en la tarjeta:
   el port responde firstfile (existe o no) / open / lseek / read / write / close para BASLUS-01105DATA1..7
   y la cuenta de espacio del juego (menos de 11 bloques usados) siempre da. Son
   los primeros archivos que no pasaron por la BIOS. En red y en una
