@@ -88,7 +88,7 @@ Everything is saved inside this same folder:
 - data\             the game files, copied from your disc the first time
                     (about 420 MB). After that the disc image is no
                     longer needed. Do not share it.
-- settings.toml     launcher and menu settings
+- settings.toml     menu settings
 - input.ini         controller buttons
 - keybinds.ini      keyboard keys
 - sfex_port.log     log of the last session (and sfex_port.old.log)

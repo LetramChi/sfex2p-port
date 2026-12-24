@@ -30,7 +30,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FRAMEWORK = ROOT / 'psxrecomp'
-UI = ROOT / 'recomp-ui'
 sys.path.insert(0, str(FRAMEWORK / 'tools'))
 import release_stage  # noqa: E402  (stage_mods, stage_execution)
 
@@ -105,10 +104,9 @@ def stage_payload(build, stage, version, commit):
             die('falta %s junto al ejecutable' % name)
         copy(build / name, stage / name)
 
-    for tree in ('assets/fonts', 'assets/img'):
-        if not (build / tree).is_dir():
-            die('falta %s junto al ejecutable (el build no lo dejo)' % tree)
-    shutil.copytree(build / 'assets', stage / 'assets')
+    # Solo el icono: un build anterior pudo dejar ahi las imagenes del launcher.
+    if (build / 'assets/psxrecomp.png').is_file():
+        copy(build / 'assets/psxrecomp.png', stage / 'assets/psxrecomp.png')
     if (build / 'overlay_toolchain').is_dir():
         shutil.copytree(build / 'overlay_toolchain', stage / 'overlay_toolchain')
 
@@ -132,13 +130,10 @@ def stage_payload(build, stage, version, commit):
     copy(FRAMEWORK / 'PERMISSIONS.md', lic / 'psxrecomp-PERMISSIONS.md')
     if (FRAMEWORK / 'THIRD_PARTY_ATTRIBUTION.md').is_file():
         copy(FRAMEWORK / 'THIRD_PARTY_ATTRIBUTION.md', lic / 'psxrecomp-THIRD_PARTY_ATTRIBUTION.md')
-    copy(UI / 'LICENSE', lic / 'recomp-ui-LICENSE')
+    copy(ROOT / 'src/menu/LICENSE', lic / 'recomp-ui-LICENSE')
+    copy(ROOT / 'src/third_party/imgui/LICENSE.txt', lic / 'imgui-LICENSE')
     # El nucleo propio (src/port/sfex_kernel.c) se hizo mirando OpenBIOS (MIT).
     copy(FRAMEWORK / 'bios/OpenBIOS.LICENSE', lic / 'OpenBIOS-LICENSE')
-    for sub in ('fonts', 'img'):
-        notice = UI / 'assets/common' / sub / 'NOTICE.md'
-        if notice.is_file():
-            copy(notice, stage / 'assets' / sub / 'NOTICE.md')
 
     for doc in ('LEEME.txt', 'README.txt'):          # espanol e ingles
         text = (ROOT / 'packaging' / doc).read_text(encoding='utf-8')

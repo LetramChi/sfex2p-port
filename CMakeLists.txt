@@ -31,19 +31,21 @@ file(GLOB _sfex_patch_files "${CMAKE_CURRENT_SOURCE_DIR}/patches/*/*.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_sfex_patch_files})
 
 # --- Opt-in product surfaces (OFF by default in the framework) -------------
-# Scaffold prompts / flags fill these. Without recomp-ui, PSX_RECOMP_UI is OFF.
 # The wizard (WIZARD_CMAKE_BLOCK / ENABLE_SETUP_WIZARD) is the first-run disc
 # picker; releases are compiled from the committed generated/ C, so it never
 # needs to generate or rebuild anything on a player's machine.
-# recomp-ui submodule present (PSX_RECOMP_UI defaults ON).
 # Sin el juego en red de psxrecomp (recomp-net, rbengine, lobby): el del port sera
 # con GekkoNet (src/net/, SFEX_GEKKONET; docs/NETPLAY_GEKKONET.md). FORCE: un build
 # anterior lo dejo en ON.
 set(PSX_NETPLAY OFF CACHE BOOL "" FORCE)
 unset(SFEX_NETPLAY CACHE)
 option(SFEX_GEKKONET "Activar netplay GekkoNet (en pausa)" OFF)
+# Sin launcher: el .exe entra directo al juego y, si falta, pide el disco
+# (src/port/sfex_setup.cpp). FORCE: un build anterior lo dejo en ON.
+set(PSX_RECOMP_UI OFF CACHE BOOL "" FORCE)
+unset(RECOMP_UI_ROOT CACHE)
 set(PSX_SETUP_WIZARD ON CACHE BOOL
-    "Advertise first-run setup wizard + Generate & rebuild in recomp-ui" FORCE)
+    "Primera vez: pedir el disco" FORCE)
 # Video: OpenGL, y software de respaldo. Sin rebobinar durante el juego (retroceder
 # en una repeticion no lo usa). FORCE: un build anterior los dejo en ON.
 set(PSX_ENABLE_VULKAN OFF CACHE BOOL "" FORCE)
@@ -69,6 +71,27 @@ set(PSX_PRELOADED_MODS "${CMAKE_CURRENT_SOURCE_DIR}/mods/preloaded")
 if(NOT IS_DIRECTORY "${PSX_PRELOADED_MODS}")
     set(PSX_PRELOADED_MODS "NONE")
 endif()
+
+# El menu F1 y sus controles (de recomp-ui; src/menu/LICENSE) e imgui.
+set(SFEX_MENU_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/menu")
+set(SFEX_IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/imgui")
+set(SFEX_MENU_SOURCES
+    "${SFEX_MENU_DIR}/psx_menu_provider.cpp"
+    "${SFEX_MENU_DIR}/psx_menu_provider_imgui.cpp"
+    "${SFEX_MENU_DIR}/psx_menu_controls.cpp"
+    "${SFEX_MENU_DIR}/psx_menu_panel.cpp"
+    "${SFEX_MENU_DIR}/recomp_runtime_ui.c"
+    "${SFEX_MENU_DIR}/recomp_runtime_settings.c"
+    "${SFEX_MENU_DIR}/psx_binds.c"
+    "${SFEX_MENU_DIR}/psx_pad_binds.c"
+    "${SFEX_MENU_DIR}/pad_binds.c"
+    "${SFEX_MENU_DIR}/launcher_ini.c"
+    "${SFEX_IMGUI_DIR}/imgui.cpp"
+    "${SFEX_IMGUI_DIR}/imgui_draw.cpp"
+    "${SFEX_IMGUI_DIR}/imgui_tables.cpp"
+    "${SFEX_IMGUI_DIR}/imgui_widgets.cpp"
+    "${SFEX_IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"
+    "${SFEX_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp")
 
 psxrecomp_add_game_runtime(psx-runtime
     PRELOADED_MODS_DIR "${PSX_PRELOADED_MODS}"
@@ -108,6 +131,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_clones.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_autosave.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_restart.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_host.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_more.c"
@@ -145,11 +169,13 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_disc.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_wide.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_training.c"
+        ${SFEX_MENU_SOURCES}
 )
 
 # Lo que este juego no usa de psxrecomp sale del build; lo minimo que otros
 # archivos les piden esta en src/port/sfex_slim.c (docs/NATIVO.md, "Limpieza").
 set(SFEX_SLIM_OUT
+    runtime/src/main.cpp
     runtime/src/gte.cpp runtime/src/dma_media_jobs.c runtime/src/dma_gpu_ll.c
     runtime/src/timers.c runtime/src/psx_cycles.c runtime/src/interrupts_block_audio.c
     runtime/src/traps.c runtime/src/psx_fiber.c runtime/src/memory.c
@@ -220,6 +246,11 @@ list(FILTER _sfex_defs EXCLUDE REGEX "^PSX_EXECUTION_PROFILE_CONFIG=")
 list(APPEND _sfex_defs
     "PSX_EXECUTION_PROFILE_CONFIG=\"${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_execution.h\"")
 set_property(TARGET psx-runtime PROPERTY COMPILE_DEFINITIONS "${_sfex_defs}")
+target_include_directories(psx-runtime PRIVATE
+    "${SFEX_MENU_DIR}" "${SFEX_IMGUI_DIR}" "${SFEX_IMGUI_DIR}/backends")
+# RECOMP_LAUNCHER: en psxrecomp enciende la lista de mods y los avisos en pantalla.
+target_compile_definitions(psx-runtime PRIVATE
+    RECOMP_LAUNCHER RECOMP_UI_ENABLE_MODS=1 LNG_SDL3=1 SDL_MAIN_HANDLED)
 get_target_property(_sfex_sources psx-runtime SOURCES)
 foreach(_out ${SFEX_SLIM_OUT})
     set(_left "")
@@ -237,12 +268,15 @@ foreach(_out ${SFEX_SLIM_OUT})
     set(_sfex_sources "${_left}")
 endforeach()
 set_target_properties(psx-runtime PROPERTIES SOURCES "${_sfex_sources}")
+# sfex_host.cpp usa cabeceras que psxrecomp guarda junto a sus fuentes.
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_host.cpp" APPEND PROPERTY
+    COMPILE_OPTIONS -iquote "${PSXRECOMP_ROOT}/runtime/src")
 
 # Controles en un hilo aparte (src/port/sfex_pads.h): los fuentes que los leen
 # durante el juego usan la copia en vez de SDL.
 set(_sfex_pads_seen 0)
 foreach(_src ${_sfex_sources})
-    if(_src MATCHES "/runtime/src/main\\.cpp$|/imgui_impl_sdl3\\.cpp$|/psx_menu_controls\\.cpp$")
+    if(_src MATCHES "/src/port/sfex_host\\.cpp$|/imgui_impl_sdl3\\.cpp$|/psx_menu_controls\\.cpp$")
         math(EXPR _sfex_pads_seen "${_sfex_pads_seen} + 1")
         set_property(SOURCE "${_src}" APPEND PROPERTY COMPILE_OPTIONS
             -DSFEX_PADS_REPLACE -include "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_pads.h")

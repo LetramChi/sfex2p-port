@@ -360,7 +360,7 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
 - Antes de subir algo que saque archivos: tools/prueba/win_simbolos.py (un minuto). El
   dibujo nuevo se subio sin pasarlo y no enlazaba en Windows.
 - Quedan de psxrecomp en el ejecutable 107 archivos de runtime/src (79.900 lineas, con
-  mucho que no se usa), el launcher recomp-ui y las bibliotecas "shared-cores".
+  mucho que no se usa) y las bibliotecas "shared-cores".
 
 ### Base del programa, paso 2: interior de la consola (terminado el 24 dic 2026)
 
@@ -460,6 +460,25 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
 **Teclas del port**: desde el 14 dic (Loading... desde el primer cuadro) el menu F1 se quedaba con
 las teclas: Esc, los atajos del visor y F2 / F4 de Practice no llegaban. sfex_hooks_ensure
 las toma de nuevo en cada cuadro.
+
+### Base del programa, paso 4: ventana, opciones, mods, launcher y arranque
+
+**Parte 1: sin launcher (24 dic 2026)**
+
+- Sale el submodulo recomp-ui (90.000 lineas) y sus parches. Del menu F1 quedan unas 7.000
+  en src/menu/ (panel, opciones, controles; licencia MIT al lado) y la biblioteca imgui en
+  src/third_party/imgui/.
+- main.cpp de psxrecomp sale del build. Su lugar lo toma src/port/sfex_host.cpp: el mismo
+  codigo sin el launcher, las salas en red, Vulkan, depuracion ni funciones que nadie
+  llama. 25.654 -> 16.450 lineas. Sigue siendo codigo de psxrecomp, ahora en el port y
+  recortable; no es todavia una version propia.
+- En el menu F1 sale LAUNCHER. El .exe siempre entra directo al juego y pide el disco solo si
+  faltan los archivos de data/. `--launcher` se ignora; `--no-launcher` sigue valiendo.
+- Lo que solo se cambiaba en el launcher: las teclas de atajos van en config.ini ([KeyMap]) y el
+  dibujo por software en settings.toml (`renderer = "software"`) o con `--renderer software`.
+- El paquete ya no lleva las letras e imagenes del launcher (assets/).
+- Siguientes partes: seguir recortando sfex_host.cpp (red, repeticiones viejas, BIOS, varios
+  discos), los mods (mod_runtime, mod_packages) y los ajustes (config_loader).
 
 ### Arranque
 

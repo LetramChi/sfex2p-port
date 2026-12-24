@@ -1,14 +1,14 @@
 // Menu del port fuera del juego: host y catalogo de mentira, el codigo real de
-// recomp-ui (psx_menu_*.cpp) y un rasterizador. Escribe capturas .ppm, imprime
+// src/menu (psx_menu_*.cpp) y un rasterizador. Escribe capturas .ppm, imprime
 // donde queda el foco y termina con 200.000 teclas y clics al azar.
 // Compilar: tools/menu_test/build.sh <carpeta de build de Linux con Ninja>.
 #include <math.h>
 #include "psx_menu_host.h"
 #include "recomp_launcher.h"
 #include "recomp_ui_psx_menu.h"
-#include "common/recomp_runtime_ui_internal.h"
-#include "consoles/psx/psx_menu_provider_internal.h"
-#include "consoles/psx/psx_menu_panel.h"
+#include "recomp_runtime_ui_internal.h"
+#include "psx_menu_provider_internal.h"
+#include "psx_menu_panel.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <cstring>

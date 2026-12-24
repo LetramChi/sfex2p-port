@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # rebase_patches.sh - lleva la serie de patches/<sub> a un commit nuevo de upstream.
 #
-#   tools/rebase_patches.sh start  <psxrecomp|recomp-ui> [ref]   (ref: origin/master;
+#   tools/rebase_patches.sh start  <psxrecomp> [ref]   (ref: origin/master;
 #                                                                 "fijado" = sin actualizar)
-#   tools/rebase_patches.sh export <psxrecomp|recomp-ui>
+#   tools/rebase_patches.sh export <psxrecomp>
 #
 # start: crea un worktree en .rebase/<sub> en el commit fijado, convierte cada
 #        parche en un commit (mensaje = nombre del archivo) y los rebasa sobre
@@ -17,7 +17,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 mode="${1:-}"; sub="${2:-}"; ref="${3:-origin/master}"
-case "$sub" in psxrecomp|recomp-ui) ;; *) echo "uso: $0 start|export psxrecomp|recomp-ui [ref]" >&2; exit 2;; esac
+case "$sub" in psxrecomp) ;; *) echo "uso: $0 start|export psxrecomp [ref]" >&2; exit 2;; esac
 wt="$ROOT/.rebase/$sub"
 
 case "$mode" in
@@ -67,5 +67,5 @@ export)
     git update-index --cacheinfo "160000,$target,$sub"
     echo "Submodulo $sub fijado en ${target:0:8}. Ahora: python tools/apply_patches.py"
     ;;
-*) echo "uso: $0 start|export psxrecomp|recomp-ui [ref]" >&2; exit 2;;
+*) echo "uso: $0 start|export psxrecomp [ref]" >&2; exit 2;;
 esac

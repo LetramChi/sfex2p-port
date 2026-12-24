@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""apply_patches.py - deja psxrecomp/ y recomp-ui/ en su commit fijado + patches/.
+"""apply_patches.py - deja psxrecomp/ en su commit fijado + patches/.
 
 Uso:  python tools/apply_patches.py [--update-submodules]
 
@@ -30,14 +30,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SUBMODULES = ('psxrecomp', 'recomp-ui')
+SUBMODULES = ('psxrecomp',)
 STAMP_NAME = 'sfex-patches.stamp'
-# Archivos que creaba la serie anterior a la consolidacion (dic 2026). Si un
-# arbol viejo los tiene y la serie nueva ya no los crea, igual se borran.
-LEGACY_ADDED = {
-    'recomp-ui': ['src/common/backends/imgui/runtime_ui_side_fonts.h',
-                  'src/consoles/psx/psx_menu_controls.cpp'],
-}
 
 
 def git(*args, cwd=ROOT, check=True):
@@ -153,7 +147,7 @@ def sync(sub, update):
         if have or git('status', '--porcelain', '--untracked-files=no',
                        cwd=ROOT / sub).stdout.strip():
             say('   %s: la serie cambio; vuelvo el submodulo a su commit' % sub)
-        reset(sub, old_added + new_added + LEGACY_ADDED.get(sub, []))
+        reset(sub, old_added + new_added)
         moved = head != pin
     else:
         moved = True

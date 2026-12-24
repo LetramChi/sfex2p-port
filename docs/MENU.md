@@ -5,7 +5,7 @@ Atomiswave y KOF XI PS2; medidas en `docs/menu.md` del port PS2): panel al
 centro, acciones y categorias a la izquierda, opciones a la derecha. Antes era
 un panel lateral con pestanas (8 dic 2026).
 
-Codigo, en `patches/recomp-ui/0002-menu-f10.patch`: `psx_menu_panel.cpp`
+Codigo, en `src/menu/`: `psx_menu_panel.cpp`
 (dibujo y mouse), `psx_menu_font.h` (letra de 5 x 8 pixeles, propia de los
 ports), `psx_menu_provider.cpp` (opciones y navegacion), `psx_menu_controls.cpp`
 (controles). Prueba fuera del juego: `tools/menu_test`.
@@ -79,7 +79,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | ADVANCED | Low latency input, Audio buffer, Save log, Mods, Hotkeys |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 
-RESUME, RESTART GAME, LAUNCHER y QUIT GAME van en la columna izquierda; las
+RESUME, RESTART GAME y QUIT GAME van en la columna izquierda; las
 tres ultimas preguntan una vez ("REALLY QUIT?"). NETPLAY ira despues de REPLAYS
 cuando exista. El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
 `port_option_tab`, `remap_section`, `kOrder`).
@@ -100,9 +100,10 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
   Texture window batching, Accurate blending, Post shader, Supersample y los
   limites de resolucion dinamica.
 - Enhanced audio: solo actuaba sin musica, asi que en las peleas no se notaba.
-- Renderer: solo en el launcher (los paneles y la imagen necesitan OpenGL).
+- Renderer: solo con `--renderer software` o `renderer = "software"` en settings.toml
+  (los paneles y la imagen necesitan OpenGL).
 - `[controller] select_shortcuts = false`: SELECT + R3 / R1 / L1 parten sin
-  asignar (SELECT es del juego y del menu). Se pueden asignar en el launcher.
+  asignar (SELECT es del juego y del menu). Se pueden asignar en config.ini.
 - Mods ocultos: TCP Debug Server, Bezel Artwork, Playable Replays.
 - Los cambios de disco solo aparecen en juegos de varios discos.
 
@@ -161,8 +162,8 @@ reproduce. La duracion va a la derecha, como el valor de una opcion.
 
 - Al arrancar se guarda en memoria el juego recien encendido (315 KB) y RESTART GAME
   vuelve a ese momento: mismo proceso, misma ventana, sin espera (src/port/sfex_restart.c;
-  patches/psxrecomp/0027 y patches/recomp-ui/0003). Antes guarda el progreso pendiente,
+  patches/psxrecomp/0027). Antes guarda el progreso pendiente,
   cierra la repeticion en curso, y despues vuelve a cargar el progreso.
 - Se relanza el programa (la ventana se cierra y se abre) solo si hay un cambio marcado
   RESTART, al estar viendo una repeticion, o si el juego se abrio desde una repeticion o un
-  estado. LAUNCHER tambien relanza; se va con el launcher.
+  estado.

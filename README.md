@@ -12,7 +12,7 @@ igual que el port de KOF XI.
 
 | Parte | Estado |
 |---|---|
-| Base del proyecto (psxrecomp, launcher, configuracion) | Lista |
+| Base del proyecto (psxrecomp, configuracion) | Lista |
 | Generar y compilar desde tu disco | Funciona en Windows (MSYS2): arranca, menus y peleas OK |
 | Adaptador GekkoNet (rollback) | Probado con un juego de prueba (`tests/net`) |
 | Puente GekkoNet con el runtime | En desarrollo (`src/net/sfex_psx_bridge.c`) |
@@ -80,7 +80,7 @@ game.toml              configuracion del juego (identidad, video, control)
 build.ps1 / build.sh   generar + compilar desde tu disco
 aot/overlays.json      modulos del disco que van compilados en el ejecutable
 src/port/              funciones del port: salida con confirmacion, cargas rapidas
-mods/preloaded/        paquete sfex.port (opciones en el launcher, grupo Port)
+mods/preloaded/        paquete sfex.port (opciones del menu F1)
 src/net/               netplay GekkoNet (adaptador + puente con el runtime)
 tests/net/             prueba del adaptador con dos procesos por UDP
 tools/apply_probe.py   escribe la identidad del disco en game.toml
@@ -88,10 +88,11 @@ tools/make_portable.py paquete portable para testers (dist/)
 tools/apply_patches.py aplica patches/ sobre los submodulos (build.sh y CMake)
 tools/rebase_patches.sh editar parches y actualizar submodulos (docs/MANTENIMIENTO.md)
 packaging/LEEME.txt    instrucciones que van dentro del paquete
-patches/               parches propios por tema sobre psxrecomp y recomp-ui
+patches/               parches propios por tema sobre psxrecomp
 docs/                  diseno del netplay y hoja de ruta
 psxrecomp/             submodulo: framework (PolyForm Noncommercial + PERMISSIONS.md)
-recomp-ui/             submodulo: launcher
+src/menu/              menu F1 y archivos de controles (de recomp-ui, MIT)
+src/third_party/imgui/ biblioteca de dibujo del menu (MIT)
 third_party/GekkoNet/  submodulo: rollback (BSD-2)
 ```
 
@@ -100,5 +101,7 @@ third_party/GekkoNet/  submodulo: rollback (BSD-2)
 - psxrecomp: PolyForm Noncommercial 1.0.0 con permisos adicionales
   (`psxrecomp/PERMISSIONS.md`): el port debe ser gratis.
 - GekkoNet: BSD-2-Clause.
+- `src/menu` (de recomp-ui) e imgui: MIT, cada una con su licencia al lado.
+- `src/port/sfex_host.cpp` sale de `main.cpp` de psxrecomp: misma licencia que psxrecomp.
 - Street Fighter EX2 Plus es propiedad de Capcom / Arika. Necesitas tu propia
   copia del juego.
