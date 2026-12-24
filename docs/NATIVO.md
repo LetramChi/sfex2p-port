@@ -351,6 +351,20 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
 - Quedan de psxrecomp en el ejecutable 107 archivos de runtime/src (79.900 lineas, con
   mucho que no se usa), el launcher recomp-ui y las bibliotecas "shared-cores".
 
+### Base del programa, paso 2: interior de la consola (en curso)
+
+**Calculo 3D (src/port/sfex_gte.c; 24 dic 2026)**
+
+- Reemplaza gte.cpp de psxrecomp (2.900 lineas) con unas 480. El juego usa 10 de las 22
+  operaciones del GTE, en 17 variantes (contadas en el codigo generado). Si apareciera
+  otra, sfex_port.log dice "3D: operacion ... que no estaba prevista".
+- PGXP sigue igual, con su respaldo por posicion en pantalla: este build no lleva los
+  avisos por instruccion (PSX_PGXP=1), asi que ese respaldo se usa.
+- Prueba: tools/prueba/gte/comparar.sh pasa los mismos registros y operaciones al azar
+  por los dos y compara los 64 registros y cada aviso a PGXP: 300 millones de pasos, 0
+  distintos. Un error puesto a proposito aparece antes de los 2.000 pasos.
+- Una pelea grabada con la version anterior queda en sincronia, con los mismos ciclos.
+
 ### Arranque
 
 En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma

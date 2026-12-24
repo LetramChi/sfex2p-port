@@ -105,6 +105,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_more.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_gte.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_net.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_host.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel.c"
@@ -134,6 +135,7 @@ psxrecomp_add_game_runtime(psx-runtime
 # Lo que este juego no usa de psxrecomp sale del build; lo minimo que otros
 # archivos les piden esta en src/port/sfex_slim.c (docs/NATIVO.md, "Limpieza").
 set(SFEX_SLIM_OUT
+    runtime/src/gte.cpp
     runtime/src/sio.c runtime/src/spu.c runtime/src/cdrom.c
     runtime/src/gpu.c runtime/src/gpu_gl_renderer.c
     runtime/src/present_thread.c
