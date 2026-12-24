@@ -196,8 +196,11 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   primera compilacion tarda mas.
 - **Un enganche del port en una funcion de estos modulos debe estar en game.toml,
   mod_function_entry_funcs**; interpretada bastaba con registrarlo.
-- El codigo que el port cambia en RAM (Camera Edit de Director) no calza con el
-  compilado y se sigue interpretando: psxrecomp compara los bytes antes de entrar.
+- **Si el port cambia codigo del juego en memoria, esa version tambien hay que traducirla**:
+  va en aot/overlays.json, `prepared_files` (metodo `patched_image`, patch 0029), con las
+  palabras cambiadas o el desplazamiento. Hoy son dos casos: Camera Edit con 19 escenarios
+  (sfex_jp_stage.c) y los 9 escenarios animados de Practice, movidos a 0x800C8000
+  (sfex_practice_stage.c). Sin eso el juego se detiene con "unknown code address".
 - La identidad de ejecucion no cambia: los estados de la etapa 4 abren. Sus
   repeticiones se ven, y en la probada la RAM termina igual, pero avisan "out of
   sync": la comprobacion incluye datos internos (ciclos, cache, codigo interpretado).
@@ -360,7 +363,7 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
 - Quedan de psxrecomp en el ejecutable 107 archivos de runtime/src (79.900 lineas, con
   mucho que no se usa), el launcher recomp-ui y las bibliotecas "shared-cores".
 
-### Base del programa, paso 2: interior de la consola (en curso)
+### Base del programa, paso 2: interior de la consola (terminado el 24 dic 2026)
 
 **Calculo 3D (src/port/sfex_gte.c; 24 dic 2026)**
 
@@ -412,6 +415,20 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
   millones de pasos, 0 distintos en datos, ciclos, avisos, paginas y pedidos a los
   dispositivos. Peleas vieja y nueva en sincronia, con el mismo ciclo final.
 - La velocidad no cambia de forma medible.
+
+**Sin interprete ni cargador (src/port/sfex_code.c; 24 dic 2026)**
+
+- Salen dirty_ram_interp.c, overlay_loader.c y siete archivos que dependian de ellos
+  (11.350 lineas); quedan 168, la mayoria respuestas a lo que main.cpp y los informes de
+  cierre preguntan. Todo lo que corre es C compilado: no hay con que interpretar.
+- Que funcion va: el programa, o el modulo que este cargado en esa direccion. Eso se
+  comprueba una vez con la suma de sus bytes y se recuerda hasta que alguien escriba
+  encima de ese codigo (antes, hasta que cambiara cualquier variable de la misma pagina).
+- Una direccion sin traducir cierra el juego diciendo cual ("unknown code address"). Antes
+  de publicar un cambio de modulos: tools/prueba/entradas_modulos.py, "faltan 0".
+- Pruebas: cuatro peleas (tres grabadas con versiones que interpretaban) en sincronia y con
+  el mismo ciclo final, estados viejos, reinicio, los 9 escenarios de Practice y Camera
+  Edit (carrusel 1, 19, 18 y pelea en el 10).
 
 ### Arranque
 

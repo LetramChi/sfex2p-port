@@ -232,3 +232,7 @@ La firma del disco se toma de disc.map en vez de releer todo data/ en cada apert
 ## 0028-replay-verdict.patch
 - Una repeticion con la misma memoria y el mismo ciclo al final esta en sincronia aunque la
   cache simulada haya diferido (paso entre dos versiones del port).
+
+## 0029-patched-image.patch
+- `patched_image` en prepared_files.py: traducir un modulo como queda despues de que el port lo
+  cambia en memoria (docs/NATIVO.md, etapa 5).

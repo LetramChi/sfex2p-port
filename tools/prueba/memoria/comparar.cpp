@@ -22,7 +22,7 @@ BOTH(uint32_t, dirty_ram_get_bitmap_word, (uint32_t)) BOTH(uint32_t, dirty_ram_g
 BOTH(void, dirty_ram_register_text_image, (uint32_t, const uint8_t*, uint32_t)) BOTH(int, dirty_ram_text_native_ok_ranges, (const uint32_t*, uint32_t))
 BOTH(uint32_t, dirty_ram_text_note_source_image, (const uint8_t*, uint32_t, uint32_t, const uint32_t*, uint32_t, uint32_t, uint32_t, uint32_t*))
 BOTH(uint64_t, dirty_ram_text_native_blocked, (void)) BOTH(void, dirty_ram_text_exact_mismatch_stats, (uint64_t*, uint32_t*))
-BOTH(void, overlay_watch_set_range, (uint32_t, uint32_t)) BOTH(uint32_t, overlay_watch_pagegen_sum, (uint32_t, uint32_t)) BOTH(void, overlay_watch_invalidate_after_ram_restore, (void))
+extern "C" void new_sfex_code_watch(uint32_t, uint32_t); extern "C" uint32_t new_sfex_code_version(uint32_t, uint32_t); BOTH(void, overlay_watch_invalidate_after_ram_restore, (void))
 BOTH(void, memory_init, (const char*)) BOTH(void, memory_control_get, (uint32_t*)) BOTH(int, psx_peek_word, (uint32_t, uint32_t*))
 BOTH(uint8_t*, memory_get_ram_ptr, (void)) BOTH(uint8_t*, memory_get_scratchpad_ptr, (void))
 extern "C" uint32_t i_stat, i_mask, new_i_stat, new_i_mask, g_dirty_ram_code_gen, new_g_dirty_ram_code_gen;
@@ -57,9 +57,9 @@ void     gpu_write_gp0(uint32_t v) { note({ 14, v }); }
 void     gpu_write_gp1(uint32_t v) { note({ 15, v }); }
 void     psx_irq_refresh_cause_ip2(void) { note({ 16, g_who ? new_i_stat : i_stat, g_who ? new_i_mask : i_mask }); }
 void     pgxp_invalidate_word(uint32_t a) { note({ 17, a }); }
-void     overlay_loader_note_code_write(void) { note({ 18 }); }
-void     overlay_loader_active_write_check(uint32_t a, uint32_t n) { note({ 19, a, n }); }
-void     overlay_loader_resync_validation_after_restore(void) { note({ 21 }); }
+void     overlay_loader_note_code_write(void) {}
+void     overlay_loader_active_write_check(uint32_t a, uint32_t n) {}
+void     overlay_loader_resync_validation_after_restore(void) {}
 void     psx_devices_mmio_sync(void) { note({ 22 }); }
 uint64_t psx_cycle_count, psx_next_service_cycle = ~0ull, g_psx_cycle_fast_limit;
 int      psx_in_device_service, g_event_step_conservative, g_psx_guest_time_frozen, g_psx_render_pass_active, g_psx_cyc_bb_defer, g_psx_gcs_batch;
@@ -153,7 +153,6 @@ int main(int argc, char** argv)
         if (kind < 3900) counts[io]++; else counts[2 + (kind & 7)]++;
         for (g_who = 0; g_who < 2; g_who++) {
             uint32_t* o = out[g_who];
-            memcpy(g_dirty_ram_exec_page_bitmap, exec_pages[g_who], sizeof exec_pages[0]);
             psx_cycle_count = g_cycles[g_who];
             g_dma_exec_depth = dma;
             if (kind < 1500) o[0] = size == 4 ? ON(psx_read_word, a) : size == 2 ? ON(psx_read_half, a) : ON(psx_read_byte, a);
@@ -168,8 +167,17 @@ int main(int argc, char** argv)
             }
             else if (kind < 3900) o[0] = ON(dirty_ram_text_native_ok_ranges, ranges, 1 + pick % 2);
             else switch (kind & 7) {
-            case 0: ON(overlay_watch_set_range, a & 0x3FFFFF, len); break;
-            case 1: o[0] = ON(overlay_watch_pagegen_sum, a & 0x3FFFFF, len); break;
+            // Codigo vigilado: si cambio un byte, la version tiene que haber cambiado.
+            case 0: case 1: {
+                static struct { uint32_t at, len, version, crc; } code[16];
+                auto& c = code[pick % 16];
+                if (!g_who) break;
+                if ((kind & 7) == 1 && c.len && c.version == new_sfex_code_version(c.at, c.len) && c.crc != crc32_compute(ram[1] + c.at, c.len)) o[0] = 1;
+                if ((kind & 7) == 0 || !c.len) { c.at = a & 0x1FFFFC; c.len = 4u + (len & 0xFFCu); if (c.len > 0x200000 - c.at) c.len = 0x200000 - c.at; new_sfex_code_watch(c.at, c.len); }
+                c.version = new_sfex_code_version(c.at, c.len);
+                c.crc = crc32_compute(ram[1] + c.at, c.len);
+                break;
+            }
             case 2: o[0] = ON(dirty_ram_is_dirty, a); break;
             case 3: if (pick % 8 == 0) ON(dirty_ram_mark_executable_range, a & 0x3FFFFF, len); break;
             case 4: if (pick % 16 == 0) ON(dirty_ram_clear_image_baseline); break;
@@ -184,8 +192,7 @@ int main(int argc, char** argv)
                 }
                 break;
             case 7:
-                if (pick % 2) g_dirty_ram_exec_page_bitmap[pick % 512 >> 5] |= 1u << (pick % 512 & 31);
-                else if (pick % 512 == 0) {                            // otro disco: una pagina no es la que se tradujo
+                if (pick % 512 == 0) {                            // otro disco: una pagina no es la que se tradujo
                     static uint32_t crc[2][TEXT_LEN / 4096 + 2]; const uint32_t n = TEXT_LEN / 4096 + 1;
                     for (uint32_t k = 0; k < n; k++) crc[g_who][k] = crc32_compute(program[g_who] + k * 4096, k == n - 1 ? TEXT_LEN - k * 4096 : 4096);
                     if (bits_seed & 1) crc[g_who][bits_seed % n]++;
@@ -196,7 +203,6 @@ int main(int argc, char** argv)
             g_dma_exec_depth = 0;
             if (g_psx_cyc_batch) { psx_cycle_count += g_psx_cyc_batch; g_psx_cyc_batch = 0; }
             g_cycles[g_who] = psx_cycle_count;
-            memcpy(exec_pages[g_who], g_dirty_ram_exec_page_bitmap, sizeof exec_pages[0]);
         }
         const char* bad = nullptr;
         if (memcmp(out[0], out[1], sizeof out[0])) bad = "resultado";
@@ -205,7 +211,6 @@ int main(int argc, char** argv)
         else if (i_stat != new_i_stat || i_mask != new_i_mask || g_vblank_ack_count != new_g_vblank_ack_count) bad = "avisos";
         else if (g_dirty_ram_code_gen != new_g_dirty_ram_code_gen) bad = "cambios de codigo";
         else if (dirty_ram_text_native_blocked() != new_dirty_ram_text_native_blocked()) bad = "rechazos";
-        else if (memcmp(exec_pages[0], exec_pages[1], sizeof exec_pages[0])) bad = "paginas del interprete";
         else if (i % 8192 == 0 || i == steps - 1) {
             uint32_t c[2][18], m[2][5]; uint64_t n[2];
             memory_control_get(c[0]); new_memory_control_get(c[1]);

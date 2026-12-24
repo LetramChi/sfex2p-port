@@ -159,15 +159,12 @@ NO_HISTORY(debug_server_freeze_dump_dirty_block_json)
 
 /* --- compilador de overlays ----------------------------------------------- */
 /* game.toml nunca lo configuro (overlay_autocompile_cmd): respondia lo mismo. */
-static int s_interpreted;
 void autocompile_configure(const char* cmd, const char* cwd) { (void)cmd; (void)cwd; }
 int  autocompile_configured(void) { return 0; }
 void autocompile_set_cache_paths(const char* dir, const char* cap) { (void)dir; (void)cap; }
 int  autocompile_check_toolchain_hash(const char* dir, uint32_t hash) { (void)dir; (void)hash; return 0; }
 int  autocompile_toolchain_available(void) { return 0; }
 int  autocompile_busy(void) { return 0; }
-int  autocompile_session_set_interpreted(int sealed) { s_interpreted = sealed != 0; return 1; }
-int  autocompile_session_interpreted_sealed(void) { return s_interpreted; }
 int  autocompile_request(void) { return 0; }
 uint32_t autocompile_failure_count(void) { return 0; }
 void autocompile_poll_main(void) {}

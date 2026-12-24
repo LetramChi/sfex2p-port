@@ -24,10 +24,8 @@
 
 extern uint32_t i_stat, i_mask;          /* memory.c */
 extern uint32_t psx_read_word(uint32_t addr);
-extern void     dirty_ram_ld_delay_flush(CPUState* cpu);
 extern int      psx_mod_function_entry_active(void);
-extern uint32_t g_dirty_safe_resume_pc;
-extern int      g_dirty_interp_active, g_cosim_dirty_pump_site, g_exec_phase, g_psx_dispatch_depth, g_psx_call_bail;
+extern int      g_psx_dispatch_depth, g_psx_call_bail;
 
 enum { SR = 12, CAUSE = 13, EPC = 14, K0 = 26 };
 enum { SR_ON = 1, SR_HARDWARE = 1 << 10, SOFTWARE = 0x300, SR_BOOT = 1 << 22 };
@@ -114,8 +112,7 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
 {
     uint32_t gpr[32];
     const uint32_t stat = i_stat, task = current_task(), hi = cpu->hi, lo = cpu->lo;
-    const int depth = g_psx_dispatch_depth, interp = g_dirty_interp_active, phase = g_exec_phase;
-    const uint32_t dirty_pc = g_dirty_safe_resume_pc;
+    const int depth = g_psx_dispatch_depth;
     const unsigned host_calls = s_host_calls;
     ModFunctionEntryContext mods;
 
@@ -133,9 +130,6 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
     const uint32_t target = handler(cpu, sr);
 
     g_psx_call_bail = 0;
-    g_dirty_interp_active = 0;
-    g_dirty_safe_resume_pc = 0;
-    g_exec_phase = 3;
     g_psx_dispatch_depth = 0;
     mod_runtime_function_entry_context_save(&mods);
     for (;;) {                           /* 1 = termino; 2 = el sistema sigue en otro punto */
@@ -149,9 +143,6 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
         psx_dispatch(cpu, how == 2 ? cpu->pc : target);
         break;
     }
-    g_dirty_interp_active = interp;
-    g_dirty_safe_resume_pc = dirty_pc;
-    g_exec_phase = phase;
     g_psx_dispatch_depth = depth;
 
     const int back = same_pc(cpu->pc, pc);
@@ -174,14 +165,13 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
     if (psx_scheduler_can_resume_at(cpu->pc)) {
         psx_cyc_batch_flush();
         s_pc = 0;
-        g_dirty_interp_active = 0;
         psx_scheduler_rfe_resume(cpu, cpu->pc, current_task());     /* no vuelve */
     }
 }
 
 static void look(CPUState* cpu)
 {
-    const uint32_t pc = g_dirty_safe_resume_pc ? g_dirty_safe_resume_pc : s_pc;
+    const uint32_t pc = s_pc;
     const uint32_t sr = cpu->cop0[SR], waiting = i_stat & i_mask;
     if (g_psx_savestate_pending) savestate_poll(cpu, pc);
     if (!(sr & SR_ON) || !((waiting && (sr & SR_HARDWARE)) || (cpu->cop0[CAUSE] & sr & SOFTWARE))) return;
@@ -192,7 +182,6 @@ static void look(CPUState* cpu)
         if (s_checked_at < s_rest_until) return;
         s_rest_until = 0;
     }
-    dirty_ram_ld_delay_flush(cpu);
     deliver(cpu, pc, sr);
 }
 void psx_check_interrupts(CPUState* cpu)
@@ -246,8 +235,6 @@ static void forget(void)
     g_exception_real_epc = 0;
     g_rfe_escape_pending = 0;
     g_exc_escape_reason = PSX_EXC_ESCAPE_NONE;
-    g_dirty_safe_resume_pc = 0;
-    g_cosim_dirty_pump_site = 0;
 }
 void interrupts_init(void)
 {
@@ -285,12 +272,12 @@ void     psx_snapshot_host_call_begin(void) { s_host_calls++; }
 void     psx_snapshot_host_call_end(void) { if (s_host_calls) s_host_calls--; }
 void     psx_snapshot_host_call_reset(void) { s_host_calls = 0; }
 unsigned psx_snapshot_host_call_depth(void) { return s_host_calls; }
-int      psx_irq_resume_context_snapshot_site(void) { return g_cosim_dirty_pump_site; }
-uint32_t psx_irq_resume_context_snapshot_pc(void) { return g_dirty_safe_resume_pc; }
+int      psx_irq_resume_context_snapshot_site(void) { return 0; }
+uint32_t psx_irq_resume_context_snapshot_pc(void) { return 0; }
 int psx_irq_resume_context_snapshot_safe_at(uint32_t pc)
 {
     (void)pc;
-    return !psx_mod_function_entry_active() && !s_host_calls && !g_cosim_dirty_pump_site;
+    return !psx_mod_function_entry_active() && !s_host_calls;
 }
 
 /* --- lo que pregunta psxrecomp ------------------------------------------------------------------------------------ */

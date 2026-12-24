@@ -13,6 +13,7 @@
 #include "cdrom.h"
 #include "cpu_state.h"
 #include "dirty_ram_interp.h"
+#include "sfex_code.h"
 #include "dma.h"
 #include "gpu.h"
 #include "mod_memory.h"
@@ -41,9 +42,6 @@ uint8_t* memory_get_ram_ptr(void) { return s_ram; }
 uint8_t* memory_get_scratchpad_ptr(void) { return s_fast; }
 
 extern void     psx_irq_refresh_cause_ip2(void);
-extern void     overlay_loader_note_code_write(void);
-extern void     overlay_loader_active_write_check(uint32_t phys, uint32_t size);
-extern void     overlay_loader_resync_validation_after_restore(void);
 
 static uint32_t unexpected(const char* what, uint32_t addr, uint32_t answer)
 {
@@ -57,9 +55,10 @@ static uint32_t unexpected(const char* what, uint32_t addr, uint32_t answer)
 enum { DIRTY = 1,                        /* cargo codigo aca, o es del sistema y se escribio */
        CHANGED = 2,                      /* se escribio algo distinto del programa del disco */
        FOREIGN = 4,                      /* el programa del disco no es el que se tradujo */
-       WATCHED = 8 };                    /* tiene codigo cargado que alguien ya reviso */
+       WATCHED = 8 };                    /* tiene codigo de un modulo que ya se reviso (sfex_code.c) */
 static uint8_t  s_page[PAGES];
-static uint32_t s_version[PAGES];        /* sube con cada escritura en una pagina WATCHED */
+static uint32_t s_version[PAGES];        /* sube al escribir en ese codigo; sus variables no cuentan */
+static uint32_t s_code[RAM_BYTES / 128u]; /* que palabras son codigo: un bit cada una */
 static const uint8_t* s_program;         /* el programa, como viene en el disco */
 uint32_t g_psx_text_write_lo, g_psx_text_write_hi;
 uint32_t g_dirty_ram_code_gen = 1;
@@ -86,17 +85,7 @@ static inline void note_write(uint32_t phys, uint32_t value, uint32_t size)
     if (s_program && !(f & CHANGED) && phys >= g_psx_text_write_lo && phys + size <= g_psx_text_write_hi &&
         memcmp(s_program + (phys - g_psx_text_write_lo), &value, size))
         s_page[page] |= CHANGED;
-    if (g_dirty_ram_exec_page_bitmap[page >> 5] >> (page & 31u) & 1u) {      /* el interprete paso por aca */
-        const uint32_t words = 4096u / 4u / 32u;
-        memset(&g_dirty_ram_exec_pc_bitmap[page * words], 0, words * sizeof(uint32_t));
-        dirty_ram_dispatch_evidence_clear(page * words, words);
-        g_dirty_ram_exec_page_bitmap[page >> 5] &= ~(1u << (page & 31u));
-    }
-    if (f & WATCHED) {
-        s_version[page]++;
-        overlay_loader_note_code_write();
-        overlay_loader_active_write_check(phys, size);
-    }
+    if ((f & WATCHED) && (s_code[phys >> 7] >> (phys >> 2 & 31u) & 1u)) s_version[page]++;
     if (g_dma_exec_depth > 0 || g_host_store_depth > 0) pgxp_invalidate_word(phys);
 }
 
@@ -202,13 +191,15 @@ int dirty_ram_text_image_range(uint32_t* lo, uint32_t* hi)
     return s_program != NULL;
 }
 
-/* El cargador (overlay_loader.c) pide que le avisen si cambia lo que reviso. */
-void overlay_watch_set_range(uint32_t phys, uint32_t len)
+/* Codigo de los modulos: sfex_code.c lo revisa una vez y pregunta si cambio. */
+void sfex_code_watch(uint32_t phys, uint32_t len)
 {
     uint32_t last;
-    if (last_page(phys, len, &last)) for (uint32_t p = phys >> PAGE_SHIFT; p <= last; p++) s_page[p] |= WATCHED;
+    if (!last_page(phys, len, &last)) return;
+    for (uint32_t p = phys >> PAGE_SHIFT; p <= last; p++) s_page[p] |= WATCHED;
+    for (uint32_t at = phys & ~3u; at < phys + len && at < RAM_BYTES; at += 4u) s_code[at >> 7] |= 1u << (at >> 2 & 31u);
 }
-uint32_t overlay_watch_pagegen_sum(uint32_t phys, uint32_t len)
+uint32_t sfex_code_version(uint32_t phys, uint32_t len)
 {
     uint32_t last, sum = 0;
     if (last_page(phys, len, &last)) for (uint32_t p = phys >> PAGE_SHIFT; p <= last; p++) sum += s_version[p];
@@ -225,16 +216,13 @@ void overlay_watch_invalidate_after_ram_restore(void)
         s_page[p] &= (uint8_t)~CHANGED;
         if (s_program && lo < hi && memcmp(s_ram + lo, s_program + (lo - g_psx_text_write_lo), hi - lo)) s_page[p] |= CHANGED;
     }
-    overlay_loader_note_code_write();
-    overlay_loader_resync_validation_after_restore();
 }
 void dirty_ram_reset_for_boot(void)
 {
-    for (uint32_t p = 0; p < PAGES; p++) s_page[p] &= FOREIGN;
-    memset(s_version, 0, sizeof s_version);
-    memset(g_dirty_ram_exec_page_bitmap, 0, sizeof g_dirty_ram_exec_page_bitmap);
-    memset(g_dirty_ram_exec_pc_bitmap, 0, sizeof g_dirty_ram_exec_pc_bitmap);
-    dirty_ram_dispatch_evidence_clear(0u, DIRTY_RAM_EXEC_BITMAP_WORDS);
+    for (uint32_t p = 0; p < PAGES; p++) {
+        s_page[p] &= FOREIGN | WATCHED;
+        s_version[p]++;                  /* la memoria se borro entera */
+    }
     g_dirty_ram_code_gen++;
 }
 
@@ -374,7 +362,6 @@ static inline uint32_t read_any(uint32_t addr, uint32_t size)
 static inline void write_any(uint32_t addr, uint32_t value, uint32_t size)
 {
     uint8_t* const p = place(addr, addr & 0x1FFFFFFFu);
-    if (g_overlay_flush_pending_cycles) g_overlay_flush_pending_cycles();
     if (!p) { write_other(addr, value, size); return; }
     if (addr & (size - 1u)) { write_bytes(addr, value, size); return; }
     if (p < s_ram + RAM_BYTES && p >= s_ram) note_write((uint32_t)(p - s_ram), value, size);
@@ -400,7 +387,7 @@ int psx_peek_word(uint32_t addr, uint32_t* out)
 }
 uint32_t psx_peek_word_untraced(uint32_t addr) { uint32_t v = 0; psx_peek_word(addr, &v); return v; }
 
-/* --- lo que tarda una lectura (para el interprete; el codigo traducido lo lleva dentro) ----------- */
+/* --- lo que tarda una lectura (lo normal va dentro del codigo traducido) ----------- */
 int g_psx_load_delay = 1;
 int psx_load_delay_enabled(void) { return 1; }
 

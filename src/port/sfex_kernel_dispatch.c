@@ -9,6 +9,7 @@
 #include "cpu_state.h"
 #include "psx_bios_backend.h"
 #include "psx_static_calls.h"
+#include "sfex_code.h"
 #include "sfex_kernel.h"
 
 extern void psx_unknown_dispatch(CPUState* cpu, uint32_t addr, uint32_t phys);
@@ -16,12 +17,8 @@ extern void psx_check_interrupts(CPUState* cpu);
 extern uint32_t g_psx_mod_guest_functions;
 extern int psx_mod_dispatch_guest_function(CPUState*, uint32_t);
 extern int (*g_psx_func_override_hook)(CPUState* cpu, uint32_t phys);
-extern int psx_game_address_in_text(uint32_t addr);
-extern int dirty_ram_dispatch_game_direct(CPUState*, uint32_t);
-extern int dirty_ram_dispatch(CPUState* cpu, uint32_t addr, uint32_t stop_addr);
 extern void fntrace_record(CPUState* cpu, uint32_t target);
 extern int g_psx_dispatch_depth;
-extern int g_psx_cps_mode;
 
 static void return_boundary(CPUState* cpu, uint32_t stop_addr)
 {
@@ -45,14 +42,6 @@ static int hooks(CPUState* cpu, uint32_t addr)
     }
     return 0;
 }
-#if defined(PSX_NATIVE_TAIL_CHAINS) && PSX_NATIVE_TAIL_CHAINS
-extern void fntrace_record_tail(CPUState*, uint32_t);
-static int chain_hooks(CPUState* cpu, uint32_t addr)
-{
-    fntrace_record_tail(cpu, addr);
-    return hooks(cpu, addr);
-}
-#endif
 
 static void dispatch(CPUState* cpu, uint32_t addr, uint32_t stop_addr)
 {
@@ -61,16 +50,7 @@ static void dispatch(CPUState* cpu, uint32_t addr, uint32_t stop_addr)
     const uint32_t sp_at_call = cpu->gpr[29];
     for (;;) {
         fntrace_record(cpu, addr);
-        int found = hooks(cpu, addr);
-#if defined(PSX_NATIVE_STATIC_CALLS) && PSX_NATIVE_STATIC_CALLS
-        if (!found && psx_game_address_in_text(addr))
-#if defined(PSX_NATIVE_TAIL_CHAINS) && PSX_NATIVE_TAIL_CHAINS
-            found = dirty_ram_dispatch_game_chain(cpu, addr, outermost && stop_addr == 0u, chain_hooks);
-#else
-            found = dirty_ram_dispatch_game_direct(cpu, addr);
-#endif
-#endif
-        if (!found && !dirty_ram_dispatch(cpu, addr, stop_addr))
+        if (!hooks(cpu, addr) && !sfex_code_run(cpu, addr))
             psx_unknown_dispatch(cpu, addr, addr & 0x1FFFFFFFu);
 
         /* Vuelta de una interrupcion: sale directo a psx_check_interrupts. */
@@ -151,6 +131,5 @@ static const PsxBiosBackend k_backend = {
 };
 __attribute__((constructor)) static void sfex_kernel_register(void)
 {
-    g_psx_cps_mode = 1;
     psx_bios_register(&k_backend);
 }
