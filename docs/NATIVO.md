@@ -326,7 +326,21 @@ se ejecutan 12.400. No entraron en la medicion el launcher, ver una repeticion n
 
 Orden de lo que sigue: 2) interior de la consola (memoria, GTE, DMA, interrupciones,
 tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arranque.
-El juego en red de psxrecomp (mas de 22.000 lineas) espera la decision de Pablo.
+
+### Sin el juego en red de psxrecomp (23 dic 2026)
+
+- Salen psx_netplay*.c, las salas, recomp-net, rbengine y libjuice: 17 archivos y tres
+  bibliotecas. Lo que el resto pregunta esta en sfex_slim_net.c ("no hay partida"). El
+  launcher ya no muestra NETPLAY. El que viene es con GekkoNet.
+- netplay_state_digest.c se queda pese al nombre: con el se comprueban las repeticiones.
+- La identidad de estados y repeticiones queda fija en src/port/sfex_execution.h. Antes
+  la calculaba psxrecomp con sus fuentes: al apagar la red cambiaba y los estados viejos
+  no abrian. Tocar gte.cpp y los demas de aquella lista ya no la cambia; lo que manda
+  ahora es que el resultado sea el mismo.
+- Antes de subir algo que saque archivos: tools/prueba/win_simbolos.py (un minuto). El
+  dibujo nuevo se subio sin pasarlo y no enlazaba en Windows.
+- Quedan de psxrecomp en el ejecutable 107 archivos de runtime/src (79.900 lineas, con
+  mucho que no se usa), el launcher recomp-ui y las bibliotecas "shared-cores".
 
 ### Arranque
 

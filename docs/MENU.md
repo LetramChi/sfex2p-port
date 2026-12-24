@@ -79,7 +79,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 
 RESUME, RESTART GAME, LAUNCHER y QUIT GAME van en la columna izquierda; las
-tres ultimas preguntan una vez ("REALLY QUIT?"). NETPLAY va despues de REPLAYS
+tres ultimas preguntan una vez ("REALLY QUIT?"). NETPLAY ira despues de REPLAYS
 cuando exista. El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
 `port_option_tab`, `remap_section`, `kOrder`).
 
