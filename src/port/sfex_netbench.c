@@ -6,14 +6,16 @@
  *     inicio del siguiente, como guest_work de psxrecomp). Re-simular N
  *     cuadros cuesta N veces esto.
  *   - guardado: boot_state completo en memoria en el primer borde seguro de
- *     cada cuadro (como el anillo de rewind). Cuenta los cuadros en que no
+ *     cada cuadro. Cuenta los cuadros en que no
  *     hubo borde seguro: ahi el rollback no podria guardar.
  *   - carga: cada 120 guardados recarga el estado recien guardado (identico
  *     al actual, asi que el juego no cambia) y vuelve al planificador; mide
  *     la carga y la vuelta.
- * Ganchos en psxrecomp: patches/psxrecomp/0012-netbench-hooks.patch. */
+ * Ganchos: patches/psxrecomp/0012-netbench-hooks.patch (principio y fin de cuadro) y
+ * sfex_state.c (el borde seguro). */
 #include "sfex_log.h"
 #include "sfex_netbench.h"
+#include "sfex_state.h"
 
 #include "boot_state.h"
 #include "cpu_state.h"
@@ -45,7 +47,7 @@ static uint32_t s_cpu_n;
 static int s_due;
 
 /* ventana de reporte */
-static uint32_t s_frames, s_saved, s_missed, s_unsafe_polls, s_save_fail;
+static uint32_t s_frames, s_saved, s_missed, s_save_fail;
 static double s_save_sum, s_save_max, s_lat_sum, s_lat_max;
 static double s_sim[REPORT_FRAMES];
 static uint32_t s_sim_n;
@@ -100,7 +102,7 @@ static void report(void)
               s_loads, s_load_fail,
               s_loads ? s_load_sum / s_loads : 0.0, s_load_max,
               s_loads ? s_resume_sum / s_loads : 0.0, s_resume_max);
-    s_frames = s_saved = s_missed = s_unsafe_polls = s_save_fail = 0;
+    s_frames = s_saved = s_missed = s_save_fail = 0;
     s_save_sum = s_save_max = s_lat_sum = s_lat_max = 0;
     s_sim_n = 0;
     s_loads = s_load_fail = 0;
@@ -131,6 +133,7 @@ static void nb_frame_begin(void)
     if (s_due) s_missed++;                      /* el cuadro anterior no guardo */
     s_due = s_configured;
     s_due_t = t;
+    if (s_due) sfex_state_wake();
     if (++s_frames >= REPORT_FRAMES) report();
 }
 
@@ -140,7 +143,8 @@ static void nb_frame_end(void)
     s_cpu_last_end = cpu_ms();
 }
 
-static void nb_poll(CPUState* cpu, uint32_t resume_pc, int safe, PsxNetbenchAccept accept)
+static int nb_due(void) { return s_due || s_load_t0; }
+static void nb_poll(CPUState* cpu, uint32_t resume_pc, int (*accept)(uint32_t))
 {
     if (s_load_t0) {                            /* volvio de una carga */
         double d = ms(now() - s_load_t1);
@@ -149,7 +153,6 @@ static void nb_poll(CPUState* cpu, uint32_t resume_pc, int safe, PsxNetbenchAcce
         s_load_t0 = 0;
     }
     if (!s_due || !cpu) return;
-    if (!safe) { s_unsafe_polls++; return; }
     s_due = 0;
     uint64_t t0 = now();
     CPUState snap = *cpu;
@@ -189,8 +192,9 @@ static void nb_poll(CPUState* cpu, uint32_t resume_pc, int safe, PsxNetbenchAcce
 }
 
 static const PsxNetbenchHooks k_hooks = {
-    nb_configure, nb_frame_begin, nb_frame_end, nb_poll,
+    .configure = nb_configure, .frame_begin = nb_frame_begin, .frame_end = nb_frame_end,
 };
+static const SfexStateProbe k_probe = { nb_due, nb_poll };
 
 void sfex_netbench_install(void)
 {
@@ -199,4 +203,5 @@ void sfex_netbench_install(void)
     s_freq = SDL_GetPerformanceFrequency();
     if (!s_freq) s_freq = 1;
     g_psx_netbench = &k_hooks;
+    g_sfex_state_probe = &k_probe;
 }

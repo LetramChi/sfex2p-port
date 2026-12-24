@@ -621,12 +621,14 @@ static const PSXModPadTransform s_transform = {
 };
 
 static int s_hooks_bound;
-/* Compartido por exit-dialog y wide-overlay: se llama desde el vblank, despues
- * de que el runtime monto la ventana, GL y el menu F10. */
+/* Compartido por exit-dialog y wide-overlay. Se llama al activar (para dibujar
+ * "Loading..." desde el primer cuadro) y en cada vblank. Las teclas se toman de nuevo
+ * siempre: el menu F1 se monta despues de activar y pone lo suyo (recomp_overlay_setup
+ * en main.cpp); sink le pasa lo que no es del port. */
 void sfex_hooks_ensure(void)
 {
-    if (s_hooks_bound) return;
     psx_host_set_input_sink(sink, NULL);
+    if (s_hooks_bound) return;
     psx_host_set_hud_draw_cb(sfex_hud_draw, NULL);
     s_hooks_bound = 1;
 }
