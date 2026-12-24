@@ -9,6 +9,10 @@
 
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 
+/* Solo la llama el codigo de Windows, para esquivar un problema de VSync al
+ * dibujar en otro hilo. */
+int gl_renderer_vendor_is_nvidia(void) { return 0; }
+
 int g_ws_bd_stretch_on, g_ws_bd_stretch_pct;
 
 /* El juego entero en una ventana mas ancha (native wide), que este port no usa. */
