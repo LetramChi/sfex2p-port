@@ -1,5 +1,5 @@
 diff --git a/runtime/include/memcard.h b/runtime/include/memcard.h
-index 30376a9d..549ac40f 100644
+index 30376a9d..18e6ae66 100644
 --- a/runtime/include/memcard.h
 +++ b/runtime/include/memcard.h
 @@ -51,6 +51,27 @@ typedef struct {
@@ -7,16 +7,16 @@ index 30376a9d..549ac40f 100644
  void memcard_init_slots(const char* dir, const MemcardSlotConfig slots[2]);
  
 +/* sfex2p-port: the player's saves as files of their own, instead of a card.
-+ * Registered before memcard_init_slots (a static constructor). Slot 1 is then
-+ * a card built in memory by `load` (the image arrives formatted; `cards` are
-+ * the slot paths the player had, NULL when none) and handed to `store` on every flush;
-+ * slot 2 stays empty. The game, replays and netplay go on seeing a card. A
++ * Registered before memcard_init_slots (a static constructor). Each slot (0, 1)
++ * is then a card built in memory by `load` (the image arrives formatted; `cards`
++ * are the slot paths the player had, NULL when none; slot 0 loads first) and
++ * handed to `store` on every flush. The game, replays and netplay go on seeing a card. A
 + * netplay guest sandbox still writes a plain .mcd. store: 0 = written.
 + * begin: the game started writing to the card (store follows when it ends). */
 +typedef struct {
-+    void (*load)(const char* dir, const char* const cards[2], uint8_t* image);
-+    int  (*store)(const uint8_t* image);
-+    void (*begin)(void);
++    void (*load)(int slot, const char* dir, const char* const cards[2], uint8_t* image);
++    int  (*store)(int slot, const uint8_t* image);
++    void (*begin)(int slot);
 +} MemcardFolder;
 +void memcard_set_folder(const MemcardFolder* folder);
 +int  memcard_folder_active(void);
@@ -86,31 +86,33 @@ index 25e8c2b4..1aedd876 100644
  #if defined(RECOMP_LAUNCHER_HAS_SHARED_GAMEPAD) && !defined(PSX_NO_DEBUG_TOOLS)
          gi->allow_shared_gamepad = 1;
 diff --git a/runtime/src/memcard.c b/runtime/src/memcard.c
-index d3970079..e98ab19c 100644
+index d3970079..5ae204ed 100644
 --- a/runtime/src/memcard.c
 +++ b/runtime/src/memcard.c
-@@ -51,6 +51,20 @@ static MemcardExtensionSave extension_save;
+@@ -51,6 +51,22 @@ static MemcardExtensionSave extension_save;
  /* Replay playback: the player's cards, put back by memcard_replay_end. */
  static MemCard player_cards[MAX_CARDS];
  static int replay_active;
 +/* sfex2p-port: saves as files (memcard_set_folder). The slot's "path" is a
 + * name no file has, so the netplay sandbox can leave it and come back. */
 +static const MemcardFolder* folder;
-+static char folder_dir[512], folder_id[512];
++static char folder_dir[512], folder_id[MAX_CARDS][512];
 +
-+static int folder_wait;   /* vblanks left before the pending write; 0 = none */
++static int folder_wait[MAX_CARDS];   /* vblanks left before the pending write; 0 = none */
 +#define FOLDER_SETTLE 20
 +#define FOLDER_RETRY  120
 +
 +void memcard_set_folder(const MemcardFolder* f) { folder = f; }
 +int memcard_folder_active(void) { return folder != NULL; }
 +static int in_folder(const MemCard* c) {
-+    return folder && folder_id[0] && strcmp(c->filepath, folder_id) == 0;
++    const int i = (int)(c - cards);
++    return folder && i >= 0 && i < MAX_CARDS && folder_id[i][0] &&
++           strcmp(c->filepath, folder_id[i]) == 0;
 +}
  
  void memcard_set_extension_codec(MemcardExtensionLoad load,
                                  MemcardExtensionSave save) {
-@@ -180,6 +194,23 @@ static void memcard_format(uint8_t *data) {
+@@ -180,6 +196,24 @@ static void memcard_format(uint8_t *data) {
      memcpy(&data[63 * 128], &data[0], 128);
  }
  
@@ -118,14 +120,15 @@ index d3970079..e98ab19c 100644
 +
 +/* The slot is about to change: what the game wrote goes to its files first. */
 +static void settle_folder(void) {
-+    if (!replay_active && in_folder(&cards[0]) && cards[0].dirty) memcard_flush(0);
++    for (int i = 0; i < MAX_CARDS; ++i)
++        if (!replay_active && in_folder(&cards[i]) && cards[i].dirty) memcard_flush(i);
 +}
 +
 +static void load_folder(int card, const char* const paths[2]) {
 +    MemCard* c = &cards[card];
 +    discard_extension(c);
 +    memcard_format(c->data);
-+    folder->load(folder_dir, paths, c->data);
++    folder->load(card, folder_dir, paths, c->data);
 +    c->present = 1;
 +    c->dirty = 0;
 +    notify_extension_load(card);
@@ -134,12 +137,12 @@ index d3970079..e98ab19c 100644
  /* mkdir -p: create each path component (guest sandbox is <memcard>/netplay). */
  static void memcard_ensure_dir(const char* dir) {
      char tmp[512];
-@@ -216,10 +247,22 @@ static void memcard_ensure_dir(const char* dir) {
+@@ -216,10 +250,24 @@ static void memcard_ensure_dir(const char* dir) {
  
  void memcard_init_slots(const char* dir, const MemcardSlotConfig slots[2]) {
      if (replay_active) return;
 +    settle_folder();
-+    folder_wait = 0;
++    memset(folder_wait, 0, sizeof(folder_wait));
      for (int i = 0; i < MAX_CARDS; ++i) discard_extension(&cards[i]);
      memset(cards, 0, sizeof(cards));
      memcard_ensure_dir(dir);
@@ -148,50 +151,54 @@ index d3970079..e98ab19c 100644
 +        const char* const paths[2] = { slots ? slots[0].path : NULL,
 +                                       slots ? slots[1].path : NULL };
 +        snprintf(folder_dir, sizeof(folder_dir), "%s", dir);
-+        snprintf(folder_id, sizeof(folder_id), "%.500s/<saves>", dir);
-+        snprintf(cards[0].filepath, sizeof(cards[0].filepath), "%s", folder_id);
-+        load_folder(0, paths);
++        for (int i = 0; i < MAX_CARDS; ++i) {
++            snprintf(folder_id[i], sizeof(folder_id[i]), "%.490s/<saves %d>", dir, i + 1);
++            snprintf(cards[i].filepath, sizeof(cards[i].filepath), "%s", folder_id[i]);
++            load_folder(i, paths);
++        }
 +        return;
 +    }
 +
      for (int i = 0; i < MAX_CARDS; i++) {
          cards[i].present = 0;
          cards[i].dirty = 0;
-@@ -352,6 +395,12 @@ void memcard_flush(int card) {
+@@ -352,6 +400,12 @@ void memcard_flush(int card) {
      if (cards[card].filepath[0] == '\0') return;
  
      MemCard* c = &cards[card];
 +    if (in_folder(c)) {
-+        folder_wait = 0;
-+        c->flush_result = folder->store(c->data) == 0 ? 0 : -1;
++        folder_wait[card] = 0;
++        c->flush_result = folder->store(card, c->data) == 0 ? 0 : -1;
 +        if (c->flush_result == 0) c->dirty = 0;
 +        return;
 +    }
      uint8_t* updated = NULL;
      const uint8_t* tail = c->extension;
      uint32_t size = c->extension_size;
-@@ -384,6 +433,20 @@ void memcard_flush(int card) {
+@@ -384,6 +438,22 @@ void memcard_flush(int card) {
      free(updated);
  }
  
 +void memcard_flush_sector(int card) {
 +    if (card < 0 || card >= MAX_CARDS) return;
 +    if (!in_folder(&cards[card])) { memcard_flush(card); return; }
-+    if (!folder_wait && folder->begin) folder->begin();
-+    folder_wait = FOLDER_SETTLE;
++    if (!folder_wait[card] && folder->begin) folder->begin(card);
++    folder_wait[card] = FOLDER_SETTLE;
 +}
 +
 +void memcard_service(void) {
-+    if (!folder_wait || replay_active || --folder_wait) return;
-+    if (!in_folder(&cards[0])) return;
-+    memcard_flush(0);
-+    if (cards[0].dirty) folder_wait = FOLDER_RETRY;
++    if (replay_active) return;
++    for (int i = 0; i < MAX_CARDS; ++i) {
++        if (!folder_wait[i] || --folder_wait[i] || !in_folder(&cards[i])) continue;
++        memcard_flush(i);
++        if (cards[i].dirty) folder_wait[i] = FOLDER_RETRY;
++    }
 +}
 +
  void memcard_flush_all(void) {
      for (int i = 0; i < MAX_CARDS; i++) {
          memcard_flush(i);
-@@ -441,6 +504,7 @@ int memcard_import_raw(int card, const uint8_t *src) {
+@@ -441,6 +511,7 @@ int memcard_import_raw(int card, const uint8_t *src) {
  int memcard_rebind_dir(const char *dir) {
      int i;
      if (!dir || !dir[0] || replay_active) return -1;
@@ -199,15 +206,15 @@ index d3970079..e98ab19c 100644
      memcard_ensure_dir(dir);
      for (i = 0; i < MAX_CARDS; i++) {
          if (!cards[i].present && cards[i].filepath[0] == '\0')
-@@ -468,6 +532,7 @@ int memcard_rebind_paths(const char *path0, const char *path1) {
+@@ -468,6 +539,7 @@ int memcard_rebind_paths(const char *path0, const char *path1) {
  
  int memcard_rebind_path(int card, const char *path) {
      if (card < 0 || card >= MAX_CARDS || replay_active) return -1;
-+    if (card == 0) settle_folder();
++    settle_folder();
      if (path && path[0]) {
          snprintf(cards[card].filepath, sizeof(cards[card].filepath), "%s", path);
          /* The first flush must not fail on a missing directory (the host's
-@@ -502,6 +567,11 @@ int memcard_reload_bound(void) {
+@@ -502,6 +574,11 @@ int memcard_reload_bound(void) {
              cards[i].dirty = 0;
              continue;
          }

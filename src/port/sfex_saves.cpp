@@ -2,6 +2,7 @@
  *
  *   saves/progress.mcs        records, opciones, lo desbloqueado (SYSTEM)
  *   saves/director1..7.mcs    lo que se guarda en Director / Bonus (DATA1..7)
+ *   saves/progress2.mcs, director8..14.mcs   lo mismo, en la ranura 2 del juego
  *   saves/<archivo>.bak       como estaba al abrir el juego por ultima vez
  *   saves/imported/           tarjetas y saves sueltos ya importados, intactos
  *   saves/backup/             lo que una importacion reemplazo
@@ -10,14 +11,15 @@
  * (128 bytes) y sus bloques de 8 KB, los mismos bytes que en una tarjeta. Asi
  * el archivo se puede llevar a un emulador, o traer de el, copiandolo.
  *
- * El juego sigue viendo una tarjeta: se arma en memoria con el progreso y al
+ * El juego sigue viendo dos tarjetas: se arman en memoria con el progreso y al
  * guardar se escribe su archivo (memcard_set_folder, patch 0020). Los de
- * Director no van en ella, porque no caben mas de 2: los atiende
+ * Director no van en ellas, porque no caben mas de 2: los atiende
  * sfex_director.c con las funciones del final.
  *
  * Al abrir, toda tarjeta (.mcd / .mcr / .mc) o .mcs de otro nombre que haya en
  * saves/ con datos de este juego se importa y pasa a imported/. La primera vez
- * eso trae el card1.mcd de las versiones anteriores. */
+ * eso trae el card1.mcd de las versiones anteriores. Lo importado va siempre a
+ * la ranura 1. */
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -47,24 +49,30 @@ constexpr size_t kFrame = 128, kBlock = 8192;
 constexpr int kBlocks = 15;
 using Bytes = std::vector<uint8_t>;
 
-struct Known { const char *id, *file; };
+struct Known { const char *id, *file; int slot = 0; };
 const Known kKnown[] = {
     {"BASLUS-01105SYSTEM", "progress.mcs"},
     {"BASLUS-01105DATA1", "director1.mcs"}, {"BASLUS-01105DATA2", "director2.mcs"},
     {"BASLUS-01105DATA3", "director3.mcs"}, {"BASLUS-01105DATA4", "director4.mcs"},
     {"BASLUS-01105DATA5", "director5.mcs"}, {"BASLUS-01105DATA6", "director6.mcs"},
     {"BASLUS-01105DATA7", "director7.mcs"},
+    {"BASLUS-01105SYSTEM", "progress2.mcs", 1},
+    {"BASLUS-01105DATA1", "director8.mcs", 1}, {"BASLUS-01105DATA2", "director9.mcs", 1},
+    {"BASLUS-01105DATA3", "director10.mcs", 1}, {"BASLUS-01105DATA4", "director11.mcs", 1},
+    {"BASLUS-01105DATA5", "director12.mcs", 1}, {"BASLUS-01105DATA6", "director13.mcs", 1},
+    {"BASLUS-01105DATA7", "director14.mcs", 1},
 };
-const Known *known(const std::string &id) {
-    for (const Known &k : kKnown) if (id == k.id) return &k;
+const Known *const kProgress = &kKnown[0];
+const Known *known(const std::string &id, int slot = 0) {
+    for (const Known &k : kKnown) if (k.slot == slot && id == k.id) return &k;
     return nullptr;
 }
 
 fs::path g_dir;
-std::map<std::string, Bytes> g_synced;   // id -> .mcs como esta en el disco
-std::set<std::string> g_on_card;         // los que ademas estan en la tarjeta
+std::map<const Known *, Bytes> g_synced; // .mcs como esta en el disco
+std::set<const Known *> g_on_card;       // los que ademas estan en la tarjeta
 bool g_direct;                           // Director fuera de la tarjeta
-bool is_direct(const std::string &id) { return g_direct && id != kKnown[0].id && known(id); }
+bool is_direct(const Known *k) { return g_direct && k && std::strcmp(k->id, kProgress->id) != 0; }
 char g_note[96];
 bool g_failed;
 std::chrono::steady_clock::time_point g_began;
@@ -234,19 +242,21 @@ void import_dropped() {
 
 bool any_own_file() {
     std::error_code ec;
-    for (const Known &k : kKnown) if (fs::exists(g_dir / k.file, ec)) return true;
+    for (const Known &k : kKnown) if (!k.slot && fs::exists(g_dir / k.file, ec)) return true;
     return false;
 }
 
-void load(const char *dir, const char *const cards[2], uint8_t *image) {
+void load(int slot, const char *dir, const char *const cards[2], uint8_t *image) {
     g_dir = fs::path(dir);
-    g_synced.clear();
-    g_on_card.clear();
-    g_note[0] = 0;
-    import_dropped();
+    for (const Known &k : kKnown)
+        if (k.slot == slot) { g_synced.erase(&k); g_on_card.erase(&k); }
+    if (!slot) {
+        g_note[0] = 0;
+        import_dropped();
+    }
     // Una tarjeta elegida antes en el launcher, fuera de saves/: se copia una
     // vez y no se mueve.
-    for (int i = 0; i < 2 && cards && !any_own_file(); ++i) {
+    for (int i = 0; !slot && i < 2 && cards && !any_own_file(); ++i) {
         if (!cards[i] || !cards[i][0]) continue;
         const auto files = read_source(fs::path(cards[i]));
         if (files.empty() || !adopt(files)) continue;
@@ -254,6 +264,7 @@ void load(const char *dir, const char *const cards[2], uint8_t *image) {
         std::snprintf(g_note, sizeof g_note, "Save data imported");
     }
     for (const Known &k : kKnown) {
+        if (k.slot != slot) continue;
         const fs::path p = g_dir / k.file;
         std::error_code ec;
         if (!fs::exists(p, ec)) continue;
@@ -271,27 +282,28 @@ void load(const char *dir, const char *const cards[2], uint8_t *image) {
             b = old;
         }
         normalize(b);
-        if (is_direct(k.id)) { g_synced[k.id] = b; continue; }
+        if (is_direct(&k)) { g_synced[&k] = b; continue; }
         if (!add_to_card(image, b)) {
             sfex_logf("sfex: saves: %s no cabe en la tarjeta\n", k.file);
             continue;
         }
-        g_synced[k.id] = b;
-        g_on_card.insert(k.id);
+        g_synced[&k] = b;
+        g_on_card.insert(&k);
     }
 }
 
-int store(const uint8_t *image) {
+int store(int slot, const uint8_t *image) {
     const auto now = card_files(image);
     int result = 0;
     for (const auto &[id, bytes] : now) {
-        const auto had = g_synced.find(id);
+        const Known *k = known(id, slot);
+        const auto had = g_synced.find(k);
         if (had != g_synced.end() && had->second == bytes) continue;
-        if (!write_all(g_dir / known(id)->file, bytes)) { result = -1; continue; }
-        g_synced[id] = bytes;
-        g_on_card.insert(id);
+        if (!write_all(g_dir / k->file, bytes)) { result = -1; continue; }
+        g_synced[k] = bytes;
+        g_on_card.insert(k);
         if (g_game_writes)
-            sfex_logf("sfex: saves: %s guardado desde el juego en %d ms\n", known(id)->file,
+            sfex_logf("sfex: saves: %s guardado desde el juego en %d ms\n", k->file,
                       (int)std::chrono::duration_cast<std::chrono::milliseconds>(
                           std::chrono::steady_clock::now() - g_began).count());
     }
@@ -305,21 +317,21 @@ int store(const uint8_t *image) {
     // Borrado desde el juego: el archivo pasa a backup/. Solo si la entrada
     // esta borrada de verdad, no a medio escribir.
     for (auto it = g_synced.begin(); it != g_synced.end();) {
-        if (!g_on_card.count(it->first)) { ++it; continue; }
+        if (it->first->slot != slot || !g_on_card.count(it->first)) { ++it; continue; }
         bool there = false;
         for (int b = 1; b <= kBlocks && !there; ++b) {
             const uint8_t *e = image + (size_t)b * kFrame;
-            there = (e[0] & 0xF0) == 0x50 && entry_id(e) == it->first;
+            there = (e[0] & 0xF0) == 0x50 && entry_id(e) == it->first->id;
         }
-        if (there || now.count(it->first)) { ++it; continue; }
-        move_into(g_dir / known(it->first)->file, "backup");
+        if (there || now.count(it->first->id)) { ++it; continue; }
+        move_into(g_dir / it->first->file, "backup");
         g_on_card.erase(it->first);
         it = g_synced.erase(it);
     }
     return result;
 }
 
-void begin() {
+void begin(int) {
     g_began = std::chrono::steady_clock::now();
     g_game_writes = true;
 }
@@ -327,12 +339,12 @@ void begin() {
 const MemcardFolder kFolder = { load, store, begin };
 struct Register { Register() { memcard_set_folder(&kFolder); } } g_register;
 
-fs::path progress_file() { return g_dir / kKnown[0].file; }
+fs::path progress_file() { return g_dir / kProgress->file; }
 
 }  // namespace
 
 extern "C" int sfex_saves_backup(void) {
-    const auto it = g_synced.find(kKnown[0].id);
+    const auto it = g_synced.find(kProgress);
     if (it == g_synced.end()) return 0;
     fs::path bak = progress_file(); bak += ".bak";
     return write_all(bak, it->second);
@@ -340,47 +352,43 @@ extern "C" int sfex_saves_backup(void) {
 extern "C" int sfex_saves_read_backup(uint8_t *data, uint32_t size) {
     fs::path bak = progress_file(); bak += ".bak";
     Bytes b;
-    if (!read_all(bak, b) || !valid_mcs(b) || entry_id(b.data()) != kKnown[0].id ||
+    if (!read_all(bak, b) || !valid_mcs(b) || entry_id(b.data()) != kProgress->id ||
         size > b.size() - kFrame) return 0;
     std::memcpy(data, b.data() + kFrame, size);
     return 1;
 }
 extern "C" void sfex_saves_direct(int on) { g_direct = on != 0; }
 extern "C" int sfex_saves_bound(void) { return memcard_folder_bound(); }
-extern "C" int sfex_saves_is_direct(const char *id) { return is_direct(id); }
-extern "C" int sfex_saves_direct_count(void) {
-    int n = 0;
-    for (const auto &f : g_synced) n += is_direct(f.first);
-    return n;
-}
-extern "C" uint32_t sfex_saves_size(const char *id) {
-    const auto it = g_synced.find(id);
+extern "C" int sfex_saves_is_direct(int slot, const char *id) { return is_direct(known(id, slot)); }
+extern "C" uint32_t sfex_saves_size(int slot, const char *id) {
+    const auto it = g_synced.find(known(id, slot));
     return it == g_synced.end() ? 0u : (uint32_t)(it->second.size() - kFrame);
 }
-extern "C" const uint8_t *sfex_saves_data(const char *id) {
-    const auto it = g_synced.find(id);
+extern "C" const uint8_t *sfex_saves_data(int slot, const char *id) {
+    const auto it = g_synced.find(known(id, slot));
     return it == g_synced.end() ? nullptr : it->second.data() + kFrame;
 }
 // Vacio y solo en memoria: el archivo aparece con la primera escritura.
-extern "C" int sfex_saves_create(const char *id, uint32_t blocks) {
-    if (!is_direct(id) || g_synced.count(id) || !blocks || blocks > (uint32_t)kBlocks) return 0;
+extern "C" int sfex_saves_create(int slot, const char *id, uint32_t blocks) {
+    const Known *k = known(id, slot);
+    if (!is_direct(k) || g_synced.count(k) || !blocks || blocks > (uint32_t)kBlocks) return 0;
     Bytes b(kFrame + blocks * kBlock, 0);
     std::memcpy(b.data() + 10, id, std::strlen(id));
     normalize(b);
-    g_synced[id] = std::move(b);
+    g_synced[k] = std::move(b);
     return 1;
 }
-extern "C" int sfex_saves_write(const char *id, uint32_t at, const uint8_t *data, uint32_t bytes) {
-    const auto it = g_synced.find(id);
-    if (it == g_synced.end() || !is_direct(id)) return 0;
+extern "C" int sfex_saves_write(int slot, const char *id, uint32_t at, const uint8_t *data, uint32_t bytes) {
+    const auto it = g_synced.find(known(id, slot));
+    if (it == g_synced.end() || !is_direct(it->first)) return 0;
     const size_t size = it->second.size() - kFrame;
     if (bytes > size || at > size - bytes) return 0;
     Bytes next = it->second;
     std::memcpy(next.data() + kFrame + at, data, bytes);
-    if (!write_all(g_dir / known(id)->file, next)) {
-        sfex_logf("sfex: saves: no se pudo escribir %s\n", known(id)->file);
+    if (!write_all(g_dir / it->first->file, next)) {
+        sfex_logf("sfex: saves: no se pudo escribir %s\n", it->first->file);
         std::error_code ec;                 // recien creado: que no quede en la lista
-        if (!fs::exists(g_dir / known(id)->file, ec)) g_synced.erase(it);
+        if (!fs::exists(g_dir / it->first->file, ec)) g_synced.erase(it);
         return 0;
     }
     it->second = std::move(next);

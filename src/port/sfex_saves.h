@@ -11,13 +11,13 @@ int sfex_saves_read_backup(uint8_t* data, uint32_t size);
 /* Saves que viven fuera de la tarjeta (sfex_director.c): el juego los abre por
  * nombre y el port responde. direct(1) antes de armar la tarjeta. */
 void sfex_saves_direct(int on);
-int sfex_saves_bound(void);                    /* el slot 1 es el del jugador */
-int sfex_saves_is_direct(const char* id);
-int sfex_saves_direct_count(void);
-uint32_t sfex_saves_size(const char* id);      /* bytes de datos; 0 = no existe */
-const uint8_t* sfex_saves_data(const char* id);
-int sfex_saves_create(const char* id, uint32_t blocks);
-int sfex_saves_write(const char* id, uint32_t at, const uint8_t* data, uint32_t bytes);
+int sfex_saves_bound(void);                    /* las ranuras son las del jugador */
+/* slot: 0 o 1, la ranura del juego ("bu00:" / "bu10:"). */
+int sfex_saves_is_direct(int slot, const char* id);
+uint32_t sfex_saves_size(int slot, const char* id); /* bytes de datos; 0 = no existe */
+const uint8_t* sfex_saves_data(int slot, const char* id);
+int sfex_saves_create(int slot, const char* id, uint32_t blocks);
+int sfex_saves_write(int slot, const char* id, uint32_t at, const uint8_t* data, uint32_t bytes);
 
 /* Aviso de la carga ("Save data imported"...), "" si no hay. */
 const char* sfex_saves_note(void);
