@@ -89,7 +89,7 @@ Todo se guarda dentro de esta misma carpeta:
 - data\             los archivos del juego, copiados de tu disco la primera
                     vez (unos 420 MB). Despues la imagen del disco ya no
                     hace falta. No la compartas.
-- settings.toml     ajustes del launcher y del menu
+- settings.toml     ajustes del menu
 - input.ini         botones del control
 - keybinds.ini      teclas del teclado
 - sfex_port.log     registro de la ultima partida (y sfex_port.old.log)

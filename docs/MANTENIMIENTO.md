@@ -1,6 +1,7 @@
 # Mantenimiento de los submodulos y sus parches
 
-El port usa psxrecomp y recomp-ui oficiales como submodulos. Lo propio va en
+El port usa psxrecomp oficial como submodulo (recomp-ui salio el 24 dic 2026; lo que se
+usaba de el esta en src/menu/). Lo propio va en
 `patches/<submodulo>/*.patch`, un parche por tema:
 
 | Submodulo | Parche | Tema |
@@ -10,8 +11,6 @@ El port usa psxrecomp y recomp-ui oficiales como submodulos. Lo propio va en
 | psxrecomp | 0003-rollback-tools | ganchos netbench y selfcheck del rollback |
 | psxrecomp | 0004-windows-relaunch | Restart game sin dejar la ventana vieja (Windows) |
 | psxrecomp | 0005 a 0025 | uno por uno en patches/psxrecomp/README.md |
-| recomp-ui | 0001-launcher | ventana sin flash blanco, preset Modern |
-| recomp-ui | 0002-menu-f10 | menu F1 completo (panel, Controls, navegacion) |
 
 ## Como se aplican
 
@@ -29,17 +28,17 @@ parche nuevo al final.
 ## Editar un parche
 
 1. Con el submodulo ya parchado (despues de un build), cambiar los archivos
-   en `psxrecomp/` o `recomp-ui/`.
+   en `psxrecomp/`.
 2. Regenerar el parche de ese tema con `tools/rebase_patches.sh`:
    ```
-   tools/rebase_patches.sh start recomp-ui fijado
-   # editar en .rebase/recomp-ui, luego: git commit --amend o git rebase -i
-   tools/rebase_patches.sh export recomp-ui
+   tools/rebase_patches.sh start psxrecomp fijado
+   # editar en .rebase/psxrecomp, luego: git commit --amend o git rebase -i
+   tools/rebase_patches.sh export psxrecomp
    ```
    `start` deja un commit por parche en `.rebase/<submodulo>`.
 3. `python tools/apply_patches.py`, compilar, probar y commitear.
 
-## Actualizar psxrecomp o recomp-ui
+## Actualizar psxrecomp
 
 ```
 tools/rebase_patches.sh start psxrecomp            # rebasa sobre origin/master

@@ -2,10 +2,6 @@
 	path = psxrecomp
 	url = https://github.com/mstan/psxrecomp.git
 	ignore = dirty
-[submodule "recomp-ui"]
-	path = recomp-ui
-	url = https://github.com/RetroPortingToolKit/recomp-ui.git
-	ignore = dirty
 [submodule "third_party/GekkoNet"]
 	path = third_party/GekkoNet
 	url = https://github.com/HeatXD/GekkoNet.git
