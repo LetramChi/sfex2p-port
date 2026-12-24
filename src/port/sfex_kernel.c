@@ -81,7 +81,7 @@ static const char k_exe[] = "SLUS_011.05;1";
 
 #define I_STAT 0x1F801070u
 #define I_MASK 0x1F801074u
-#define IRQ_VBLANK 0x01u
+#define VBLANK_BIT 0x01u
 
 enum { AT = 1, V0, V1, A0, A1, A2, A3, T1 = 9, K0 = 26, K1, GP, SP, FP, RA };
 #define C0_SR 12
@@ -224,7 +224,7 @@ static int  card_frame(void);
  * juego cambio de rumbo. */
 static int own_handler(uint32_t n)
 {
-    static const uint32_t k_irq[] = { 0, 0x10u, 0x20u, 0x40u, IRQ_VBLANK, IRQ_VBLANK };
+    static const uint32_t k_irq[] = { 0, 0x10u, 0x20u, 0x40u, VBLANK_BIT, VBLANK_BIT };
     if (n == N_SYSCALL) {
         const uint32_t cause = s_cpu->cop0[C0_CAUSE] & 0x3Cu;
         if (cause == 0) return 1;
@@ -238,7 +238,7 @@ static int own_handler(uint32_t n)
     if (!pending(k_irq[n])) return 1;
     if (n == N_PAD) {
         if (rd(K_PADON)) read_pads();
-        if (rd(K_PADACK)) wr(I_STAT, ~IRQ_VBLANK);
+        if (rd(K_PADACK)) wr(I_STAT, ~VBLANK_BIT);
         return !rd(K_CARDON) || card_frame();
     }
     if (!deliver(0xF2000000u + (n - N_T0), 2)) return 0;
@@ -309,7 +309,7 @@ static void vblank_on(void)
 {
     dequeue(2, NODE(N_PAD));
     enqueue(2, NODE(N_PAD));
-    wr(I_MASK, rd(I_MASK) | IRQ_VBLANK);
+    wr(I_MASK, rd(I_MASK) | VBLANK_BIT);
     wr(K_PADACK, 1);
     wr(K_TIMERACK + 12u, 0);
 }
@@ -724,7 +724,7 @@ static int service(uint32_t table, uint32_t fn)
         if (psx_syscall(c, 0)) return 0;
         break;
     case 0x112: init_pad(r); r[V0] = 1; break;
-    case 0x113: vblank_on(); wr(I_STAT, ~IRQ_VBLANK); break;
+    case 0x113: vblank_on(); wr(I_STAT, ~VBLANK_BIT); break;
     case 0x114: vblank_off(); break;
     case 0x117: leave_exception(); return 0;
     case 0x118: wr(K_JMPBUF, 0); break;

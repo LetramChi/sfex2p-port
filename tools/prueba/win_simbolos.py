@@ -52,7 +52,11 @@ wanted = {l.split()[1] for l in nm("-u") if len(l.split()) == 2} - defined
 cm = (ROOT / "CMakeLists.txt").read_text()
 block = cm[cm.index("set(SFEX_SLIM_OUT"):]
 for src in re.findall(r"runtime/src/\S+?\.c(?:pp)?", block[:block.index(")")]):
-    text = (ROOT / "psxrecomp" / src).read_text(errors="replace")
+    path = ROOT / "psxrecomp" / src
+    text = path.read_text(errors="replace")
+    for inner in re.findall(r'^\s*#include "([^"]+\.(?:c|inc))"', text, re.M):   # *_jobs.c, *_block_audio.c
+        if (path.parent / inner).exists():
+            text += "\n" + (path.parent / inner).read_text(errors="replace")
     own = set(re.findall(r"^(?!static|extern|#)[A-Za-z_][\w \*]*?\b(\w+)\s*(?:\([^;{]*\)\s*\{|=|;|\[)", text, re.M))
     for s in sorted(own & wanted):
         print("FALTA", s, "de", src)

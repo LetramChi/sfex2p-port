@@ -52,7 +52,7 @@ void psx_irq_raise(uint32_t bit, uint32_t detail)
 }
 
 /* --- fin de cuadro ------------------------------------------------------------------------- */
-uint64_t g_vblank_raise_count, g_vblank_deliver_count;
+uint64_t g_vblank_raise_count, g_vblank_deliver_count, g_irq_deliver_count;
 static uint32_t s_frame;                 /* ciclos desde el ultimo */
 static void   (*s_sound)(void);          /* el sonido avanza con el tiempo del juego */
 void psx_set_midframe_audio_pump(void (*fn)(void)) { s_sound = fn; }
@@ -120,6 +120,7 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
     ModFunctionEntryContext mods;
 
     s_entries++;
+    g_irq_deliver_count++;               /* informe de cuelgue de Windows */
     if (i_stat & i_mask & 1u << IRQ_VBLANK) g_vblank_deliver_count++;
     s_inside = 1;
     cpu->cop0[CAUSE] &= ~0x7Cu;
