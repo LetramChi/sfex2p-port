@@ -1,0 +1,57 @@
+diff --git a/tools/prepared_files.py b/tools/prepared_files.py
+index 33ef9410..06d51f92 100644
+--- a/tools/prepared_files.py
++++ b/tools/prepared_files.py
+@@ -30,6 +30,7 @@ Methods are decoders over bytes only; they never see a path, the disc, or the
+ profile's other sections.
+ """
+ import hashlib
++import struct
+ 
+ import bpe_container
+ 
+@@ -46,9 +47,43 @@ def _bpe_container(data, spec):
+     return bpe_container.decode(data, magic=number(spec['magic']), offset=0)
+ 
+ 
++def _patched_image(data, spec):
++    """The image as the game sees it after the port changes it in memory.
++
++    `replace` maps a whole word to another; `shift` moves an image that only
++    needs its absolute addresses moved by a multiple of 64 KiB (pointers, j/jal
++    and the high half of each lui); `words` are [offset, original, new]."""
++    whole = len(data) // 4 * 4                  # a loose tail is data
++    words = list(struct.unpack('<%dI' % (whole // 4), data[:whole]))
++    shift = spec.get('shift')
++    if shift:
++        lo, size, to = (number(shift[key]) for key in ('from', 'size', 'to'))
++        move = lo - to
++        if move & 0xFFFF:
++            raise ValueError('shift is not a multiple of 0x10000')
++        code = range(lo & 0x1FFFFFFF, (lo & 0x1FFFFFFF) + size)
++        highs = range(lo >> 16, ((lo + size - 1) >> 16) + 2)
++        for i, w in enumerate(words):
++            if lo <= w < lo + size:
++                words[i] = w - move
++            elif w >> 26 in (2, 3) and (w & 0x3FFFFFF) << 2 in code:
++                words[i] = w - (move >> 2)
++            elif w >> 21 == 0x1E0 and w & 0xFFFF in highs:
++                words[i] = w - (move >> 16)
++    for old, new in spec.get('replace', []):
++        words = [number(new) if w == number(old) else w for w in words]
++    for offset, old, new in spec.get('words', []):
++        at = number(offset) // 4
++        if at >= len(words) or words[at] != number(old):
++            raise ValueError(f'word at {offset} is not {old}')
++        words[at] = number(new)
++    return struct.pack('<%dI' % len(words), *words) + data[whole:], len(data)
++
++
+ # method -> (decoder(data_from_source_offset, spec) -> (output, consumed),
+ #            keys the spec must declare beyond the common ones)
+-METHODS = {'bpe_container': (_bpe_container, ('magic',))}
++METHODS = {'bpe_container': (_bpe_container, ('magic',)),
++           'patched_image': (_patched_image, ())}
+ COMMON_KEYS = ('name', 'method', 'source', 'consumed', 'source_sha256', 'size', 'sha256')
+ 
+ 

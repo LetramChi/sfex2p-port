@@ -174,8 +174,6 @@ void psx_cycles_reset_for_boot(void)
 void psx_cycles_resync_after_restore(CPUState* cpu)
 {
     extern int  g_boot_state_cpu_timing_restored;       /* el estado traia las esperas */
-    extern void dirty_ram_ld_delay_discard(void);
-    extern void dirty_ram_irq_ambient_resync_after_restore(void);
     drop_unpublished();
     s_done = psx_cycle_count;
     if (cpu && !g_boot_state_cpu_timing_restored) {
@@ -186,8 +184,6 @@ void psx_cycles_resync_after_restore(CPUState* cpu)
         cpu->ld_absorb = 0;
     }
     g_boot_state_cpu_timing_restored = 0;
-    dirty_ram_ld_delay_discard();
-    dirty_ram_irq_ambient_resync_after_restore();
 }
 
 /* --- lo que preguntan otras partes de psxrecomp y el port no usa ----------------------------------- */

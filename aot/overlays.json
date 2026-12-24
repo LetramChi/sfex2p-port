@@ -6,6 +6,254 @@
   "sha1": "11fec42e8f588cac0f51461ea8a67969488f8f0b"
  },
  "cross_image_call_roots": true,
+ "prepared_files": [
+  {
+   "name": "PORT/RECORD19.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/RECORD.OVL"
+   },
+   "words": [
+    [
+     "0xE168",
+     "0x24020011",
+     "0x24020012"
+    ],
+    [
+     "0xE730",
+     "0x28420013",
+     "0x28420014"
+    ],
+    [
+     "0xE798",
+     "0x24020012",
+     "0x24020013"
+    ],
+    [
+     "0xE848",
+     "0x2C420012",
+     "0x2C420013"
+    ],
+    [
+     "0xE940",
+     "0x24060011",
+     "0x24060012"
+    ],
+    [
+     "0xEDEC",
+     "0x28A20009",
+     "0x28A2007F"
+    ],
+    [
+     "0xF08C",
+     "0x28A20009",
+     "0x28A2007F"
+    ]
+   ],
+   "consumed": "0x17df7",
+   "source_sha256": "fe1117a8b4246bd6aff33469305598f49549f6ec5b5964dd0d33292d78c98193",
+   "size": "0x17df7",
+   "sha256": "c202a59df476f64aedf64d884b905e543d58fe4f6e90d9058fdac4927b9b45ad"
+  },
+  {
+   "name": "PORT/ST01P.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST01.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0x818",
+   "source_sha256": "f9afcf41b5b2df0b9c56f4a37f18cd73363ed82d95cc058d5ed6e3ade4623726",
+   "size": "0x818",
+   "sha256": "687ed25f887bed8e75ddf85440d554a990ed2abd342144c87e724646bf360413"
+  },
+  {
+   "name": "PORT/ST02P.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST02.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0x153c",
+   "source_sha256": "eabc0ffe59f85475d53121a26ed78e92b57da91d9f64fda3760c34e668df1326",
+   "size": "0x153c",
+   "sha256": "923f7c898eccebbb05a90792f8d02d5eeeccf2808b3cc2323de3a355aabfb7c1"
+  },
+  {
+   "name": "PORT/ST04P.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST04.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0x8a4",
+   "source_sha256": "8755b31659878a9d49132a77a14198e5a2e211b3c62156dd3a8311181eaf9caa",
+   "size": "0x8a4",
+   "sha256": "5d599845cab84308fa77dcd2f56dfff9231d8d7f9a0535e10b1a39997f95b754"
+  },
+  {
+   "name": "PORT/ST06P.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST06.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0x1510",
+   "source_sha256": "0873143282710d72ea2d0273d11519da4d3acac79ce3cb592935c0c86938d104",
+   "size": "0x1510",
+   "sha256": "55e751ac5d09fab91f51b0cf0f980fb47d8c4ddc111e0ed68c53b390163dc980"
+  },
+  {
+   "name": "PORT/ST07P.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST07.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0xaac",
+   "source_sha256": "9bea1da45c1963e8237bfae0b069474d04eb4e49420ac1bdf7778069e6f50170",
+   "size": "0xaac",
+   "sha256": "feb8fd0c28312f9ade26c69ca8adf81cbfe085a0b61524ca488615b052044548"
+  },
+  {
+   "name": "PORT/ST08P.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST08.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0x3e0",
+   "source_sha256": "99a5e36e935fcd7cc7daea13e36fc31c68494366eca32d280849aa3fabca4ee9",
+   "size": "0x3e0",
+   "sha256": "f5ec46a799399d85f3f993e2ef0e136b926f35e8eef590ca4a567e418f747480"
+  },
+  {
+   "name": "PORT/ST0AP.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST0A.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0xce8",
+   "source_sha256": "2ffb944e6301a7af5e54ebb1158dd0490fa5c2d1eb04f67ae9a95a0fd9a6c615",
+   "size": "0xce8",
+   "sha256": "80f7f7757466bbe9e559dff61b0680d1ab014626e57d03b3f3481bcf5ab8b070"
+  },
+  {
+   "name": "PORT/ST0DP.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST0D.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0x8ec",
+   "source_sha256": "58668b38d8934f9d32db973c602bf2e205c17128eaabae91bf09d062635392f0",
+   "size": "0x8ec",
+   "sha256": "7513c7c76c702859be0468958e0f594e684fe3111ef17b20cdf92c4e42dbc557"
+  },
+  {
+   "name": "PORT/ST12P.OVL",
+   "method": "patched_image",
+   "source": {
+    "file": "OVL3/ST12.OVL"
+   },
+   "shift": {
+    "from": "0x80118000",
+    "size": "0x8000",
+    "to": "0x800C8000"
+   },
+   "replace": [
+    [
+     "0x34A5F000",
+     "0x34A5C800"
+    ]
+   ],
+   "consumed": "0xd68",
+   "source_sha256": "7333526ad804c33ebf8e119004128efcf0200a32ae9d961ec3235219832c844d",
+   "size": "0xd68",
+   "sha256": "d45353ef590561ba0397efa9e32500a857ae2a2aeae26528d4ff9838eba27b86"
+  }
+ ],
  "images": [
   {
    "method": "fixed_address_files",
@@ -1647,8 +1895,103 @@
    ],
    "load_addr": "0x80118000",
    "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/RECORD19.OVL"
+   ],
+   "load_addr": "0x80100000",
+   "allow_missing": true,
+   "excluded_ranges": [
+    {
+     "start": "0x80116634",
+     "end": "0x80117df4",
+     "sha256": "4deafa1f07c43da4a09f63ebb726904d2c21c7e48de6626004bd58f461429320",
+     "reason": "data after the last function"
+    }
+   ],
+   "dispatch_entries": [
+    "0x80104810",
+    "0x80104a48"
+   ],
+   "entries": [
+    "0x801162c0"
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST01P.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST02P.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST04P.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST06P.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST07P.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST08P.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST0AP.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST0DP.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "PORT/ST12P.OVL"
+   ],
+   "load_addr": "0x800C8000",
+   "allow_missing": true
   }
  ],
- "expected_records": 87,
+ "expected_records": 97,
  "strict_bounds": true
 }

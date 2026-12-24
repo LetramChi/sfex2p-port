@@ -14,6 +14,8 @@ import collections, json, re, struct, sys, zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'psxrecomp/tools'))
+import prepared_files
 generated, files = Path(sys.argv[1]), Path(sys.argv[2])
 profile_path = ROOT / 'aot/overlays.json'
 profile = json.loads(profile_path.read_text())
@@ -25,10 +27,14 @@ entries = collections.defaultdict(list)
 for m in re.finditer(r'\{ (psx_ov_static_ranges_\d+), \d+u, 0x([0-9A-F]+)u, \w+_func_([0-9A-F]{8}) \}', src):
     entries[int(m[3], 16) & 0x1FFFFFFF].append((ranges[m[1]], int(m[2], 16)))
 
+# Los modulos que el port cambia en memoria salen de los del disco.
+prepared = {spec['name']: prepared_files.METHODS[spec['method']][0]((files / spec['source']['file']).read_bytes(), spec)[0]
+            for spec in profile.get('prepared_files', [])}
+
 total = 0
 for image in profile['images']:
     name, base = image['files'][0], int(image['load_addr'], 16)
-    body, phys, known = (files / name).read_bytes(), base & 0x1FFFFFFF, {}
+    body, phys, known = prepared.get(name) or (files / name).read_bytes(), base & 0x1FFFFFFF, {}
     end = phys + len(body)
 
     def matches(variant):

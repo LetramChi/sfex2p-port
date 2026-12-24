@@ -49,6 +49,9 @@ def nm(flag):
                        capture_output=True, text=True).stdout.split("\n")
 defined = {l.split()[-1] for l in nm("--defined-only") if len(l.split()) == 3}
 wanted = {l.split()[1] for l in nm("-u") if len(l.split()) == 2} - defined
+for e in db:                     # lo que define el codigo generado del ejecutable
+    if e["file"].endswith("_dispatch.c") and "/generated/" in e["file"]:
+        wanted -= set(re.findall(r"^\w[\w \*]*?\b(\w+)\([^;{]*\) *\{", Path(e["directory"], e["file"]).read_text(), re.M))
 cm = (ROOT / "CMakeLists.txt").read_text()
 block = cm[cm.index("set(SFEX_SLIM_OUT"):]
 for src in re.findall(r"runtime/src/\S+?\.c(?:pp)?", block[:block.index(")")]):
