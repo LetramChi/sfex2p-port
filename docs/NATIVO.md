@@ -310,6 +310,24 @@ Lo que sigue del video:
   para la partida en red) y gpu_render.c (reparte entre los dos). Van con la base del
   programa, cuando se decida si el dibujo por CPU se queda.
 
+### Base del programa, paso 1: segunda limpieza (23 dic 2026)
+
+Medido con gcov (arranque, Arcade, Practice, bonus, seleccion, menus, guardar y cargar
+estado, con OpenGL): de las 55.800 lineas con instrucciones que quedaban de psxrecomp
+se ejecutan 12.400. No entraron en la medicion el launcher, ver una repeticion ni la red.
+
+- Salen del build 26 archivos: Vulkan, dibujar en otro hilo, la segunda pasada de la
+  escena, resolucion automatica, distancia de dibujo, texturas/textos/archivos de mods,
+  capturas de prueba y medidores. Lo que el resto les pide esta en sfex_slim_more.c.
+- Se quedan a proposito: crash_trace.c y freeze_heartbeat.c (informes si el juego se cae
+  o se cuelga, utiles mientras se cambia lo que sigue), program_set_lock.c (que dos
+  copias no escriban las mismas partidas guardadas).
+- La identidad de ejecucion no cambia: estados y repeticiones siguen abriendo.
+
+Orden de lo que sigue: 2) interior de la consola (memoria, GTE, DMA, interrupciones,
+tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arranque.
+El juego en red de psxrecomp (mas de 22.000 lineas) espera la decision de Pablo.
+
 ### Arranque
 
 En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma

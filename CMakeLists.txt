@@ -114,6 +114,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_autosave.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_more.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_host.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel_dispatch.c"
@@ -171,7 +172,19 @@ set(SFEX_SLIM_OUT
     runtime/src/psx_jogcon_ffb_sdl.cpp
     runtime/src/vr_geometry_math.c runtime/src/vr_pose_math.c
     runtime/src/nd_intro_ot.c
-    runtime/src/mod_builtin_ram.c runtime/src/mod_builtin_debug.c)
+    runtime/src/mod_builtin_ram.c runtime/src/mod_builtin_debug.c
+    # segunda tanda: sfex_slim_more.c
+    runtime/src/gpu_vk_renderer.c runtime/src/render_thread.c
+    runtime/src/render_pass.c runtime/src/render_pass_plan.c runtime/src/render_pass_frame.c
+    runtime/src/stereo_shed_policy.c runtime/src/dynamic_resolution.c
+    runtime/src/draw_distance.c runtime/src/ws_ui_group.c runtime/src/ws_aspect_cone_math.c
+    runtime/src/mod_texture_banks.c runtime/src/native_text.cpp
+    runtime/src/mod_media.cpp runtime/src/mod_resident.cpp
+    runtime/src/psx_capture.c runtime/src/gpu_render_record.c
+    runtime/src/input_replay.c runtime/src/input_replay_format.c
+    runtime/src/latency_ring.c runtime/src/gpu_timeline.c runtime/src/host_vblank.c
+    runtime/src/guest_tty.c runtime/src/game_options.c runtime/src/color_lut.c
+    runtime/src/static_code_validity.c runtime/src/stub_interpreter.c)
 get_target_property(_sfex_sources psx-runtime SOURCES)
 foreach(_out ${SFEX_SLIM_OUT})
     set(_left "")
