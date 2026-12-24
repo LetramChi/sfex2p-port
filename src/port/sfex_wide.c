@@ -19,6 +19,7 @@ void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 #include "sfex_panel.h"
 #include "sfex_motion.h"
 #include "sfex_replay.h"
+#include "sfex_restart.h"
 #include "sio.h"
 #include "sfex_combo.h"
 #include "sfex_frames.h"
@@ -970,6 +971,7 @@ void sfex_wide_vblank(void)
     sfex_pads_vblank();
     sfex_select_hold_vblank();   /* SELECT mantenido: menu F10 (sfex_port.c) */
     sfex_wide_note_vblank();
+    sfex_restart_vblank();
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
     if (!s_enabled || resimulating()) return;
     sfex_hooks_ensure();
@@ -1104,6 +1106,24 @@ void sfex_wide_activate(void)
     sfex_logf("sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola",
             s_band == SFEX_BAND_INFO ? "info" : "vacia");
+}
+
+void sfex_wide_restarted(void)
+{
+    s_booted = 0;
+    memset(s_pressed, 0, sizeof(s_pressed));
+    for (int p = 0; p < 2; p++) {
+        sfex_hist_clear(&s_hist[p]);
+        sfex_motion_reset(&s_motion[p]);
+        sfex_panel_set_motion(p, 0);
+        s_char[p] = s_char_raw[p] = s_char_alt[p] = 0xFF;
+        s_char_ok[p] = 0;
+        sfex_panel_set_name(p, NULL);
+    }
+    s_bonus_vs = 0;
+    s_wsnap_on = 0;
+    reset_combos();
+    reset_wins();
 }
 
 /* --- aviso "Loading..." al abrir ------------------------------------------------

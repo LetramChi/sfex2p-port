@@ -107,6 +107,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_practice_stage.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_clones.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_autosave.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_restart.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_saves.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_more.c"

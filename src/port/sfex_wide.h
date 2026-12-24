@@ -12,6 +12,7 @@ extern "C" {
 void sfex_wide_activate(void);
 void sfex_wide_vblank(void);
 void sfex_wide_reset(void);
+void sfex_wide_restarted(void);      /* Restart game: paneles, victorias y medidor en cero */
 int  sfex_wide_enabled(void);
 
 /* Contenido de la franja inferior bajo el juego (opcion "bottom-band"). */

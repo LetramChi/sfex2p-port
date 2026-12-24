@@ -156,3 +156,13 @@ Mismo formato que los otros ports: una sola pagina para los dos jugadores.
 La mas nueva primero, 10 por pagina ("Page 1 / 3" junto al titulo). En una pelea
 ◀ ▶ cambia de pagina (◀ en la primera vuelve a la columna izquierda) y ✕ la
 reproduce. La duracion va a la derecha, como el valor de una opcion.
+
+## Restart game en la misma ventana (24 dic 2026)
+
+- Al arrancar se guarda en memoria el juego recien encendido (315 KB) y RESTART GAME
+  vuelve a ese momento: mismo proceso, misma ventana, sin espera (src/port/sfex_restart.c;
+  patches/psxrecomp/0027 y patches/recomp-ui/0003). Antes guarda el progreso pendiente,
+  cierra la repeticion en curso, y despues vuelve a cargar el progreso.
+- Se relanza el programa (la ventana se cierra y se abre) solo si hay un cambio marcado
+  RESTART, al estar viendo una repeticion, o si el juego se abrio desde una repeticion o un
+  estado. LAUNCHER tambien relanza; se va con el launcher.
