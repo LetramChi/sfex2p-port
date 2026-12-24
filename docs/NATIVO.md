@@ -365,6 +365,16 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
   distintos. Un error puesto a proposito aparece antes de los 2.000 pasos.
 - Una pelea grabada con la version anterior queda en sincronia, con los mismos ciclos.
 
+**Envio de datos y relojes (src/port/sfex_dma.c, sfex_timers.c; 24 dic 2026)**
+
+- Reemplazan dma.c, dma_gpu_ll.c y timers.c (2.400 lineas) con unas 510. De los siete
+  canales el juego usa tres: dibujo, sonido y la tabla de orden. Otro pedido queda en
+  sfex_port.log ("dma: pedido que no estaba previsto") y se da por terminado.
+- La lista de cada cuadro se lee directo de la memoria; antes se copiaba entera primero.
+- Mismo formato en los estados (los lugares de los videos y del lector, en cero).
+- Prueba: tools/prueba/dma/comparar.sh, pedidos al azar por los dos: 40 millones de
+  pasos, 0 distintos en registros, estados, plazos, memoria y avisos.
+
 ### Arranque
 
 En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma
