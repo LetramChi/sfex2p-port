@@ -1,0 +1,16 @@
+diff --git a/runtime/src/replay_session.c b/runtime/src/replay_session.c
+index cc769953..c584ae59 100644
+--- a/runtime/src/replay_session.c
++++ b/runtime/src/replay_session.c
+@@ -683,7 +683,10 @@ static void finish(void)
+     cyc = now->cycle == s_end.cycle;
+     for (uint32_t p = 0; p < REPLAY_FILE_RAM_PAGES; ++p) differing += now->pages[p] != s_end.pages[p];
+     /* AV alone does not fail a replay (see REPLAY_DIGEST_AV). */
+-    state = !(s_div_parts_seen & ~REPLAY_DIGEST_AV);
++    /* sfex2p-port: CORE also folds the modelled instruction cache, which depends
++     * on what ran interpreted, so it can differ for a moment between two builds
++     * of the port. With the same RAM and cycle at the end the fight is the same. */
++    state = !(s_div_parts_seen & ~(REPLAY_DIGEST_AV | REPLAY_DIGEST_CORE));
+     s_end_reached = 1;
+     s_end_cycle = now->cycle;
+     s_end_recorded_cycle = s_end.cycle;

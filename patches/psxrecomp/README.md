@@ -228,3 +228,7 @@ La firma del disco se toma de disc.map en vez de releer todo data/ en cada apert
 
 ## 0027-restart-in-place.patch
 - Restart game sin relanzar (src/port/sfex_restart.c) y `psx_starts_from_file()`.
+
+## 0028-replay-verdict.patch
+- Una repeticion con la misma memoria y el mismo ciclo al final esta en sincronia aunque la
+  cache simulada haya diferido (paso entre dos versiones del port).

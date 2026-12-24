@@ -37,6 +37,11 @@
      "sha256": "b663b4459413b09011f3167a802c956bc11bbadb42c241de4c52c9dba0e139fd",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80033164",
+    "0x800332b8",
+    "0x800335b8"
    ]
   },
   {
@@ -53,6 +58,19 @@
      "sha256": "d7a254b0fb23c2702c5fc69ef64438ee555b96b68a26c549abbca2a13a76a277",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x800312e8",
+    "0x80032684",
+    "0x80032b5c",
+    "0x80032b6c",
+    "0x80032d7c",
+    "0x80033038",
+    "0x80033bc0",
+    "0x80033bd0",
+    "0x80033f40",
+    "0x80034d40",
+    "0x80038650"
    ]
   },
   {
@@ -69,6 +87,9 @@
      "sha256": "5d800812748c25def702ba77f6fccaa4b2145772add926f86b8d27755598bbfd",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80031990"
    ]
   },
   {
@@ -85,6 +106,10 @@
      "sha256": "b7d299853db66f059a64f7f37783ea78994f984b3afd132d8f2e04db5034c633",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80031aa4",
+    "0x8003358c"
    ]
   },
   {
@@ -101,6 +126,10 @@
      "sha256": "b0bed9810197ff98c7cdc9ff87936fd21af1bac16d8290815fe0f70e06258a05",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002ee6c",
+    "0x800330ec"
    ]
   },
   {
@@ -117,6 +146,12 @@
      "sha256": "0e69fdbdfb07e0b6e93a3b50ef2504347282ba0ccd2080368003ffa275e2edf1",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80030c7c",
+    "0x800319c4",
+    "0x80031f04",
+    "0x80034670"
    ]
   },
   {
@@ -133,6 +168,14 @@
      "sha256": "357bf7db0ba4f2633d4aad54e2c75cda063e994532acbd9158e2ea22fc505b63",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8003061c",
+    "0x800320d0",
+    "0x80032e64",
+    "0x80037df4",
+    "0x80038fe0",
+    "0x80039074"
    ]
   },
   {
@@ -181,6 +224,9 @@
      "sha256": "c75d47c5e559d73c37a443a91e420e5b90382f8c661228a8f65803b0e4f70c52",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80032200"
    ]
   },
   {
@@ -197,6 +243,10 @@
      "sha256": "4f6739a8d3024d4014865d7c851d6f652b47f2d9f1b4b85d856d19735e5e734c",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80030b80",
+    "0x80031364"
    ]
   },
   {
@@ -261,6 +311,10 @@
      "sha256": "22eb4fd3d0f4d17769b5ebbd0c96fc739644fd924bb41ea622e74de5b66a4fd1",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002ef4c",
+    "0x80033b0c"
    ]
   },
   {
@@ -277,6 +331,9 @@
      "sha256": "73b7aeb8c884e0a048e9f78c3be183fcf86b493de64f6b73f4527c4bc1b9a1fa",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8003087c"
    ]
   },
   {
@@ -293,6 +350,9 @@
      "sha256": "6da45303f89d9564c56e7b863705d555fd75201ec830a657497f2477c88ddcbf",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x800324bc"
    ]
   },
   {
@@ -325,6 +385,14 @@
      "sha256": "2be36cab570cbc63212fd470ec44970d01cb777749784a20a31d54ee9215b8b8",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8003061c",
+    "0x800320d0",
+    "0x80032e64",
+    "0x80037df4",
+    "0x80038fe0",
+    "0x80039074"
    ]
   },
   {
@@ -341,6 +409,10 @@
      "sha256": "4f6739a8d3024d4014865d7c851d6f652b47f2d9f1b4b85d856d19735e5e734c",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80030b80",
+    "0x80031364"
    ]
   },
   {
@@ -357,6 +429,15 @@
      "sha256": "81ec882ac67879c4744b9613f5f3218f7e39fd497b242b9c400916a06b88fc29",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002f488",
+    "0x8002f9f0",
+    "0x800304f8",
+    "0x80030f04",
+    "0x80031550",
+    "0x80031f54",
+    "0x80032364"
    ]
   },
   {
@@ -373,6 +454,9 @@
      "sha256": "486768abbd4afc5f5a97fa3fd1b7deb8c985b688ea7d97b28065484548e4038e",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002fd38"
    ]
   },
   {
@@ -389,6 +473,9 @@
      "sha256": "d4527018e9b9fb18d9c187454c9e3faac5fbe2faccb4aa8b4882d448156ca64d",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002ef3c"
    ]
   },
   {
@@ -411,6 +498,15 @@
      "sha256": "940c7cf911ff9dbe533d71a97357a40532bf7e149cc3aa9bf7f56e2845eb5cbf",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002f884",
+    "0x8002fdf0",
+    "0x8002fe64",
+    "0x8002febc",
+    "0x800308a4",
+    "0x80030b48",
+    "0x80030c78"
    ]
   },
   {
@@ -427,6 +523,10 @@
      "sha256": "f91e26a52cf3192870aa6d8d96d5a793fea61cff854dc902384cb24c0a431aa0",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x800335a4",
+    "0x80034484"
    ]
   },
   {
@@ -443,6 +543,15 @@
      "sha256": "c1597a3f890323492610597c67e899fcadbeeac9b4542c30dc3c58e633515836",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002f4ac",
+    "0x8002fa14",
+    "0x8003051c",
+    "0x80030f28",
+    "0x80031574",
+    "0x80031f78",
+    "0x80032388"
    ]
   },
   {
@@ -459,6 +568,15 @@
      "sha256": "6a3fd0fbe6d440c0bec0d82487fe7fe12df030a69398a416057caad2ac2d2850",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002f5ac",
+    "0x8002fb14",
+    "0x8003061c",
+    "0x80031028",
+    "0x80031674",
+    "0x80032078",
+    "0x80032488"
    ]
   },
   {
@@ -475,6 +593,9 @@
      "sha256": "486768abbd4afc5f5a97fa3fd1b7deb8c985b688ea7d97b28065484548e4038e",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002fd38"
    ]
   },
   {
@@ -491,6 +612,12 @@
      "sha256": "12fa8901f718484f50810ad65712cea0438fbe972b22f8a3cf2d305ae2bd4f9a",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8002f620",
+    "0x8002f7e4",
+    "0x800308c0",
+    "0x800315f0"
    ]
   },
   {
@@ -507,6 +634,12 @@
      "sha256": "e43fdcdce5b48270146cfca9f9c4f15e9fe5c48804aa019052e243d65b0deeb3",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80030248",
+    "0x80030448",
+    "0x80030c00",
+    "0x80033a14"
    ]
   },
   {
@@ -523,6 +656,13 @@
      "sha256": "5b7a9f05856831502b05e614a7a109bc7fe9d8bcbe92611117bf74dcbdfd313c",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8003259c",
+    "0x800363ec"
+   ],
+   "entries": [
+    "0x80041f9c"
    ]
   },
   {
@@ -555,6 +695,11 @@
      "sha256": "2b62f5368b072a0529693d7fa0cb84ed6f3c8028a0d46c397d3a125b1676e134",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80073164",
+    "0x800732b8",
+    "0x800735b8"
    ]
   },
   {
@@ -571,6 +716,19 @@
      "sha256": "8cb45216ab7a7fb1c7819f82cb0f7929d4b6e372f40c2ef79b78bfa91fe5bcb8",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x800712e8",
+    "0x80072684",
+    "0x80072b5c",
+    "0x80072b6c",
+    "0x80072d7c",
+    "0x80073038",
+    "0x80073bc0",
+    "0x80073bd0",
+    "0x80073f40",
+    "0x80074d40",
+    "0x80078650"
    ]
   },
   {
@@ -587,6 +745,9 @@
      "sha256": "da36cf4476b790475b752304a21a91acb5d5c4169c55245831326fbf972f31df",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80071990"
    ]
   },
   {
@@ -603,6 +764,10 @@
      "sha256": "3f400f05c4612df2e379f752a6ccca0709c105202b9b88fcfed31bf8091de1cd",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80071aa4",
+    "0x8007358c"
    ]
   },
   {
@@ -619,6 +784,10 @@
      "sha256": "0c8a5666ed62735f050d0930f03126759a541e7472f03f8894fd6cefa1d3de72",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006ee6c",
+    "0x800730ec"
    ]
   },
   {
@@ -635,6 +804,12 @@
      "sha256": "3baf2f841e155fc1e4ae7a9d4ab5ed2a3de8ca38b2da28af4bbbde08a1755947",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80070c7c",
+    "0x800719c4",
+    "0x80071f04",
+    "0x80074670"
    ]
   },
   {
@@ -651,6 +826,14 @@
      "sha256": "c4d1edaa980419fdcd2f6507ae70a25277bef550a741eb3c98a155d35f242277",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8007061c",
+    "0x800720d0",
+    "0x80072e64",
+    "0x80077df4",
+    "0x80078fe0",
+    "0x80079074"
    ]
   },
   {
@@ -699,6 +882,9 @@
      "sha256": "8207e3b8bb5bf570f3bca297ed80e4e324b8e7b74479cc0ac7a5b78fae6e3cd5",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80072200"
    ]
   },
   {
@@ -715,6 +901,10 @@
      "sha256": "19188d4cd5e04f4b70dcc8cc37c899fddccdcb6e6b1ddab3b846e3fd7559380d",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80070b80",
+    "0x80071364"
    ]
   },
   {
@@ -779,6 +969,10 @@
      "sha256": "e50d786f92938df0e1c7c0c3fb6d15637dac44179a890fb491071287efecbaa1",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006ef4c",
+    "0x80073b0c"
    ]
   },
   {
@@ -795,6 +989,9 @@
      "sha256": "b13bec444a2fe390271b12ec18f654cdf18b6818edd7856d016766b2f05862b5",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8007087c"
    ]
   },
   {
@@ -811,6 +1008,9 @@
      "sha256": "02153124893f9422e7c5192907fe6f08322514e1f39d6ae49a2ecc2f49aa292b",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x800724bc"
    ]
   },
   {
@@ -843,6 +1043,14 @@
      "sha256": "62460dc3526f21fc1047a23ebf1f54c9db7045956e6f5ead65b708c6d5e483bf",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8007061c",
+    "0x800720d0",
+    "0x80072e64",
+    "0x80077df4",
+    "0x80078fe0",
+    "0x80079074"
    ]
   },
   {
@@ -859,6 +1067,10 @@
      "sha256": "19188d4cd5e04f4b70dcc8cc37c899fddccdcb6e6b1ddab3b846e3fd7559380d",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80070b80",
+    "0x80071364"
    ]
   },
   {
@@ -875,6 +1087,15 @@
      "sha256": "7126325865ed4d9278bd251c67bab47c3135b92e0e706a2dc25cea0e830e17be",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006f488",
+    "0x8006f9f0",
+    "0x800704f8",
+    "0x80070f04",
+    "0x80071550",
+    "0x80071f54",
+    "0x80072364"
    ]
   },
   {
@@ -891,6 +1112,9 @@
      "sha256": "147b8d4060f2d89a73d2ed4e26f33bb5f60024223126bd4d8159e6a402c3bfba",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006fd38"
    ]
   },
   {
@@ -907,6 +1131,9 @@
      "sha256": "6d873f462c39b5fee2d65e1996d98e125a165f1d96a871dccc93c8850cde1750",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006ef3c"
    ]
   },
   {
@@ -929,6 +1156,15 @@
      "sha256": "1b3aecc6ee94d868312663b0cb2ce472d5a354f53400181bf9339566b849af1c",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006f884",
+    "0x8006fdf0",
+    "0x8006fe64",
+    "0x8006febc",
+    "0x800708a4",
+    "0x80070b48",
+    "0x80070c78"
    ]
   },
   {
@@ -945,6 +1181,10 @@
      "sha256": "8b3b10b36b9ec4454565237421aaa02ef383550ce45a902737aeef5112d10b96",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x800735a4",
+    "0x80074484"
    ]
   },
   {
@@ -961,6 +1201,15 @@
      "sha256": "4e49b8364b7baa481cf60633f4c8aef6cb657853e33efffc3f1c800d11f1bc0f",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006f4ac",
+    "0x8006fa14",
+    "0x8007051c",
+    "0x80070f28",
+    "0x80071574",
+    "0x80071f78",
+    "0x80072388"
    ]
   },
   {
@@ -977,6 +1226,15 @@
      "sha256": "ad8117be1bc7d7aec7e811f00090307dcbd444b09e89b57e99eeb94906830200",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006f5ac",
+    "0x8006fb14",
+    "0x8007061c",
+    "0x80071028",
+    "0x80071674",
+    "0x80072078",
+    "0x80072488"
    ]
   },
   {
@@ -993,6 +1251,9 @@
      "sha256": "147b8d4060f2d89a73d2ed4e26f33bb5f60024223126bd4d8159e6a402c3bfba",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006fd38"
    ]
   },
   {
@@ -1009,6 +1270,12 @@
      "sha256": "c0ec8f0eba4b4c2c18b637ad579e21670665efcd84b7285d5451d6b689336c85",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8006f620",
+    "0x8006f7e4",
+    "0x800708c0",
+    "0x800715f0"
    ]
   },
   {
@@ -1025,6 +1292,11 @@
      "sha256": "2b3d7a4b46ce06f3d9385339e9eec441e21298b5575ee6dcba44d6f66d2f210e",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80070248",
+    "0x80070448",
+    "0x80073a14"
    ]
   },
   {
@@ -1041,6 +1313,13 @@
      "sha256": "0275cb326c2914d0bdac4262ff30a6aeeb4d627bb9dd13467542399df6080d78",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8007259c",
+    "0x800763ec"
+   ],
+   "entries": [
+    "0x80081f9c"
    ]
   },
   {
@@ -1057,6 +1336,16 @@
      "sha256": "e8d945d2f479fecde9cf18899e0a3549f41a96219e2627f940689dbeb919f469",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80107078",
+    "0x801072f0",
+    "0x80107d2c",
+    "0x80107e3c",
+    "0x80108010",
+    "0x8010a0bc",
+    "0x8010a39c",
+    "0x8010a430"
    ]
   },
   {
@@ -1073,6 +1362,9 @@
      "sha256": "5aa45a99d8946475bb4d0fb80e94e07c894e8b0ae85137c905a816c399aef8ac",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80103ecc"
    ]
   },
   {
@@ -1089,6 +1381,14 @@
      "sha256": "548b3c10c8e2bfb713ff080272f72357c60d77464ce2cd9728cafc0455c5b8fe",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80101a54",
+    "0x80108940",
+    "0x801090b8",
+    "0x8011069c",
+    "0x8011c3e8",
+    "0x8011cfdc"
    ]
   },
   {
@@ -1105,6 +1405,13 @@
      "sha256": "4deafa1f07c43da4a09f63ebb726904d2c21c7e48de6626004bd58f461429320",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80104810",
+    "0x80104a48"
+   ],
+   "entries": [
+    "0x801162c0"
    ]
   },
   {
@@ -1121,6 +1428,9 @@
      "sha256": "f25b803c89eacaccf504beb005f8d4300e07c90260c13ac6f5e5270178c15cee",
      "reason": "data after the last function"
     }
+   ],
+   "entries": [
+    "0x800b4270"
    ]
   },
   {
@@ -1137,6 +1447,9 @@
      "sha256": "bc07cce2d8f6967115a9b36761738c1f9563e163b98be3ac0bfe3d34523e530c",
      "reason": "data after the last function"
     }
+   ],
+   "entries": [
+    "0x801259bc"
    ]
   },
   {
@@ -1153,6 +1466,9 @@
      "sha256": "47f51891d16193f8d41e5985e7ae55edf1ee1b3d27e5b36cd4f9522fe16b0a95",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80118b1c"
    ]
   },
   {
@@ -1169,6 +1485,10 @@
      "sha256": "c4356b7ad7af6f910537ebce22b3d48727c1a0d274e7c37f1ed3e274188618b6",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8011a574",
+    "0x8011bb8c"
    ]
   },
   {
@@ -1185,6 +1505,13 @@
      "sha256": "e3f5909e5260f19a7b3d15ae2c7af61ac668cc15f8d1867daee41b32dc4def5f",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x80118870",
+    "0x80118bb0",
+    "0x80118c1c",
+    "0x80118c88",
+    "0x80118cf4"
    ]
   },
   {
@@ -1201,6 +1528,20 @@
      "sha256": "e68f0cfc219cbdd533a7a217d97df9f343c5af2b7d01bb291fc035d9bdb00e33",
      "reason": "data after the last function"
     }
+   ],
+   "dispatch_entries": [
+    "0x8011991c"
+   ]
+  },
+  {
+   "method": "fixed_address_files",
+   "files": [
+    "OVL3/ST00.OVL"
+   ],
+   "load_addr": "0x80118000",
+   "allow_missing": true,
+   "entries": [
+    "0x80118008"
    ]
   },
   {
@@ -1308,6 +1649,6 @@
    "allow_missing": true
   }
  ],
- "expected_records": 86,
+ "expected_records": 87,
  "strict_bounds": true
 }
