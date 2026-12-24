@@ -1,0 +1,93 @@
+diff --git a/runtime/src/host_keymap.c b/runtime/src/host_keymap.c
+index fa6d2ce5..cab86958 100644
+--- a/runtime/src/host_keymap.c
++++ b/runtime/src/host_keymap.c
+@@ -198,7 +198,28 @@ static HostKeymapAction action_for_key(const char *name) {
+     return HOST_KEYMAP_ACTION_COUNT;
+ }
+ 
++static void load_file(const char *config_ini_path);
++
++/* F11 always toggles fullscreen too, even when [KeyMap] Fullscreen was saved
++ * with another key, unless the player gave plain F11 to something else or
++ * cleared Fullscreen. */
++static void add_f11(void) {
++    int i, j;
++    if (s_actions[HOST_KEYMAP_FULLSCREEN].explicit_unbound) return;
++    for (i = 0; i < HOST_KEYMAP_ACTION_COUNT; i++)
++        for (j = 0; j < s_actions[i].count; j++)
++            if (s_actions[i].binds[j].keycode == (int)SDLK_F11 &&
++                s_actions[i].binds[j].mods == 0)
++                return;
++    add_bind(HOST_KEYMAP_FULLSCREEN, (int)SDLK_F11, (int)SDL_SCANCODE_F11, 0);
++}
++
+ void host_keymap_load(const char *config_ini_path) {
++    load_file(config_ini_path);
++    add_f11();
++}
++
++static void load_file(const char *config_ini_path) {
+     FILE *f;
+     char line[512];
+     int in_keymap = 0;
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 23dc2a0d..d816c6f7 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -10150,8 +10150,31 @@ static void rewind_host_pause_loop(void) {
+  * enter this loop. */
+ static void host_pause_service(void);  /* in-game overlay glue (P6), below */
+ static bool host_pause_event(const SDL_Event& ev);  /* P3: input sink */
++static void toggle_fullscreen(void) {
++    const int target = s_window_fullscreen.mode ? 0 : (g_fullscreen ? g_fullscreen : 1);
++    if (psx_window_fullscreen_set(sdl_window, &s_window_fullscreen, target) == 0) {
++        apply_present_cadence();
++        log_present_cadence();
++        host_osd_push(target ? "Fullscreen" : "Windowed", 1500);
++    } else
++        host_osd_push("Fullscreen change failed", 1500);
++}
++/* F11 also works with a menu open: it is taken before the menus see it. */
++static bool f11_fullscreen_event(const SDL_Event& ev) {
++    if (ev.type != SDL_KEYDOWN) return false;
++#if defined(PSX_SDL3)
++    const int key = (int)ev.key.key, scan = (int)ev.key.scancode, mod = (int)ev.key.mod;
++#else
++    const int key = (int)ev.key.keysym.sym, scan = (int)ev.key.keysym.scancode, mod = (int)ev.key.keysym.mod;
++#endif
++    if (key != (int)SDLK_F11 || !host_keymap_match_event(HOST_KEYMAP_FULLSCREEN, key, scan, mod))
++        return false;
++    if (!ev.key.repeat) toggle_fullscreen();
++    return true;
++}
+ static bool host_pause_event(const SDL_Event& ev) {
+     if (steam_desktop_echo_event(ev)) return true;
++    if (f11_fullscreen_event(ev)) return true;
+     return psx_host_input_sink_dispatch(&ev) != 0;
+ }
+ 
+@@ -10483,6 +10506,7 @@ static bool drain_host_events() {
+     while (SDL_PollEvent(&ev)) {
+         if (steam_desktop_echo_event(ev)) continue;
+         if (psx_local_mouse_event(ev)) continue;
++        if (f11_fullscreen_event(ev)) continue;
+         /* In-game overlay provider sees events first (host_overlay.h P3). */
+         if (psx_host_input_sink_dispatch(&ev)) continue;
+         if (ev.type == SDL_QUIT) {
+@@ -10649,14 +10673,7 @@ static bool drain_host_events() {
+                      host_keymap_match_event(HOST_KEYMAP_FULLSCREEN,
+                                              (int)key, (int)scancode,
+                                              (int)mod)) {
+-                const int target = s_window_fullscreen.mode ? 0 :
+-                                   (g_fullscreen ? g_fullscreen : 1);
+-                if (psx_window_fullscreen_set(sdl_window, &s_window_fullscreen, target) == 0) {
+-                    apply_present_cadence();
+-                    log_present_cadence();
+-                    host_osd_push(target ? "Fullscreen" : "Windowed", 1500);
+-                } else
+-                    host_osd_push("Fullscreen change failed", 1500);
++                toggle_fullscreen();
+             }
+         }
+     }
