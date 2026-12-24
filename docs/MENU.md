@@ -60,7 +60,8 @@ que START + golpe y el reinicio L1+L2+R1+R2+START+SELECT siguen igual.
 | F6 / Ctrl+F6 | Scanlines / intercambiar puertos |
 | F7 | Estados |
 | F9 | Avance rapido |
-| F11, F12 | Libres |
+| F11 | Pantalla completa / ventana (tambien Alt+Enter y Ctrl+F) |
+| F12 | Libre |
 
 ## Secciones (formato comun a los ports, 13 dic 2026)
 

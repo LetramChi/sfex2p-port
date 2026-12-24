@@ -1298,7 +1298,7 @@ index 0000000..1b7ad33
 +
 +}  // namespace rui_psx
 diff --git a/src/consoles/psx/psx_menu_provider.cpp b/src/consoles/psx/psx_menu_provider.cpp
-index a8f9032..fd006a1 100644
+index a8f9032..ba1afd5 100644
 --- a/src/consoles/psx/psx_menu_provider.cpp
 +++ b/src/consoles/psx/psx_menu_provider.cpp
 @@ -14,12 +14,24 @@
@@ -2039,7 +2039,7 @@ index a8f9032..fd006a1 100644
 +    {"Quick load", "Loads the quick slot.", 12, "Shift+F5"},
 +    {"Fast forward (hold)", "Runs faster while held.", 1, "Tab"},
 +    {"Fast forward (toggle)", "Press again to return to normal speed.", 8, "F9"},
-+    {"Fullscreen", "Switch between window and fullscreen.", 0, "Alt+Return"},
++    {"Fullscreen", "Switch between window and fullscreen. F11 works too.", 0, "Alt+Return"},
 +    {"Scanlines", "Turn the scanlines on or off.", 7, "F6"},
 +    {"Performance info", "Frame rate and timings on screen.", 4, "F"},
 +    {"Volume up", "", 2, "Keypad +"},
