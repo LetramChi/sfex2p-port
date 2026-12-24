@@ -202,6 +202,15 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   repeticiones se ven, y en la probada la RAM termina igual, pero avisan "out of
   sync": la comprobacion incluye datos internos (ciclos, cache, codigo interpretado).
 - Desde un .chd no se generan (la herramienta lee .cue): build.sh avisa.
+- 24 dic 2026: un informe de Pablo mostro 1,7 millones de instrucciones interpretadas en
+  14 puntos. Eran casos de `switch` a los que tambien se llega de corrido desde el caso
+  anterior: el traductor los pasa por alto. tools/prueba/entradas_modulos.py los busca en
+  las tablas de los 87 modulos: 199, mas 5 funciones chicas al final (formatear la tarjeta)
+  y ST00.OVL (16 bytes). Van en aot/overlays.json (`dispatch_entries`, `entries`). En las
+  pruebas, 0 instrucciones interpretadas. El ejecutable del juego no tenia faltantes.
+- Una repeticion anterior a esto termina igual, pero la cache simulada difiere un momento:
+  el veredicto ya no mira esa parte si la memoria y el ciclo final calzan
+  (patches/psxrecomp/0028).
 - Lo que falta para no depender de psxrecomp al correr es la etapa 6.
 
 ## Etapa 6: controles, sonido y video (en curso)
