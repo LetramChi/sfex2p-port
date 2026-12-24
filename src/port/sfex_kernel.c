@@ -228,7 +228,7 @@ static int own_handler(uint32_t n)
     if (n == N_SYSCALL) {
         const uint32_t cause = s_cpu->cop0[C0_CAUSE] & 0x3Cu;
         if (cause == 0) return 1;
-        /* EnterCritical, ExitCritical y ChangeThread los resuelve traps.c. */
+        /* EnterCritical, ExitCritical y ChangeThread los resuelve sfex_threads.c. */
         const uint32_t r = rd(rd(G_PROCESS)) + 8u;
         sfex_logf("sfex: nucleo: excepcion %u en %08x\n", cause >> 2, rd(r + 0x80u));
         wr(r + 0x80u, rd(r + 0x80u) + 4u);

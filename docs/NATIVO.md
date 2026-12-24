@@ -375,6 +375,22 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
 - Prueba: tools/prueba/dma/comparar.sh, pedidos al azar por los dos: 40 millones de
   pasos, 0 distintos en registros, estados, plazos, memoria y avisos.
 
+**Interrupciones, tiempos e hilos (src/port/sfex_irq.c, sfex_time.c, sfex_threads.c;
+24 dic 2026)**
+
+- Reemplazan interrupts.c, psx_cycles.c, traps.c y psx_fiber.c (5.800 lineas) con unas
+  840. sfex_time.c lleva el reloj y pone al dia los dispositivos en el ciclo de cada
+  aviso; sfex_irq.c interrumpe al juego en cada fin de cuadro; sfex_threads.c pasa el
+  turno entre los hilos del juego, y con el mismo camino carga estados y reinicia.
+- El juego usa un solo recorrido: un aviso por cuadro, nunca uno dentro de otro. Si uno
+  volviera a otro lugar, sfex_port.log dice "aviso atendido en ... vuelve a ...". Un
+  SYSCALL o BREAK sin quien lo atienda detiene el juego con su direccion.
+- Los estados llevan los mismos datos: los viejos abren.
+- Prueba: aca no hay comparador al azar, porque el resultado depende del juego entero.
+  Lo que se compara es una pelea grabada con la version anterior: 1.745 cuadros en
+  sincronia, los 30 controles de memoria iguales y el mismo ciclo final (4.220.052.480).
+  Ademas: estados viejos, reinicio desde el menu y una pelea nueva grabada y repetida.
+
 ### Arranque
 
 En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma
