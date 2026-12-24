@@ -108,6 +108,9 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_gte.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_dma.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_timers.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_time.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_irq.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_threads.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_net.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_slim_host.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_kernel.c"
@@ -138,7 +141,8 @@ psxrecomp_add_game_runtime(psx-runtime
 # archivos les piden esta en src/port/sfex_slim.c (docs/NATIVO.md, "Limpieza").
 set(SFEX_SLIM_OUT
     runtime/src/gte.cpp runtime/src/dma_media_jobs.c runtime/src/dma_gpu_ll.c
-    runtime/src/timers.c
+    runtime/src/timers.c runtime/src/psx_cycles.c runtime/src/interrupts_block_audio.c
+    runtime/src/traps.c runtime/src/psx_fiber.c
     runtime/src/sio.c runtime/src/spu.c runtime/src/cdrom.c
     runtime/src/gpu.c runtime/src/gpu_gl_renderer.c
     runtime/src/present_thread.c
