@@ -48,6 +48,11 @@ set(PSX_SETUP_WIZARD ON CACHE BOOL
 # en una repeticion no lo usa). FORCE: un build anterior los dejo en ON.
 set(PSX_ENABLE_VULKAN OFF CACHE BOOL "" FORCE)
 set(PSX_REWIND OFF CACHE BOOL "" FORCE)
+# Eligen entre dos variantes de un mismo archivo, y SFEX_SLIM_OUT nombra una. FORCE:
+# un build de antes del cambio de psxrecomp guarda PSX_BLOCK_AUDIO en OFF.
+set(PSX_EXECUTION_PROFILE ENHANCED CACHE STRING "" FORCE)
+set(PSX_BLOCK_AUDIO ON CACHE BOOL "" FORCE)
+set(PSX_NATIVE_MEDIA_JOBS ON CACHE BOOL "" FORCE)
 # Sin BIOS: el nucleo es del port (src/port/sfex_kernel.c, patch 0025).
 set(PSXRECOMP_NO_BIOS ON)
 
