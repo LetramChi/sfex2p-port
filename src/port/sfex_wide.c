@@ -32,7 +32,7 @@ void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 #include "psx_selfcheck.h"
 #include "psx_netplay.h"
 
-/* stb_image ya esta compilado dentro del runtime (psx_window_icon.cpp, PNG y
+/* stb_image ya esta compilado dentro del runtime (sfex_icon.cpp, PNG y
  * JPEG); aca solo se declara lo que se usa. */
 #ifdef __cplusplus
 extern "C" {

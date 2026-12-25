@@ -93,7 +93,7 @@ psxrecomp_add_game_runtime(psx-runtime
                          psx.enhancement.fast-loading psx.enhancement.cd-speed
                          psx.presentation.bezel
     # LAUNCHER_BOXART "${CMAKE_CURRENT_SOURCE_DIR}/launcher_assets/img/boxart.tga"
-    APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/psxrecomp.ico"
+    APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.ico"
     # Committed game C (psxrecomp_cli.py generate; git add generated). Release
     # CI configures with -DPSXRECOMP_REQUIRE_GAME_C=ON so a checkout without
     # it fails instead of building a setup host.
@@ -148,6 +148,8 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_statelog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_log.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_crash.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_icon.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_keybinds.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_prof.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_gl.c"
@@ -246,7 +248,9 @@ set(SFEX_SLIM_OUT
     recompiler/src/config_loader.cpp runtime/src/host_enhancements.c
     # los informes de fallo: sfex_crash.c.
     runtime/src/crash_trace.c runtime/src/freeze_heartbeat.c runtime/src/freeze_dump_policy.c
-    runtime/src/starvation_ring.c runtime/src/start_refusal.c runtime/src/execution_counts.c)
+    runtime/src/starvation_ring.c runtime/src/start_refusal.c runtime/src/execution_counts.c
+    # el icono y las teclas: sfex_icon.cpp, sfex_keybinds.c.
+    runtime/src/psx_window_icon.cpp runtime/src/psx_keybinds.c)
 # La identidad de estados y repeticiones es del port, no de los fuentes de psxrecomp.
 get_target_property(_sfex_defs psx-runtime COMPILE_DEFINITIONS)
 list(FILTER _sfex_defs EXCLUDE REGEX "^PSX_EXECUTION_PROFILE_CONFIG=")

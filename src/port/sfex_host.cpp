@@ -89,7 +89,7 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "gpu_gl_renderer.h"
 #include "presentation_gpu.h"
 #include "render_pass.h"
-/* Declarations only: STB_IMAGE_IMPLEMENTATION lives in psx_window_icon.cpp. */
+/* Declarations only: STB_IMAGE_IMPLEMENTATION lives in sfex_icon.cpp. */
 #define STBI_NO_STDIO
 #include "../third_party/stb_image.h"
 #include "frame_pacing.h"
@@ -160,7 +160,7 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "psx_runtime_menu.h"
 #include "psx_host_menu.h"
 #include "psx_menu_host.h"     /* optional in-game menu hooks (P1 pause, ...) */    /* configurable keyboard->DualShock keybinds (keybinds.ini) */
-#include "psx_window_icon.h"
+#include "sfex_icon.h"
 
 #include "recomp_launcher.h"   /* shared recomp-ui Dear ImGui launcher */
 
@@ -237,7 +237,7 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #define PSX_DEFAULT_GAME_CONFIG_PATH ""
 #endif
 #ifndef PSX_WINDOW_TITLE
-#define PSX_WINDOW_TITLE "psxrecomp"
+#define PSX_WINDOW_TITLE "Street Fighter EX2 Plus"
 #endif
 #ifndef DEFAULT_DEBUG_PORT
 #error DEFAULT_DEBUG_PORT must be defined by the runtime target.
@@ -304,7 +304,7 @@ static void note_text_source_image(const uint8_t *loaded, uint32_t phys_lo,
         loaded, phys_lo, len, crcs, count, source_lo, source_len, &first);
     if (pages)
         std::fprintf(stdout,
-            "psxrecomp: text image guard: %u page(s) of the %s differ from the "
+            "sfex: text image guard: %u page(s) of the %s differ from the "
             "executable this build was generated from (first 0x%08X); code on "
             "those pages runs from RAM\n",
             pages, what, first | 0x80000000u);
@@ -342,7 +342,7 @@ static void arm_text_image_guard(const std::string &exe_path,
                     if (ef.read((char *)img, img_len)) {
                         dirty_ram_register_text_image(phys_lo, img, img_len);
                         std::fprintf(stdout,
-                            "psxrecomp: text image guard armed (0x%08X..0x%08X, local EXE)\n",
+                            "sfex: text image guard armed (0x%08X..0x%08X, local EXE)\n",
                             load_address, load_address + img_len);
                         if (disc_img)
                             note_text_source_image(disc_img, phys_lo, disc_len,
@@ -362,14 +362,14 @@ static void arm_text_image_guard(const std::string &exe_path,
     if (disc_img) {
         dirty_ram_register_text_image(phys_lo, disc_img, disc_len);
         std::fprintf(stdout,
-            "psxrecomp: text image guard armed (0x%08X..0x%08X, disc %s)\n",
+            "sfex: text image guard armed (0x%08X..0x%08X, disc %s)\n",
             load_address, load_address + disc_len, disc_name.c_str());
         note_text_source_image(disc_img, phys_lo, disc_len,
                                "mounted disc's boot executable");
         return;
     }
     std::fprintf(stdout,
-        "psxrecomp: WARNING: text image guard NOT armed (no local EXE, no disc "
+        "sfex: WARNING: text image guard NOT armed (no local EXE, no disc "
         "boot EXE) — no statically compiled game function will run; the game's "
         "own code is interpreted\n");
 }
@@ -872,7 +872,7 @@ static bool ensure_sdl_pixel_buf_capacity(size_t pixels) {
     if (pixels <= sdl_pixel_buf_capacity) return true;
     void* next = std::realloc(sdl_pixel_buf, pixels * sizeof(uint32_t));
     if (!next) {
-        std::fprintf(stderr, "psxrecomp: failed to allocate %zu present pixels\n", pixels);
+        std::fprintf(stderr, "sfex: failed to allocate %zu present pixels\n", pixels);
         return false;
     }
     sdl_pixel_buf = (uint32_t*)next;
@@ -953,7 +953,7 @@ static void reset_mod_owned_presentation(void) {
 
 extern "C" int psx_mod_set_present_shift_y(int rows) {
     if (rows < 0 || rows > 64) {
-        std::fprintf(stderr, "psxrecomp: mod rejected present shift %d\n", rows);
+        std::fprintf(stderr, "sfex: mod rejected present shift %d\n", rows);
         return 0;
     }
     gl_renderer_set_present_shift_y(rows);
@@ -963,7 +963,7 @@ extern "C" int psx_mod_set_present_shift_y(int rows) {
 extern "C" int psx_mod_set_reveal_top_rows(int top_a, int top_b, int height, int rows) {
     if (rows < 0 || rows > 64 || height < 0 || height > 512 ||
         (rows && (top_a < rows || top_b < rows))) {
-        std::fprintf(stderr, "psxrecomp: mod rejected reveal top rows %d\n", rows);
+        std::fprintf(stderr, "sfex: mod rejected reveal top rows %d\n", rows);
         return 0;
     }
     gpu_set_reveal_top_rows(top_a, top_b, height, rows);
@@ -973,7 +973,7 @@ extern "C" int psx_mod_set_reveal_top_rows(int top_a, int top_b, int height, int
 extern "C" int psx_mod_set_picture_aspect(int num, int den) {
     if (num < 0 || den < 0 || (num == 0) != (den == 0) || num > 10000 || den > 10000 ||
         (den && (num < den || num > den * 3))) {
-        std::fprintf(stderr, "psxrecomp: mod rejected picture aspect %d:%d\n", num, den);
+        std::fprintf(stderr, "sfex: mod rejected picture aspect %d:%d\n", num, den);
         return 0;
     }
     gl_renderer_set_picture_aspect(num, den);
@@ -997,7 +997,7 @@ extern "C" int psx_mod_set_osd_in_game(int on) {
 
 extern "C" int psx_mod_set_window_aspect(int num, int den) {
     if (num <= 0 || den <= 0 || num * 3 < den * 4 || num > den * 4) {
-        std::fprintf(stderr, "psxrecomp: mod rejected window aspect %d:%d\n", num, den);
+        std::fprintf(stderr, "sfex: mod rejected window aspect %d:%d\n", num, den);
         return 0;
     }
     g_mod_window_aspect_num = num;
@@ -1007,14 +1007,14 @@ extern "C" int psx_mod_set_window_aspect(int num, int den) {
 
 extern "C" int psx_mod_set_bezel_artwork(const char* path) {
     if (!path || !path[0]) {
-        std::fprintf(stderr, "psxrecomp: mod rejected empty bezel artwork path\n");
+        std::fprintf(stderr, "sfex: mod rejected empty bezel artwork path\n");
         return 0;
     }
     g_bezel_path = path;
     g_bezel_pixels.clear();
     g_bezel_pixels_w = g_bezel_pixels_h = 0;
     g_video_renderer = 1;
-    std::fprintf(stdout, "psxrecomp: mod selected bezel artwork %s\n",
+    std::fprintf(stdout, "sfex: mod selected bezel artwork %s\n",
                  g_bezel_path.c_str());
     return 1;
 }
@@ -1023,7 +1023,7 @@ extern "C" int psx_mod_set_bezel_artwork(const char* path) {
  * title drew (copied). */
 extern "C" int psx_mod_set_bezel_pixels(const void* rgba, int w, int h) {
     if (!rgba || w <= 0 || h <= 0 || w > 8192 || h > 8192) {
-        std::fprintf(stderr, "psxrecomp: mod rejected bezel pixels %dx%d\n", w, h);
+        std::fprintf(stderr, "sfex: mod rejected bezel pixels %dx%d\n", w, h);
         return 0;
     }
     const unsigned char* p = static_cast<const unsigned char*>(rgba);
@@ -1032,7 +1032,7 @@ extern "C" int psx_mod_set_bezel_pixels(const void* rgba, int w, int h) {
     g_bezel_pixels_h = h;
     g_bezel_path.clear();
     g_video_renderer = 1;
-    std::fprintf(stdout, "psxrecomp: mod selected bezel pixels %dx%d\n", w, h);
+    std::fprintf(stdout, "sfex: mod selected bezel pixels %dx%d\n", w, h);
     return 1;
 }
 
@@ -1222,7 +1222,7 @@ static int ensure_sdl_present_texture(int min_width, int min_height) {
     SDL_Texture* next = SDL_CreateTexture(sdl_renderer,
         SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!next) {
-        std::fprintf(stderr, "psxrecomp: SDL_CreateTexture %dx%d failed: %s\n",
+        std::fprintf(stderr, "sfex: SDL_CreateTexture %dx%d failed: %s\n",
                      width, height, SDL_GetError());
         return -1;
     }
@@ -1253,7 +1253,7 @@ static int ensure_sw_sdl_present(void) {
             sdl_renderer = SDL_CreateRenderer(sdl_window, -1, SDL_RENDERER_ACCELERATED);
         if (!sdl_renderer) {
             std::fprintf(stderr,
-                         "psxrecomp: netplay SW present: SDL_CreateRenderer failed: %s\n",
+                         "sfex: netplay SW present: SDL_CreateRenderer failed: %s\n",
                          SDL_GetError());
             return -1;
         }
@@ -1270,7 +1270,7 @@ static int ensure_sw_sdl_present(void) {
                 640 * tex_scale,
                 (int)PSX_DISPLAY_PRESENT_MAX_HEIGHT * tex_scale) != 0) {
             std::fprintf(stderr,
-                         "psxrecomp: netplay SW present: SDL_CreateTexture failed: %s\n",
+                         "sfex: netplay SW present: SDL_CreateTexture failed: %s\n",
                          SDL_GetError());
             return -1;
         }
@@ -1281,7 +1281,7 @@ static int ensure_sw_sdl_present(void) {
         if (!ensure_sdl_pixel_buf_capacity(
                 (size_t)640 * tex_scale * PSX_DISPLAY_PRESENT_MAX_HEIGHT *
                 tex_scale)) {
-            std::fprintf(stderr, "psxrecomp: netplay SW present: staging alloc failed\n");
+            std::fprintf(stderr, "sfex: netplay SW present: staging alloc failed\n");
             return -1;
         }
     }
@@ -1540,7 +1540,7 @@ static int refuse_start(const char* kind, const char* title,
 
 /* Game display name for picker dialogs ("Tomba!"); set after the game
  * config loads, before any interactive file resolution. */
-static std::string s_picker_game_name = "PSXRecomp";
+static std::string s_picker_game_name = "Street Fighter EX2 Plus";
 
 static bool pick_runtime_file(const char* title, const char* filter,
                               std::filesystem::path& out, const char* cli_flag) {
@@ -1549,7 +1549,7 @@ static bool pick_runtime_file(const char* title, const char* filter,
     // Also when unattended in a hidden window (--hidden-window).
     if (frontend_unattended()) {
         std::fprintf(stderr,
-            "psxrecomp: headless — cannot prompt for '%s'.\n"
+            "sfex: headless — cannot prompt for '%s'.\n"
             "  Supply it on the command line:  %s <path>   (or set it in game.toml).\n",
             title, cli_flag);
         return false;
@@ -1588,7 +1588,7 @@ static bool pick_runtime_file(const char* title, const char* filter,
     // named on the command line. Tell the user the exact flag + a full example
     // instead of a dead-end "requires a command-line path".
     std::fprintf(stderr,
-        "psxrecomp: no graphical file picker on this platform — '%s'\n"
+        "sfex: no graphical file picker on this platform — '%s'\n"
         "  must be supplied on the command line:  %s <path>\n"
         "  Example:  ./<game-exe> --game game.toml "
         "--bios /path/to/SCPH1001.BIN --disc /path/to/game.cue\n"
@@ -1637,7 +1637,7 @@ static void note_mounted_disc_warning(const std::filesystem::path& image,
     const auto warning = PSXRecompV4::missing_sbi_warning(
         image, serial, cdrom_has_sbi() != 0);
     if (!warning.empty())
-        std::fprintf(stderr, "psxrecomp: %s\n", warning.c_str());
+        std::fprintf(stderr, "sfex: %s\n", warning.c_str());
 }
 
 struct DiscValidation {
@@ -1712,7 +1712,7 @@ static bool validate_disc_for_launch(const std::filesystem::path& path,
     s_wrong_disc_sentence.clear();
     std::string identity_error;
     if (!PSXRecompV4::required_original_disc_matches(path, &identity_error)) {
-        std::fprintf(stderr, "psxrecomp: %s\n", identity_error.c_str());
+        std::fprintf(stderr, "sfex: %s\n", identity_error.c_str());
         return false;
     }
     const DiscValidation v = validate_disc_image(path, game_id);
@@ -1935,15 +1935,15 @@ static void refresh_host_display_cadence(int force_log, int force_probe) {
     g_frame_period_ms = g_guest_frame_period_ms;
     if (host_refresh_matches_guest_cadence()) {
         g_frame_period_ms = 1000.0 / host_hz;
-        std::printf("psxrecomp: sync-to-host-refresh: pacing to %.1f Hz panel "
+        std::printf("sfex: sync-to-host-refresh: pacing to %.1f Hz panel "
                     "(%.4f ms/frame)\n", host_hz, g_frame_period_ms);
     } else if (host_hz > 0.0) {
-        std::printf("psxrecomp: host panel %.1f Hz does not match guest "
+        std::printf("sfex: host panel %.1f Hz does not match guest "
                     "cadence; keeping %.2f Hz pacing\n",
                     host_hz,
                     g_frame_period_ms > 0.0 ? 1000.0 / g_frame_period_ms : 0.0);
     } else {
-        std::printf("psxrecomp: host refresh unknown; keeping %.2f Hz pacing\n",
+        std::printf("sfex: host refresh unknown; keeping %.2f Hz pacing\n",
                     g_frame_period_ms > 0.0 ? 1000.0 / g_frame_period_ms : 0.0);
     }
     apply_present_cadence();
@@ -1974,7 +1974,7 @@ static void sync_guest_cadence_to_video_standard(void) {
         return;
     g_guest_frame_period_ms = period_ms;
     g_frame_period_ms = period_ms;
-    std::printf("psxrecomp: guest video standard %s: pacing %.2f Hz\n",
+    std::printf("sfex: guest video standard %s: pacing %.2f Hz\n",
                 psx_video_timing_is_pal() ? "PAL" : "NTSC",
                 1000.0 / period_ms);
 
@@ -2804,7 +2804,7 @@ static void set_default_controller_mapping(void) {
 
 static std::string default_input_ini_text(void) {
     return
-        "; PSXRecomp input mapping. PSX buttons are active when any listed source is pressed.\n"
+        "; Street Fighter EX2 Plus - controller buttons. PSX buttons are active when any listed source is pressed.\n"
         "; Sources use SDL/Xbox names: a,b,x,y,back,start,leftshoulder,rightshoulder,\n"
         "; lefttrigger[/+],righttrigger[/+],leftstick,rightstick (stick clicks -> L3/R3),\n"
         "; dpup,dpdown,dpleft,dpright,leftx-/leftx+/lefty-/lefty+.\n"
@@ -2958,7 +2958,7 @@ static void emit_controller_rumble(void*, uint32_t device, uint16_t low,
         const int rc = SDL_GameControllerRumble(p.handle, low, high, duration) ? 0 : -1;
 
         if (rc != 0 && !p.rumble_warned) {
-            std::fprintf(stderr, "psxrecomp runtime: controller for slot %d rejected rumble: %s\n", s + 1, SDL_GetError());
+            std::fprintf(stderr, "sfex: controller for slot %d rejected rumble: %s\n", s + 1, SDL_GetError());
             p.rumble_warned = true;
         }
         return;
@@ -3058,12 +3058,12 @@ static void open_player(PlayerInput& p, int self_slot) {
         }
         const char* name = SDL_GameControllerName(p.handle);
         p.steering_wheel = psx_controller_name_is_wheel(name);
-        std::fprintf(stdout, "psxrecomp runtime: opened controller for slot %d (instance %d): %s\n",
+        std::fprintf(stdout, "sfex: opened controller for slot %d (instance %d): %s\n",
                      self_slot + 1, (int)p.instance,
                      name ? name : "(unnamed)");
         if (p.steering_wheel)
             std::fprintf(stdout,
-                "psxrecomp runtime: steering wheel detected for slot %d; using JogCon SIO input\n",
+                "sfex: steering wheel detected for slot %d; using JogCon SIO input\n",
                 self_slot + 1);
         p.rumble_known = false;
         p.rumble_warned = false;
@@ -3089,7 +3089,7 @@ static void update_jogcon_ffb(int s, PlayerInput& p, bool trace) {
     if (trace && (before.constant != p.ffb.last.constant ||
                   before.spring != p.ffb.last.spring))
         std::fprintf(stdout,
-            "psxrecomp ffb: slot=%d jogcon cmd=%u strength=%u constant=%d "
+            "sfex: slot=%d jogcon cmd=%u strength=%u constant=%d "
             "spring=%u host=%s\n", s + 1, (unsigned)command, (unsigned)strength,
             (int)p.ffb.last.constant, (unsigned)p.ffb.last.spring,
             p.ffb_haptic.haptic ? "wheel" : "none");
@@ -3117,7 +3117,7 @@ static void update_controller_rumble(void) {
             if (trace && (!p.rumble_known || p.rumble_small != small ||
                           p.rumble_large != large))
                 std::fprintf(stdout,
-                    "psxrecomp rumble: slot=%d small=%u large=%u host=none\n",
+                    "sfex: slot=%d small=%u large=%u host=none\n",
                     s + 1, (unsigned)small, (unsigned)large);
             p.rumble_small = small;
             p.rumble_large = large;
@@ -3129,7 +3129,7 @@ static void update_controller_rumble(void) {
                              p.rumble_large != large;
         if (trace && changed) {
             std::fprintf(stdout,
-                "psxrecomp rumble: slot=%d small=%u large=%u\n",
+                "sfex: slot=%d small=%u large=%u\n",
                 s + 1, (unsigned)small, (unsigned)large);
         }
         p.rumble_small = small;
@@ -3265,7 +3265,7 @@ static void refresh_player_devices(void) {
                 open_player(p, s);
                 if (p.handle) {
                     p.adopted_pad = true;
-                    std::fprintf(stdout, "psxrecomp runtime: keyboard seat %d "
+                    std::fprintf(stdout, "sfex: keyboard seat %d "
                                  "adopted controller (instance %d); keyboard "
                                  "binds stay live\n", s + 1, (int)p.instance);
                 } else {
@@ -3737,7 +3737,7 @@ static int controller_policy_resolve_mode(
     if (requested == (uint32_t)PSX_MOD_CONTROLLER_DIGITAL)
         return PAD_MODE_DIGITAL;
     std::fprintf(stderr,
-        "psxrecomp: mod controller policy returned invalid mode %u "
+        "sfex: mod controller policy returned invalid mode %u "
         "(player %u)\n",
         (unsigned)requested, (unsigned)player);
     return configured_mode;
@@ -3774,7 +3774,7 @@ static int controller_policy_resolve_override_mode(
     if (requested == (uint32_t)PSX_MOD_CONTROLLER_DIGITAL)
         return PAD_MODE_DIGITAL;
     std::fprintf(stderr,
-        "psxrecomp: mod controller policy returned invalid mode %u "
+        "sfex: mod controller policy returned invalid mode %u "
         "(player %u)\n",
         (unsigned)requested, (unsigned)player);
     return configured_mode;
@@ -5282,7 +5282,7 @@ static void recover_disconnected_controllers() {
                                              attached, now_ms, last_retry_ms))
             continue;
         if (p.handle)
-            std::fprintf(stderr, "psxrecomp input: detached controller slot=%d instance=%d; recovering\n",
+            std::fprintf(stderr, "sfex: detached controller slot=%d instance=%d; recovering\n",
                          s + 1, (int)p.instance);
         last_retry_ms = now_ms;
         pads_changed(false);
@@ -6554,7 +6554,7 @@ static int video_resolution_apply_live(int ir, int dynres) {
         applied = gl_renderer_set_internal_scale_live(g_video_scale);
     }
     if (applied) {
-        std::fprintf(stdout, "psxrecomp: internal scale %dx (live)\n", applied);
+        std::fprintf(stdout, "sfex: internal scale %dx (live)\n", applied);
         g_video_scale = applied;
         video_res_set_applied(shown, 1000);
         g_video_res_live_failed.store(false);
@@ -6562,7 +6562,7 @@ static int video_resolution_apply_live(int ir, int dynres) {
     } else {
         g_video_scale = prev_scale;
         g_video_res_live_failed.store(true);
-        std::fprintf(stdout, "psxrecomp: internal resolution change needs a "
+        std::fprintf(stdout, "sfex: internal resolution change needs a "
                              "relaunch (live change unavailable)\n");
     }
     /* Into or out of Auto: the controller follows the choice. */
@@ -7107,7 +7107,7 @@ static void recomp_overlay_setup(const char* argv0, const std::string& title,
     psx_host_overlay_set_draw_cb(ovl_draw, nullptr);
     g_ovl_on = true;
     psx_runtime_menu_set_fallback_enabled(0);
-    std::fprintf(stdout, "psxrecomp: in-game menu ready (%s)\n", p->name ? p->name : "provider");
+    std::fprintf(stdout, "sfex: in-game menu ready (%s)\n", p->name ? p->name : "provider");
 }
 
 /* Before the GL context goes away (session teardown), with it current: the
@@ -7144,7 +7144,7 @@ static void host_pause_service(void) {
             host_osd_push("Disc unavailable. Check files and choose again.", 5000);
             if (g_ovl->set_open) g_ovl->set_open(g_ovl->ctx, 1);
         }
-        std::fprintf(stdout, "psxrecomp: in-game menu disc %d -> %d\n", disc, rc);
+        std::fprintf(stdout, "sfex: in-game menu disc %d -> %d\n", disc, rc);
     }
     psx_host_set_ui_capture(ovl_open());
     const bool want = g_ovl_pause_wanted != 0 && ovl_open();
@@ -7248,13 +7248,13 @@ static void host_pause_service(void) {
             }
         }
         if (how == PSX_MENU_EXIT_RELAUNCH) {
-            std::fprintf(stdout, "psxrecomp: in-game menu -> relaunch into the game\n");
+            std::fprintf(stdout, "sfex: in-game menu -> relaunch into the game\n");
             std::fflush(stdout);
             sfex_closing("restart from the menu");
             shutdown_runtime();
-            std::fprintf(stderr, "psxrecomp: relaunching\n");
+            std::fprintf(stderr, "sfex: relaunching\n");
             ovl_relaunch_into_game();
-            std::fprintf(stderr, "psxrecomp: relaunch failed (%s)\n", std::strerror(errno));
+            std::fprintf(stderr, "sfex: relaunch failed (%s)\n", std::strerror(errno));
             std::exit(0); /* relaunch failed: leave rather than run torn down */
         }
         sfex_closing("quit from the menu");
@@ -7382,7 +7382,7 @@ int main(int argc, char** argv) {
     /* Force line-buffered output so messages appear even if killed. */
     std::setvbuf(stdout, nullptr, _IOLBF, BUFSIZ);
     std::setvbuf(stderr, nullptr, _IOLBF, BUFSIZ);
-    std::fprintf(stderr, "psxrecomp: main() entered\n");
+    std::fprintf(stderr, "sfex: main() entered\n");
 #ifdef _WIN32
     /* The embedded manifest's UTF-8 code page needs Windows 10 1903+. Say so
      * when it is not in effect: narrow file calls then disagree with the
@@ -7390,12 +7390,12 @@ int main(int argc, char** argv) {
      * path may fail to open. First thing to know about a path bug. */
     if (!psx_win_utf8::utf8_code_page_active()) {
         std::fprintf(stderr,
-            "psxrecomp: UTF-8 code page not active (ANSI code page %u, "
+            "sfex: UTF-8 code page not active (ANSI code page %u, "
             "Windows 10 1903+ needed); non-ASCII file paths may fail\n",
             (unsigned)GetACP());
     }
 #endif
-    std::fprintf(stderr, "psxrecomp: execution=%s identity=%s\n",
+    std::fprintf(stderr, "sfex: execution=%s identity=%s\n",
                  PSX_EXECUTION_NAME, PSX_EXECUTION_ID);
     std::fflush(stderr);
 
@@ -7615,13 +7615,13 @@ int main(int argc, char** argv) {
         std::filesystem::create_directories(memcard_dir, memcard_ec);
         if (memcard_ec) {
             std::fprintf(stderr,
-                "psxrecomp: cannot create --memcard-dir %s: %s\n",
+                "sfex: cannot create --memcard-dir %s: %s\n",
                 memcard_dir.string().c_str(), memcard_ec.message().c_str());
             return refuse_start("memcard_dir", "Save folder could not be created",
                 "The folder for memory cards could not be created, so the game cannot start.\n\n" +
                 memcard_dir.string() + "\n\n" + memcard_ec.message());
         }
-        std::fprintf(stdout, "psxrecomp: CLI writable-state directory = %s\n",
+        std::fprintf(stdout, "sfex: CLI writable-state directory = %s\n",
                      memcard_dir.string().c_str());
     }
 
@@ -7723,7 +7723,7 @@ int main(int argc, char** argv) {
                                 s_wrong_disc_sentence, disc_messages);
         }
         if (resolved_disc.empty()) {
-            std::fprintf(stderr, "psxrecomp: no disc image selected; exiting.\n");
+            std::fprintf(stderr, "sfex: no disc image selected; exiting.\n");
             return refuse_start("no_disc", "No disc selected",
                 "No disc image was selected, so the game cannot start.",
                 disc_messages);
@@ -7773,7 +7773,7 @@ int main(int argc, char** argv) {
          * retire registrations first, after renderer/audio/window teardown. */
         if (!psx_mod_memory_begin_session(PSX_MOD_SESSION_RESOURCES)) {
             std::fprintf(stderr,
-                         "psxrecomp: cannot reset enhancement resources at session start\n");
+                         "sfex: cannot reset enhancement resources at session start\n");
             return false;
         }
         sfex_options_activate();
@@ -7828,7 +7828,7 @@ int main(int argc, char** argv) {
     {
         std::string identity_error;
         if (!PSXRecompV4::required_original_disc_matches(resolved_disc, &identity_error)) {
-            std::fprintf(stderr, "psxrecomp: %s\n", identity_error.c_str());
+            std::fprintf(stderr, "sfex: %s\n", identity_error.c_str());
             return 1;
         }
     }
@@ -7844,7 +7844,7 @@ int main(int argc, char** argv) {
     {
         const unsigned activate_messages = s_player_message_seq;
         if (!validate_bios_for_launch(std::filesystem::path(bios_path_str))) {
-            std::fprintf(stderr, "psxrecomp: BIOS activate failed for %s%s\n",
+            std::fprintf(stderr, "sfex: BIOS activate failed for %s%s\n",
                          bios_path_str.c_str(),
                          "");
             return refuse_start("bios_mismatch", "PlayStation BIOS could not be used",
@@ -7869,7 +7869,7 @@ int main(int argc, char** argv) {
         gr_set_backend(backend_renderer == 2 ? GR_BACKEND_VULKAN :
                        backend_renderer == 1 ? GR_BACKEND_OPENGL :
                                                GR_BACKEND_SOFTWARE);
-        std::fprintf(stdout, "psxrecomp: renderer backend requested: %s%s\n",
+        std::fprintf(stdout, "sfex: renderer backend requested: %s%s\n",
                      backend_renderer == 2 ? "vulkan" :
                      backend_renderer == 1 ? "opengl" : "software",
                      g_headless_opengl ? " (hidden context)" :
@@ -7889,7 +7889,7 @@ int main(int argc, char** argv) {
         const int ceiling = (g_video_renderer == 1) ? GL_MAX_INTERNAL_SCALE
                                                     : SW_MAX_INTERNAL_SCALE;
         if (g_video_scale > ceiling) {
-            std::fprintf(stdout, "psxrecomp: supersampling %dx clamped to %dx "
+            std::fprintf(stdout, "sfex: supersampling %dx clamped to %dx "
                          "(%s maximum)\n", g_video_scale, ceiling,
                          "software");
             g_video_scale = ceiling;
@@ -7951,7 +7951,7 @@ int main(int argc, char** argv) {
                               g_video_scanline_strength);
     if (pgxp_arm.geometry || pgxp_arm.texture) {
         std::fprintf(stdout,
-                     "psxrecomp: geometry correction %s, perspective texturing %s%s%s%s\n",
+                     "sfex: geometry correction %s, perspective texturing %s%s%s%s\n",
                      pgxp_arm.geometry ? "on" : "off",
                      pgxp_arm.texture ? "on" : "off",
                      pgxp_arm.culling ? ", precise culling" : "",
@@ -7972,20 +7972,20 @@ int main(int argc, char** argv) {
         }
         if (ir == PSX_IR_DISPLAY && requested_scale <= 1)
             std::fprintf(stdout,
-                         "psxrecomp: internal resolution %s (reference %d lines): "
+                         "sfex: internal resolution %s (reference %d lines): "
                          "measured when the game window opens\n", lbl, PSX_IR_DEFAULT_REF_LINES);
         else
             std::fprintf(stdout,
-                         "psxrecomp: internal resolution %s (reference %d lines): "
+                         "sfex: internal resolution %s (reference %d lines): "
                          "%dx requested\n", lbl, PSX_IR_DEFAULT_REF_LINES, requested_scale);
     }
     if (requested_scale > 1 || g_video_texfilter)
         std::fprintf(stdout,
-                     "psxrecomp: supersampling %dx (antialiasing %s, texture filter %s)\n",
+                     "sfex: supersampling %dx (antialiasing %s, texture filter %s)\n",
                      requested_scale, g_video_aa ? "on" : "off",
                      g_video_texfilter ? "bilinear" : "nearest");
     if (g_video_screen != 0)
-        std::fprintf(stdout, "psxrecomp: screen-colour model %s\n",
+        std::fprintf(stdout, "sfex: screen-colour model %s\n",
                      g_video_screen == 1 ? "crt" : g_video_screen == 2 ? "composite"
                                                  : "trinitron");
     dma_init();
@@ -8066,7 +8066,7 @@ int main(int argc, char** argv) {
         else if (ident.region == "NTSC-J") {}
         else if (ident.region == "NTSC-U") {}
         if (!ident.region.empty())
-            std::fprintf(stdout, "psxrecomp: disc region %s (serial %s)\n",
+            std::fprintf(stdout, "sfex: disc region %s (serial %s)\n",
                          ident.region.c_str(), ident.detected_serial.c_str());
         /* The disc and BIOS a replay is played against. */
         replay_identity_set_product(ident.detected_serial.c_str(), disc_path_str.c_str(),
@@ -8140,15 +8140,15 @@ int main(int argc, char** argv) {
          * input sampling. Keep sdl_window null so adaptive sizing and hotkeys
          * cannot use this invisible validation surface as a player window. */
         if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-            std::fprintf(stderr, "psxrecomp: hidden OpenGL SDL init failed: %s\n", SDL_GetError());
+            std::fprintf(stderr, "sfex: hidden OpenGL SDL init failed: %s\n", SDL_GetError());
             return 1;
         }
         configure_core_gl_context_attributes();
-        s_headless_gl_window = SDL_CreateWindow("psxrecomp hidden OpenGL validation",
+        s_headless_gl_window = SDL_CreateWindow("SFEX2 Plus hidden OpenGL validation",
             SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 640, 480,
             SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL);
         if (!s_headless_gl_window) {
-            std::fprintf(stderr, "psxrecomp: hidden OpenGL window failed: %s\n", SDL_GetError());
+            std::fprintf(stderr, "sfex: hidden OpenGL window failed: %s\n", SDL_GetError());
             SDL_Quit();
             return 1;
         }
@@ -8158,7 +8158,7 @@ int main(int argc, char** argv) {
         g_gl_active = gl_renderer_init_context(s_headless_gl_window) != 0;
         if (!g_gl_active || gr_backend() != GR_BACKEND_OPENGL ||
             !(SDL_GetWindowFlags(s_headless_gl_window) & SDL_WINDOW_HIDDEN)) {
-            std::fprintf(stderr, "psxrecomp: hidden OpenGL validation unavailable; refusing fallback\n");
+            std::fprintf(stderr, "sfex: hidden OpenGL validation unavailable; refusing fallback\n");
             if (g_gl_active) gl_renderer_shutdown();
             SDL_DestroyWindow(s_headless_gl_window);
             s_headless_gl_window = nullptr;
@@ -8166,9 +8166,9 @@ int main(int argc, char** argv) {
             return 1;
         }
         g_video_scale = gr_scale();
-        std::fprintf(stdout, "psxrecomp: hidden OpenGL headless enabled (backend=opengl hidden=1 audio=0 controllers=0)\n");
+        std::fprintf(stdout, "sfex: hidden OpenGL headless enabled (backend=opengl hidden=1 audio=0 controllers=0)\n");
     } else {
-        std::fprintf(stdout, "psxrecomp: headless frontend enabled\n");
+        std::fprintf(stdout, "sfex: headless frontend enabled\n");
     }
   } else {
     /* ---- SDL init ---- */
@@ -8352,7 +8352,7 @@ int main(int argc, char** argv) {
             std::string("The game window could not be created, so the game "
                         "cannot start.\n\nSDL_CreateWindow: ") + SDL_GetError());
     }
-    psx_apply_window_icon(sdl_window, argv[0]);
+    sfex_icon_apply(sdl_window);
     s_capture_load_pending = false;
     s_window_fullscreen = {};
     if (psx_window_fullscreen_set(sdl_window, &s_window_fullscreen, g_fullscreen) != 0)
@@ -8382,7 +8382,7 @@ int main(int argc, char** argv) {
             gr_set_scale(s);
             g_video_requested_scale = s;
             const char *label = psx_ir_label_for(ir);
-            std::fprintf(stdout, "psxrecomp: internal resolution %s: "
+            std::fprintf(stdout, "sfex: internal resolution %s: "
                          "%d px -> %dx requested\n",
                          label ? label : "custom", dh, s);
         }
@@ -8400,7 +8400,7 @@ int main(int argc, char** argv) {
         /* Bezel artwork (Mods): load after the GL context exists. */
         if (!g_bezel_pixels.empty() && g_gl_active) {
             gl_renderer_set_bezel(g_bezel_pixels.data(), g_bezel_pixels_w, g_bezel_pixels_h);
-            std::fprintf(stdout, "psxrecomp: bezel artwork %dx%d (title pixels)\n",
+            std::fprintf(stdout, "sfex: bezel artwork %dx%d (title pixels)\n",
                          g_bezel_pixels_w, g_bezel_pixels_h);
         } else if (!g_bezel_path.empty() && g_gl_active) {
             /* A relative artwork path names a file shipped beside the
@@ -8430,10 +8430,10 @@ int main(int argc, char** argv) {
             if (px) {
                 gl_renderer_set_bezel(px, bw, bh);
                 stbi_image_free(px);
-                std::fprintf(stdout, "psxrecomp: bezel artwork %dx%d from %s\n",
+                std::fprintf(stdout, "sfex: bezel artwork %dx%d from %s\n",
                              bw, bh, bp.string().c_str());
             } else {
-                std::fprintf(stdout, "psxrecomp: bezel artwork not loaded: %s\n",
+                std::fprintf(stdout, "sfex: bezel artwork not loaded: %s\n",
                              bp.string().c_str());
             }
         }
@@ -8584,7 +8584,7 @@ int main(int argc, char** argv) {
     {
         psx_bios_hle_configure(0, 0);
         std::fprintf(stdout,
-                     "psxrecomp: bios_backend=%s  bios_boot=%s  image=%s\n",
+                     "sfex: bios_backend=%s  bios_boot=%s  image=%s\n",
                      psx_bios_hle_backend_name(),
                      psx_bios_hle_boot_skip_enabled()
                          ? "HLE (shell skipped)" : "LLE (real intro)",
@@ -8637,7 +8637,7 @@ int main(int argc, char** argv) {
     psx_selfcheck_init(&cpu, memory_get_bios_checksum(), kExeEntry);
 
     /* Execute. */
-    std::fprintf(stdout, "psxrecomp runtime: executing from PC=0x%08X\n", cpu.pc);
+    std::fprintf(stdout, "sfex: executing from PC=0x%08X\n", cpu.pc);
 
     /* Deterministic TCB-scheduler trampoline (carve-out): wraps the top-level
      * dispatch so a cooperative thread switch unwinds here and re-dispatches the
@@ -8648,7 +8648,7 @@ int main(int argc, char** argv) {
      * Hidden toggle: PSX_HLE_SCHEDULER=0 reverts to the legacy LLE host-fiber
      * bridge (default 1 = HLE). The trampoline is transparent in LLE mode (the
      * fiber path never longjmps to it). */
-    std::fprintf(stdout, "psxrecomp: thread scheduler = %s (PSX_HLE_SCHEDULER)\n",
+    std::fprintf(stdout, "sfex: thread scheduler = %s (PSX_HLE_SCHEDULER)\n",
                  "HLE (deterministic TCB)");
     std::fflush(stdout);
 

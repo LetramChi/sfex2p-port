@@ -549,6 +549,18 @@ las toma de nuevo en cada cuadro.
   Linux y en Windows con wine. El desborde de pila solo en Linux: wine no lo avisa a los programas.
 - Quedan de psxrecomp, sin contar bibliotecas, 48 archivos y unas 13.200 lineas (eran 53 y 16.300). Sigue el paso 5, el orden final.
 
+**Paso 5, orden final: lo que se ve (25 dic 2026)**
+
+- Icono propio (`assets/icon.svg` y `.ico`), dentro del .exe; ya no hay un PNG suelto. En otros sistemas lo
+  pone `src/port/sfex_icon.cpp`.
+- Sin el nombre de psxrecomp: titulo de ventana, encabezados de keybinds.ini e input.ini, mensajes de
+  sfex_host.cpp. `sfex_keybinds.c` es el psx_keybinds.c de psxrecomp con el texto cambiado.
+- El paquete baja de 21 a 14 archivos: fuera el icono, psx_game_version.txt y las licencias de
+  bibliotecas que el .exe no lleva.
+- Se queda a proposito licenses/psxrecomp-LICENSE y PERMISSIONS: su licencia lo pide mientras haya codigo suyo.
+- Falta: los 46 archivos que siguen saliendo de psxrecomp, sus bibliotecas, y un CMakeLists.txt propio
+  en vez de runtime.cmake, que es de donde salen los mensajes "psxrecomp:" al compilar.
+
 ### Arranque
 
 En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma

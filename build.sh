@@ -49,6 +49,9 @@ cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DSFEX_GEKKONET="$GEKKONET"
 cmake --build "$BUILD_DIR" --target psx-runtime
 
+# De builds anteriores: el icono de psxrecomp, que el port ya no usa.
+rm -f "$BUILD_DIR/assets/psxrecomp.png"
+
 # Windows: copiar las DLL de MinGW (zlib, libstdc++, etc.) junto al .exe
 bash tools/copy_dlls.sh "$BUILD_DIR"
 
