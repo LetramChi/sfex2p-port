@@ -34,6 +34,11 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
 - **Imagen completa, como en el arcade.** En PlayStation el juego no dibuja las 12 líneas de arriba y
   deja una franja negra. El port las dibuja. Y muestra la imagen con sus proporciones, sin estirarla a 4:3
   (quedaría un 5 % más alta). Viene siempre así.
+
+![El mismo cuadro como en PlayStation, con la franja negra, y en el port](docs/capturas/comparativo.jpg)
+
+*El mismo cuadro. La imagen de PlayStation está hecha con el port, a la resolución de la consola y sin esas líneas.*
+
 - Ventana 16:9 con paneles laterales (historial de botones, personaje y victorias), o 4:3 clásica.
 - Tres estilos listos: *Faithful* (como la consola), *Best* (suave y detallado) y *Modern*, el de fábrica
   (4x, 2D nítido y 3D estable).
@@ -65,6 +70,8 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
 - Historial de botones con nombres de arcade (LP MP HP LK MK HK) o símbolos de PlayStation.
 - Grabar al rival en Practice, hasta 60 segundos, y reproducirlo una vez o en bucle.
 - Practice en cualquiera de los 19 escenarios.
+
+![Medidor de cuadros en Practice](docs/capturas/medidor.jpg)
 
 **Repeticiones**
 
