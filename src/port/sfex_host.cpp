@@ -4,7 +4,6 @@
  * ver psxrecomp/LICENSE) sin lo que este juego no usa: de 25.654 lineas quedaron
  * unas 9.900. Se sigue recortando por partes (docs/NATIVO.md, "paso 4"). */
 
-#include <recomp_input.h>
 /* main.cpp — Phase 3 runtime entry point.
  *
  * Loads BIOS ROM, initializes CPU state + SDL display, calls into
@@ -36,7 +35,6 @@
 #include "replay_input_scope.h"
 static bool s_replay_terminal_boundary;
 #include "netplay_state_digest.h"
-#include "atomic_file_write.h"
 #include "psx_rewind.h"
 #include "psx_savestate_menu.h"
 #include "host_osd.h"
@@ -100,7 +98,6 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
  * consumes on its own crystal; with no resampling/DRC the queue slowly drifts
  * to underrun (silence gaps). The bridge resamples ~1:1 with a <=+/-0.5% ratio
  * trim to hold the ring near target -- no gaps. See recomp_audio_drc.h. */
-#include "recomp_audio_drc.h"
 #include "memcard.h"
 #include "debug_server.h"
 #include "host_sampler.h"
@@ -128,6 +125,8 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "program_set_lock.h"
 #include "disc_path.h"
 #include "iso_reader.h"
+#include "sfex_audio.h"
+#include "sfex_saves.h"
 #include "psx_netplay.h"
 #include "sfex_clock.h"
 #include "sfex_kernel.h"
@@ -142,7 +141,6 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "launcher_vsync.h"
 
 #include "psx_sdl.h"
-#include "controller_binding_snapshot.h"
 #include "window_fullscreen.h"
 
 /*
@@ -152,7 +150,6 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
  */
 #include <SDL3/SDL_main.h>
 
-#include "psx_sdl_audio.h"
 
 #include <algorithm>
 #include <atomic>
@@ -402,10 +399,8 @@ static uint64_t s_next_frame = 0;   /* sfex_pace */
 static int      s_d24_saw_gap = 0;
 /* Savestate restore → audio pump: re-anchor last_cycles (declared early so
  * psx_frontend_on_savestate_loaded can set it). */
-static int      g_audio_cycle_resync = 0;
 
 /* Declared early: present_session_reset zeros it on rematch. */
-static int sdl_audio_fadein_left = 0;
 
 static void present_session_reset(void) {
     s_disabled_frame_presented = false;
@@ -420,7 +415,6 @@ static void present_session_reset(void) {
     s_fps_base_title.clear();
     s_next_frame = 0;
     s_d24_saw_gap = 0;
-    sdl_audio_fadein_left = 0;
     /* Soft-exit can leave deferred present / flush reentrancy armed; gpu_init
      * does not clear them. Rematch then no-ops every flush → black window. */
     gpu_vblank_clear_deferred_present();
@@ -526,7 +520,7 @@ extern "C" void psx_frontend_on_savestate_loaded(void) {
     s_fps_last_time = 0;
     s_fps_last_frame = 0;
     /* Re-anchor guest-cycle→sample budgeting (pump clears queued PCM too). */
-    g_audio_cycle_resync = 1;
+    sfex_audio_restart();
     s_d24_saw_gap = 0;
     /* Depth24 load skipped framebuffer-sized CPU→GPU uploads — including the
      * full-VRAM boot_state blit — so restage the mirror into the FBO/image
@@ -637,7 +631,6 @@ static int           g_video_screen   = 0;  /* 0=raw,1=crt,2=composite,3=trinitr
 static int           g_video_win_w    = 0;    /* 0 = fit the display; see clamp_window_aspect */
 /* The host audio device's sample rate: the runtime's built-in output rate
  * (not a player setting; the SPU mixes at 44.1 kHz). */
-static constexpr int g_audio_freq     = 44100;
 static int           g_auto_skip_fmv  = 0;   /* skip FMVs the instant they're detected */
 /* Local rewind is opt-in: the snap ring is whole-machine state on a frame
  * cadence, too much to charge every host for a feature many never open. The
@@ -800,7 +793,6 @@ static int launcher_vsync_preference(void) {
 }
 
 static void reset_mod_owned_presentation(void) {
-    memcard_set_extension_codec(nullptr, nullptr);
     psx_keybinds_clear_session_players();
     gr_set_texture_filter(g_video_texfilter);
     g_bezel_path.clear();
@@ -1147,55 +1139,6 @@ static int ensure_sw_sdl_present(void) {
         }
     }
     return 0;
-}
-
-extern "C" {
-int      g_turbo_audio_sink_active = 0;
-uint64_t g_turbo_audio_sink_frames = 0; /* guest SPU frames advanced, not queued */
-}
-static SDL_AudioDeviceID sdl_audio_device;
-static uint64_t audio_host_closes, audio_stream_clears, audio_bridge_inits;
-static void audio_clear_tracked(SDL_AudioDeviceID device) {
-    ++audio_stream_clears;
-    psx_sdl_audio_clear(device);
-}
-static void audio_close_tracked(SDL_AudioDeviceID device) {
-    ++audio_host_closes;
-    psx_sdl_audio_close(device);
-}
-static int16_t       sdl_audio_buf[2048 * 2];
-
-/* DRC bridge. Producer (sdl_audio_pump) runs on the main loop thread under
- * SDL_LockAudioDevice; consumer (sdl_drc_callback) runs on the SDL audio
- * thread. */
-static rab_bridge s_drc;
-
-static bool       s_drc_ready = false;
-
-/* Observability + A/B. PSXRECOMP_AUDIO_LEGACY=1 keeps the historical push model
- * (SDL_QueueAudio, no bridge) so the underrun baseline can be measured against
- * the bridge from a single build; default (unset) = bridge/pull model. Output
- * health is surfaced through the audio_stats TCP command (no stderr probe). */
-static bool audio_legacy_mode(void) {
-    static int v = -1;
-    if (v < 0) {  v = 0; }
-    return v != 0;
-}
-/* Legacy-mode underrun counter: incremented when the SDL queue is found empty
- * at pump time (the device was silence-filling = an audible gap). */
-static uint64_t g_legacy_underruns = 0;
-/* Set at unmute so the pump resyncs its bridge-underrun baseline past the
- * intentional mute-drain instead of reporting it as gaps. */
-int g_audio_unmute_resync = 0;
-/* Actual device rate the host opened at (bridge mode may differ from 44100;
- * the T3 tap ring runs at this rate and its WAV dump must say so). */
-extern "C" {
-}
-
-static void sdl_drc_callback(void* /*user*/, Uint8* stream, int len) {
-    if (!s_drc_ready) { std::memset(stream, 0, (size_t)len); return; }
-    int frames = len / (int)(2 * sizeof(int16_t)); /* stereo S16 */
-    rab_pull(&s_drc, reinterpret_cast<int16_t*>(stream), frames);
 }
 
 static std::filesystem::path find_upward(std::filesystem::path start,
@@ -1860,163 +1803,9 @@ static void shutdown_runtime(void) {
     replay_frontend_shutdown();   /* puts the player's settings and cards back */
     if (s_mod_closing) s_mod_closing();   /* sfex2p-port */
     memcard_flush_all();
-    if (sdl_audio_device) {
-        audio_clear_tracked(sdl_audio_device);
-        audio_close_tracked(sdl_audio_device);   /* stops the pull callback */
-        sdl_audio_device = 0;
-    }
-    if (s_drc_ready) { rab_free(&s_drc); s_drc_ready = false; }
+    sfex_audio_close();
     close_controller();
 }
-
-/* Linear gain ramp g0 -> g1 across a block of interleaved stereo frames. */
-static void sdl_audio_gain_ramp(int16_t* buf, int frames, float g0, float g1) {
-    if (frames <= 0) return;
-    const float step = (g1 - g0) / (float)frames;
-    float g = g0;
-    for (int f = 0; f < frames; f++, g += step) {
-        buf[f * 2 + 0] = (int16_t)((float)buf[f * 2 + 0] * g);
-        buf[f * 2 + 1] = (int16_t)((float)buf[f * 2 + 1] * g);
-    }
-}
-
-/* Fade-in state: samples of rising ramp still to apply after an unmute.
- * Consumed by sdl_audio_pump across however many pump calls it spans.
- * MUST fit sdl_audio_buf (2048 frames): the fade-out tail renders this many
- * frames in one spu_render call. 1764 frames = 40 ms.
- * sdl_audio_fadein_left is declared with present_session_reset. */
-static const int sdl_audio_fade_samples = 44100 * 40 / 1000;  /* 40 ms */
-
-static void sdl_audio_pump(bool discard_output = false) {
-    /* Guest-cycle SPU advance must not depend on host audio device/backpressure.
-     * Win↔Linux rollback forked on aux/spu when one peer skipped spu_render
-     * (queue full / !drc / no device) while the other kept advancing. */
-    const uint32_t bytes_per_frame = sizeof(int16_t) * 2u;
-    const bool legacy = audio_legacy_mode();
-    static int had_audio = 0;
-    uint32_t queued = 0;   /* RENDER event b: bytes (legacy) / fill ms (bridge) */
-    int host_queue_ok = 0;
-
-    if (discard_output) {
-        /* Host-only sink: skip all queue/bridge interaction, but continue to
-         * the guest-cycle sample budget and spu_render below. */
-    } else if (sdl_audio_device && legacy) {
-        /* Historical push model + baseline measurement: a drained (==0) queue
-         * means the device was silence-filling since the last pump = a gap.
-         * Only meaningful after the first audio has been queued. */
-        const uint32_t max_queue_bytes = 44100u * bytes_per_frame / 5u;
-        queued = psx_sdl_audio_queued_size(sdl_audio_device);
-        if (queued == 0 && had_audio) {
-            g_legacy_underruns++;
-        }
-        if (queued > max_queue_bytes) {
-            /* Still advance SPU below; only skip host enqueue. */
-        } else {
-            host_queue_ok = 1;
-        }
-    } else if (sdl_audio_device && !legacy && s_drc_ready) {
-        /* Surface bridge underruns (counted on the SDL audio thread) into the
-         * event ring from this thread — the event ring is single-writer.
-         * Across a turbo mute the ring intentionally runs dry (the pump stops
-         * while the callback keeps pulling); those dry pulls are the mute,
-         * not gaps — resync past them instead of reporting them. */
-        rab_stats st;
-        rab_get_stats(&s_drc, &st);
-        static uint64_t prev_underruns = 0;
-        extern int g_audio_unmute_resync;
-        if (g_audio_unmute_resync) {
-            prev_underruns = st.underrun_events;
-            g_audio_unmute_resync = 0;
-        } else if (st.underrun_events > prev_underruns) {
-            prev_underruns = st.underrun_events;
-        }
-        queued = (uint32_t)st.last_fill_ms;
-        host_queue_ok = 1;
-    }
-
-    /* The SPU is clocked by the GUEST (spu.c spu_catch_up: 768 cycles per
-     * 44.1 kHz sample), and every SPU access already advanced it to the
-     * instruction that made it. The pump only brings it to "now" and drains
-     * the samples it produced; nothing here changes SPU state, so host
-     * backpressure, a missing device or a dropped burst cannot fork peers. */
-    spu_catch_up();
-    if (g_audio_cycle_resync) {
-        /* Savestate/rewind load: queued output belongs to the old timeline. */
-        spu_output_flush();
-        g_audio_cycle_resync = 0;
-        if (legacy && sdl_audio_device)
-            audio_clear_tracked(sdl_audio_device);
-        else
-            g_audio_unmute_resync = 1; /* skip mute-drain underrun reports */
-        return;
-    }
-    int frames = (int)spu_output_available();
-    if (frames <= 0) return;
-    const int buf_frames = (int)(sizeof(sdl_audio_buf) / (2 * sizeof(int16_t)));
-    if (frames > buf_frames) {
-        /* A burst beyond one buffer (after an unmute or a long stall) hands the
-         * newest buffer to the host and drops the older output, never the
-         * SPU time it represents. */
-        if (discard_output) g_turbo_audio_sink_frames += (uint64_t)(frames - buf_frames);
-        spu_output_drop((uint32_t)(frames - buf_frames));
-        frames = buf_frames;
-    }
-
-    const int host_frames = (int)spu_output_pop(sdl_audio_buf, (uint32_t)frames);
-    if (discard_output) {
-        g_turbo_audio_sink_frames += (uint64_t)host_frames;
-    }
-    if (discard_output)
-        return;
-    if (!host_queue_ok || !sdl_audio_device)
-        return;
-
-    frames = host_frames;
-    if (sdl_audio_fadein_left > 0) {
-        const float g0 = 1.0f - (float)sdl_audio_fadein_left
-                                / (float)sdl_audio_fade_samples;
-        int ramp = sdl_audio_fadein_left < frames ? sdl_audio_fadein_left : frames;
-        const float g1 = 1.0f - (float)(sdl_audio_fadein_left - ramp)
-                                / (float)sdl_audio_fade_samples;
-        sdl_audio_gain_ramp(sdl_audio_buf, ramp, g0, g1);
-        sdl_audio_fadein_left -= ramp;
-    }
-    /* Host master volume (launcher / numpad +/-). Applied after fade so mute
-     * edges stay continuous and volume steps take effect immediately. */
-    {
-        const int vol = host_volume_get();
-        if (vol < 100) {
-            const float g = (float)vol / 100.0f;
-            sdl_audio_gain_ramp(sdl_audio_buf, frames, g, g);
-        }
-    }
-    if (legacy) {
-        psx_sdl_audio_queue(sdl_audio_device, sdl_audio_buf, (uint32_t)frames * bytes_per_frame);
-        had_audio = 1;
-    } else {
-        /* Hand to the bridge (band-limited resample + DRC) instead of
-         * SDL_QueueAudio. Lock guards the SPSC ring against the pull callback.
-         * The T3 tap moves to sdl_drc_callback: what the device actually
-         * receives is the bridge's device-rate output, not this buffer. */
-        psx_sdl_audio_lock(sdl_audio_device);
-        rab_push(&s_drc, sdl_audio_buf, frames);
-        psx_sdl_audio_unlock(sdl_audio_device);
-    }
-}
-
-/* Audio gating across turbo-loads transitions.
- *
- * The mute model stays: during turbo the guest runs at host speed, so
- * rendered SPU audio is time-compressed garble — we stop pumping, the queue
- * drains, voice positions freeze, and music resumes in place afterward.
- * What changes is the EDGES:
- *   - entering turbo: render one short tail of the current voice state,
- *     ramp it to silence, and queue it — the drain ends in a fade instead
- *     of a hard cut;
- *   - leaving turbo: hold the mute for a short hangover first (loads often
- *     re-trigger within a few frames; without the debounce the mute would
- *     flicker audibly), then resume pumping with a rising ramp applied
- *     across the first ~50 ms of samples (sdl_audio_pump above). */
 
 /* Lightweight production-safe cadence probe. Unlike the TCP debug build this
  * adds no per-block or per-instruction recording. All counter/timer work below
@@ -2072,24 +1861,6 @@ static RuntimePerfState g_runtime_perf;
 
 /* ---- PSX_LIVE_FILE live commands (live_commands.h); OFF unless the env var is set ---- */
 extern "C" int gpu_vk_semi_batch_live_set(int on, char *msg, size_t cap);
-
-static int audio_fast_resume_parse(const char *value, double *ms) {
-    if (!value || !*value) { *ms = 0.0; return 0; }
-    char *end = nullptr;
-    const double v = std::strtod(value, &end);
-    if (end == value || *end || v < 10.0 || v > 1000.0) return -1;
-    *ms = v;
-    return 0;
-}
-
-static void audio_fast_resume_describe(double ms, double target, char *msg, size_t cap) {
-    if (ms > 0.0 && ms < target)
-        std::snprintf(msg, cap, "ON (after an underrun resume at %.0f ms fill; normal re-prime %.0f ms)", ms, target);
-    else if (ms > 0.0)
-        std::snprintf(msg, cap, "ON but inactive (%.0f ms >= target %.0f ms)", ms, target);
-    else
-        std::snprintf(msg, cap, "OFF (after an underrun re-prime at target %.0f ms)", target);
-}
 
 extern "C" int gpu_vk_texmix_live_set(int on, char *msg, size_t cap);
 
@@ -2149,123 +1920,6 @@ struct RuntimePerfSectionScope {
  * emulation thread's busy share (the window less its pacer waits and its
  * waits on the render queue), the render thread's busy share, the dynamic
  * resolution level and Smooth motion's generated / real presents per second. */
-
-/* Audio gate state, shared with the mid-frame (VBlank-edge) pump.
- *
- * sdl_audio_update() below is the sole authority on whether a pump should emit
- * audio, discard it, or not run at all. The mid-frame pump exists to keep SPU
- * time flowing across guest busy-waits that never present a frame, but it must
- * NOT bypass that authority: pumping unconditionally would push real audio
- * during a turbo-load hard mute, defeating the mute model (the queue is
- * supposed to drain and voice positions freeze in place, so music resumes where
- * it left off rather than replaying time-compressed garble), and would emit to
- * the device during the discard-only turbo sink.
- *
- * So the mid-frame pump mirrors whatever the last frame decided. */
-enum AudioGate { AUDIO_GATE_NORMAL = 0, AUDIO_GATE_MUTED = 1, AUDIO_GATE_SINK = 2 };
-static AudioGate s_audio_gate = AUDIO_GATE_NORMAL;
-
-/* spu.c output gate: samples rendered during rollback resimulation (already
- * heard once) and during the FMV-skip mute advance the SPU but are not
- * queued for the host. */
-static int spu_output_suppressed(void) {
-    return s_audio_gate == AUDIO_GATE_MUTED;
-}
-
-/* Invoked from the guest-derived VBlank edge (interrupts.c). */
-static void sdl_audio_pump_midframe(void) {
-    /* Device optional: SPU still advances from guest cycles (netplay-safe). */
-    switch (s_audio_gate) {
-    case AUDIO_GATE_MUTED:
-        /* Deliberately nothing. This preserves the existing, user-validated
-         * freeze-in-place mute semantics exactly. NOTE a real tension here: the
-         * SPU is autonomous on hardware and never freezes, so a game that
-         * busy-waits on an SPU-generated condition *during* a turbo load would
-         * still stall. No title in our suite is known to do that; recording it
-         * rather than guessing a fix that would change validated mute audio. */
-        return;
-    case AUDIO_GATE_SINK:
-        sdl_audio_pump(true);   /* advance SPU time, discard output */
-        return;
-    case AUDIO_GATE_NORMAL:
-    default:
-        sdl_audio_pump(false);
-        return;
-    }
-}
-
-static void sdl_audio_update(int hard_mute_active, int turbo_sink_active) {
-    const int HANGOVER_FRAMES = 8;  /* ~133 ms at 60 fps */
-    static int muted = 0;
-    static int hangover = 0;
-    static int sink_was_active = 0;
-
-    if (hard_mute_active) {
-        if (!muted) {
-            int tail = sdl_audio_fade_samples;
-            const int buf_cap = (int)(sizeof(sdl_audio_buf) / (2 * sizeof(int16_t)));
-            if (tail > buf_cap) tail = buf_cap;
-            /* An unmute ramp may still be in progress; start the down-ramp
-             * from its current gain so the edge stays continuous. */
-            const float vol = (float)host_volume_get() / 100.0f;
-            const float g0 = (1.0f - (float)sdl_audio_fadein_left
-                                     / (float)sdl_audio_fade_samples) * vol;
-            sdl_audio_fadein_left = 0;
-            /* Fade out what the SPU has already produced; rendering ahead of
-             * the guest clock would advance SPU state out of guest time. */
-            spu_catch_up();
-            tail = (int)spu_output_pop(sdl_audio_buf, (uint32_t)tail);
-            sdl_audio_gain_ramp(sdl_audio_buf, tail, g0, 0.0f);
-            if (sdl_audio_device && audio_legacy_mode()) {
-                psx_sdl_audio_queue(sdl_audio_device, sdl_audio_buf, (uint32_t)tail * sizeof(int16_t) * 2u);
-            } else if (sdl_audio_device && s_drc_ready) {
-                psx_sdl_audio_lock(sdl_audio_device);
-                rab_push(&s_drc, sdl_audio_buf, tail);
-                psx_sdl_audio_unlock(sdl_audio_device);
-            }
-            muted = 1;
-        }
-        s_audio_gate = AUDIO_GATE_MUTED;
-        hangover = HANGOVER_FRAMES;
-        return;
-    }
-    if (muted) {
-        /* Still inside the post-mute hangover: the gate stays MUTED so the
-         * mid-frame pump does not sneak audio out ahead of the unmute ramp. */
-        if (hangover > 0) { hangover--; return; }
-        muted = 0;
-        sdl_audio_fadein_left = sdl_audio_fade_samples;
-        extern int g_audio_unmute_resync;
-        g_audio_unmute_resync = 1;
-    }
-    if (turbo_sink_active) {
-        if (!sink_was_active) {
-            sink_was_active = 1;
- /* b=2: discard-only sink */
-        }
-        g_turbo_audio_sink_active = 1;
-        s_audio_gate = AUDIO_GATE_SINK;
-        sdl_audio_pump(true);
-        return;
-    }
-    g_turbo_audio_sink_active = 0;
-    if (sink_was_active) {
-        sink_was_active = 0;
-        /* Preserve queued PCM; re-prime only when the sink depleted the ring. */
-        const bool bridge_resume = false;
-        if (bridge_resume) {
-            psx_sdl_audio_lock(sdl_audio_device);
-            rab_resume_after_sink(&s_drc);
-            psx_sdl_audio_unlock(sdl_audio_device);
-        }
-        /* The bridge joins retained/resumed PCM and ramps its consumer gain.
-         * A second zero-start producer ramp would create a queued seam. */
-        sdl_audio_fadein_left = bridge_resume ? 0 : sdl_audio_fade_samples;
-        g_audio_unmute_resync = 1;
-    }
-    s_audio_gate = AUDIO_GATE_NORMAL;
-    sdl_audio_pump(false);
-}
 
 /* PS1 digital pad button bits (active-low: 0=pressed, 1=released).
  * Bit 0 = SELECT, Bit 1 = L3, Bit 2 = R3, Bit 3 = START,
@@ -2900,15 +2554,12 @@ static bool controller_source_pressed_h(SDL_GameController* h, const ControllerS
     if (!h) return false;
     const int dz = deadzone_raw > 0 ? deadzone_raw : controller_deadzone;
 
-    uint32_t binding = 0;
-    if (source.kind == ControllerSource::Kind::Button && (unsigned)source.id < 32) {
-        binding = RI_BUTTON(source.id);
-    } else if ((source.kind == ControllerSource::Kind::AxisPositive ||
-                source.kind == ControllerSource::Kind::AxisNegative) &&
-               (unsigned)source.id < RI_MAX_AXES) {
-        binding = RI_AXIS(source.id, source.kind == ControllerSource::Kind::AxisPositive);
+    switch (source.kind) {
+    case ControllerSource::Kind::Button:       return SDL_GameControllerGetButton(h, (SDL_GameControllerButton)source.id);
+    case ControllerSource::Kind::AxisPositive: return SDL_GameControllerGetAxis(h, (SDL_GameControllerAxis)source.id) > dz;
+    case ControllerSource::Kind::AxisNegative: return SDL_GameControllerGetAxis(h, (SDL_GameControllerAxis)source.id) < -dz;
+    default: return false;
     }
-    return psx_controller_binding_pressed(h, binding, dz);
 }
 
 /* Keyboard -> PSX button word for `player` (1 or 2), via the configurable
@@ -3373,11 +3024,6 @@ static SDL_Keycode savestate_menu_open_key = 0;
 static int savestate_menu_key_direction = 0;
 
 static void savestate_menu_sync_overlay(void) {
-    const char* unavailable = nullptr;
-    if (savestate_title_blocked())
-        unavailable = "SAVE STATES ARE UNAVAILABLE IN THIS GAME MODE";
-
-    psx_savestate_menu_set_unavailable(unavailable);
     psx_savestate_menu_set_state(savestate_menu_open, savestate_menu_slot);
 }
 
@@ -3409,10 +3055,6 @@ static void savestate_menu_move(int delta) {
 }
 
 static int savestate_submit_slot(int slot, int save) {
-    if (savestate_title_blocked()) {
-        host_osd_push("Save states are unavailable in this game mode", 1800);
-        return 0;
-    }
     if (!save && !savestate_slot_exists(slot)) {
         char msg[32];
         if (slot == SAVESTATE_QUICK_SLOT)
@@ -3597,7 +3239,6 @@ static void fast_forward_toggle_poll_buttons(void) {
 }
 
 static void rewind_pause_present(void) {
-    psx_rewind_present_tick((uint32_t)SDL_GetTicks());
 
     if (g_gl_active) {
         /* A menu can pause before the first guest present. Give its draw
@@ -3682,7 +3323,7 @@ static void host_pause_loop(void) {
      * guest frame run; the pause holds again at the next vblank. */
     if (s_host_step_serial == s_host_vblank_serial) return;
     sfex_crash_pause(1);
-    psx_sdl_audio_set_paused(sdl_audio_device, 1);
+    sfex_audio_pause(1);
     while (psx_host_pause_depth() > 0) {
         /* Keep pause-pop and quit serviceable in shipping builds too.
          * The debug server remains opt-in; polling is a no-op without it. */
@@ -3707,7 +3348,7 @@ static void host_pause_loop(void) {
         if (!g_headless) rewind_pause_present();
         SDL_Delay(g_headless ? 1 : 8);
     }
-    psx_sdl_audio_set_paused(sdl_audio_device, 0);
+    sfex_audio_pause(0);
     sfex_crash_pause(0);
     /* Resume the way a savestate load does: the pacer's deadline is now in
      * the past, and without a re-anchor it pays the pause back as up to ~12
@@ -3715,12 +3356,11 @@ static void host_pause_loop(void) {
      * the FPS baseline, resync guest-cycle audio budgeting, and hold dynamic
      * resolution so the pause's wall time is not read as an overrun. */
     present_session_reset();
-    g_audio_cycle_resync = 1;
+    sfex_audio_restart();
     /* Swallow the still-held resume press so it doesn't reach the game. */
     savestate_input_guard_arm();
 }
 
-static int host_pause_refuse_netplay(void) { return 0; }
 
 /* Freeze guest in vblank present while the save-state slot menu is open. */
 static void savestate_menu_host_pause_loop(void) {
@@ -3838,10 +3478,6 @@ static bool drain_host_events() {
             const int key_repeat = ev.key.repeat ? 1 : 0;
 
             if (!key_repeat &&
-                host_keymap_match_event(HOST_KEYMAP_REWIND, (int)key,
-                                        (int)scancode, (int)mod)) {
-            }
-            else if (!key_repeat &&
                      host_keymap_match_event(HOST_KEYMAP_SAVE_STATE_MENU,
                                              (int)key, (int)scancode,
                                              (int)mod)) {
@@ -3872,14 +3508,6 @@ static bool drain_host_events() {
                                              (int)key, (int)scancode,
                                              (int)mod)) {
                 fast_forward_toggle_flip();
-            }
-            else if (!key_repeat &&
-                     host_keymap_match_event(HOST_KEYMAP_CAPTURE_MARK,
-                                             (int)key, (int)scancode,
-                                             (int)mod)) {
-
-                host_osd_push("Capture mark needs a debug-tools build", 2000);
-
             }
             else if (!key_repeat &&
                      host_keymap_match_event(HOST_KEYMAP_DISPLAY_PERF,
@@ -4073,9 +3701,6 @@ extern "C" int replay_host_state_digest(uint32_t out[4]) {
 
 extern "C" int replay_host_can_record(char *why, size_t cap) {
     char slot0[600];
-    if (!memcard_replay_supported()) {
-        std::snprintf(why, cap, "these memory cards cannot be stored in a replay"); return 0;
-    }
     if (!savestate_slot_path(0, slot0, sizeof(slot0))) {
         std::snprintf(why, cap, "save states are not available for this game"); return 0;
     }
@@ -4170,7 +3795,7 @@ static bool host_slow_hold(void) {
     }
     sfex_crash_pause(0);
     present_session_reset();
-    g_audio_cycle_resync = 1;
+    sfex_audio_restart();
     return true;
 }
 
@@ -4287,7 +3912,6 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
         savestate_menu_poll_toggle_buttons();
         rewind_poll_toggle_buttons();
         fast_forward_toggle_poll_buttons();
-        psx_rewind_present_tick((uint32_t)SDL_GetTicks());
         mouse_capture_sync();
         if (savestate_menu_open)
             savestate_menu_host_pause_loop();
@@ -4341,7 +3965,6 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
      *    entry is touched (via the movie-id byte), so nothing else is disturbed.
      *  - no table configured (generic): hold START so a movie whose handler polls
      *    the pad aborts itself (can't reach unskippable movies). */
-    int fmv_skip_active = 0;
 
     bool manual_turbo_requested = false;
     /* sfex2p-port: title speed (replay viewer). */
@@ -4364,17 +3987,8 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
                                              g_hotkey_pad_fast_forward)));
     }
 
-    /* Optional turbo host sink advances the canonical SPU on the exact guest
-     * sample budget but drops accelerated output before SDL. This is distinct
-     * from the old mute/freeze model: voice and CD state never pause. FMV skip
-     * retains the hard mute because it deliberately fast-forwards a movie.
-     * Rollback resim: skip host audio pump (uncapped frames) so SPU/CD audio
-     * paths cannot fork peers during the episode window. */
-    {
-        /* Drop host output only; the SPU keeps running. */
-        const int accelerated_audio_sink = title_speed != 100;
-        sdl_audio_update(fmv_skip_active, accelerated_audio_sink);
-    }
+    /* En camara lenta o rapida, sin sonido. */
+    sfex_audio_frame(title_speed != 100);
 
     /* Guest-affecting per-frame services run on EVERY guest frame, before any
      * presentation early-out (headless, TCP turbo, load/FMV present skips).
@@ -5128,7 +4742,7 @@ int mh_disc_insert(int) { return -1; }
  * (savestate_submit_slot), applied on the main thread. */
 int mh_state_slot_count(void) { return SAVESTATE_SLOTS; }
 int mh_state_available(void) {
-    return (!mh_netplay_active() && !savestate_title_blocked()) ? 1 : 0;
+    return mh_netplay_active() ? 0 : 1;
 }
 int mh_state_info(int slot, long long* mtime) {
     if (slot < 0 || slot >= SAVESTATE_SLOTS || !savestate_slot_exists(slot)) return 0;
@@ -5651,7 +5265,6 @@ int main(int argc, char** argv) {
                  PSX_EXECUTION_NAME, PSX_EXECUTION_ID);
     std::fflush(stderr);
 
-    psx_host_pause_set_refuse_probe(host_pause_refuse_netplay);
 
     /* Lo antes posible: tambien informa lo que falle al arrancar. */
     sfex_crash_install();
@@ -5783,8 +5396,6 @@ int main(int argc, char** argv) {
     std::filesystem::path memcard_dir = root / "saves";
     std::filesystem::path memcard1_path;   /* explicit slot-1 .mcd (empty => dir/card1.mcd) */
     std::filesystem::path memcard2_path;   /* explicit slot-2 .mcd (empty => dir/card2.mcd) */
-    bool memcard1_enabled = true;
-    bool memcard2_enabled = true;
     /* [controller] device routing (defaults: P1 keyboard/digital, P2 none). */
     /* Dev builds default Player 1 to the first connected controller ("auto").
      * PSX_DEV_INPUT=1 additionally merges every other controller and the
@@ -5834,8 +5445,6 @@ int main(int argc, char** argv) {
         resolved_disc = resolve_persisted_disc_path(setting_path(us, "disc.path"), exe_dir_from_argv(argv[0]));
     if (us.has("memcard.card1")) memcard1_path = anchor_card_path(argv[0], setting_path(us, "memcard.card1"));
     if (us.has("memcard.card2")) memcard2_path = anchor_card_path(argv[0], setting_path(us, "memcard.card2"));
-    memcard1_enabled = us.flag("memcard.enable1");
-    memcard2_enabled = us.flag("memcard.enable2");
     for (int i = 0; i < PSX_MAX_PLAYERS; ++i) {
         const std::string pad = "controller.p" + std::to_string(i + 1);
         player_device[i] = us.text((pad + "_device").c_str());
@@ -5993,7 +5602,6 @@ int main(int argc, char** argv) {
      * precedes them either way. A netplay clear leaves no plan, so nothing
      * activates and the session stays vanilla. */
     auto start_mod_session = [&]() -> bool {
-        savestate_set_title_blocked(0);
         /* Restore player presentation preferences before plugin activation. */
         reset_mod_owned_presentation();
         apply_player_presentation_environment();
@@ -6280,14 +5888,7 @@ int main(int argc, char** argv) {
     {
         std::string mc1 = memcard1_path.string();
         std::string mc2 = memcard2_path.string();
-        /* A one-slot title (MEMCARD_SLOTS 1) never reads port 2: leave it empty
-         * whatever settings.toml or the launcher stored. */
-        const bool slot2_on = memcard2_enabled && PSX_MEMCARD_SLOTS >= 2;
-        const MemcardSlotConfig slots[2] = {
-            { mc1.empty() ? nullptr : mc1.c_str(), memcard1_enabled ? 1 : 0 },
-            { mc2.empty() ? nullptr : mc2.c_str(), slot2_on ? 1 : 0 },
-        };
-        memcard_init_slots(memcard_dir_str.c_str(), slots);
+        sfex_saves_open(memcard_dir_str.c_str(), mc1.c_str(), mc2.c_str());
     }
     {
         std::atexit(memcard_flush_all);
@@ -6310,9 +5911,8 @@ int main(int argc, char** argv) {
    * headless smoke cannot detect the resulting audio/cutscene regression. */
 
   if (g_headless) {
-    psx_set_midframe_audio_pump(sdl_audio_pump_midframe);
-    spu_set_output_gate(spu_output_suppressed);
-    sdl_audio_pump_midframe();
+    psx_set_midframe_audio_pump(sfex_audio_pump);
+    sfex_audio_pump();
   }
 
   if (g_headless) {
@@ -6418,50 +6018,16 @@ int main(int argc, char** argv) {
 
     /* Unattended capture opens no host audio device; the SPU mix is tapped. */
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
-        PsxSdlAudioSpec want = {};
-        PsxSdlAudioSpec have = {};
-        want.freq = g_audio_freq;
-        want.format = AUDIO_S16SYS;
-        want.channels = 2;
-        want.samples = 1024;
-        const bool legacy = audio_legacy_mode();
-        want.allow_frequency_change = legacy ? 0 : 1;
-        if (!legacy)
-            want.callback = sdl_drc_callback;  /* pull model: bridge resamples + DRC */
-        sdl_audio_device = psx_sdl_audio_open(&want, &have);
-        if (sdl_audio_device) {
-            if (!legacy) {
-                rab_config cfg; rab_config_defaults(&cfg);
-                cfg.channels    = 2;
-                cfg.source_rate = 44100.0;            /* SPU render rate */
-                cfg.host_rate   = (double)have.freq;  /* actual device rate */
-                cfg.target_ms   = (double)resolved_audio_buffer_ms;
-
-                {
-                    const char *fr = nullptr;
-                    double ms = 0.0;
-                    const bool bad = audio_fast_resume_parse(fr, &ms) != 0;
-                    if (bad) ms = 0.0;
-                    cfg.fast_resume_ms = ms;
-                    char desc[160];
-                    audio_fast_resume_describe(ms, cfg.target_ms, desc, sizeof desc);
-                    fprintf(stderr, "[audio] PSX_X_AUDIO_FAST_RESUME %s%s\n", desc,
-                            bad ? " - bad value ignored" : "");
-                }
-                if (rab_init(&s_drc, &cfg) == 0) { s_drc_ready = true; ++audio_bridge_inits; }
-            }
-            (void)psx_sdl_audio_resume(sdl_audio_device);
-        }
+        (void)sfex_audio_open(resolved_audio_buffer_ms);
     }
     /* Always register: SPU advance is guest-cycle budgeted and must not
      * depend on a successful host open (Win↔Linux aux/spu fork). Routed
      * through the gated wrapper so turbo mute/sink still apply. */
-    psx_set_midframe_audio_pump(sdl_audio_pump_midframe);
-    spu_set_output_gate(spu_output_suppressed);
+    psx_set_midframe_audio_pump(sfex_audio_pump);
     /* Establish the cycle-zero audio epoch before the first device deadline.
      * Otherwise the first D-1 quiet-prefix service becomes the epoch and shifts
      * every nominal 768-cycle sample boundary. */
-    sdl_audio_pump_midframe();
+    sfex_audio_pump();
 
     Uint32 win_flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
     if (g_video_renderer == 1) {

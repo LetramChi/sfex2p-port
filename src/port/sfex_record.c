@@ -11,7 +11,7 @@
  *
  *   "PSXRTI3", 3, 12, cuadros, 0, largo de las entradas; entradas {tipo, largo, datos hasta
  *   multiplo de 4}; y por cuadro {numero, botones, palancas LY LX RY RX, 0}. */
-#include <recomp_persistence/atomic_file.h>
+#include "sfex_file.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -589,7 +589,7 @@ static void finish_record(void)
         while (s_tape.sums && s_tape.sum[s_tape.sums - 1u][0] > s_tape.frames) s_tape.sums--;
         sign(&s_tape.end, s_frames_then, s_cycle_then, s_ram_then);
         write_tape(&o, &s_tape, &s_id);
-        const int ok = !o.failed && !read_tape(o.data, o.len, &check, &id, &old_kernel) && recomp_atomic_file_store(s_path, o.data, o.len);
+        const int ok = !o.failed && !read_tape(o.data, o.len, &check, &id, &old_kernel) && sfex_write_file(s_path, o.data, o.len);
         drop(&check);
         free(o.data);
         text = ok ? "Replay saved" : "Replay not saved: the file cannot be written";

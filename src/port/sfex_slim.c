@@ -162,7 +162,3 @@ int mdec_snapshot_read(const uint8_t* p, uint32_t len)
     memset(s_md + MD_AGE, 0xFF, 8);
     return 1;
 }
-
-/* El nombre con que la pide host_osd.c. */
-int psx_savestate_menu_overlay_image(const uint32_t** pixels, int* w, int* h);
-int psx_host_menu_overlay_image(const uint32_t** pixels, int* w, int* h) { return psx_savestate_menu_overlay_image(pixels, w, h); }

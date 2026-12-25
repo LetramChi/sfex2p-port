@@ -582,10 +582,21 @@ las toma de nuevo en cada cuadro.
 - Salen: el menu de respaldo sin OpenGL (3 ajustes; ahora un aviso), Ctrl+C para "reinsertar" el disco,
   boton Analog, vibracion de volantes, y la entrada de prueba por red.
 - El titulo con FPS ahora cuenta tambien los cuadros mostrados con OpenGL (daba 0).
-- Quedan: disc_identity, disc_path, cue_sheet, image_reader, atomic_file (disco y guardado), gpu_render,
-  gpu_sw_renderer, pgxp, pgxp_session (dibujo), host_keymap, host_osd, host_overlay, psx_savestate_menu,
-  recomp_input (avisos y teclas), memcard, psx_sdl_audio y psx_audio (sonido). Despues, las cabeceras, los
-  parches de fuentes que ya no se compilan y, al final, el traductor (queda como herramienta).
+
+### Paso 5: sonido, guardado, avisos y teclas (25 dic 2026)
+- De 17 archivos de psxrecomp quedan 8.
+- `sfex_audio.c`: la reserva entre el juego y el parlante. Mismo metodo que antes; en una comparacion de
+  14,7 millones de muestras (reserva vacia y desbordada incluidas) no hubo ninguna distinta.
+- `sfex_saves.cpp` tiene ahora las dos tarjetas en memoria: ya no pasa por memcard.c ni hay "carpeta" que
+  registrar. `sfex_file.c` escribe un archivo entero o nada (al lado, al disco, y recien ahi reemplaza).
+- `sfex_osd.c`: avisos, barra de volumen y visor de estados (F7). `sfex_hotkeys.c`: [KeyMap] de config.ini.
+  `sfex_overlay.c`: pausa, camara lenta, quien dibuja encima y reabrir el ejecutable.
+- Salen de config.ini las acciones que no hacian nada: AnalogMode, OpenLauncher, MouseCapture, CaptureMark
+  y Rewind. Si estan escritas, se ignoran.
+- Salen de settings.toml memcard.enable1 / enable2: las ranuras estan siempre (los .mcs las llenan).
+- Quedan: disc_identity, disc_path, cue_sheet, image_reader (disco); gpu_render, gpu_sw_renderer, pgxp,
+  pgxp_session (dibujo). Despues, las cabeceras, los parches de fuentes que ya no se compilan y, al final,
+  el traductor (queda como herramienta).
 
 ### Arranque
 

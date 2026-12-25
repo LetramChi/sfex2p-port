@@ -96,7 +96,7 @@ static int other_menu_open(void)
 {
     int ss_open = 0, sel = 0, unavail = 0;
     psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
-    return ss_open || menu_is_open() || psx_rewind_is_open() ||
+    return ss_open || menu_is_open() ||
            psx_host_pause_depth() > 0;
 }
 
@@ -259,7 +259,7 @@ static int replay_viewer_event(const void* event)
     if (!sfex_replay_viewer_active() || sfex_dlg_is_open() || menu_is_open()) return 0;
     int ss_open = 0, sel = 0, unavail = 0;
     psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
-    if (ss_open || psx_rewind_is_open()) return 0;
+    if (ss_open) return 0;
     if (psx_host_pause_depth() != (sfex_replay_viewer_paused() ? 1 : 0)) return 0;
     const SDL_Event* e = (const SDL_Event*)event;
     int action = -1, down = 0;
