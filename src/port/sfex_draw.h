@@ -67,8 +67,7 @@ int gl_renderer_present_hold_last(void);
 void gl_renderer_flush_cpu_uploads(void);
 void gl_renderer_invalidate_present(void);
 void gl_renderer_restage_vram_after_savestate(void);
-void gl_renderer_present_vram(int disp_x, int disp_y, int w, int h, int linear,
-                              int force_4_3);
+void gl_renderer_present_vram(int disp_x, int disp_y, int w, int h, int linear);
 void gl_renderer_set_display_aspect(int num, int den);
 void gl_renderer_set_scanlines(int on, float strength);
 void gl_renderer_set_pgxp_depth(int on);

@@ -8,7 +8,7 @@
 
 #include "sfex_window.h"
 #include "sfex_path.h"
-#include "recomp_launcher.h"
+#include "../menu/menu_data.h"
 
 #include <cmath>
 #include <cstdio>
@@ -30,7 +30,6 @@ struct Setting {
 
 const char kScales[] = "default,1x,2x,3x,4x,5x,6x,7x,8x,9x,10x,11x,12x,13x,14x,15x,16x,17x,18x,19x,20x,21x,22x,"
                        "23x,24x,25x,26x,27x,28x,29x,30x,31x,32x,native,720p,1080p,1440p,4k,5k,8k,display,auto";
-const char kModes[] = "analog,digital,negcon,analog_hold";
 
 /* En el orden en que se guardan y se ofrecen. */
 const Setting kSettings[] = {
@@ -63,7 +62,6 @@ const Setting kSettings[] = {
     /* 60 ms: 50-60 en cola y sin cortes en peleas; en PCs potentes 40 tambien anda limpio. */
     {"audio.buffer_ms", "60", Integer, 30, 500, "", "General", "Audio buffer (milliseconds)"},
     {"runtime.port_log", "true", Flag, 0, 0, "", "General", "Save log (sfex_port.log)"},     /* lo lee sfex_log.c */
-    {"hotkeys.rewind_pad", "0", Integer, 0, 1e9},
     {"hotkeys.save_state_menu_pad", "0", Integer, 0, 1e9},
     {"hotkeys.fast_forward_speed", "4", Number, 1, 5},
     {"hotkeys.fast_forward_mode", "hold", Choice, 0, 0, "hold,toggle"},
@@ -72,12 +70,9 @@ const Setting kSettings[] = {
     {"disc.path", "", Text},
     {"memcard.card1", "", Text},
     {"memcard.card2", "", Text},
-    /* El juego es de control digital: en modo analogo ignora todos los botones. */
     {"controller.p1_device", "keyboard", Text},
-    {"controller.p1_mode", "digital", Choice, 0, 0, kModes},
     {"controller.p1_deadzone", "3277", Integer, 0, 32767},
     {"controller.p2_device", "none", Text},
-    {"controller.p2_mode", "digital", Choice, 0, 0, kModes},
     {"controller.p2_deadzone", "3277", Integer, 0, 32767},
 };
 const char* const kPages[][2] = {{"General", "Startup and input preferences"},
@@ -228,8 +223,7 @@ namespace {
 
 std::filesystem::path s_file;
 SfexSettings s_values;
-std::string s_error;
-const RecompLauncherCModProvider* s_options;        /* las opciones del port, que van primero */
+const MenuPages* s_options;        /* las opciones del port, que van primero */
 
 template <size_t N> void copy(char (&out)[N], const char* text) { std::snprintf(out, N, "%s", text ? text : ""); }
 bool ours(const char* package) { return package && !std::strcmp(package, kPackage); }
@@ -240,11 +234,11 @@ int page_rows(const char* page)
     for (const Setting& s : kSettings) n += s.page && !std::strcmp(s.page, page);
     return n;
 }
-int menu_count(void* c) { return s_options->feature_count(c) + kPageCount; }
-int menu_feature(void* c, int index, RecompLauncherCModFeature* out)
+int menu_count(void) { return s_options->count() + kPageCount; }
+int menu_feature(int index, MenuFeature* out)
 {
-    const int page = index - s_options->feature_count(c);
-    if (page < 0) return s_options->feature_get(c, index, out);
+    const int page = index - s_options->count();
+    if (page < 0) return s_options->feature(index, out);
     if (!out || page >= kPageCount) return 0;
     *out = {};
     copy(out->package_id, kPackage);
@@ -255,9 +249,9 @@ int menu_feature(void* c, int index, RecompLauncherCModFeature* out)
     out->option_count = page_rows(kPages[page][0]);
     return 1;
 }
-int menu_option(void* c, const char* package, const char* page, int index, RecompLauncherCModOption* out)
+int menu_option(const char* package, const char* page, int index, MenuOption* out)
 {
-    if (!ours(package)) return s_options->feature_option_get(c, package, page, index, out);
+    if (!ours(package)) return s_options->option(package, page, index, out);
     for (const Setting& s : kSettings) {
         if (!page || !out || !s.page || std::strcmp(s.page, page) || index-- != 0) continue;
         *out = {};
@@ -266,8 +260,8 @@ int menu_option(void* c, const char* package, const char* page, int index, Recom
         copy(out->group, s.heading && *s.heading ? s.heading : s.page);
         copy(out->value, s_values.text(s.id).c_str());
         copy(out->description, s.help);
-        out->type = s.kind == Flag ? RECOMP_MOD_OPTION_BOOLEAN : s.kind == Choice ? RECOMP_MOD_OPTION_CHOICE
-                  : s.kind == Integer ? RECOMP_MOD_OPTION_INTEGER : RECOMP_MOD_OPTION_TEXT;
+        out->type = s.kind == Flag ? MENU_BOOLEAN : s.kind == Choice ? MENU_CHOICE
+                  : s.kind == Integer ? MENU_INTEGER : MENU_TEXT;
         if (s.kind == Choice) out->choice_count = (int)split(s.choices).size();
         if (s.kind == Integer) {
             out->min_value = (int64_t)s.low;
@@ -278,9 +272,9 @@ int menu_option(void* c, const char* package, const char* page, int index, Recom
     }
     return 0;
 }
-int menu_choice(void* c, const char* package, const char* page, const char* id, int index, RecompLauncherCModChoice* out)
+int menu_choice(const char* package, const char* page, const char* id, int index, MenuChoice* out)
 {
-    if (!ours(package)) return s_options->feature_choice_get(c, package, page, id, index, out);
+    if (!ours(package)) return s_options->choice(package, page, id, index, out);
     const Setting* s = setting(id);
     if (!s || s->kind != Choice || !out || index < 0) return 0;
     const auto list = split(s->choices);
@@ -299,44 +293,24 @@ int menu_choice(void* c, const char* package, const char* page, const char* id, 
     copy(out->label, label);
     return 1;
 }
-int menu_set(void* c, const char* package, const char* page, const char* id, const char* value)
-{
-    const int done = sfex_settings_menu_set(package, id, value);
-    return done >= 0 ? done : s_options->feature_set_option(c, package, page, id, value);
-}
-int menu_enable(void* c, const char* package, const char* id, int on)
-{
-    return ours(package) ? on != 0 : s_options->feature_enable(c, package, id, on);
-}
-const char* menu_error(void* c) { return s_error.empty() ? s_options->last_error(c) : s_error.c_str(); }
 
 }  // namespace
 
-const RecompLauncherCModProvider* sfex_settings_menu(const std::filesystem::path& file,
-                                                     const RecompLauncherCModProvider* options)
+const MenuPages* sfex_settings_menu(const std::filesystem::path& file, const MenuPages* options)
 {
-    static RecompLauncherCModProvider provider;
+    static const MenuPages pages = { menu_count, menu_feature, menu_option, menu_choice };
     s_file = file;
     s_values = SfexSettings::load(file);
     s_options = options;
-    provider = *options;
-    provider.feature_count = menu_count;
-    provider.feature_get = menu_feature;
-    provider.feature_option_get = menu_option;
-    provider.feature_choice_get = menu_choice;
-    provider.feature_set_option = menu_set;
-    provider.feature_enable = menu_enable;
-    provider.last_error = menu_error;
-    return &provider;
+    return &pages;
 }
 
 int sfex_settings_menu_set(const char* package, const char* id, const char* value)
 {
-    s_error.clear();
     if (!ours(package)) return -1;
     SfexSettings now = SfexSettings::load(s_file);      /* pudo cambiar por otra parte del menu */
-    if (!value || !now.set(id, value)) { s_error = "That setting value is not valid."; return 0; }
-    if (!now.save(s_file)) { s_error = "Could not save settings.toml."; return 0; }
+    if (!value || !now.set(id, value)) return 0;
+    if (!now.save(s_file)) return 0;
     s_values = now;
     return 1;
 }

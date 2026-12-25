@@ -29,29 +29,6 @@ int  psx_host_input_sink_dispatch(const void* event) { return s_keys.fn && event
 void psx_host_set_ui_capture(int on) { s_capture = on != 0; }
 int  psx_host_ui_capture_active(void) { return s_capture; }
 
-/* --- que cambio en los ajustes de video ----------------------------------------------- */
-static int size_changed(const PsxHostVideoSettings* a, const PsxHostVideoSettings* b)
-{
-    return a->internal_resolution != b->internal_resolution || a->supersample_milli != b->supersample_milli;
-}
-unsigned psx_host_video_live_changes(const PsxHostVideoSettings* a, const PsxHostVideoSettings* b)
-{
-    if (!a || !b) return 0;
-    return (a->vsync != b->vsync ? PSX_VIDEO_LIVE_VSYNC : 0u) |
-           (a->fullscreen != b->fullscreen ? PSX_VIDEO_LIVE_FULLSCREEN : 0u) |
-           (size_changed(a, b) ? PSX_VIDEO_LIVE_RESOLUTION : 0u);
-}
-unsigned psx_host_video_restart_bits(const PsxHostVideoSettings* a, const PsxHostVideoSettings* b)
-{
-    if (!a || !b) return 0;
-    return (a->renderer != b->renderer ? PSX_VIDEO_RESTART_RENDERER : 0u) |
-           (a->supersampling != b->supersampling ? PSX_VIDEO_RESTART_RESOLUTION : 0u);
-}
-unsigned psx_host_video_restart_bits_backend(const PsxHostVideoSettings* a, const PsxHostVideoSettings* b, int live)
-{
-    return psx_host_video_restart_bits(a, b) | (a && b && !live && size_changed(a, b) ? PSX_VIDEO_RESTART_RESOLUTION : 0u);
-}
-
 /* --- abrir de nuevo el ejecutable ------------------------------------------------------ */
 /* Con los argumentos de esta vez y `extra` al final. Si sale bien, no vuelve. */
 #ifdef _WIN32

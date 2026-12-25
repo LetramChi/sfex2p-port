@@ -17,7 +17,7 @@
 #include "sfex_game.h"
 #include "sfex_options.h"
 #include "sfex_path.h"
-#include "recomp_launcher.h"
+#include "../menu/menu_data.h"
 
 #include <algorithm>
 #include <cctype>
@@ -358,13 +358,13 @@ Feature* listed_at(int index)
     for (Feature& f : features()) if (listed(f) && index-- == 0) return &f;
     return nullptr;
 }
-int menu_count(void*)
+int menu_count(void)
 {
     int n = 0;
     for (Feature& f : features()) n += listed(f);
     return n;
 }
-int menu_feature(void*, int index, RecompLauncherCModFeature* out)
+int menu_feature(int index, MenuFeature* out)
 {
     Feature* f = listed_at(index);
     if (!f || !out) return 0;
@@ -378,7 +378,7 @@ int menu_feature(void*, int index, RecompLauncherCModFeature* out)
     out->option_count = (int)offered(*f).size();
     return 1;
 }
-int menu_option(void*, const char* package, const char* id, int index, RecompLauncherCModOption* out)
+int menu_option(const char* package, const char* id, int index, MenuOption* out)
 {
     Feature* f = feature(package, id);
     if (!f || !out || index < 0) return 0;
@@ -391,11 +391,11 @@ int menu_option(void*, const char* package, const char* id, int index, RecompLau
     copy(out->description, o.help);
     copy(out->value, o.pick);
     copy(out->default_value, o.def);
-    out->type = o.choices.empty() ? RECOMP_MOD_OPTION_BOOLEAN : RECOMP_MOD_OPTION_CHOICE;
+    out->type = o.choices.empty() ? MENU_BOOLEAN : MENU_CHOICE;
     out->choice_count = (int)o.choices.size();
     return 1;
 }
-int menu_choice(void*, const char* package, const char* id, const char* name, int index, RecompLauncherCModChoice* out)
+int menu_choice(const char* package, const char* id, const char* name, int index, MenuChoice* out)
 {
     const Option* o = option(feature(package, id), name);
     if (!o || !out || index < 0 || (size_t)index >= o->choices.size()) return 0;
@@ -404,12 +404,6 @@ int menu_choice(void*, const char* package, const char* id, const char* name, in
     copy(out->label, o->choices[(size_t)index].label);
     return 1;
 }
-int menu_enable(void*, const char* package, const char* id, int on) { return set_enabled(package, id, on); }
-int menu_set(void*, const char* package, const char* id, const char* name, const char* value)
-{
-    return set_option(package, id, name, value);
-}
-const char* menu_error(void*) { return s_error.c_str(); }
 
 /* ---- los archivos del juego (data/ o la imagen) --------------------------------------- */
 std::filesystem::path s_disc;
@@ -459,17 +453,10 @@ const std::string& sfex_options_fingerprint()
     for (const Feature& f : features()) if (!f.fixed && f.run && f.options.empty()) text += std::string("+") + f.id;
     return text;
 }
-const RecompLauncherCModProvider* sfex_options_launcher_provider()
+const MenuPages* sfex_options_pages()
 {
-    static RecompLauncherCModProvider provider;
-    provider.feature_count = menu_count;
-    provider.feature_get = menu_feature;
-    provider.feature_option_get = menu_option;
-    provider.feature_choice_get = menu_choice;
-    provider.feature_enable = menu_enable;
-    provider.feature_set_option = menu_set;
-    provider.last_error = menu_error;
-    return &provider;
+    static const MenuPages pages = { menu_count, menu_feature, menu_option, menu_choice };
+    return &pages;
 }
 
 extern "C" {

@@ -5,12 +5,12 @@
 // lights what the game receives. Mappings go to the same files the launcher
 // writes (keybinds.ini for the keyboard, input.ini per gamepad GUID) and the
 // runtime reloads them at once (PsxMenuHost.reload_bindings); the device goes
-// through PsxMenuHost.launcher_settings_apply, which also saves settings.toml.
+// through PsxMenuHost.devices_set, which also saves settings.toml.
 // One page for both players (the ports' common format): Player says whose
 // device and buttons the other lines are. Every function runs with lock() held.
 
 #include "../port/sfex_overlay.h"
-#include "recomp_launcher.h"
+#include "menu_data.h"
 #include "recomp_ui_psx_menu.h"
 #include "psx_menu_provider_internal.h"
 #include "recomp_runtime_ui_internal.h"
@@ -186,12 +186,12 @@ void refresh_devices() {
     g_devices.push_back({0, "", "None"});
 }
 void read_player_devices() {
-    RecompLauncherCSettings ls{};
-    if (g_host && g_host->launcher_settings_get) g_host->launcher_settings_get(&ls);
+    MenuDevices ls{};
+    if (g_host) g_host->devices_get(&ls);
     for (int p = 0; p < kPlayers; ++p) {
         Device &d = g_dev[p];
-        d.kind = ls.player_src[p] < 0 ? 0 : (ls.player_src[p] > 2 ? 2 : ls.player_src[p]);
-        d.guid = d.kind == 2 ? ls.player_gamepad_guid[p] : "";
+        d.kind = ls.kind[p] < 0 ? 0 : (ls.kind[p] > 2 ? 2 : ls.kind[p]);
+        d.guid = d.kind == 2 ? ls.guid[p] : "";
         d.name = d.kind == 1 ? "Keyboard" : d.kind == 0 ? "None" : "Gamepad";
         for (const Device &x : g_devices)
             if (x.kind == 2 && d.kind == 2 && (x.guid == d.guid || d.guid.empty())) {
@@ -207,7 +207,7 @@ void read_player_devices() {
     }
 }
 void step_device(int player, int delta) {
-    if (!g_host || !g_host->launcher_settings_get || !g_host->launcher_settings_apply) return;
+    if (!g_host) return;
     if (g_host->netplay_active && g_host->netplay_active()) { menu_status("Devices are fixed during an online match."); return; }
     refresh_devices();
     const int n = (int)g_devices.size();
@@ -216,12 +216,12 @@ void step_device(int player, int delta) {
         if (g_devices[i].kind == g_dev[player].kind &&
             (g_devices[i].kind != 2 || g_devices[i].guid == g_dev[player].guid)) cur = i;
     const Device &next = g_devices[(size_t)((cur + delta + n) % n)];
-    RecompLauncherCSettings ls{};
-    g_host->launcher_settings_get(&ls);
-    ls.player_src[player] = next.kind;
-    std::snprintf(ls.player_gamepad_guid[player], sizeof ls.player_gamepad_guid[player], "%s", next.guid.c_str());
-    ls.player_gamepad_instance[player] = -1;
-    g_host->launcher_settings_apply(&ls);
+    MenuDevices ls{};
+    g_host->devices_get(&ls);
+    ls.kind[player] = next.kind;
+    std::snprintf(ls.guid[player], sizeof ls.guid[player], "%s", next.guid.c_str());
+    ls.instance[player] = -1;
+    g_host->devices_set(&ls);
     if (next.kind == 2) rui_psx_pad_binds_remember(g_input_ini.c_str(), next.guid.c_str(), next.name.c_str(), -1);
     g_dev[player] = next;
 }
@@ -470,7 +470,7 @@ void ctl_add_items(std::vector<RecompRuntimeUiItem> &items, const char *(*keep_f
     };
     const char *const top = "Controls", *const page = "Controls/Change buttons";
     add(top, "ctl.player", "Player", "Whose device and buttons the lines below are for.");
-    add(top, "ctl.dev", "Device", "The keyboard or a connected controller. Saved like the launcher's choice.");
+    add(top, "ctl.dev", "Device", "The keyboard, a connected controller or none. Saved in settings.toml.");
     for (int r = 0; r < kRowCount; ++r)
         add(page, "ctl.btn." + std::to_string(kRowButtons[r]), g_labels[r],
             "Cross or Enter, then press the new button. Nothing in 5 seconds keeps the current one; "

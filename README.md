@@ -155,7 +155,8 @@ como código de psxrecomp y conservan su licencia. El recorrido está en [docs/N
 
 | Documento | De qué trata |
 |---|---|
-| [NATIVO.md](docs/NATIVO.md) | El camino hacia un juego sin psxrecomp: qué se hizo y qué falta |
+| [NATIVO.md](docs/NATIVO.md) | El camino hacia un juego sin psxrecomp: qué se hizo, paso a paso |
+| [ROADMAP.md](docs/ROADMAP.md) | Qué sigue |
 | [COMPILAR.md](docs/COMPILAR.md) | Compilar y armar el paquete |
 | [MENU.md](docs/MENU.md) | Menú, teclas y opciones |
 | [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md) | Diseño del juego en red |

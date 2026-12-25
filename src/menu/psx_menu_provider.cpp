@@ -4,7 +4,7 @@
 // it, so the runtime's policies (live apply, restart bits, pause refusal in
 // netplay, tray, exits) are the same ones any other provider gets.
 #include "../port/sfex_overlay.h"
-#include "recomp_launcher.h"
+#include "menu_data.h"
 #include "recomp_ui_psx_menu.h"
 #include "psx_menu_provider_internal.h"
 #include "psx_menu_panel.h"
@@ -31,35 +31,25 @@ const PsxMenuHost *g_host = nullptr;
 RecompRuntimeUi *g_ui = nullptr;
 PsxHostVideoSettings g_video{};    // the menu's working copy, from video_get
 unsigned g_restart = 0;            // restart-only edits made while open
-constexpr unsigned kSessionRestart = 1u << 16;  // a session row saved for the restart
+constexpr unsigned kSessionRestart = 2;  // a session row saved for the restart
 bool g_restart_armed = false;      // Restart game: the first press asks again
 bool g_pause_in_menu = true;
 bool g_paused = false;
-int g_disc = 1;
 char g_status[160];
 char g_subtitle[160];
 
 // The game's look comes from the runtime's look rows (psxrecomp's bundled
 // mods and [video] settings) when it has them; FMV filtering stays on the
 // Mods page.
-const char* const kRenderers[] = {"Software", "OpenGL", "Vulkan"};
-const int kRendererValues[] = {0, 1, 2};
+const char* const kRenderers[] = {"Software", "OpenGL"};
+const int kRendererValues[] = {0, 1};
 const char* const kVsync[] = {"Off", "On", "Adaptive", "VRR"};
 const int kVsyncValues[] = {0, 1, -1, 2};
-int g_renderers = 2;
-bool g_vsync_overridden = false;
-enum { RENDERER,
-       VSYNC,
-       DISC, INSERT };
 RecompRuntimeUiItem g_extra[] = {
     {"graphics.renderer", "Graphics", "Renderer", "Applies with a restart when the menu closes.",
      RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kRenderers, 2, kRendererValues},
     {"graphics.vsync", "Graphics", "VSync", "Driver synchronization and variable-refresh presentation.",
-     RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kVsync, 3, kVsyncValues},
-    {"media.disc", "Disc", "Selected disc", "Choose a disc, then Insert disc and resume.",
-     RECOMP_RUNTIME_UI_INT, 1, 1, 1, nullptr, 0, nullptr},
-    {"media.insert", "Disc", "Insert disc and resume", "Change the disc while the game keeps running.",
-     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
+     RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, kVsync, 4, kVsyncValues},
 };
 
 // Session rows: only when the runtime offers them (PsxMenuHost session_*).
@@ -69,10 +59,7 @@ const char *const kAaChoices[] = {"Off", "FXAA", "FXAA (high quality)"};
 const char *const kSmoothChoices[] = {"Game default", "Smooth", "Sharp"};
 const char *const kTextureChoices[] = {"Game default", "Nearest", "Bilinear", "xBR"};
 const char *const kDitherChoices[] = {"Off (true colour)", "Console", "Fine"};
-enum { REINSERT, CONTROLLER_PORT, LOOK_FIRST };
 const RecompRuntimeUiItem g_session_rows[] = {
-    {"media.reinsert", "Disc", "Reinsert current disc", "Open and close the lid with the same disc.",
-     RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
     {"input.controller_port", "Input", "Controller 1 port",
      "Move controller 1 to console port 2 or back, as if the plug were moved. Some games ask for it.",
      RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kPortChoices, 2, nullptr},
@@ -114,7 +101,6 @@ int session_of(const RecompRuntimeUiItem *item) {
     if (!std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_WINDOW_SCALE)) return PSX_MENU_SESSION_WINDOW_SCALE;
     if (!std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_VOLUME)) return PSX_MENU_SESSION_VOLUME;
     if (!std::strcmp(item->key, "input.controller_port")) return PSX_MENU_SESSION_CONTROLLER_PORT;
-    if (!std::strcmp(item->key, "media.reinsert")) return PSX_MENU_SESSION_REINSERT_DISC;
     static const struct { const char *key; int setting; } kLook[] = {
         {"system.restart_game", PSX_MENU_SESSION_RESTART_GAME},
         {"graphics.pgxp", PSX_MENU_SESSION_PGXP},
@@ -131,7 +117,6 @@ int session_of(const RecompRuntimeUiItem *item) {
 }
 
 bool is(const RecompRuntimeUiItem *item, const char *key) { return item && item->key && !std::strcmp(item->key, key); }
-int disc_count() { return g_host && g_host->disc_count ? g_host->disc_count() : 0; }
 bool netplay() { return g_host && g_host->netplay_active && g_host->netplay_active(); }
 
 void status(const char *text) {
@@ -141,13 +126,7 @@ void status(const char *text) {
 
 void apply_video() {
     if (!g_host || !g_host->video_apply) return;
-    const unsigned bits = g_host->video_apply(&g_video);
-    if (bits & PSX_MENU_RESTART_AFTER_MATCH) {
-        status("Applies after the match");
-        return;  // never relaunch during netplay
-    }
-    g_restart = (g_restart & kSessionRestart) |
-                (bits & PSX_VIDEO_RESTART_RENDERER);   // sfex2p-port: the resolution always applies live
+    g_restart = (g_restart & kSessionRestart) | (g_host->video_apply(&g_video) ? 1u : 0u);
     if (g_restart) status("Applies with a quick restart when you close the menu");
 }
 
@@ -161,24 +140,16 @@ void apply_video() {
 const char kPlayerPackage[] = "psx.runtime.settings";
 struct DynRow {
     std::string pkg, feat, opt;      // opt empty: the feature's on/off switch
-    int type = 0;                    // RecompLauncherCModOptionType, -1 = switch
+    int type = 0;                    // MENU_*, -1 = switch
     std::vector<std::string> values; // CHOICE values, in order
     std::string value;               // current (posted) value
     bool player = false;             // a Settings page: applies on next launch
-    bool disabled = false;
     // sfex2p-port (0008): value at game start, and whether a change waits for
     // a restart (Settings pages and mod switches always; mod options when
     // their plugin could not apply them live).
     std::string orig;
     const char *label = nullptr, *label_restart = nullptr;
     bool restart = false;
-    // sfex2p-port: type -2 joins a feature's switch and its one option in a
-    // single row: values[0] "off" is the switch off, the rest are option
-    // values with the switch on (Fast loading: Off / x4 / x8 ...).
-    bool orig_on = false;
-    // An option shown under a merged row (Max recording under Practice:
-    // record dummy): grey and skipped while that row is Off.
-    bool follows_merged = false;
 };
 // Settings rows the menu shows as live session rows (antialiasing, dithering):
 // kept for the picture presets, which save them like the launcher does.
@@ -203,22 +174,17 @@ DynRow *dyn_of(const RecompRuntimeUiItem *item) {
 // sfex2p-port: port features shown without folder nor switch while they are
 // on (turning them off is the same as one of their choices: 4:3 classic,
 // Bottom). Off, they keep their folder so the switch can turn them back on.
-bool flat_port_feature(const RecompLauncherCModFeature &f) {
+bool flat_port_feature(const MenuFeature &f) {
     return f.enabled && !std::strcmp(f.package_id, "sfex.port") &&
            (!std::strcmp(f.id, "image-position") || !std::strcmp(f.id, "wide-overlay") ||
             !std::strcmp(f.id, "notifications") || !std::strcmp(f.id, "practice-stage") ||
             !std::strcmp(f.id, "menu-button") || !std::strcmp(f.id, "dummy-record") ||
             !std::strcmp(f.id, "fight-replays"));
 }
-// Port features whose switch and single option are one row (Off / values).
-bool merged_port_feature(const RecompLauncherCModFeature &f) {
-    return !std::strcmp(f.package_id, "sfex.port") &&
-           (!std::strcmp(f.id, "fast-loading") || !std::strcmp(f.id, "cd-speed"));
-}
 // sfex2p-port: the port's features in the tabs every port uses (the KOF XI
 // PS2 port's layout): MAIN, VIDEO, ON-SCREEN INFO, TRAINING, GAME, CONTROLS,
 // SYSTEM, ADVANCED, then this port's REPLAYS (and NETPLAY later).
-const char *port_feature_tab(const RecompLauncherCModFeature &f) {
+const char *port_feature_tab(const MenuFeature &f) {
     const char *id = f.id;
     if (!std::strcmp(id, "exit-dialog")) return "SYSTEM";
     if (!std::strcmp(id, "notifications")) return "ON-SCREEN INFO";
@@ -231,7 +197,7 @@ const char *port_feature_tab(const RecompLauncherCModFeature &f) {
 // The 16:9 overlay's options, while it is on (no folder), go where they
 // belong: what the panels show to ON-SCREEN INFO, the frame meter to
 // TRAINING; the window and the art stay in VIDEO.
-const char *port_option_tab(const RecompLauncherCModFeature &f, const char *opt) {
+const char *port_option_tab(const MenuFeature &f, const char *opt) {
     if (std::strcmp(f.id, "wide-overlay") || !f.enabled) return nullptr;
     if (!std::strcmp(opt, "input-history") || !std::strcmp(opt, "buttons") ||
         !std::strcmp(opt, "bottom-band"))
@@ -271,78 +237,35 @@ void dyn_add(DynRow row, const std::string &section, const char *label, const ch
         it.minimum = 0; it.maximum = (int)labels.size() - 1; it.step = 1;
     }
     row.orig = row.value;
-    row.orig_on = row.value != "off";
     row.label = it.label;
     row.label_restart = keep(std::string(it.label) + "   (restart)");
     row.restart = row.player || row.type == -1;
     g_dyn.push_back(std::move(row));
     g_all_items.push_back(it);
 }
-void dyn_build(const RecompLauncherCModProvider *mods) {
+void dyn_build(const MenuPages *mods) {
     g_dyn.clear();
     g_hidden.clear();
-    if (!mods || !mods->feature_count || !mods->feature_get || !mods->feature_option_get) return;
-    const int count = mods->feature_count(mods->ctx);
+    if (!mods) return;
+    const int count = mods->count();
     // Settings pages first (General, Display, PGXP), then the mods.
     for (int pass = 0; pass < 2; ++pass)
     for (int i = 0; i < count; ++i) {
-        RecompLauncherCModFeature f{};
-        if (!mods->feature_get(mods->ctx, i, &f)) continue;
+        MenuFeature f{};
+        if (!mods->feature(i, &f)) continue;
         const bool player = !std::strcmp(f.package_id, kPlayerPackage);
         if (player != (pass == 0)) continue;
-        if (!player && f.hidden && !f.enabled) continue;
         std::string base = player ? std::string(f.group[0] ? f.group : "Settings")
                                   : std::string("Mods/") + (f.group[0] ? f.group : "Other");
         // sfex2p-port: the port's own options in the common tabs.
         if (!player && !std::strcmp(f.package_id, "sfex.port")) base = port_feature_tab(f);
-        // A merged feature's other options sit right under its row (no
-        // folder), grey while it is Off: Practice record dummy -> Max recording.
-        bool merged = false;
-        std::string merged_opt;
-        if (!player && merged_port_feature(f)) {
-            // One row: Off, then each value of its option.
-            RecompLauncherCModOption o{};
-            bool have = false;
-            for (int k = 0; k < f.option_count && !have; ++k)
-                have = mods->feature_option_get(mods->ctx, f.package_id, f.id, k, &o) &&
-                       (o.type == RECOMP_MOD_OPTION_CHOICE || o.type == RECOMP_MOD_OPTION_INTEGER);
-            if (have) {
-                DynRow r; r.pkg = f.package_id; r.feat = f.id; r.opt = o.id; r.type = -2;
-                std::vector<std::string> labels{"Off"};
-                r.values.push_back("off");
-                if (o.type == RECOMP_MOD_OPTION_CHOICE && mods->feature_choice_get) {
-                    for (int c = 0; c < o.choice_count; ++c) {
-                        RecompLauncherCModChoice ch{};
-                        if (!mods->feature_choice_get(mods->ctx, f.package_id, f.id, o.id, c, &ch)) break;
-                        r.values.push_back(ch.value);
-                        labels.push_back(ch.label[0] ? ch.label : ch.value);
-                    }
-                } else {
-                    const int64_t step = o.step > 0 ? o.step : 1;
-                    for (int64_t v = o.min_value; v <= o.max_value && labels.size() < 33; v += step) {
-                        r.values.push_back(std::to_string(v));
-                        labels.push_back("x" + std::to_string(v));
-                    }
-                }
-                const std::string cur = o.value[0] ? o.value : o.default_value;
-                r.value = f.enabled ? cur : "off";
-                if (f.enabled && std::find(r.values.begin(), r.values.end(), cur) == r.values.end())
-                    r.values.push_back(cur), labels.push_back(cur);
-                if (labels.size() > 1) {
-                    dyn_add(r, base, f.name, f.description, RECOMP_RUNTIME_UI_CHOICE, 0, 0, 1, labels);
-                    merged = true;   // its other options follow, grey while Off
-                    merged_opt = o.id;
-                }
-            }
-        }
-        if (!player && !merged) {
+        if (!player) {
             // A mod with options is one folder: its switch first, then the
             // options. A mod without options is just its switch.
             int shown = 0;
             for (int k = 0; k < f.option_count; ++k) {
-                RecompLauncherCModOption o{};
-                if (mods->feature_option_get(mods->ctx, f.package_id, f.id, k, &o) &&
-                    o.type != RECOMP_MOD_OPTION_BINDING) ++shown;
+                MenuOption o{};
+                if (mods->option(f.package_id, f.id, k, &o)) ++shown;
             }
             DynRow r; r.pkg = f.package_id; r.feat = f.id; r.type = -1;
             r.value = f.enabled ? "true" : "false";
@@ -355,10 +278,8 @@ void dyn_build(const RecompLauncherCModProvider *mods) {
             else dyn_add(r, base, f.name, f.description, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, {});
         }
         for (int k = 0; k < f.option_count; ++k) {
-            RecompLauncherCModOption o{};
-            if (!mods->feature_option_get(mods->ctx, f.package_id, f.id, k, &o)) continue;
-            if (o.type == RECOMP_MOD_OPTION_BINDING) continue;
-            if (merged && merged_opt == o.id) continue;
+            MenuOption o{};
+            if (!mods->option(f.package_id, f.id, k, &o)) continue;
             if (player && shown_as_session_row(o.id)) {
                 g_hidden.push_back({f.package_id, f.id, o.id});
                 continue;
@@ -371,39 +292,38 @@ void dyn_build(const RecompLauncherCModProvider *mods) {
                 // A heading with a single row (Rewind) needs no folder.
                 int same = 0;
                 for (int j = 0; j < f.option_count && same < 2; ++j) {
-                    RecompLauncherCModOption other{};
-                    if (mods->feature_option_get(mods->ctx, f.package_id, f.id, j, &other) &&
+                    MenuOption other{};
+                    if (mods->option(f.package_id, f.id, j, &other) &&
                         !std::strcmp(other.group, o.group)) ++same;
                 }
                 if (same > 1 && o.group[0] && std::strcmp(o.group, f.group))
                     section += std::string("/") + o.group;
-            } else if (!flat_port_feature(f) && !merged) {
+            } else if (!flat_port_feature(f)) {
                 section += std::string("/") + f.name;
             } else if (const char *tab = port_option_tab(f, o.id)) {
                 section = tab;
             }
             DynRow r; r.pkg = f.package_id; r.feat = f.id; r.opt = o.id; r.type = o.type;
             r.value = o.value[0] ? o.value : o.default_value;
-            r.player = player; r.disabled = o.disabled != 0;
-            r.follows_merged = merged;
-            if (o.type == RECOMP_MOD_OPTION_BOOLEAN) {
+            r.player = player;
+            if (o.type == MENU_BOOLEAN) {
                 dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, {});
-            } else if (o.type == RECOMP_MOD_OPTION_CHOICE && mods->feature_choice_get) {
+            } else if (o.type == MENU_CHOICE) {
                 std::vector<std::string> labels;
                 for (int c = 0; c < o.choice_count; ++c) {
-                    RecompLauncherCModChoice ch{};
-                    if (!mods->feature_choice_get(mods->ctx, f.package_id, f.id, o.id, c, &ch)) break;
+                    MenuChoice ch{};
+                    if (!mods->choice(f.package_id, f.id, o.id, c, &ch)) break;
                     r.values.push_back(ch.value);
                     labels.push_back(ch.label[0] ? ch.label : ch.value);
                 }
                 if (labels.empty()) continue;
                 dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_CHOICE, 0, 0, 1, labels);
-            } else if (o.type == RECOMP_MOD_OPTION_INTEGER) {
+            } else if (o.type == MENU_INTEGER) {
                 const int64_t lo = o.min_value < -1000000000 ? -1000000000 : o.min_value;
                 const int64_t hi = o.max_value > 1000000000 ? 1000000000 : o.max_value;
                 dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_INT,
                         (int)lo, (int)(hi > lo ? hi : lo), o.step > 0 ? (int)o.step : 1, {});
-            } else if (o.type == RECOMP_MOD_OPTION_TEXT) {
+            } else if (o.type == MENU_TEXT) {
                 dyn_add(r, section, o.label, o.description, RECOMP_RUNTIME_UI_TEXT, 0, 0, 0, {});
             }
         }
@@ -570,18 +490,6 @@ bool option_needs_restart(const DynRow &r) {
 int dyn_post(DynRow &r, const std::string &value) {
     if (!g_host || !g_host->mod_set) return 0;
     if (netplay()) { status("Unavailable online"); return 0; }
-    if (r.type == -2) {
-        // Off: the switch. A value: the option, and the switch on if it was off.
-        const bool was_on = r.value != "off", on = value != "off";
-        int live = 1;
-        if (on) live = g_host->mod_set(r.pkg.c_str(), r.feat.c_str(), r.opt.c_str(), value.c_str());
-        if (on != was_on) g_host->mod_set(r.pkg.c_str(), r.feat.c_str(), nullptr, on ? "true" : "false");
-        r.value = value;
-        r.restart = on != r.orig_on || !live;
-        dyn_status(r, on == r.orig_on && live);
-        refresh_restart();
-        return 1;
-    }
     const int live = g_host->mod_set(r.pkg.c_str(), r.feat.c_str(),
                                      r.opt.empty() ? nullptr : r.opt.c_str(), value.c_str()) &&
                      !option_needs_restart(r);
@@ -592,8 +500,8 @@ int dyn_post(DynRow &r, const std::string &value) {
     return 1;
 }
 int dyn_get(DynRow &r, int *out) {
-    if (r.type == -1 || r.type == RECOMP_MOD_OPTION_BOOLEAN) *out = r.value == "true" ? 1 : 0;
-    else if (r.type == RECOMP_MOD_OPTION_CHOICE || r.type == -2) {
+    if (r.type == -1 || r.type == MENU_BOOLEAN) *out = r.value == "true" ? 1 : 0;
+    else if (r.type == MENU_CHOICE) {
         *out = 0;
         for (size_t i = 0; i < r.values.size(); ++i) if (r.values[i] == r.value) *out = (int)i;
     } else *out = std::atoi(r.value.c_str());
@@ -601,8 +509,8 @@ int dyn_get(DynRow &r, int *out) {
 }
 int dyn_set(DynRow &r, int v) {
     std::string value;
-    if (r.type == -1 || r.type == RECOMP_MOD_OPTION_BOOLEAN) value = v ? "true" : "false";
-    else if (r.type == RECOMP_MOD_OPTION_CHOICE || r.type == -2) {
+    if (r.type == -1 || r.type == MENU_BOOLEAN) value = v ? "true" : "false";
+    else if (r.type == MENU_CHOICE) {
         if (v < 0 || (size_t)v >= r.values.size()) return 0;
         value = r.values[(size_t)v];
     } else value = std::to_string(v);
@@ -657,22 +565,15 @@ struct PresetValue { const char *pkg, *feat, *opt; const char *v[3]; };
 const PresetValue kPresets[] = {
     {kPlayerPackage, nullptr, "video.antialiasing", {"false", "true", "true"}},
     {kPlayerPackage, nullptr, "video.texture_filtering", {"nearest", "bilinear", "stable"}},
-    {kPlayerPackage, nullptr, "video.fmv_filter", {"nearest", "bicubic", "nearest"}},
     {kPlayerPackage, nullptr, "video.geometry_correction", {"false", "true", "true"}},
     {kPlayerPackage, nullptr, "video.perspective_texturing", {"false", "true", "true"}},
     {kPlayerPackage, nullptr, "video.antialiasing_mode", {"off", "fxaa_hq", "fxaa"}},
     {kPlayerPackage, nullptr, "video.dithering", {"on", "fine", "off"}},
     {kPlayerPackage, nullptr, "video.texture_lod", {"off", "mipmap", "mipmap"}},
     {kPlayerPackage, nullptr, "video.anisotropic_filtering", {"1", "16", "4"}},
-    {kPlayerPackage, nullptr, "video.fmv_chroma_smoothing", {"false", "true", "false"}},
-    {kPlayerPackage, nullptr, "video.accurate_blending", {"true", "true", "true"}},
     {kPlayerPackage, nullptr, "video.bloom", {"0", "0", "0"}},
-    {kPlayerPackage, nullptr, "video.post_shader", {"", "", ""}},
     {kPlayerPackage, nullptr, "video.crt_filter", {"raw", "raw", "raw"}},
     {kPlayerPackage, nullptr, "video.scanlines", {"false", "false", "false"}},
-    {kPlayerPackage, nullptr, "video.supersample", {"1", "1", "1"}},
-    {kPlayerPackage, nullptr, "video.pgxp_color_correction", {nullptr, nullptr, "true"}},
-    {kPlayerPackage, nullptr, "video.pgxp_preserve_projection", {nullptr, nullptr, "true"}},
     {kPlayerPackage, nullptr, "video.internal_resolution", {"1x", "4x", "4x"}},
 };
 const char *const kPresetChoices[] = {"Faithful", "Best", "Modern", "Custom"};
@@ -703,7 +604,7 @@ const int kIresScales[] = {1, 2, 3, 4, 5, 6, 8};
 int ires_value(int index) { return index == kIresDisplay ? -1 : -100 - kIresScales[index]; }
 int ires_index() {
     const int v = g_video.internal_resolution;
-    int scale = v <= -101 ? -100 - v : v == 0 ? g_video.supersampling : v > 1 ? v / 240 : v;
+    int scale = v <= -101 ? -100 - v : v == 0 ? 4 : v > 1 ? v / 240 : v;
     if (scale < 0) return kIresDisplay;
     int best = 0;
     for (int i = 0; i < kIresDisplay; ++i) if (kIresScales[i] <= scale) best = i;
@@ -929,7 +830,6 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
     else if (is(item, "graphics.internal_resolution")) *out = ires_index();
     else if (is(item, "graphics.vsync")) *out = g_video.vsync;
     else if (is(item, RECOMP_RUNTIME_UI_KEY_PAUSE_IN_MENU)) *out = g_pause_in_menu ? 1 : 0;
-    else if (is(item, "media.disc")) *out = g_disc;
     else return 0;
     return 1;
 }
@@ -948,7 +848,7 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
     }
     if (is(item, RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) g_video.fullscreen = v;
     else if (is(item, "graphics.renderer")) {
-        if (v < 0 || v >= g_renderers) return 0;
+        if (v < 0 || v > 1) return 0;
         g_video.renderer = v;
     }
     else if (is(item, "graphics.internal_resolution")) {
@@ -964,10 +864,6 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
             if (want && !g_paused) g_paused = g_host->set_paused(1) != 0;
             else if (!want && g_paused) { g_host->set_paused(0); g_paused = false; }
         }
-        return 1;
-    } else if (is(item, "media.disc")) {
-        if (v < 1 || v > disc_count()) return 0;
-        g_disc = v;
         return 1;
     } else {
         return 0;
@@ -1031,29 +927,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
     } else if (is(item, RECOMP_RUNTIME_UI_KEY_QUIT)) {
         close_menu();
         g_host->request_exit(PSX_MENU_EXIT_QUIT);
-    } else if (is(item, "media.reinsert")) {
-        if (!has_session() || !g_host->session_set(PSX_MENU_SESSION_REINSERT_DISC, 1)) {
-            status("Disc changes are unavailable in this game mode.");
-            return 0;
-        }
-        close_menu();  // the lid cycle runs in the game
-    } else if (is(item, "media.insert")) {
-        const int rc = g_host->disc_insert ? g_host->disc_insert(g_disc) : -1;
-        if (rc != 0) {
-            status(rc == 3 ? "Disc changes are unavailable in this game mode." : "That disc could not be inserted.");
-            return 0;
-        }
-        close_menu();  // the lid cycle runs in the game
     }
     return 0;  // keep our own status instead of the generic "Done"
 }
 
-// The merged row (Off / values) of the feature an option belongs to is on.
-bool merged_row_on(const DynRow &opt) {
-    for (const DynRow &m : g_dyn)
-        if (m.type == -2 && m.pkg == opt.pkg && m.feat == opt.feat) return m.value != "off";
-    return true;
-}
 // Input history and Button style belong to the 16:9 side panels: grey while
 // Window is 4:3 classic.
 bool side_panel_option_off(const DynRow &r) {
@@ -1073,15 +950,12 @@ bool dummy_option_off(const DynRow &r) {
 }
 int cb_enabled(void *, const RecompRuntimeUiItem *item) {
     if (const DynRow *r = dyn_of(item))
-        return !r->disabled && !netplay() && (!r->follows_merged || merged_row_on(*r)) &&
-               !side_panel_option_off(*r) && !dummy_option_off(*r);
+        return !netplay() && !side_panel_option_off(*r) && !dummy_option_off(*r);
     if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
     if (replay_row(item) >= 0)
         return !replay_playing() && g_rp_page * kReplayRows + replay_row(item) < replay_count();
     if (is(item, "replay.stop")) return replay_playing();
     if (is(item, "graphics.internal_resolution")) return g_video.renderer == 1 && !netplay();
-    if (is(item, "graphics.vsync")) return !g_vsync_overridden;
-    if (item && item->key && !std::strncmp(item->key, "media.", 6)) return disc_count() > 1 && !netplay();
     return 1;
 }
 
@@ -1099,10 +973,7 @@ void cb_visibility(void *, int open) {
         if (g_host->video_get) g_host->video_get(&g_video);
         g_restart = 0;
         g_restart_armed = false;
-        const int mounted = g_host->disc_mounted ? g_host->disc_mounted() : 0;
-        g_disc = mounted > 0 ? mounted : 1;
-        if (disc_count() > 1) std::snprintf(g_subtitle_base, sizeof g_subtitle_base, "Mounted: Disc %d", mounted);
-        else std::snprintf(g_subtitle_base, sizeof g_subtitle_base, "%s", g_paused || g_pause_in_menu ? "Game paused" : "");
+        std::snprintf(g_subtitle_base, sizeof g_subtitle_base, "%s", g_paused || g_pause_in_menu ? "Game paused" : "");
         refresh_subtitle();
         g_paused = false;
         if (g_pause_in_menu && g_host->set_paused) {
@@ -1121,34 +992,14 @@ void cb_visibility(void *, int open) {
 
 int p_attach(void *, void *, void *, const PsxMenuHost *host) {
     std::lock_guard<std::mutex> lk(lock());
-    if (!host || host->abi_version != PSX_MENU_ABI_VERSION) return 0;
-    // Chosen by default (the title chose no provider): keep the title's
-    // presentation -- recomp-ui's game menu is for multi-disc titles.
-    if (host->default_selection && (!host->disc_count || host->disc_count() < 2)) return 0;
+    if (!host) return 0;
     g_host = host;
     if (g_ui) recomp_runtime_ui_destroy(g_ui);
     g_ui = nullptr;
-    const int discs = disc_count();
-    g_extra[DISC].maximum = discs > 1 ? discs : 1;
-    RecompLauncherCGameInfo gi{};
-    if (host->launcher_game_info) host->launcher_game_info(&gi);
-    g_renderers = gi.num_renderers > 0 && gi.num_renderers <= 3 ? gi.num_renderers : 2;
-    g_extra[RENDERER].choice_count = g_renderers;
-    g_extra[RENDERER].maximum = g_renderers - 1;
-    g_extra[RENDERER].choices = gi.renderer_labels ? gi.renderer_labels : kRenderers;
-    g_extra[VSYNC].choice_count = gi.has_vsync_vrr ? 4 : 3;
-    g_extra[VSYNC].maximum = gi.has_vsync_vrr ? 3 : 2;
-    g_vsync_overridden = false;
-    if (gi.mods && gi.mods->feature_count && gi.mods->feature_get) {
-        const int count = gi.mods->feature_count(gi.mods->ctx);
-        for (int i = 0; i < count; ++i) {
-            RecompLauncherCModFeature feature{};
-            if (gi.mods->feature_get(gi.mods->ctx, i, &feature) &&
-                feature.enabled && feature.forces_vsync_off) g_vsync_overridden = true;
-        }
-    }
+    MenuInfo info{};
+    host->info(&info);
     RecompRuntimeUiStandardConfig cfg{};
-    cfg.menu.title = gi.name && gi.name[0] ? gi.name : "Game menu";
+    cfg.menu.title = info.title;
     cfg.menu.subtitle = g_subtitle;
     cfg.menu.theme = "psx";
     cfg.menu.accept_label = "Enter / Cross";
@@ -1168,18 +1019,13 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
         cfg.features |= RECOMP_RUNTIME_UI_STANDARD_WINDOW_SCALE | RECOMP_RUNTIME_UI_STANDARD_VOLUME;
     cfg.window_scale_max = 4;
     size_t n = 0;
-    const size_t base = discs > 1 ? INSERT + 1 : DISC;
-    for (size_t i = 0; i < base; ++i) g_items[n++] = g_extra[i];
-    if (session) {
-        if (discs > 1) g_items[n++] = g_session_rows[REINSERT];   // one disc: nothing to change
-        g_items[n++] = g_session_rows[CONTROLLER_PORT];
-        for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
-    }
+    for (const auto &row : g_extra) g_items[n++] = row;
+    if (session) for (const auto &row : g_session_rows) g_items[n++] = row;
     // sfex2p-port: the launcher's sections, then its Settings pages and mods.
     g_all_items.clear();
     g_dyn_text.clear();
     g_dyn_choices.clear();
-    ctl_attach(host, gi.keybinds_path);
+    ctl_attach(host, info.keybinds_path);
     ctl_add_items(g_all_items, keep);    // 0012: Controls > Player 1 / 2 lead their tab
     add_preset_row();                    // first row of Display
     for (size_t i = 0; i < n; ++i) {
@@ -1188,7 +1034,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
         it.section = launcher_section(it);
         g_all_items.push_back(it);
     }
-    dyn_build(gi.mods);
+    dyn_build(info.pages);
     add_hotkey_rows();                   // System > Hotkeys
     add_replay_rows();                   // sfex2p-port: Replays tab
     cfg.menu.callbacks.get_text = cb_get_text;
@@ -1280,11 +1126,7 @@ void p_detach(void *) {
     g_host = nullptr;
 }
 
-}  // namespace
-const char *assets_dir() { return g_host && g_host->assets_dir ? g_host->assets_dir : nullptr; }
-namespace {
-const PsxMenuProvider g_provider = {
-    PSX_MENU_ABI_VERSION, "sfex", nullptr,
+const PsxMenuProvider g_provider = {"sfex", nullptr,
     p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
 };
 

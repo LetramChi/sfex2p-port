@@ -47,7 +47,6 @@ void ctl_page_note(char *out, size_t cap);          // "Player 1 - Keyboard"
 // and whether a row is one of its fights.
 void replay_page_note(char *out, size_t cap);
 bool replay_fight(const RecompRuntimeUiItem *item);
-const char *assets_dir();           // exe's assets/ (fonts), NULL if unknown
 
 // Presentation side (psx_menu_provider_imgui.cpp; tests stub these).
 int  sdl_event(const void *sdl_event);      // main thread

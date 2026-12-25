@@ -1,39 +1,43 @@
 # Hoja de ruta
 
-Plan detallado del siguiente bloque de trabajo: [PLAN_TRABAJO.md](PLAN_TRABAJO.md).
+Al 25 dic 2026. El detalle de lo hecho esta en [NATIVO.md](NATIVO.md); el plan anterior
+(PLAN_TRABAJO.md) quedo en el historial de git.
 
-## Fase 1 - Base jugable
-- [x] Proyecto sobre psxrecomp upstream (`1a7366d`, 5 dic 2026)
-- [x] game.toml para SLUS-01105 (sin BIOS desde el 23 dic 2026; control digital, vsync off)
-- [x] Scripts de build (build.ps1 / build.sh) e identidad del disco
-- [x] Primera generacion y compilacion con el disco (Windows, MSYS2, 5 dic 2026)
-- [x] Probar: arranque, peleas, Reset -> Mode Select, cargas entre peleas y sonido (5 dic 2026, todo OK)
-- [ ] Crecer seeds/overlays segun lo que reporte el runtime
+## Hecho
 
-## Fase 2 - Netplay GekkoNet
-- [x] Adaptador GekkoNet + prueba con juego falso (dos procesos, rollback)
-- [ ] Backend GekkoNet de la fachada psx_netplay_* (puente real)
-- [ ] Prueba en LAN entre los dos PCs
-- [ ] Codigos de partida (worker de Cloudflare de KOF XI), anfitrion = P1
-- [ ] Modo arcade estilo Fightcade, delay ajustable, aviso de desconexion (12 s)
-- [ ] Espectadores y repeticiones
+- El juego corre sin psxrecomp: nucleo propio en vez de BIOS, memoria, tiempos, calculo 3D, dibujo
+  (OpenGL y por CPU), sonido, disco, controles, guardados y menu. psxrecomp solo traduce el disco a C
+  al compilar.
+- Primer inicio que pide el disco (.cue, .bin o .chd) y copia los archivos. Paquete portable.
+- Imagen completa y con las proporciones del arcade; ventana 16:9 con paneles o 4:3.
+- Menu F1 con el formato comun de los ports; controles con Quick remap y Test controller.
+- Entrenamiento: medidor de cuadros, golpes y dano, grabar al rival, escenario de Practice.
+- Repeticiones con TAKE OVER, estados guardados, progreso automatico.
+- Contenido de la version japonesa y del arcade: sangre, voz de Sagat, escenario y clones de Shadowgeist.
 
-## Fase 3 - Capa de KOF XI
-- [x] Menu F10 completo (opciones del launcher y mods, cambios en vivo) - 7 dic 2026
-- [x] Menu F10, segunda pasada: sin "OPEN", aviso de reinicio, preset de imagen, pagina de atajos - 7 dic 2026
-- [x] Ventana 16:9 con overlay y paneles laterales (nombre, victorias, historial)
-- [x] Historial de botones y linea de combo (golpes + dano) en la franja inferior
-- [x] Victorias por sesion (versus / arcade, CPU incluida, modo EXTRA)
-- [x] Retadores secretos siempre (Shadowgeist, Kairi, Bison II) - opcion de mods
-- [x] Medidor de cuadros estilo KOF XI (verificado con la planilla, Excel, combos Maniac)
-- [ ] Visor de hitboxes (requiere mapa de RAM del motor de pelea)
+## Lo que sigue
 
-## Fase 4 - Imagen
-- [x] Resolucion interna alta, PGXP, filtro stable, audio 60 ms
-- [-] Widescreen en la pelea: descartado (7 dic 2026)
+1. **Juego en red con GekkoNet** (rollback). Hay una base probada con un juego falso
+   ([NETPLAY_GEKKONET.md](NETPLAY_GEKKONET.md)); falta conectarla al juego.
+   - Partida desde un estado en MODE SELECT, con el anfitrion como P1.
+   - Conexion por codigo de partida, sin cuenta. Prueba en LAN primero.
+   - Modo arcade estilo Fightcade, delay ajustable y aviso de desconexion.
+   - Espectadores, despues.
+2. **Repeticiones con controles a la vista**: barra de tiempo, retroceder y saltar. Hoy son teclas sin
+   nada en pantalla.
+3. **Parche del disco**: un ejecutable que deja elegir que mejoras aplicar al .bin original.
+4. **Visor de cajas** (hitbox / hurtbox). Falta el mapa de memoria del motor de pelea.
 
 ## Mas adelante
-- [ ] Juego de PC sin psxrecomp, por etapas: [NATIVO.md](NATIVO.md)
-- [ ] Decompilacion matching por partes (splat + maspsx), reemplazando
-      funciones con GUEST_IMPLEMENTATIONS
-- [ ] Version arcade ZN-2 en el mismo exe, con selector consola/arcade como mvc2-naomi-dc (ver PLAN_TRABAJO.md, Bloque 4)
+
+- **Decompilacion byte a byte** del ejecutable y sus 87 modulos, en un repo aparte. Con eso se compila sin
+  el traductor de psxrecomp. Primero una prueba: encontrar el compilador y hacer calzar unas 10 funciones.
+- **Version arcade (ZN-2)** en el mismo ejecutable, eligiendo consola o arcade. Es casi un segundo port:
+  ROMs en bancos, proteccion CAT702, sonido QSound y entradas de arcade. El proyecto zn-fighters ya cubre
+  esa placa.
+
+## Descartado
+
+- Pantalla ancha en la pelea (camara 3D ensanchada).
+- Avance de cuadro en Practice.
+- Jefes seleccionables (Bison II, Cycloid), por ahora.

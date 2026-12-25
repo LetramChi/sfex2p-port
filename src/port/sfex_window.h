@@ -76,7 +76,6 @@ static inline int psx_ir_lower_eq(const char *a, const char *b) {
 static inline int psx_ir_is_scale(int value) {
     return value <= PSX_IR_SCALE(1) && value >= PSX_IR_SCALE(PSX_IR_MAX_SCALE);
 }
-static inline int psx_ir_is_auto(int value) { return value == PSX_IR_AUTO; }
 static inline int psx_ir_ceiling(int value) {
     return value == PSX_IR_AUTO ? PSX_IR_DISPLAY : value;
 }
@@ -260,19 +259,5 @@ static inline int psx_present_sync_interval(int requested, int blocked,
     if (!(guest_hz > 0.0) || !(host_hz > 0.0))
         return 0;
     return host_hz >= guest_hz * 0.98 ? requested : 0;
-}
-
-static inline int psx_vsync_to_launcher(int value) {
-#ifdef RECOMP_LAUNCHER_HAS_VSYNC_VRR
-    if (value == 2) return 4;
-#endif
-    return value == 0 ? 2 : value == -1 ? 3 : 1;
-}
-static inline int psx_vsync_from_launcher(int value, int previous) {
-#ifdef RECOMP_LAUNCHER_HAS_VSYNC_VRR
-    if (value == 4) return 2;
-#endif
-    if (previous == 2 && value == psx_vsync_to_launcher(previous)) return previous;
-    return value == 2 ? 0 : value == 3 ? -1 : 1;
 }
 #endif

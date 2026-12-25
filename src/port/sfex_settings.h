@@ -6,7 +6,7 @@
 #include <map>
 #include <string>
 
-struct RecompLauncherCModProvider;
+struct MenuPages;
 
 enum PadMode { PAD_MODE_ANALOG = 1, PAD_MODE_DIGITAL = 2, PAD_MODE_NEGCON = 3, PAD_MODE_ANALOG_HOLD = 4 };
 
@@ -32,8 +32,7 @@ private:
 
 /* Las paginas General, Display y PGXP del menu F1, junto a las opciones del port. Cada
  * cambio se guarda en el momento y vale al volver a abrir el juego. */
-const RecompLauncherCModProvider* sfex_settings_menu(const std::filesystem::path& file,
-                                                     const RecompLauncherCModProvider* options);
+const MenuPages* sfex_settings_menu(const std::filesystem::path& file, const MenuPages* options);
 /* Un cambio hecho en esas paginas: 1 guardado, 0 no se pudo, -1 no es de ellas. */
 int sfex_settings_menu_set(const char* package, const char* id, const char* value);
 
