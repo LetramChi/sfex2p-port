@@ -60,14 +60,10 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "draw_distance.h"
 #include "mod_immediate.h"
 #include "display_scanout.h"
-#include "pgxp.h"
-#include "pgxp_deprecation.hpp"
-#include "pgxp_session.h"
 #include "interrupts.h"
 #include "psx_video_timing.h"
-#include "present_ring.h"
-#include "gpu_sw_renderer.h"
-#include "gpu_render.h"
+#include "sfex_draw.h"
+#include "sfex_exact.h"
 #include "gpu_gl_renderer.h"
 #include "presentation_gpu.h"
 #include "render_pass.h"
@@ -221,7 +217,6 @@ extern "C" {
 
 /* Presentation-only movie timeline. Loads and rollback replace the guest
  * history even when the restored cycle matches the last presented cycle. */
-static uint64_t s_fmv_timeline_epoch = 1;
 
 /* memory.c */
 extern "C" void     memory_init(const char* bios_path);
@@ -294,7 +289,7 @@ extern "C" void dma_init(void);
 
 /* mdec.c */
 extern "C" void mdec_init(void);
-extern "C" int  mdec_recently_active(uint32_t within_frames);
+extern "C" CPUState* debug_cpu_ptr;
 
 /* timers.c */
 extern "C" void timers_init(void);
@@ -387,11 +382,6 @@ static uint64_t s_fps_last_frame = 0;
 static std::string s_fps_base_title;
 static int      s_fps_telemetry_enabled = -1; /* -1 = unread env */
 static uint64_t s_next_frame = 0;   /* sfex_pace */
-/* Netplay + depth24: present every other vblank (admit still every tick). */
-/* Depth24 FMV cutover: blank the first depth24+MDEC presents after leaving
- * depth24 or a *long* MDEC idle so one-frame RGB888 junk never reaches the
- * window. Short inter-frame gaps must not re-arm this (BPE ~15fps flicker). */
-static int      s_d24_saw_gap = 0;
 /* Savestate restore → audio pump: re-anchor last_cycles (declared early so
  * psx_frontend_on_savestate_loaded can set it). */
 
@@ -409,7 +399,6 @@ static void present_session_reset(void) {
         SDL_SetWindowTitle(sdl_window, s_fps_base_title.c_str());
     s_fps_base_title.clear();
     s_next_frame = 0;
-    s_d24_saw_gap = 0;
     /* Soft-exit can leave deferred present / flush reentrancy armed; gpu_init
      * does not clear them. Rematch then no-ops every flush → black window. */
     gpu_vblank_clear_deferred_present();
@@ -504,7 +493,6 @@ extern "C" void psx_frontend_on_savestate_refused(int is_load, int slot,
 extern "C" void psx_frontend_on_savestate_loaded(void) {
     s_replay_terminal_boundary = false;
     replay_session_on_state_restore();
-    ++s_fmv_timeline_epoch;
     sfex_options_state_loaded();
 
     s_disabled_frame_presented = false;
@@ -516,7 +504,6 @@ extern "C" void psx_frontend_on_savestate_loaded(void) {
     s_fps_last_frame = 0;
     /* Re-anchor guest-cycle→sample budgeting (pump clears queued PCM too). */
     sfex_audio_restart();
-    s_d24_saw_gap = 0;
     /* Depth24 load skipped framebuffer-sized CPU→GPU uploads — including the
      * full-VRAM boot_state blit — so restage the mirror into the FBO/image
      * before present. Otherwise post-FMV menus miss texture pages. Safe
@@ -593,7 +580,7 @@ static bool          g_video_scale_applies = true;
 static bool          g_video_hidpi_window = false;
 
 static int video_scale_ceiling(void) {
-    return g_video_renderer == 1 ? GL_MAX_INTERNAL_SCALE : SW_MAX_INTERNAL_SCALE;
+    return g_video_renderer == 1 ? SFEX_GL_MAX_SCALE : SFEX_SOFT_MAX_SCALE;
 }
 
 /* Session priority: environment override, then the player's choice.
@@ -709,7 +696,6 @@ static void refresh_host_display_cadence(int force_log, int force_probe);
 
 /* FMV auto-skip detection hooks (cdrom.c / mdec.c). */
 extern "C" int      cdrom_xa_stream_active(void);
-extern "C" uint32_t mdec_get_decode_count(void);
 
 /* Debug observability: expose the RESOLVED FMV-skip + config state so the TCP
  * debug server can report the runtime truth (which game.toml path actually loaded,
@@ -789,7 +775,7 @@ static int launcher_vsync_preference(void) {
 
 static void reset_mod_owned_presentation(void) {
     psx_keybinds_clear_session_players();
-    gr_set_texture_filter(g_video_texfilter);
+    sfex_draw->set_filter(g_video_texfilter);
     g_bezel_path.clear();
     g_bezel_pixels.clear();
     g_bezel_pixels_w = g_bezel_pixels_h = 0;
@@ -800,10 +786,6 @@ static void reset_mod_owned_presentation(void) {
     gl_renderer_set_picture_aspect(0, 0);
     gl_renderer_set_osd_in_game(0);
     gl_renderer_set_osd_in_band(0);
-    /* A title mod's PGXP request: only this session's activation may set it;
-     * the renderer setup takes it and combines it with the [video] baseline
-     * and the player's settings (pgxp_session.h). */
-    psx_pgxp_session_reset();
 }
 
 extern "C" int psx_mod_set_present_shift_y(int rows) {
@@ -898,8 +880,6 @@ extern "C" int psx_mod_set_bezel_pixels(const void* rgba, int w, int h) {
 extern "C" void gpu_ws_set_clear_reveal(int on);
 extern "C" void gpu_ws_set_precise_nclip(int on);
 extern "C" void gpu_ws_set_netplay_local_viewport(int enabled, int slot);
-extern "C" int gpu_ws_netplay_local_viewport_base_x(void);
-extern "C" int gpu_ws_netplay_local_viewport_width(void);
 extern "C" void gpu_ws_set_nw_textured_edges(int on, int scale_pct);
 extern "C" void gpu_ws_set_signed_x_bound_sites(const uint32_t*, const uint32_t*, int);
 extern "C" void gpu_ws_set_masked_reject_sites(const uint32_t*, const uint32_t*, const uint32_t*, int);
@@ -1050,11 +1030,6 @@ static void software_present_capture(SDL_Renderer *renderer) {
     }
 }
 
-/* Present straight from the FBO (fast, no readback). Set PSX_GL_FORCE_CPU_PRESENT=1
- * to force the software readout path instead — a diagnostic/fallback that also
- * keeps CPU VRAM current every frame (so screenshots reflect the screen). */
-static int           g_gl_fbo_present = 1;
-
 /* Cleared on lobby soft-return so rematch can re-arm CPU-auth GPU lock. */
 /* Netplay + user OpenGL: dual-raster (SW@1× authority + GL@Nx present) or
  * fallback SW-only + CPU→GL present when dual could not arm. */
@@ -1125,7 +1100,7 @@ static int ensure_sw_sdl_present(void) {
     }
     if (!sdl_pixel_buf) {
         int tex_scale = g_video_scale;
-        if (tex_scale > SW_MAX_INTERNAL_SCALE) tex_scale = SW_MAX_INTERNAL_SCALE;
+        if (tex_scale > SFEX_SOFT_MAX_SCALE) tex_scale = SFEX_SOFT_MAX_SCALE;
         if (!ensure_sdl_pixel_buf_capacity(
                 (size_t)640 * tex_scale * PSX_DISPLAY_PRESENT_MAX_HEIGHT *
                 tex_scale)) {
@@ -2587,41 +2562,6 @@ static int capture_pad(int s, uint16_t* out) {
     return 1;
 }
 
-static int netplay_local_viewport_slot(void) {
-    return -1;
-}
-
-static int crop_present_to_netplay_local_viewport(uint32_t* pixels,
-                                                  int* width,
-                                                  int height) {
-    if (!pixels || !width || *width < 2 || height <= 0)
-        return 0;
-    return 0;
-}
-
-/* Title-requested local view (psx_netplay_present_local_view): a seat
- * rectangle of the display this peer presents alone, at 4:3. Wins over the
- * game.toml vertical-split local viewport. */
-static bool netplay_game_local_view(const GpuDisplayInfo& di, uint32_t* x,
-                                    uint32_t* y, uint32_t* w, uint32_t* h) {
-    if (di.disabled || di.depth24 || di.width == 0 || di.height == 0)
-        return false;
-    return psx_netplay_local_view(di.width, di.height, x, y, w, h) != 0;
-}
-
-/* Crop a staged ARGB frame (pitch src_w) to the scaled local-view rectangle
- * in place; the result has pitch w * scale. */
-static void crop_present_to_game_local_view(uint32_t* pixels, int src_w,
-                                            int scale, uint32_t x, uint32_t y,
-                                            uint32_t w, uint32_t h) {
-    const int cx = (int)x * scale, cy = (int)y * scale;
-    const int cw = (int)w * scale, ch = (int)h * scale;
-    for (int row = 0; row < ch; ++row)
-        memmove(pixels + (size_t)row * (size_t)cw,
-                pixels + (size_t)(cy + row) * (size_t)src_w + cx,
-                (size_t)cw * sizeof(uint32_t));
-}
-
 /* While a replay plays, P1 is the replay's word; P2 stays plugged as it
  * was, neutral (a replay holds P1 only) unless the replay holds P2 too
  * (sfex2p-port fight replays: replay_session_p2). */
@@ -2681,83 +2621,6 @@ static void sample_pad_into_sio(void) {
  * period when the panel is within ~2% of 60 Hz. Left at the PSX rate on
  * non-~60Hz / unknown-refresh panels so vsync cannot run the sim fast.
  * Declared with the early video/mod globals. */
-
-/* ---- Present-classification ring (see present_ring.h) -----------------
- * Always-on record of how each present was classified, for every backend.
- * A native-wide present that silently falls back to the canonical width is
- * indistinguishable on screen from a deliberate stretch, so the decision
- * has to live in a queryable ring rather than be re-derived after the fact. */
-#define PRES_RING_CAP PSX_DIAGNOSTIC_RING_CAP(4096u)   /* power of two; ~68 s at 60 Hz */
-static PresRingEntry s_pres_ring[PRES_RING_CAP];
-static uint64_t      s_pres_ring_total = 0;
-
-/* Commit this present's classification. Returns the stored entry so the
- * software wide-fallback (the only post-decision mutation) can amend it. */
-static PresRingEntry* present_ring_commit(uint8_t path, uint16_t disp_w,
-                                          uint16_t disp_h, uint16_t present_w) {
-    /* Without rings the caller's amendment lands in the single inert slot. */
-    if (!PSX_HAS_DIAGNOSTIC_RINGS) {
-        (void)path; (void)disp_w; (void)disp_h; (void)present_w;
-        return &s_pres_ring[0];
-    }
-    GpuWsDebug ws;
-    gpu_ws_get_debug(&ws);
-    PresRingEntry* e = &s_pres_ring[s_pres_ring_total & (PRES_RING_CAP - 1u)];
-    s_pres_ring_total++;
-    e->frame         = (uint32_t)ws.cur_frame;
-    e->disp_w        = disp_w;
-    e->disp_h        = disp_h;
-    e->present_w     = present_w;
-    e->nw_extra      = (uint16_t)(ws.nw_extra < 0 ? 0 : ws.nw_extra);
-    e->path          = path;
-    e->wide_fellback = 0;
-    e->game_mode     = (uint8_t)ws.game_mode;
-    e->native_43     = (uint8_t)ws.present_native_43;
-    int64_t d = (int64_t)ws.cur_frame - (int64_t)ws.last_tag_frame;
-    e->tag_delta     = (d > INT32_MAX || d < INT32_MIN) ? INT32_MAX : (int32_t)d;
-    e->gte_verts     = (uint16_t)(ws.gte_verts > 0xFFFF ? 0xFFFF : ws.gte_verts);
-    e->ovh_prims     = (uint16_t)(ws.ovh_prims > 0xFFFF ? 0xFFFF : ws.ovh_prims);
-    e->bd_veto       = (uint8_t)(ws.bd_veto != 0);
-    return e;
-}
-
-/* Tick depth24 cutover state once per present. Arm a short full-frame blank
- * when MDEC returns after leaving depth24, or after a *long* intra-depth24
- * idle (real inter-movie gap) — not after every short gap between ~15fps
- * MDEC frames. With SIMD IDCT a movie frame often finishes in one vblank;
- * treating !mdec_recently_active(3) as a cutover re-armed a 2-present full
- * black blank on every decode burst (BPE FMV flicker). Do not regress to
- * short-gap arming for MotK merges — MotK cutovers still arm via depth24
- * exit and long idle. */
-static void depth24_cutover_tick(int depth24) {
-    /* ~0.5s @60Hz — longer than inter-frame MDEC idle in a live movie. */
-    const int mdec_long_idle = depth24;
-    if (!depth24) {
-        s_d24_saw_gap = 1; /* next depth24+MDEC is a fresh movie cutover */
-        return;
-    }
-    if (mdec_long_idle)
-        s_d24_saw_gap = 1;
-}
-
-/* Depth24 FMV: CRTC width stays full (e.g. MotK 512) while MDEC uploads may
- * not cover the right side yet — leftover VRAM read as RGB888 flashes junk.
- * Present width is never shrunk; black-fill only the trailing uncovered cols.
- *
- * Match origin/master's span policy: when upload span is unknown (lim==0),
- * only blank the last ~8 columns. Blanking [0..w) on lim==0 (an older tip
- * path) turned MotK FMV into a permanent black screen after GP1(07h) hold
- * reset the span — hold ticks skip Swap, then the next present saw lim=0
- * and wiped the whole frame every vblank.
- *
- * Optional short cutover blank: full-frame black for 1–2 presents on movie
- * start / long idle resume only (see depth24_cutover_tick). */
-static void depth24_stage_scanout(const GpuDisplayInfo *di, uint32_t *buf,
-                                  uint32_t w) {
-    if (!di || !buf || w == 0u)
-        return;
-    return;
-}
 
 enum {
     PSX_ASSIST_BIND_REWIND = 0,
@@ -3915,307 +3778,61 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
     }
 
     /* ---- Display from our VRAM ---- */
-    uint32_t w = 0, h = 0, present_h = 0;
-    uint32_t present_w = 0;  /* display width actually presented (w + native-wide EXTRA) */
-    int active_scale = 1;   /* hi-res mirror used only for 15-bit display */
-    bool fmv_frame = false;  /* FMV/boot — present pillarboxed 4:3 in widescreen */
-    bool pin_43    = false;  /* pillarbox this present (FMV, or a native-wide
-                                game frame that could not present wide) */
-    bool depth24_frame = false;
-    bool local_viewport_crop_applied = false;
-    bool game_view_applied = false;
-    uint32_t gv_x = 0, gv_y = 0, gv_w = 0, gv_h = 0;
+    GpuDisplayInfo di;
+    gpu_get_display_info(&di);
     if (s_force_present_after_load && g_gl_active)
         gl_renderer_flush_cpu_uploads();
-    {
-        GpuDisplayInfo di;
-        gpu_get_display_info(&di);
-        depth24_frame = di.depth24 != 0;
-        depth24_cutover_tick(depth24_frame ? 1 : 0);
-        if (di.disabled || di.width == 0 || di.height == 0) {
-            present_ring_commit(PRES_PATH_BLANK, (uint16_t)di.width,
-                                (uint16_t)di.height, 0);
-
-            /* After savestate load, always restage once even if we blanked
-             * earlier in the session — otherwise the window keeps a stale
-             * pre-load frame while vblanks (and FPS) keep advancing. */
-            if (!s_disabled_frame_presented || s_force_present_after_load) {
-                s_disabled_frame_presented = true;
-                s_force_present_after_load = false;
-                if (g_gl_active) {
-                    gl_renderer_present_blank();
-                } else {
-                    if (!sdl_renderer && ensure_sw_sdl_present() != 0)
-                        return ep;
-                    if (sdl_renderer) {
-                        SDL_SetRenderDrawColor(sdl_renderer, 0, 0, 0, 255);
-                        SDL_RenderClear(sdl_renderer);
-                        host_osd_draw_sdl(sdl_renderer);
-                        software_present_with_telemetry(sdl_renderer);
-                    }
-                }
-            }
-
-            return ep;
-        }
-        s_disabled_frame_presented = false;
-        s_force_present_after_load = false;
-        w = di.width; h = di.height;
-        present_h = psx_display_present_height(
-            di.depth24, h, di.screen_height);
-        /* 4:3-pinned frames: the pre-game BIOS boot, plus (once engaged) every
-         * frame the widescreen layer presents native — FMV video and full-2D
-         * menu/title screens. gpu_ws_present_native_43() is the single source
-         * of truth, shared with the GTE/GPU squash so content and present stay
-         * locked: we squash IFF we stretch. depth24 always classifies as FMV
-         * even if the ws layer is not engaged yet (4:3 titles). */
-        fmv_frame = (di.depth24 || !g_ws_engaged);
-        /* MDEC movies are already decoded at their authored cadence and are
-         * CPU/upload heavy. High-refresh crossfades only contend with decoding
-         * and can starve audio, so present native-4:3/MDEC phases directly.
-         * The classification catches the transition frame before the first
-         * decode; the activity stamp also covers authentic 4:3 configurations. */
-        if (g_gl_active)
-            {}
-        const bool game_view =
-            netplay_game_local_view(di, &gv_x, &gv_y, &gv_w, &gv_h);
-        const int local_viewport_slot =
-            game_view ? -1 : netplay_local_viewport_slot();
-        const bool local_viewport_crop = local_viewport_slot >= 0;
-        bool local_viewport_wide =
-            false;
-
-        /* Canonical present width. Native-wide does NOT widen the canonical read
-         * (that bled across adjacent framebuffers); it composites into a separate
-         * wide surface and presents from there instead (see gpu wide compositor). */
-        present_w = w;
-
-        /* Native-wide present: on a game frame, if the active backend has the
-         * wide compositor, present the wider surface (canonical width + EXTRA)
-         * from the displayed buffer's surface. FMV/menu frames stay 4:3. */
-        bool wide_present = (false);
-        if (wide_present) {
-            present_w = local_viewport_wide
-                ? (uint32_t)gpu_ws_netplay_local_viewport_width()
-                : (w + (uint32_t)ws_nw_extra());
-        }
-
-        /* The software wide readback can exceed the canonical 640px staging
-         * width, especially on high-resolution and resized adaptive frames. */
-        const int staging_scale = std::max(1, std::min(
-            std::max(g_video_scale, gr_scale()), SW_MAX_INTERNAL_SCALE));
-        const size_t staging_pixels = (size_t)present_w * std::max(h, present_h) *
-                                      (size_t)staging_scale * staging_scale;
-        if (!ensure_sdl_pixel_buf_capacity(staging_pixels)) return ep;
-
-        /* Ring the classification now that it's final (only the software/CPU
-         * wide path below can still fall back — it amends this entry). A
-         * CANONICAL game frame on a widescreen window IS the stretch. */
-        PresRingEntry* pres_entry = present_ring_commit(
-            fmv_frame ? PRES_PATH_NATIVE_43
-                      : (wide_present ? PRES_PATH_WIDE : PRES_PATH_CANONICAL),
-            (uint16_t)w, (uint16_t)present_h, (uint16_t)present_w);
-
-        /* OpenGL: 15-bit frames ALWAYS present straight from the authoritative
-         * VRAM FBO — one deterministic path (the old per-frame FBO-vs-CPU
-         * alternation caused the menu seam/jitter). 24-bit (FMV) frames and
-         * the PSX_GL_FORCE_CPU_PRESENT diagnostic use the CPU readout below.
-         * depth24: do NOT sync_cpu (FBO readback can clobber packed RGB888) and
-         * do NOT flush_cpu_uploads (MDEC already wrote the CPU mirror; forcing
-         * FBO uploads every frame cut MotK intro from ~50 to ~30 FPS). */
-
-        /* Netplay local viewport without native-wide columns (squash or 4:3):
-         * present this peer's half straight from the high-resolution FBO.
-         * The CPU crop below reads the 1x canonical frame, which throws away
-         * internal resolution and smears the proportion-corrected HUD. */
-        if (g_gl_active && g_gl_fbo_present && game_view) {
-            gl_renderer_present_vram((int)(di.display_x + gv_x),
-                                     (int)(di.display_y + gv_y),
-                                     (int)gv_w, (int)gv_h,
-                                     g_video_aa ? 1 : 0, 1);
-            return ep;
-        }
-        if (g_gl_active && g_gl_fbo_present && !di.depth24 &&
-            local_viewport_crop && !local_viewport_wide) {
-            const int half = (int)w / 2;
-            const int half_x = (int)di.display_x +
-                (local_viewport_slot == 1 ? (int)w - half : 0);
-            gl_renderer_present_vram(half_x, (int)di.display_y, half, (int)h,
-                                     g_video_aa ? 1 : 0, 0);
-            return ep;
-        }
-        if (g_gl_active && g_gl_fbo_present && !di.depth24 &&
-            (!local_viewport_crop || local_viewport_wide) && !game_view) {
-            if (wide_present) {
+    if (di.disabled || di.width == 0 || di.height == 0) {
+        /* After savestate load, always restage once even if we blanked
+         * earlier in the session -- otherwise the window keeps a stale
+         * pre-load frame while vblanks (and FPS) keep advancing. */
+        if (!s_disabled_frame_presented || s_force_present_after_load) {
+            s_disabled_frame_presented = true;
+            s_force_present_after_load = false;
+            if (g_gl_active) {
+                gl_renderer_present_blank();
             } else {
-                static const bool display_rate = [] {
-                    return false;
-                }();
-                gl_renderer_present_vram((int)di.display_x, (int)di.display_y,
-                                         (int)present_w, (int)h, g_video_aa ? 1 : 0,
-                                         (fmv_frame) ? 1 : 0);
-                return ep;
-            }
-        }
-        if (g_gl_active && !di.depth24) gl_renderer_sync_cpu();
-
-        /* The hi-res mirror is a 15-bit copy of VRAM; 24-bit display (FMV)
-         * reads packed bytes the mirror can't represent, so fall back to the
-         * native path for those frames (the present filter still upscales).
-         * SW-only netplay present: native scanout. Dual-raster FBO present
-         * already returned above at GL SSAA. */
-        /* Under OpenGL the CPU-side display readout is native (the software
-         * mirror stays 1x; the internal resolution lives in the GL FBO), so
-         * this path presents at 1x. Treating that native image as S-scaled
-         * showed a magnified top-left slice. */
-        if (g_gl_active)
-            active_scale = 1;
-        else
-            active_scale = (g_video_scale > 1 && !di.depth24) ? g_video_scale : 1;
-
-        if (wide_present) {
-            /* The wide compositor surface is at the renderer's REAL internal
-             * scale, which gr_render_wide_display uses for its readback pitch.
-             * Use gr_scale() (== that internal scale) rather than g_video_scale:
-             * on the GL backend g_video_scale can be stale (1) while the renderer
-             * supersamples at 2, and a mismatch makes the present read the wide
-             * buffer at the wrong width (a magnified top-left slice). gr_scale()
-             * is guaranteed to match the readback. Falls back to the canonical
-             * hires path if the displayed buffer has no surface yet. */
-            int s = gr_scale();
-            int sw = (int)present_w * s;
-            int base_x = local_viewport_wide
-                ? gpu_ws_netplay_local_viewport_base_x()
-                : (int)di.display_x;
-            /* The staging buffer is sized for at most SW_MAX_INTERNAL_SCALE;
-             * a GL wide surface at a higher scale falls back to canonical. */
-            int n = ((size_t)sw * (size_t)h * (size_t)s <= sdl_pixel_buf_capacity)
-                ? gr_render_wide_display(sdl_pixel_buf, (int)(sw * sizeof(uint32_t)),
-                                         base_x, (int)di.display_y, (int)h)
-                : 0;
-            if (n > 0) {
-                active_scale = s;
-            } else {
-                wide_present = false;
-                local_viewport_wide = false;
-                present_w = w;
-                pres_entry->path          = PRES_PATH_CANONICAL;
-                pres_entry->wide_fellback = 1;
-                pres_entry->present_w     = (uint16_t)present_w;
-            }
-        }
-        /* depth24 (MotK crawl is 128 lines): pin short bands for letterbox even
-         * when fmv_frame is false on a plain 4:3 window (ws layer not engaged). */
-        pin_43 = (fmv_frame || di.depth24);
-        if (!wide_present) {
-            /* Never hires-present under netplay CPU-auth (even if settings say
-             * 4× — that preference is offline-only). */
-            if (active_scale > 1) {
-                int sw = (int)present_w * active_scale;
-                gr_render_display_hires(sdl_pixel_buf, (int)(sw * sizeof(uint32_t)),
-                                        (int)di.display_x, (int)di.display_y,
-                                        (int)present_w, (int)h);
-            } else if (di.depth24) {
-                /* Batch per-scanline (see gpu_depth24_present_row) — the
-                 * per-pixel call chain was the dominant FMV present cost
-                 * (3x the VRAM touches of the 16-bit path below). */
-                depth24_stage_scanout(&di, sdl_pixel_buf, present_w);
-            } else {
-                for (uint32_t y = 0; y < h; y++) {
-                    for (uint32_t x = 0; x < present_w; x++) {
-                        sdl_pixel_buf[y * present_w + x] = gpu_display_pixel_argb(&di, x, y);
-                    }
+                if (!sdl_renderer && ensure_sw_sdl_present() != 0)
+                    return ep;
+                if (sdl_renderer) {
+                    SDL_SetRenderDrawColor(sdl_renderer, 0, 0, 0, 255);
+                    SDL_RenderClear(sdl_renderer);
+                    host_osd_draw_sdl(sdl_renderer);
+                    software_present_with_telemetry(sdl_renderer);
                 }
             }
         }
-
-        int present_px_w = (int)present_w * active_scale;
-        int present_px_h = (int)present_h * active_scale;
-        if (game_view && !wide_present) {
-            crop_present_to_game_local_view(sdl_pixel_buf, present_px_w,
-                                            active_scale, gv_x, gv_y,
-                                            gv_w, gv_h);
-            present_px_w = (int)gv_w * active_scale;
-            present_px_h = (int)gv_h * active_scale;
-            pin_43 = true;
-            game_view_applied = true;
-        } else if (!local_viewport_wide &&
-            crop_present_to_netplay_local_viewport(sdl_pixel_buf,
-                                                   &present_px_w,
-                                                   present_px_h)) {
-            pin_43 = false;
-            local_viewport_crop_applied = true;
-        }
-
+        return ep;
     }
-
-    /* Update only the active display rectangle. The backing texture is sized
-     * 640x512 (times the supersampling factor), while games can switch to
-     * smaller modes such as 320x224 for FMV; presenting the full texture would
-     * leave the active image stuck in the upper-left portion of the window. */
-
-    int src_w = (int)present_w * active_scale;
-    int src_h = (int)present_h * active_scale;
-    if (local_viewport_crop_applied && src_w >= 2)
-        src_w /= 2;
-    if (game_view_applied) {
-        src_w = (int)gv_w * active_scale;
-        src_h = (int)gv_h * active_scale;
-    }
+    s_disabled_frame_presented = false;
+    s_force_present_after_load = false;
+    const bool pin_43 = !g_ws_engaged;          /* before the game starts */
     if (g_gl_active) {
-        /* OpenGL present: upload the active display rect and draw a full-screen
-         * quad. Either SwapWindow vsync OR the wall-clock pacer owns timing,
-         * never both. 24-bit (FMV) frames pin to native 4:3. */
-        gl_renderer_present(sdl_pixel_buf, src_w, src_h,
-                            g_video_aa ? 1 : 0,
-                            pin_43 ? 1 : 0, 0 /* full width */,
-                            psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
-                            cdrom_get_stream_generation(), cdrom_get_stream_start_lba(),
-                            cdrom_get_delivered_lba(),
-                            mdec_get_decode_count());
-    } else {
-    if ((!sdl_renderer || !sdl_texture) && ensure_sw_sdl_present() != 0)
+        gl_renderer_present_vram((int)di.display_x, (int)di.display_y, (int)di.width, (int)di.height,
+                                 g_video_aa ? 1 : 0, pin_43 ? 1 : 0);
         return ep;
-    if (!sdl_renderer || !sdl_texture)
-        return ep;
-    if (ensure_sdl_present_texture(std::max(1, src_w), std::max(1, src_h)) != 0)
-        return ep;
-    SDL_Rect src = { 0, 0, src_w, src_h };
-    SDL_UpdateTexture(sdl_texture, &src, sdl_pixel_buf,
-                      (int)(src_w * sizeof(uint32_t)));
-
-    {
-        GpuDisplayInfo tdi;
-        gpu_get_display_info(&tdi);
     }
-    /* Short FMV bands only update [0..src_h). Linear sampling at the bottom
-     * edge blends with uninitialized texels below (X11 SDL backends often
-     * show that as a thin white strip; Wayland may not). Pad one black row
-     * so any residual linear fringe is black, matching the letterbox. */
+
+    /* Drawn by the CPU: one texture the size of the picture, stretched to the window. */
     const int tex_scale = g_video_scale;
-    const int tex_h = (int)PSX_DISPLAY_PRESENT_MAX_HEIGHT * tex_scale;
-    if (src_w > 0 && src_h > 0 && src_h < tex_h) {
-        static std::vector<uint32_t> black_pad;
-        black_pad.assign((size_t)src_w, 0xFF000000u);
+    const int src_w = (int)di.width * tex_scale, src_h = (int)di.height * tex_scale;
+    if ((!sdl_renderer || !sdl_texture) && ensure_sw_sdl_present() != 0) return ep;
+    if (!sdl_renderer || !sdl_texture) return ep;
+    if (!ensure_sdl_pixel_buf_capacity((size_t)src_w * (size_t)src_h) ||
+        ensure_sdl_present_texture(src_w, src_h) != 0) return ep;
+    {
+    sfex_soft_picture(sdl_pixel_buf, src_w * (int)sizeof(uint32_t),
+                      (int)di.display_x, (int)di.display_y, (int)di.width, (int)di.height);
+    SDL_Rect src = { 0, 0, src_w, src_h };
+    SDL_UpdateTexture(sdl_texture, &src, sdl_pixel_buf, src_w * (int)sizeof(uint32_t));
+    /* One black row below, or linear sampling blends the bottom edge with old texels. */
+    if (src_h < sdl_texture_height) {
+        const std::vector<uint32_t> black((size_t)src_w, 0xFF000000u);
         SDL_Rect pad = { 0, src_h, src_w, 1 };
-        SDL_UpdateTexture(sdl_texture, &pad, black_pad.data(),
-                          (int)(src_w * sizeof(uint32_t)));
+        SDL_UpdateTexture(sdl_texture, &pad, black.data(), src_w * (int)sizeof(uint32_t));
     }
-
-    /* FMV (24-bit) frames are authored 4:3 with no GTE squash to compensate
-     * the widescreen stretch — pillarbox them at native 4:3 instead. Same for
-     * native-wide game frames that could not present wide (pin_43): canonical
-     * content is never stretched across the wide window. */
-    int dst_w = pin_43 ? 640 * tex_scale : g_logical_w;
-    int dst_h = 480 * tex_scale;
-    SDL_Rect dst = { (g_logical_w - dst_w) / 2, 0, dst_w, dst_h };
-    /* Match GL: short display bands letterbox inside the 4:3 rect. */
-    if (pin_43 && present_h > 0 && present_h < 240) {
-        int content_h = (dst_h * (int)present_h) / 240;
-        if (content_h < 1) content_h = 1;
-        dst.y = (dst_h - content_h) / 2;
-        dst.h = content_h;
-    }
+    const int dst_w = pin_43 ? 640 * tex_scale : g_logical_w;
+    SDL_Rect dst = { (g_logical_w - dst_w) / 2, 0, dst_w, 480 * tex_scale };
     /* Always clear black: hot-path RenderClear used to inherit the backend
      * default draw color (often white), so letterbox margins under short FMV
      * bands flashed as a bright strip on some X11 SDL drivers. */
@@ -4993,7 +4610,6 @@ static void host_pause_service(void) {
     }
 }
 
-static int g_player_geometry_set = 0, g_player_texture_set = 0;
 /* Los ajustes de imagen; su valor de fabrica esta en sfex_settings.cpp. */
 static void apply_picture_settings(const SfexSettings& s) {
     auto index = [&](const char* id, std::initializer_list<const char*> values) {
@@ -5021,8 +4637,6 @@ static void apply_picture_settings(const SfexSettings& s) {
         : s.is("video.texture_filtering", "xbr") ? PSX_TEXTURE_FILTER_XBR : PSX_TEXTURE_FILTER_STABLE_WORLD;
     g_video_geometry_correction = s.flag("video.geometry_correction") ? 1 : 0;
     g_video_perspective_texturing = s.flag("video.perspective_texturing") ? 1 : 0;
-    g_player_geometry_set = s.has("video.geometry_correction") ? 1 : 0;
-    g_player_texture_set = s.has("video.perspective_texturing") ? 1 : 0;
 }
 static int pad_mode_of(const std::string& name) {
     return name == "analog" ? PAD_MODE_ANALOG : name == "negcon" ? PAD_MODE_NEGCON
@@ -5443,26 +5057,16 @@ int main(int argc, char** argv) {
 
     if (g_headless_opengl) g_video_renderer = 1;
 
-    gl_renderer_set_cpu_auth_dual(0);
     {
-        /* Select the renderer backend BEFORE gpu_init() (which runs gr_init ->
-         * the backend's init on the VRAM buffer). Software is the default and
-         * the fallback; an unavailable OpenGL backend reverts to software.
-         * Ordinary headless has no context and uses software. The explicit
-         * hidden-OpenGL mode creates a context below and refuses fallback. */
-        const int backend_renderer = g_headless && !g_headless_opengl ? 0 : g_video_renderer;
-        gr_set_backend(backend_renderer == 2 ? GR_BACKEND_VULKAN :
-                       backend_renderer == 1 ? GR_BACKEND_OPENGL :
-                                               GR_BACKEND_SOFTWARE);
-        std::fprintf(stdout, "sfex: renderer backend requested: %s%s\n",
-                     backend_renderer == 2 ? "vulkan" :
-                     backend_renderer == 1 ? "opengl" : "software",
-                     g_headless_opengl ? " (hidden context)" :
-                     g_headless && g_video_renderer != 0 ? " (headless)" : "");
+        /* Before gpu_init(), which hands over the video memory. Without a window
+         * there is no OpenGL, except in the hidden-OpenGL mode. */
+        const bool opengl = g_video_renderer == 1 && !(g_headless && !g_headless_opengl);
+        sfex_draw = opengl ? &SFEX_DRAW_GL : &SFEX_DRAW_SOFT;
+        std::fprintf(stdout, "sfex: renderer = %s\n", opengl ? "opengl" : "software");
     }
     gpu_init();
     /* Internal-resolution supersampling (SSAA). Must follow gpu_init.
-     * Dual-raster: gr_set_scale(N) arms GL hr FBO @ N× while glb_set_scale
+     * Dual-raster: sfex_draw->set_scale(N) arms GL hr FBO @ N× while glb_set_scale
      * keeps SW at 1×. SW-only netplay: force scale 1. Offline: full SSAA. */
     apply_internal_resolution(match_display_px_h(nullptr));
     if (g_video_scale < 1) g_video_scale = 1;
@@ -5471,8 +5075,8 @@ int main(int argc, char** argv) {
          * and clamps there to the driver's texture limits and a memory budget
          * (gl_scale_limits.h), so only its compile-time bound applies here.
          * Software keeps a CPU mirror of 1 MiB*S^2 and Vulkan accepts 1..4. */
-        const int ceiling = (g_video_renderer == 1) ? GL_MAX_INTERNAL_SCALE
-                                                    : SW_MAX_INTERNAL_SCALE;
+        const int ceiling = (g_video_renderer == 1) ? SFEX_GL_MAX_SCALE
+                                                    : SFEX_SOFT_MAX_SCALE;
         if (g_video_scale > ceiling) {
             std::fprintf(stdout, "sfex: supersampling %dx clamped to %dx "
                          "(%s maximum)\n", g_video_scale, ceiling,
@@ -5480,51 +5084,17 @@ int main(int argc, char** argv) {
             g_video_scale = ceiling;
         }
     }
-    gr_set_scale(g_video_scale);
+    sfex_draw->set_scale(g_video_scale);
     /* The scale we asked the backend for. Read it before the reflection below:
-     * the GL backend's gr_scale() reports its REAL internal scale, which is
+     * the GL backend's sfex_draw->scale() reports its REAL internal scale, which is
      * still 0/1 until the GL context comes up later, so g_video_scale does not
      * hold the effective factor at this point. */
     const int requested_scale = g_video_scale;
     g_video_requested_scale = requested_scale;
     g_video_scale_applies = true;
-    g_video_scale = gr_scale(); /* reflect any clamp / alloc fallback */
-    gr_set_texture_filter(g_video_texfilter);
-    /* Sub-pixel vertex precision + perspective-correct UVs. Both default off;
-     * with both off every setter below leaves the tracking caches disabled and
-     * the draw path is the faithful integer one, unchanged. */
-    /* Env overrides (debug/validation path, like PSX_BIOS_HLE): arm the
-     * corrections from process start so free-running (headless) boots can be
-     * measured from the first projected vertex — a TCP toggle always arrives
-     * after the interesting window. '0' = off, anything else = on. They win
-     * over the player's settings too, so an A/B run can switch it off. */
-    /* The [video] baseline and the player's PGXP settings, plus any request a
-     * title mod's activation recorded (start_mod_session ran above, for the
-     * first boot and for a rematch); psx_pgxp_session_arm takes that request,
-     * so it cannot outlive this session (pgxp_session.h). */
-    PSXPgxpSessionConfig pgxp_cfg{};
-    pgxp_cfg.player_geometry_set=g_player_geometry_set;
-    pgxp_cfg.player_texture_set=g_player_texture_set;
-    pgxp_cfg.video_geometry = g_video_geometry_correction;
-    pgxp_cfg.video_texture = g_video_perspective_texturing;
-    pgxp_cfg.video_cpu_mode = 0;
-    pgxp_cfg.tolerance = 0.5f;
-    pgxp_cfg.position_fallback = 1;
-    pgxp_cfg.tolerance_set = 0;
-    pgxp_cfg.position_fallback_set = 0;
-    pgxp_cfg.preserve_projection = 1;
-    pgxp_cfg.mod_only = 0;
-    /* Precise culling changes guest NCLIP results from host-only shadows, so
-     * a netplay match holds it off whatever the settings say. */
-    pgxp_cfg.netplay = 0;
-    /* The player's CPU-mode choice and precise culling: both are read by
-     * psx_pgxp_session_arm alongside the fields above. */
-    pgxp_cfg.player_cpu_mode_set = 0;
-    pgxp_cfg.player_culling = 0;
-    PSXPgxpSessionInputs pgxp_in{};
-    const PSXPgxpSessionArm pgxp_arm = psx_pgxp_session_arm(&pgxp_cfg, &pgxp_in);
-    if (pgxp_in.env_geometry >= 0) g_video_geometry_correction = pgxp_in.env_geometry;
-    if (pgxp_in.env_texture >= 0) g_video_perspective_texturing = pgxp_in.env_texture;
+    g_video_scale = sfex_draw->scale(); /* reflect any clamp / alloc fallback */
+    sfex_draw->set_filter(g_video_texfilter);
+    sfex_exact_set(g_video_geometry_correction, g_video_perspective_texturing);
     gl_renderer_set_pgxp_depth(0);
     gl_renderer_set_texture_lod(g_video_texture_lod, g_video_aniso);
     gl_renderer_set_dithering(g_video_dithering);
@@ -5534,16 +5104,8 @@ int main(int argc, char** argv) {
  /* retired legacy presentation */
     gl_renderer_set_scanlines(g_video_scanlines ? 1 : 0,
                               g_video_scanline_strength);
-    if (pgxp_arm.geometry || pgxp_arm.texture) {
-        std::fprintf(stdout,
-                     "sfex: geometry correction %s, perspective texturing %s%s%s%s\n",
-                     pgxp_arm.geometry ? "on" : "off",
-                     pgxp_arm.texture ? "on" : "off",
-                     pgxp_arm.culling ? ", precise culling" : "",
-                     pgxp_in.mod_enabled ? " (title mod)" : "",
-                     (pgxp_arm.geometry && requested_scale < 2)
-                         ? " (needs an internal resolution of 2x or more to be visible)" : "");
-    }
+    std::fprintf(stdout, "sfex: exact vertices %s, perspective textures %s\n",
+                 sfex_exact_geometry ? "on" : "off", sfex_exact_perspective ? "on" : "off");
     /* Display aspect. Identity at the default 4:3. The present letterbox uses
      * this aspect; native-wide fills it with a genuinely wider frame (no
      * stretch), squash mode stretches the 4:3 frame into it. */
@@ -5615,12 +5177,6 @@ int main(int argc, char** argv) {
     }
     {
         std::atexit(memcard_flush_all);
-        /* Persist the game's native OPTION settings on any exit path (belt-and-
-         * suspenders; save-on-change already persists them live). No-op if not yet
-         * armed, so it can't overwrite the saved file with boot defaults. */
-        std::atexit(game_options_save_now);
-   /* diagnostic history; a no-op without rings */
-
         sfex_crash_watch();
     }
     /* Register game entry_pc for post-BIOS disc speed switch. Fires once when
@@ -5660,7 +5216,7 @@ int main(int argc, char** argv) {
         (void)gl_renderer_set_post_aa(g_video_post_aa);
         gl_renderer_set_bloom(g_video_bloom);
         g_gl_active = gl_renderer_init_context(s_headless_gl_window) != 0;
-        if (!g_gl_active || gr_backend() != GR_BACKEND_OPENGL ||
+        if (!g_gl_active || sfex_draw != &SFEX_DRAW_GL ||
             !(SDL_GetWindowFlags(s_headless_gl_window) & SDL_WINDOW_HIDDEN)) {
             std::fprintf(stderr, "sfex: hidden OpenGL validation unavailable; refusing fallback\n");
             if (g_gl_active) gl_renderer_shutdown();
@@ -5669,7 +5225,7 @@ int main(int argc, char** argv) {
             SDL_Quit();
             return 1;
         }
-        g_video_scale = gr_scale();
+        g_video_scale = sfex_draw->scale();
         std::fprintf(stdout, "sfex: hidden OpenGL headless enabled (backend=opengl hidden=1 audio=0 controllers=0)\n");
     } else {
         std::fprintf(stdout, "sfex: headless frontend enabled\n");
@@ -5848,8 +5404,8 @@ int main(int argc, char** argv) {
         if (g_video_scale_applies && ir != PSX_IR_UNSET &&
             (ir == PSX_IR_DISPLAY)) {
             const int dh = match_display_px_h(sdl_window);
-            const int s = psx_resolve_internal_scale_ss_cap(ir, PSX_IR_DEFAULT_REF_LINES, dh, GL_MAX_INTERNAL_SCALE, 1000, 0);
-            gr_set_scale(s);
+            const int s = psx_resolve_internal_scale_ss_cap(ir, PSX_IR_DEFAULT_REF_LINES, dh, SFEX_GL_MAX_SCALE, 1000, 0);
+            sfex_draw->set_scale(s);
             g_video_requested_scale = s;
             const char *label = psx_ir_label_for(ir);
             std::fprintf(stdout, "sfex: internal resolution %s: "
@@ -5912,17 +5468,14 @@ int main(int argc, char** argv) {
          * game's first frame. */
         if (g_gl_active) gl_renderer_present_blank();
         if (!g_gl_active) {
-            gr_set_backend(GR_BACKEND_SOFTWARE);
-            gl_renderer_set_cpu_auth_dual(0);
-            g_gl_fbo_present = 0;
+            sfex_draw = &SFEX_DRAW_SOFT;
         } 
         /* The GL backend establishes its real internal scale HERE (raster init),
-         * which is AFTER the earlier offline `g_video_scale = gr_scale()` sync.
+         * which is AFTER the earlier offline `g_video_scale = sfex_draw->scale()` sync.
          * Re-sync offline so staging matches. Netplay keeps g_video_scale as
-         * the settings preference (equals gr_scale() under dual-raster). */
-        g_video_scale = gr_scale();
+         * the settings preference (equals sfex_draw->scale() under dual-raster). */
+        g_video_scale = sfex_draw->scale();
     }
-    latency_ring_set_present_mode(present_effective_swap_interval());
     /* Title bar shows the clean game title (set at window creation); the active
      * renderer is reported via the debug server / config, not appended here. */
 
@@ -5989,10 +5542,10 @@ int main(int argc, char** argv) {
      * canvas, times the supersampling factor. Netplay: 1×. */
     {
         /* The CPU present path only runs above 1x on the software backend
-         * (<= SW_MAX_INTERNAL_SCALE); under OpenGL it is native (see
+         * (<= SFEX_SOFT_MAX_SCALE); under OpenGL it is native (see
          * active_scale), so an 8K GL scale never sizes this buffer by S^2. */
         int tex_scale = g_video_scale;
-        if (tex_scale > SW_MAX_INTERNAL_SCALE) tex_scale = SW_MAX_INTERNAL_SCALE;
+        if (tex_scale > SFEX_SOFT_MAX_SCALE) tex_scale = SFEX_SOFT_MAX_SCALE;
         if (!ensure_sdl_pixel_buf_capacity(
                 (size_t)640 * tex_scale * PSX_DISPLAY_PRESENT_MAX_HEIGHT *
                 tex_scale)) {
@@ -6052,9 +5605,7 @@ int main(int argc, char** argv) {
 
     {
         savestate_configure(memcard_dir.string().c_str(), SFEX_KERNEL_ID, kExeEntry, "states", 0);
-        psx_rewind_configure(SFEX_KERNEL_ID, kExeEntry);
-        /* Capture starts at the first guest vblank after a successful restore. */
-
+        if (g_psx_netbench) g_psx_netbench->configure(SFEX_KERNEL_ID, kExeEntry);
     }
 
     s_replay_cpu = &cpu;
@@ -6068,10 +5619,7 @@ int main(int argc, char** argv) {
      * performs the power-on recompute. */
     psx_irq_set_cause_ptr(&cpu.cop0[13]);
 
-    /* Wire debug server to CPU state for register queries. */
-    debug_server_set_cpu(&cpu);
-    /* Solo rollback resim self-check (PSX_RB_SELFCHECK=1, offline only). */
-    psx_selfcheck_init(&cpu, SFEX_KERNEL_ID, kExeEntry);
+    debug_cpu_ptr = &cpu;       /* sfex_crash.c */
 
     /* Execute. */
     std::fprintf(stdout, "sfex: executing from PC=0x%08X\n", cpu.pc);

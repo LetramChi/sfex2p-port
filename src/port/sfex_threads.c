@@ -40,8 +40,7 @@ static uint32_t s_return_to;             /* quien paso el turno, por si el otro 
 
 /* Contrato de llamadas del codigo generado (cpu_state.h). */
 int      g_psx_call_bail;
-uint64_t g_psx_bail_first, g_psx_bail_resolved, g_psx_bail_flattened, g_psx_bail_anomaly;
-void psx_bail_record(uint32_t site, uint32_t site_sp, uint32_t pc, uint32_t sp) { (void)site; (void)site_sp; (void)pc; (void)sp; }
+uint64_t g_psx_bail_first, g_psx_bail_resolved, g_psx_bail_flattened;
 
 static void stop(const char* what, uint32_t a, uint32_t b)
 {

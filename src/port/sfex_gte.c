@@ -16,7 +16,7 @@
 #include <string.h>
 
 #include "cpu_state.h"
-#include "pgxp.h"
+#include "sfex_exact.h"
 #include "sfex_log.h"
 
 enum {   /* registros */
@@ -125,73 +125,6 @@ static uint32_t divide(uint32_t h, uint32_t z)
     return q > 0x1FFFF ? 0x1FFFF : q;
 }
 
-/* PGXP, respaldo: la ultima posicion sin redondear vista en cada punto de la
- * pantalla, para los vertices que el juego copio por un camino que no se sigue.
- * Si en un mismo punto cayeron dos posiciones distintas, no se adivina. */
-#define SIDE 2048u
-typedef struct { int32_t x16, y16; uint32_t age, unsure; } Seen;
-static Seen*    s_seen;                  /* se reserva al encender PGXP (64 MB) */
-static uint32_t s_age = 1;
-static int      s_geometry;              /* opcion PGXP del menu */
-static void forget_seen(void)
-{
-    if (++s_age) return;
-    if (s_seen) memset(s_seen, 0, (size_t)SIDE * SIDE * sizeof *s_seen);
-    s_age = 1;
-}
-static Seen* seen_at(uint32_t word)
-{
-    const int32_t x = (int16_t)word, y = (int16_t)(word >> 16);
-    if (x < -1024 || x > 1023 || y < -1024 || y > 1023) return NULL;
-    return &s_seen[(uint32_t)(y + 1024) * SIDE + (uint32_t)(x + 1024)];
-}
-static void note_seen(uint32_t word, int64_t x16, int64_t y16)
-{
-    const int32_t x = (int16_t)word, y = (int16_t)(word >> 16);
-    if (!s_geometry || !s_seen || !pgxp_active() || !pgxp_position_fallback()) return;
-    if (x <= -0x400 || x >= 0x3FF || y <= -0x400 || y >= 0x3FF) return;     /* en el limite */
-    Seen* const e = seen_at(word);
-    if (e->age == s_age) {
-        if (e->x16 != (int32_t)x16 || e->y16 != (int32_t)y16) e->unsure = 1;
-        return;
-    }
-    e->x16 = (int32_t)x16;
-    e->y16 = (int32_t)y16;
-    e->unsure = 0;
-    e->age = s_age;
-}
-
-static void to_pgxp(const struct CPUState* cpu, const int64_t mac[3], int shift, int lm,
-                    int64_t sx16, int64_t sy16)
-{
-    const int64_t limit = (int64_t)4096 << 16;      /* que no de la vuelta en 32 bits */
-    int32_t x = (int32_t)(sx16 < -limit ? -limit : sx16 > limit - 1 ? limit - 1 : sx16);
-    int32_t y = (int32_t)(sy16 < -limit ? -limit : sy16 > limit - 1 ? limit - 1 : sy16);
-    const uint32_t sxy = cpu->gte_data[SXY2], z = cpu->gte_data[SZ3], h = cpu->gte_ctrl[H] & 0xFFFFu;
-    int unclamped = 0;
-    if (pgxp_preserve_projection()) {
-        int32_t ex, ey;
-        const int precise = pgxp_project_precise(mac[0], mac[1], mac[2], shift, ir(cpu, 1), ir(cpu, 2),
-                                                 z, h, (int32_t)cpu->gte_ctrl[OFX],
-                                                 (int32_t)cpu->gte_ctrl[OFY], 1, 1, &ex, &ey);
-        if (precise == 2 || (precise == 1 && pgxp_ppp_accept(ex, ey, sxy))) {
-            unclamped = precise == 2;
-            x = ex;
-            y = ey;
-        }
-    }
-    pgxp_gte_push_sxy(x, y, (uint16_t)z, sxy);
-    if (unclamped) pgxp_gte_mark_unclamped((uint32_t)(mac[2] >> 12));
-    if (pgxp_projection_tracking() && shift == 12 && !lm) {
-        const double depth = (double)(mac[2] >> 12);
-        const PGXPProjection p = {
-            (float)((int32_t)cpu->gte_ctrl[OFX] / 65536.0 * depth + (double)(int32_t)cpu->gte_data[MAC1] * h),
-            (float)((int32_t)cpu->gte_ctrl[OFY] / 65536.0 * depth + (double)(int32_t)cpu->gte_data[MAC1 + 1] * h),
-            (float)depth, (float)h / 2.0f };
-        pgxp_gte_set_projection(&p);
-    }
-}
-
 /* RTPS (un vertice) y RTPT (tres; la profundidad de niebla, solo del ultimo). */
 static void project(struct CPUState* cpu, int count, int shift, int lm)
 {
@@ -233,9 +166,10 @@ static void project(struct CPUState* cpu, int count, int shift, int lm)
         d[SXY0] = d[SXY0 + 1];
         d[SXY0 + 1] = d[SXY2];
         d[SXY2] = (uint32_t)sy << 16 | ((uint32_t)sx & 0xFFFFu);
-        if (pgxp_active()) {
-            to_pgxp(cpu, mac, shift, lm, sx16, sy16);
-            note_seen(d[SXY2], sx16, sy16);
+        if (sfex_exact_on) {
+            const SfexExactIn in = { { mac[0], mac[1], mac[2] }, sx16, sy16, shift, ir(cpu, 1), ir(cpu, 2),
+                                     (int32_t)c[OFX], (int32_t)c[OFY], d[SZ3], c[H] & 0xFFFFu, d[SXY2] };
+            sfex_exact_vertex(&in);
         }
     }
     const int64_t fog = (int64_t)(int16_t)c[DQA] * q + (int32_t)c[DQB];
@@ -287,20 +221,6 @@ static int transform(struct CPUState* cpu, uint32_t op, int shift, int lm)
         int64_t a = wrap44(t[r] + (int64_t)m[r][0] * v[0], r + 1);
         a = wrap44(a + (int64_t)m[r][1] * v[1], r + 1);
         set_mac(cpu, r + 1, a + (int64_t)m[r][2] * v[2], shift, lm);
-    }
-    if (pgxp_active()) {
-        PGXPMvmva p;
-        memset(&p, 0, sizeof p);
-        p.mx = mx; p.vv = vv; p.tv = tv; p.shift = shift;
-        memcpy(p.m, m, sizeof p.m);
-        memcpy(p.v, v, sizeof p.v);
-        memcpy(p.t, t, sizeof p.t);
-        for (int i = 0; i < 3; i++) {
-            p.mac[i] = (int32_t)cpu->gte_data[MAC1 + i];
-            p.ir[i] = (int16_t)ir(cpu, i + 1);
-        }
-        p.flag = s_flag & F_ERROR ? s_flag | 0x80000000u : s_flag;
-        pgxp_gte_mvmva(&p);
     }
     return 1;
 }
@@ -384,7 +304,6 @@ void gte_execute(struct CPUState* cpu, uint32_t op)
         static int told;
         if (!told++) sfex_logf("sfex: 3D: operacion %08X, que no estaba prevista\n", (unsigned)op);
     }
-    if (pgxp_active()) pgxp_gte_op_end(op & 0x3Fu);
     mirrors(cpu);
     cpu->gte_ctrl[FLAG] = s_flag & F_ERROR ? s_flag | 0x80000000u : s_flag;
     psx_gte_set(cpu, psx_gte_cmd_latency(op));
@@ -424,7 +343,7 @@ void gte_write_data(struct CPUState* cpu, uint8_t reg, uint32_t value)
         d[reg] = value;
     }
     mirrors(cpu);
-    if (reg >= SXY0 && reg <= SXYP && pgxp_active()) pgxp_gte_reg_written(reg, value);
+    if (reg >= SXY0 && reg <= SXYP && sfex_exact_on) sfex_exact_written(reg, value);
 }
 void gte_write_ctrl(struct CPUState* cpu, uint8_t reg, uint32_t value)
 {
@@ -447,39 +366,8 @@ void gte_canonicalize_cpu_state(struct CPUState* cpu)
         if (is_signed_ctrl(i)) cpu->gte_ctrl[i] = s16(cpu->gte_ctrl[i]);
     }
     mirrors(cpu);
-    pgxp_invalidate_all();
-    forget_seen();
+    sfex_exact_forget();
 }
 
-/* --- lo que pregunta psxrecomp --------------------------------------------------------------- */
-void gpu_pgxp_rederive_enable(void);
-void gte_geometry_correction_set(int on)
-{
-    if (on && !s_seen) s_seen = (Seen*)calloc((size_t)SIDE * SIDE, sizeof *s_seen);
-    s_geometry = on && s_seen;
-    forget_seen();
-    gpu_pgxp_rederive_enable();
-}
-int  gte_geometry_correction_enabled(void) { return s_geometry; }
-void gte_precision_store_word(uint32_t addr, uint8_t reg)
-{
-    if (reg >= SXY0 && reg <= SXYP) pgxp_store_gte_reg(addr, reg);
-}
-int gte_precision_load_word(uint32_t addr, uint32_t word, int32_t* x16, int32_t* y16, uint16_t* z)
-{
-    return pgxp_load_precise_word(addr, word, x16, y16, z);
-}
-int gte_geometry_correction_lookup(uint32_t word, int32_t* x16, int32_t* y16)
-{
-    const Seen* const e = s_geometry && s_seen ? seen_at(word) : NULL;
-    if (!e || e->age != s_age || e->unsure) return 0;
-    if (x16) *x16 = e->x16;
-    if (y16) *y16 = e->y16;
-    return 1;
-}
-int gte_geometry_correction_lookup_probe(uint32_t word, int32_t* x16, int32_t* y16)
-{
-    return gte_geometry_correction_lookup(word, x16, y16);
-}
 /* Comparador de overlays de psxrecomp: corre dos veces lo mismo. Se va con el. */
 /* Pantalla ancha y campo de vision: no se usan. */

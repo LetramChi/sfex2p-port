@@ -583,9 +583,6 @@ void psx_mod_instruction(CPUState* cpu, uint32_t address, uint32_t instruction)
     }
 }
 uint32_t psx_mod_memory_address(const CPUState*, uint32_t, uint32_t, uint32_t address) { return address; }
-void mod_runtime_on_dispatch(uint32_t) {}
-int  mod_runtime_interpreted_pc_is_mod(uint32_t) { return psx_mod_function_entry_active(); }
-int  psx_mod_host_output_scope(void) { return 0; }
 
 void mod_runtime_function_entry_context_save(ModFunctionEntryContext* out)
 {
@@ -611,11 +608,6 @@ int psx_mod_feature_set_option(const char* package, const char* id, const char* 
     return set_option(package, id, name, value);
 }
 int psx_mod_save_selection(void) { return save(); }
-int psx_mod_feature_selected(const char* package, const char* id)
-{
-    const Feature* f = feature(package, id);
-    return f && f->pick;
-}
 int psx_mod_feature_active(const char* package, const char* id)
 {
     const Feature* f = feature(package, id);

@@ -85,8 +85,6 @@ void psx_sha256_compute(const uint8_t* data, size_t len, uint8_t out[32])
     psx_sha256_update(&c, data, len);
     psx_sha256_final(&c, out);
 }
-/* El nombre con que la llama el lector de discos. */
-void image_sha256_compute(const uint8_t* data, size_t len, uint8_t out[32]) { psx_sha256_compute(data, len, out); }
 
 /* --- CRC-32 -------------------------------------------------------------------------- */
 /* Ocho bytes por vuelta: se comprueba memoria del juego mientras se juega. */

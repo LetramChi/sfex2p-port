@@ -1,116 +1,31 @@
-/* sfex2p-port: lo que el port quita de psxrecomp porque este juego no lo usa
- * (docs/NATIVO.md, "Limpieza"). Aqui queda lo minimo que el resto del runtime
- * les pide a esos archivos:
+/* sfex2p-port: lo poco que otros esperan de partes de la consola que este juego no usa.
  *
- *   debug_server.c, tas_checkpoint.c  servidor TCP, historiales, pausas remotas
- *   autocompile.c                     compilar overlays mientras se juega
- *   psx_openxr.c                      realidad virtual
- *   gpu_hd_textures.cpp y sus packs   texturas HD
- *   gpu_fmv_hd.c, mdec.c              video de PS1 (ningun archivo del juego toca
- *                                     0x1F801820/4; comprobado en exe y overlays)
- *   text_xlate.cpp                    traduccion de textos
- *   cosim.c, mod_builtin_hd_textures.c
- *   overlay_capture.c, data_shards.c  guardar overlays para compilarlos aparte
- *   frame_trace, audio_trace, parity_trace, device_trace, event_ring,
- *   host_span_ring, host_sampler, headroom_counters, bios_phase_report,
- *   card_read_summary                 trazas de desarrollo
- *   spu_shadow.c, audio_shadow.c     la opcion "Enhanced audio"
- *   live_commands.c                   ordenes por un archivo
- *   mouse y volante JogCon            sfex_slim_host.cpp
- *
- * Cada respuesta es la que da psxrecomp con esa funcion apagada. */
-#include <stdarg.h>
+ * El codigo traducido incluye las funciones cortas de psxrecomp (cpu_state.h), que nombran
+ * las variables de su depurador; en Windows hacen falta aunque nadie las llame. */
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 
-#include "audio_trace.h"
-#include "autocompile.h"
-#include "bios_phase_report.h"
-#include "card_read_summary.h"
 #include "cpu_state.h"
-#include "data_shards.h"
-#include "debug_server.h"
-#include "device_trace.h"
-#include "event_ring.h"
-#include "frame_trace.h"
-#include "gpu_fmv_hd.h"
-#include "gpu_hd_textures.h"
-#include "headroom_counters.h"
-#include "host_sampler.h"
-#include "host_span_ring.h"
-#include "live_commands.h"
-#include "mdec.h"
-#include "overlay_capture.h"
-#include "parity_trace.h"
-#include "psx_openxr.h"
-#include "spu_shadow.h"
-#include "text_xlate.h"
+#include "psx_rewind.h"
 
-#if PSX_HAS_TCP_DEBUG || PSX_HAS_DIAGNOSTIC_RINGS
-#error "sfex_slim.c necesita PSX_HAS_TCP_DEBUG=0 y PSX_HAS_DIAGNOSTIC_RINGS=0"
-#endif
+/* --- para informes y para el codigo traducido --------------------------------- */
+uint64_t          s_frame_count;                 /* lo avanza el bucle principal */
+CPUState*         debug_cpu_ptr;                 /* sfex_crash.c */
+volatile uint32_t g_psx_last_fn_entry;
+volatile int      g_ds_recording;
+uint32_t          g_debug_last_store_pc;
+int               g_ram_read_watch_active, g_psx_track_last_store, g_psx_gcs_batch;
+uint32_t          g_guest_last_store_addr = 0xFFFFFFFFu, g_guest_last_store_val;
+uint64_t          g_guest_store_count;
+void debug_server_trace_write_check(uint32_t p, uint32_t o, uint32_t n, uint8_t w) { (void)p; (void)o; (void)n; (void)w; }
 
-/* --- depurador ------------------------------------------------------------ */
+/* --- red ----------------------------------------------------------------------- */
+/* El juego en red viene con GekkoNet (docs/NETPLAY_GEKKONET.md). */
+int psx_netplay_active(void) { return 0; }
+const PsxNetbenchHooks* g_psx_netbench;          /* sfex_netbench.c, solo con SFEX_NET_BENCH=1 */
 
-/* Estado que el runtime y el codigo generado siguen escribiendo. El contador de
- * cuadros es real: lo avanza el bucle principal. */
-uint64_t          s_frame_count = 0;
-uint32_t          g_debug_current_func_addr = 0;
-uint32_t          g_debug_last_store_pc = 0;
-uint64_t          g_dispatch_static_hits = 0;
-int               g_event_hook_armed = 0;
-int               g_ram_read_watch_active = 0;
-volatile uint32_t g_psx_last_fn_entry = 0;
-volatile uint32_t g_psx_last_block = 0;
-CPUState*         debug_cpu_ptr = NULL;          /* informes de cierre */
-
-void debug_server_set_cpu(CPUState* cpu) { debug_cpu_ptr = cpu; }
-
-void debug_server_poll(void) {}
-
-void debug_server_get_status(int* listening, int* port, int* error)
-{
-    if (listening) *listening = 0;
-    if (port) *port = 0;
-    if (error) *error = 0;
-}
-uint64_t debug_server_get_tcp_stall_ms(void) { return 0; }
-uint32_t debug_server_get_tcp_drops(void) { return 0; }
-
-void debug_server_trace_write_check(uint32_t p, uint32_t o, uint32_t n, uint8_t w)
-{ (void)p; (void)o; (void)n; (void)w; }
-
-/* Mandos: nadie los maneja desde fuera. */
-int debug_server_get_input_override(void) { return -1; }
-int debug_server_get_input_override_port2(void) { return -1; }
-int debug_server_get_host_pad(uint16_t* b, uint8_t st[4], uint8_t* lt, uint8_t* rt)
-{ (void)b; (void)st; (void)lt; (void)rt; return 0; }
-
-/* --- captura de overlays --------------------------------------------------- */
-/* overlay_cache = false en game.toml: ya estaba apagada. */
-volatile int g_ds_recording = 0;
-
-/* --- realidad virtual ------------------------------------------------------ */
-
-/* --- texturas HD ----------------------------------------------------------- */
-int  gpu_hd_textures_dump_enabled(void) { return 0; }
-int  gpu_hd_textures_active(void) { return 0; }
-void gpu_hd_textures_observe_draw(uint16_t tp, uint16_t cx, uint16_t cy, const int l[4], uint32_t w, int s)
-{ (void)tp; (void)cx; (void)cy; (void)l; (void)w; (void)s; }
-void gpu_hd_textures_set_vram(const uint16_t* v) { (void)v; }
-void gpu_hd_textures_track_upload(int x, int y, int w, int h, const uint16_t* d)
-{ (void)x; (void)y; (void)w; (void)h; (void)d; }
-void gpu_hd_textures_begin_upload(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
-void gpu_hd_textures_begin_copy(int sx, int sy, int dx, int dy, int w, int h)
-{ (void)sx; (void)sy; (void)dx; (void)dy; (void)w; (void)h; }
-void gpu_hd_textures_end_copy(void) {}
-void gpu_hd_textures_invalidate(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
-
-/* --- video HD -------------------------------------------------------------- */
-
-/* --- MDEC ------------------------------------------------------------------ */
+/* --- video de la consola (MDEC) --------------------------------------------- */
 /* El chip en reposo. Su seccion en savestates, repeticiones y comprobaciones de
  * red se conserva igual, byte por byte: los archivos anteriores siguen sirviendo
  * y los nuevos abren en una version anterior. */
@@ -144,8 +59,6 @@ void mdec_init(void)
     memset(s_md + MD_QUANT, 1, 128);
     memset(s_md + MD_AGE, 0xFF, 8);     /* nunca decodifico */
 }
-int      mdec_recently_active(uint32_t frames) { (void)frames; return 0; }
-uint32_t mdec_get_decode_count(void) { return 0; }
 uint32_t mdec_snapshot_bytes(void) { return MD_BYTES; }
 void     mdec_snapshot_write(uint8_t* p) { if (p) memcpy(p, s_md, MD_BYTES); }
 int mdec_snapshot_validate(const uint8_t* p, uint32_t len)

@@ -1,6 +1,6 @@
 // Pasa los mismos registros y operaciones, al azar, por gte.cpp de psxrecomp y
-// por src/port/sfex_gte.c, y compara todos los registros y todo lo que se le
-// avisa a PGXP. Uso: comparar.sh [millones]
+// por src/port/sfex_gte.c, y compara todos los registros. Las posiciones exactas
+// (PGXP), aparte: ../exacto. Uso: comparar.sh [millones]
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -15,9 +15,6 @@ BOTH(uint32_t, gte_read_ctrl, (CPUState*, uint8_t))
 BOTH(void, gte_write_data, (CPUState*, uint8_t, uint32_t))
 BOTH(void, gte_write_ctrl, (CPUState*, uint8_t, uint32_t))
 BOTH(void, gte_canonicalize_cpu_state, (CPUState*))
-BOTH(void, gte_geometry_correction_set, (int))
-BOTH(int, gte_geometry_correction_lookup, (uint32_t, int32_t*, int32_t*))
-BOTH(void, gte_precision_store_word, (uint32_t, uint8_t))
 
 // --- PGXP de mentira: anota cada llamada ---
 static uint8_t g_log[2][4096];
@@ -59,11 +56,15 @@ void pgxp_gte_mvmva(const PGXPMvmva* o)
 void pgxp_gte_op_end(uint32_t f) { if (g_active) note(7, f); }
 void pgxp_gte_reg_written(int r, uint32_t v) { if (g_active) note(8, r, v); }
 void pgxp_store_gte_reg(uint32_t a, uint8_t r) { note(9, a, r); }
-void pgxp_invalidate_all(void) { note(10, 0); }
+void pgxp_invalidate_all(void) {}
 int pgxp_gte_nclip_precise(const uint32_t*, int64_t*) { return 0; }
 void psx_gte_set(CPUState*, uint32_t n) { note(11, n); }
 uint32_t psx_gte_cmd_latency(uint32_t c) { return c & 0x3Fu; }
 void gpu_pgxp_rederive_enable(void) {}
+int sfex_exact_on;
+void sfex_exact_vertex(const void*) {}
+void sfex_exact_written(int, uint32_t) {}
+void sfex_exact_forget(void) {}
 // lo demas que pide gte.cpp, apagado como en el port
 uint32_t g_debug_last_store_pc; uint64_t s_frame_count;
 int gpu_render_projective_enabled(void) { return 0; }
@@ -109,8 +110,7 @@ int main(int argc, char** argv)
 {
     static CPUState a, b;
     const uint64_t rounds = (uint64_t)(argc > 1 ? atof(argv[1]) * 1e6 : 20e6);
-    int on = 0;
-    uint64_t done[17] = {}, lookups = 0, hits = 0;
+    uint64_t done[17] = {};
     for (uint64_t n = 0; n < rounds; n++) {
         if (n % 64u == 0) {                               // estado nuevo
             for (int i = 0; i < 32; i++) { a.gte_data[i] = value(); a.gte_ctrl[i] = value(); }
@@ -121,13 +121,6 @@ int main(int argc, char** argv)
                 for (int i = 0; i < 5; i++) a.gte_ctrl[i] = (rnd() & 0x0FFF0FFFu) ^ (rnd() & 1u ? 0xF000F000u : 0);
             }
             b = a;
-            g_active = rnd() & 1u; g_preserve = rnd() & 1u; g_tracking = rnd() & 1u; g_fallback = (rnd() & 3u) != 0;
-            if (n % 65536u == 0) {
-                on = (int)(rnd() % 4u != 0);
-                g_who = 0; gte_geometry_correction_set(on);
-                g_who = 1; new_gte_geometry_correction_set(on);
-            }
-            if (on) g_active = 1;                         // en el port, corregir implica seguir
             g_len[0] = g_len[1] = 0;
             g_who = 0; gte_canonicalize_cpu_state(&a);
             g_who = 1; new_gte_canonicalize_cpu_state(&b);
@@ -142,7 +135,7 @@ int main(int argc, char** argv)
                 (g_who ? new_gte_execute : gte_execute)(c, k_ops[op]);
             } else if (what == 4u) (g_who ? new_gte_write_data : gte_write_data)(c, (uint8_t)reg, v);
             else if (what == 5u) (g_who ? new_gte_write_ctrl : gte_write_ctrl)(c, (uint8_t)reg, v);
-            else if (what == 6u) (g_who ? new_gte_precision_store_word : gte_precision_store_word)(v, (uint8_t)reg);
+            else if (what == 6u) {}
             else {
                 static const uint8_t raw[] = { 0, 2, 4, 6 };        // lo que el codigo escribe directo
                 c->gte_data[raw[reg & 3u]] = v;
@@ -154,13 +147,6 @@ int main(int argc, char** argv)
         for (int i = 0; ok && i < 32; i += 1 + (int)(rnd() & 7u))
             ok = gte_read_data(&a, (uint8_t)i) == new_gte_read_data(&b, (uint8_t)i) &&
                  gte_read_ctrl(&a, (uint8_t)i) == new_gte_read_ctrl(&b, (uint8_t)i);
-        if (ok) {
-            int32_t p[4] = { 0, 0, 0, 0 };
-            const uint32_t w = rnd() & 3u ? a.gte_data[12 + rnd() % 3u] : v;
-            const int x = gte_geometry_correction_lookup(w, &p[0], &p[1]), y = new_gte_geometry_correction_lookup(w, &p[2], &p[3]);
-            ok = x == y && p[0] == p[2] && p[1] == p[3];
-            lookups++; hits += (uint64_t)x;
-        }
         if (!ok) {
             printf("DISTINTO en %llu: tipo %u op %08X reg %u valor %08X (avisos a PGXP %zu / %zu)\n",
                    (unsigned long long)n, what, k_ops[op], reg, v, g_len[0], g_len[1]);
@@ -174,6 +160,6 @@ int main(int argc, char** argv)
     }
     printf("%llu pasos, 0 distintos; por variante:", (unsigned long long)rounds);
     for (int i = 0; i < 17; i++) printf(" %07X:%llu", k_ops[i], (unsigned long long)done[i]);
-    printf("\nposiciones buscadas %llu, halladas %llu\n", (unsigned long long)lookups, (unsigned long long)hits);
+    printf("\n");
     return 0;
 }

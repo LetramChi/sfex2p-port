@@ -105,16 +105,6 @@ void sio_set_pad_type(int slot, int type, uint8_t lx, uint8_t ly, uint8_t rx, ui
     sio_request_pad_type(slot, type);
     sio_set_pad_sticks(slot, lx, ly, rx, ry);
 }
-void sio_set_pad_analog(int slot, int on, uint8_t lx, uint8_t ly, uint8_t rx, uint8_t ry)
-{
-    sio_set_pad_type(slot, on ? SIO_PAD_DUALSHOCK : SIO_PAD_DIGITAL, lx, ly, rx, ry);
-}
-int sio_toggle_pad_mode(int slot)
-{
-    if (!VALID(slot) || !s_pad[slot].connected || !s_pad[slot].config) return 0;
-    sio_request_pad_type(slot, s_pad[slot].type ? SIO_PAD_DIGITAL : SIO_PAD_DUALSHOCK);
-    return 1;
-}
 int      sio_get_pad_analog(int slot) { return VALID(slot) ? s_pad[slot].type : 0; }
 uint64_t sio_pad_host_type_generation(void) { return s_type_changes; }
 
@@ -129,13 +119,6 @@ int  sio_get_pad_connected(int slot) { return VALID(slot) && s_pad[slot].connect
 void sio_set_pad_config_capable(int slot, int on) { if (VALID(slot)) s_pad[slot].config = !!on; }
 int  sio_get_pad_config_capable(int slot) { return VALID(slot) && s_pad[slot].config; }
 
-void sio_reset_dualshock(int slot)
-{
-    if (!VALID(slot)) return;
-    s_pad[slot].buttons = 0xFFFF;
-    s_pad[slot].config = 1;
-    sio_set_pad_analog(slot, 0, 0x80, 0x80, 0x80, 0x80);
-}
 void sio_set_pads_swapped(int on) { s_swapped = !!on; }
 
 /* --- estados guardados -------------------------------------------------------------
@@ -185,18 +168,10 @@ uint32_t sio_read(uint32_t addr)
 }
 void     sio_write(uint32_t addr, uint32_t value) { (void)addr; (void)value; }
 
-
-int  sio_get_multitap_analog(void) { return 0; }
-int  sio_pad_on_multitap(int slot) { (void)slot; return 0; }
-
 /* El juego no maneja la vibracion: usa la lectura simple del nucleo. */
 void sio_get_pad_rumble(int slot, uint8_t* small, uint8_t* large)
 {
     (void)slot;
     if (small) *small = 0;
     if (large) *large = 0;
-}
-void sio_set_pad_negcon(int slot, uint8_t a, uint8_t b, uint8_t l)
-{
-    (void)slot; (void)a; (void)b; (void)l;
 }
