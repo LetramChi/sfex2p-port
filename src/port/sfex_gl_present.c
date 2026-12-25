@@ -436,11 +436,6 @@ static void draw_overlays(int ww, int wh)
     if (host_osd_volume_image(&px, &w, &h) && px)
         draw_image(px, w, h, w * k, h * k, ww > w * k + margin ? ww - w * k - margin : margin,
                    wh > h * k ? (wh - h * k) / 2 : margin, ww, wh);
-    if (psx_rewind_overlay_image(&px, &w, &h) && px) {
-        int dh = wh * h / 480;
-        if (dh < 8) dh = h;
-        draw_image(px, w, h, ww, dh, 0, wh - (int)((float)dh * psx_rewind_slide() + 0.5f), ww, wh);
-    }
     if (psx_savestate_menu_overlay_image(&px, &w, &h) && px) draw_image(px, w, h, ww, wh, 0, 0, ww, wh);
     psx_host_overlay_draw(ww, wh);
 }

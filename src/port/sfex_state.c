@@ -10,7 +10,7 @@
  * Primero se revisa el archivo entero y despues se aplica. Guardar y cargar esperan a
  * un punto entre dos bloques de codigo (savestate_poll, que llama sfex_irq.c); si una
  * carga falla a mitad de camino vuelve a como estaba. */
-#include <recomp_persistence/atomic_file.h>
+#include "sfex_file.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -548,7 +548,7 @@ static void save_thumb(int slot)
     for (uint32_t i = 0; i < SAVESTATE_THUMB_W * SAVESTATE_THUMB_H; i++)
         t.px[i] = 0xFF000000u | (d.disabled ? 0u : gpu_display_pixel_argb(&d, i % SAVESTATE_THUMB_W * w / SAVESTATE_THUMB_W,
                                                                           i / SAVESTATE_THUMB_W * h / SAVESTATE_THUMB_H));
-    if (slot_file(slot, "thumb", path, sizeof path)) (void)recomp_atomic_file_store(path, &t, sizeof t);
+    if (slot_file(slot, "thumb", path, sizeof path)) (void)sfex_write_file(path, &t, sizeof t);
 }
 int savestate_read_thumb(int slot, uint32_t* out, int w, int h)
 {
@@ -582,7 +582,7 @@ static void save_now(const CPUState* cpu, uint32_t pc)
         memset(s_anchor.cards, 0, sizeof s_anchor.cards);
         for (int i = 0; i < 2; i++)
             if (!memcard_export_raw(i, s_anchor.cards + (size_t)i * MEMCARD_SIZE)) s_anchor.mask |= 1u << i;
-        const int ok = memcard_replay_supported() && packed_state(&at, s_kernel, s_entry, &o) && savestate_request_load_blob_quiet(o.data, o.len);
+        const int ok = packed_state(&at, s_kernel, s_entry, &o) && savestate_request_load_blob_quiet(o.data, o.len);
         if (ok) {
             s_anchor.data = o.data;
             s_anchor.len = o.len;
@@ -594,7 +594,7 @@ static void save_now(const CPUState* cpu, uint32_t pc)
         finished(ok);
         return;
     }
-    const int ok = slot_file(slot, "pst", path, sizeof path) && packed_state(&at, s_kernel, s_entry, &o) && recomp_atomic_file_store(path, o.data, o.len);
+    const int ok = slot_file(slot, "pst", path, sizeof path) && packed_state(&at, s_kernel, s_entry, &o) && sfex_write_file(path, o.data, o.len);
     free(o.data);
     if (ok) save_thumb(slot);
     finished(ok);

@@ -12,7 +12,7 @@
  * el archivo se puede llevar a un emulador, o traer de el, copiandolo.
  *
  * El juego sigue viendo dos tarjetas: se arman en memoria con el progreso y al
- * guardar se escribe su archivo (memcard_set_folder, patch 0020). Los de
+ * guardar se escribe su archivo. Los de
  * Director no van en ellas, porque no caben mas de 2: los atiende
  * sfex_director.c con las funciones del final.
  *
@@ -40,7 +40,7 @@ extern "C" {
 #include "sfex_log.h"
 #include "sfex_saves.h"
 }
-#include <recomp_persistence/atomic_file.h>
+#include "sfex_file.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -100,7 +100,7 @@ bool read_all(const fs::path &p, Bytes &out) {
     return f && (size == 0 || f.read(reinterpret_cast<char *>(out.data()), (std::streamsize)size));
 }
 bool write_all(const fs::path &p, const Bytes &b) {
-    return recomp_atomic_file_store(psx_path::utf8(p).c_str(), b.data(), b.size()) != 0;
+    return sfex_write_file(psx_path::utf8(p).c_str(), b.data(), b.size()) != 0;
 }
 
 // Un .mcs entero: entrada de primer bloque, tamano que calza, datos "SC".
@@ -336,12 +336,109 @@ void begin(int) {
     g_game_writes = true;
 }
 
-const MemcardFolder kFolder = { load, store, begin };
-struct Register { Register() { memcard_set_folder(&kFolder); } } g_register;
+// --- las dos tarjetas que ve el juego ------------------------------------------
+// Se escriben a disco cuando el juego deja de tocarlas por kSettle cuadros; si
+// falla, se reintenta. Mientras se ve una repeticion son las de esa repeticion y
+// nada se guarda.
+constexpr int kSettle = 20, kRetry = 120;
+struct Card { uint8_t data[MEMCARD_SIZE]; bool present, dirty; int wait, result; };
+Card g_cards[2], g_mine[2];
+bool g_replay;
+
+void format(uint8_t *card) {
+    std::memset(card, 0xFF, MEMCARD_SIZE);
+    std::memset(card, 0, 64 * kFrame);
+    card[0] = 'M'; card[1] = 'C';
+    for (size_t f = 1; f <= 35; ++f) {
+        uint8_t *e = card + f * kFrame;
+        if (f <= 15) e[0] = 0xA0;                                   // bloque libre
+        else std::memset(e, 0xFF, 4);                               // ningun sector malo
+        e[8] = e[9] = 0xFF;
+    }
+    for (size_t f = 0; f <= 35; ++f) card[f * kFrame + kFrame - 1] = frame_sum(card + f * kFrame);
+    std::memcpy(card + 63 * kFrame, card, kFrame);
+}
+Card *card(int i) { return i >= 0 && i < 2 && g_cards[i].present ? &g_cards[i] : nullptr; }
 
 fs::path progress_file() { return g_dir / kProgress->file; }
 
 }  // namespace
+
+extern "C" void memcard_flush(int i) {
+    Card *c = card(i);
+    if (!c || !c->dirty || g_replay) return;
+    c->wait = 0;
+    c->result = store(i, c->data);
+    c->dirty = c->result != 0;
+}
+extern "C" void memcard_flush_all(void) { memcard_flush(0); memcard_flush(1); }
+extern "C" void memcard_flush_sector(int i) {
+    Card *c = card(i);
+    if (!c || g_replay) return;
+    if (!c->wait) begin(i);
+    c->wait = kSettle;
+}
+extern "C" void memcard_service(void) {
+    for (int i = 0; i < 2 && !g_replay; ++i) {
+        if (!g_cards[i].wait || --g_cards[i].wait) continue;
+        memcard_flush(i);
+        if (g_cards[i].dirty) g_cards[i].wait = kRetry;
+    }
+}
+extern "C" int memcard_last_flush_result(int i) { return i >= 0 && i < 2 ? g_cards[i].result : -1; }
+extern "C" int memcard_is_present(int i) { return card(i) != nullptr; }
+extern "C" int memcard_read_sector(int i, int sector, uint8_t *out) {
+    const Card *c = card(i);
+    if (!c || sector < 0 || sector >= MEMCARD_SECTORS) return -1;
+    std::memcpy(out, c->data + (size_t)sector * kFrame, kFrame);
+    return 0;
+}
+extern "C" int memcard_write_sector(int i, int sector, const uint8_t *in) {
+    Card *c = card(i);
+    if (!c || sector < 0 || sector >= MEMCARD_SECTORS) return -1;
+    std::memcpy(c->data + (size_t)sector * kFrame, in, kFrame);
+    c->dirty = true;
+    return 0;
+}
+extern "C" int memcard_export_raw(int i, uint8_t *out) {
+    const Card *c = card(i);
+    if (!c) return -1;
+    std::memcpy(out, c->data, MEMCARD_SIZE);
+    return 0;
+}
+// old1 / old2: tarjetas elegidas en versiones anteriores, para importarlas.
+extern "C" void sfex_saves_open(const char *dir, const char *old1, const char *old2) {
+    if (g_replay) return;
+    memcard_flush_all();
+    std::error_code ec;
+    fs::create_directories(fs::path(dir), ec);
+    const char *const old[2] = {old1, old2};
+    for (int i = 0; i < 2; ++i) {
+        g_cards[i] = Card{};
+        format(g_cards[i].data);
+        load(i, dir, old, g_cards[i].data);
+        g_cards[i].present = true;
+    }
+}
+extern "C" int memcard_replay_begin(const uint8_t *images, uint32_t mask) {
+    if (!images || mask > 3u) return -1;
+    if (!g_replay) {
+        memcard_flush_all();
+        std::memcpy(g_mine, g_cards, sizeof g_cards);
+        g_replay = true;
+    }
+    for (int i = 0; i < 2; ++i) {
+        g_cards[i] = Card{};
+        g_cards[i].present = (mask >> i & 1u) != 0;
+        if (g_cards[i].present) std::memcpy(g_cards[i].data, images + (size_t)i * MEMCARD_SIZE, MEMCARD_SIZE);
+    }
+    return 0;
+}
+extern "C" void memcard_replay_end(void) {
+    if (!g_replay) return;
+    std::memcpy(g_cards, g_mine, sizeof g_cards);
+    g_replay = false;
+}
 
 extern "C" int sfex_saves_backup(void) {
     const auto it = g_synced.find(kProgress);
@@ -358,7 +455,7 @@ extern "C" int sfex_saves_read_backup(uint8_t *data, uint32_t size) {
     return 1;
 }
 extern "C" void sfex_saves_direct(int on) { g_direct = on != 0; }
-extern "C" int sfex_saves_bound(void) { return memcard_folder_bound(); }
+extern "C" int sfex_saves_bound(void) { return !g_replay && g_cards[0].present; }
 extern "C" int sfex_saves_is_direct(int slot, const char *id) { return is_direct(known(id, slot)); }
 extern "C" uint32_t sfex_saves_size(int slot, const char *id) {
     const auto it = g_synced.find(known(id, slot));
