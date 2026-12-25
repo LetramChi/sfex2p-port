@@ -675,7 +675,6 @@ static int s_configured, s_exit, s_fast, s_fast_before = -1;
 static uint64_t s_frame = UINT64_MAX;
 static char s_play_first[1024];          /* --replay archivo */
 int      replay_frontend_configured(void) { return s_configured; }
-uint64_t replay_frontend_frame(void) { return s_frame; }
 static void normal_speed(void) { if (s_fast_before >= 0) replay_host_set_fast_forward(s_fast_before); s_fast_before = -1; }
 void replay_frontend_shutdown(void)
 {
@@ -733,4 +732,3 @@ void replay_frontend_observe(uint16_t buttons, const uint8_t stick[4])
 
 /* --- lo que pregunta main.cpp y el port no usa ---------------------------------------------------------------------- */
 int  replay_recording_requested(void) { return 0; }      /* grabar desde el arranque */
-int  replay_identity_set_board(const char* a, const char* b, const char* c, const uint8_t d[32]) { (void)a; (void)b; (void)c; (void)d; return 0; }

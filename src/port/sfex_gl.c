@@ -1386,14 +1386,10 @@ void gl_renderer_set_pgxp_depth(int on) { s_pgxp_depth = on != 0; s_depth_stale 
 void gl_renderer_set_pgxp_color_perspective(int on) { s_pgxp_color = on != 0; }
 void gl_renderer_set_pgxp_seam(int mode) { s_pgxp_seam = mode < 0 ? 0 : mode > 2 ? 2 : mode; }
 void gl_renderer_set_pgxp_depth_threshold(float z) { s_depth_jump = z; }
-int  gl_renderer_get_pgxp_depth(void) { return s_pgxp_depth; }
-int  gl_renderer_get_pgxp_color_perspective(void) { return s_pgxp_color; }
-int  gl_renderer_get_pgxp_seam(void) { return s_pgxp_seam; }
 /* sfex_gpu.c manda la profundidad de cada vertice solo si alguien la usa. */
 int  gl_renderer_pgxp_render_wanted(void) { return s_pgxp_depth || s_pgxp_color || s_pgxp_seam || s_glow; }
 
 void gl_renderer_set_cpu_auth_dual(int on) { s_dual_cpu = on != 0; if (on) s_read.set = 0; }
-int  gl_renderer_cpu_auth_dual(void) { return s_dual_cpu; }
 void gl_renderer_sync_cpu(void) { read_back(); }
 void gl_renderer_flush_cpu_uploads(void) { sfex_gl_flush(); }
 /* La memoria de video entera cambio (partida cargada, repeticion). */

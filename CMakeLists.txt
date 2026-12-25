@@ -102,6 +102,8 @@ psxrecomp_add_game_runtime(psx-runtime
     # Paquetes de lo que se quita mas abajo (SFEX_SLIM_OUT).
     EXCLUDE_BUILTIN_MODS psx.integration.debug-server psx.enhancement.hd-textures
                          psx.enhancement.8mb-ram psx.integration.playable-replays
+                         psx.enhancement.fast-loading psx.enhancement.cd-speed
+                         psx.presentation.bezel
     # LAUNCHER_BOXART "${CMAKE_CURRENT_SOURCE_DIR}/launcher_assets/img/boxart.tga"
     APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/psxrecomp.ico"
     # Committed game C (psxrecomp_cli.py generate; git add generated). Release
@@ -176,6 +178,11 @@ psxrecomp_add_game_runtime(psx-runtime
 # archivos les piden esta en src/port/sfex_slim.c (docs/NATIVO.md, "Limpieza").
 set(SFEX_SLIM_OUT
     runtime/src/main.cpp
+    runtime/src/program_set_lock.c runtime/src/host_executable_identity.cpp
+    runtime/src/host_fp_environment.c runtime/src/stderr_async.c
+    runtime/src/source_stateio_identity.c runtime/src/cue_sheet.cpp runtime/src/iso_reader.cpp
+    runtime/src/guest_cycle_profile.c runtime/src/card_data_writes.c
+    runtime/third_party/json11/json11.cpp runtime/src/psx_board.c
     runtime/src/gte.cpp runtime/src/dma_media_jobs.c runtime/src/dma_gpu_ll.c
     runtime/src/timers.c runtime/src/psx_cycles.c runtime/src/interrupts_block_audio.c
     runtime/src/traps.c runtime/src/psx_fiber.c runtime/src/memory.c

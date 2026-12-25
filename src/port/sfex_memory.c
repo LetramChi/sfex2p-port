@@ -89,11 +89,6 @@ static inline void note_write(uint32_t phys, uint32_t value, uint32_t size)
     if (g_dma_exec_depth > 0 || g_host_store_depth > 0) pgxp_invalidate_word(phys);
 }
 
-int dirty_ram_is_dirty(uint32_t phys)
-{
-    phys = psx_ram_map_read(phys);
-    return phys < RAM_BYTES && (phys_is_overlay_region(phys) || (s_page[phys >> PAGE_SHIFT] & DIRTY));
-}
 /* Se cargo codigo en este rango. */
 void dirty_ram_mark_executable_range(uint32_t phys, uint32_t len)
 {
@@ -230,19 +225,6 @@ void dirty_ram_reset_for_boot(void)
 uint32_t i_stat, i_mask;                 /* avisos pendientes y permitidos */
 uint64_t g_vblank_ack_count;
 static uint32_t s_control[16], s_ram_size, s_cache;     /* se guardan y se devuelven, nada mas */
-
-void memory_control_get(uint32_t out[PSX_MEMORY_CONTROL_WORDS])
-{
-    memcpy(out, s_control, sizeof s_control);
-    out[16] = s_ram_size;
-    out[17] = s_cache;
-}
-void memory_control_set(const uint32_t in[PSX_MEMORY_CONTROL_WORDS])
-{
-    memcpy(s_control, in, sizeof s_control);
-    s_ram_size = in[16];
-    s_cache = in[17];
-}
 
 /* Registros que son un simple numero de 32 bits. */
 static uint32_t* plain_register(uint32_t addr)
@@ -419,10 +401,7 @@ static void load_time(CPUState* cpu, uint32_t addr, uint32_t size, uint32_t reg,
     read_time(cpu, addr & 0x1FFFFFFFu, size, 2u, reg);
 }
 uint32_t psx_cyc_load_word_slow(CPUState* c, uint32_t addr, uint32_t reg, uint32_t uses) { load_time(c, addr, 4u, reg, uses); return psx_read_word(addr); }
-uint16_t psx_cyc_load_half_slow(CPUState* c, uint32_t addr, uint32_t reg, uint32_t uses) { load_time(c, addr, 2u, reg, uses); return psx_read_half(addr); }
-uint8_t  psx_cyc_load_byte(CPUState* c, uint32_t addr, uint32_t reg, uint32_t uses) { load_time(c, addr, 1u, reg, uses); return psx_read_byte(addr); }
 void     psx_cyc_load_word_timing_only(CPUState* c, uint32_t addr, uint32_t reg, uint32_t uses) { load_time(c, addr, 4u, reg, uses); }
-uint32_t psx_cyc_lwc2_read(CPUState* c, uint32_t addr) { read_time(c, addr & 0x1FFFFFFFu, 4u, 1u, 0x20u); return psx_read_word(addr); }
 
 /* --- arranque ----------------------------------------------------------------------------------------- */
 uint32_t memory_get_bios_checksum(void) { return psx_bios_image.image_wordsum; }
@@ -444,15 +423,7 @@ int      psx_mod_gpu_dma_memory_contains(uint32_t addr, uint32_t bytes) { (void)
 uint32_t psx_mod_gpu_dma_resolve_address(uint32_t addr) { return addr & (RAM_BYTES - 4u); }
 uint32_t psx_gpu_packet_key(uint32_t addr) { return addr & (RAM_BYTES - 4u); }
 int      psx_mod_memory_begin_session(int own) { (void)own; return 1; }
-uint32_t psx_mod_memory_snapshot_bytes(void) { return 0; }
-uint32_t psx_mod_memory_layout_cookie(void) { return 0; }
-void     psx_mod_memory_snapshot_write(uint8_t* out) { (void)out; }
-int      psx_mod_memory_snapshot_read(const uint8_t* data, uint32_t size) { (void)data; (void)size; return 0; }
-int      psx_mod_memory_snapshot_validate(const uint8_t* data, uint32_t size) { (void)data; (void)size; return 0; }
 /* Sin BIOS traducida: no hay nada que comparar con su ROM. */
-int      psx_kernel_bless_dispatchable(uint32_t phys) { (void)phys; return 0; }
-int      psx_kernel_patch_range_ends_at(uint32_t phys) { (void)phys; return 0; }
-void     psx_kernel_bless_note_range(uint32_t phys, uint32_t len) { (void)phys; (void)len; }
 int      psx_kernel_bless_state(void) { return 0; }
 void     psx_kernel_bless_stats(uint64_t out[8]) { memset(out, 0, 8 * sizeof *out); }
 void     psx_kernel_bless_paranoid_stats(uint64_t out[5]) { memset(out, 0, 5 * sizeof *out); }
@@ -464,4 +435,3 @@ uint64_t psx_hr_runtime_fast_loads[3], psx_hr_bus_callbacks[2][3];
 uint64_t g_guest_store_count, g_shadow_mmio_hits;
 int      g_psx_track_last_store, g_shadow_mmio_watch;
 uint32_t g_guest_last_store_addr = 0xFFFFFFFFu, g_guest_last_store_val;
-const PSXDirectMemoryView* psx_direct_memory_host_view(void) { static const PSXDirectMemoryView none; return &none; }

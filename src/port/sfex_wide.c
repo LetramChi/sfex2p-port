@@ -77,7 +77,6 @@ static int s_img_w, s_img_h;
 static uint32_t s_img_ver[2], s_drawn_hist_ver[2];
 static uint32_t s_ver_counter;
 
-int sfex_wide_enabled(void) { return s_enabled; }
 int sfex_wide_band_mode(void) { return s_enabled ? s_band : SFEX_BAND_EMPTY; }
 
 void sfex_wide_feed(uint32_t player, uint32_t pressed)

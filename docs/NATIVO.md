@@ -477,8 +477,25 @@ las toma de nuevo en cada cuadro.
 - Lo que solo se cambiaba en el launcher: las teclas de atajos van en config.ini ([KeyMap]) y el
   dibujo por software en settings.toml (`renderer = "software"`) o con `--renderer software`.
 - El paquete ya no lleva las letras e imagenes del launcher (assets/).
-- Siguientes partes: seguir recortando sfex_host.cpp (red, repeticiones viejas, BIOS, varios
-  discos), los mods (mod_runtime, mod_packages) y los ajustes (config_loader).
+
+**Parte 2: sfex_host.cpp a menos de 10.000 lineas (24 dic 2026)**
+
+- 16.450 -> 9.920 lineas. Salen: el juego en red de psxrecomp, varios discos, consolas de otras
+  regiones y placas arcade, eleccion de BIOS (el sistema es del port), pantalla ancha interna
+  (la imagen es siempre 4:3), raton, pistola y volante, resolucion automatica, dibujo en otro hilo,
+  precarga de modulos, medidores y unas 80 variables de entorno PSX_* de prueba. Siguen
+  PSX_HEADLESS, PSX_HIDDEN_WINDOW y PSX_GAME_MODE.
+- Se hizo con el arbol de Clang: se marca lo que en este port tiene respuesta fija ("hay partida en
+  red" -> no) y se borran las ramas que no pueden correr; despues, las funciones sin uso
+  segun el enlazador.
+- Salen tambien 11 archivos de psxrecomp y unas 700 respuestas "apagadas" de src/port
+  (sfex_slim*.c, sfex_gpu_none.c, sfex_gl_none.c) que ya nadie pregunta.
+- Salen los mods de fabrica Fast Loading, CD Speed y Bezel: desde que el juego lee de data/
+  no aceleraban nada. El catalogo queda solo con sfex.port.
+- Pruebas contra el ejecutable anterior: tres repeticiones en sincronia, estados viejos, menu
+  F1 igual en todas sus paginas, remapeo, reinicio, primer arranque, Esc, visor y TAKE OVER.
+- Siguientes partes: los mods (mod_runtime, mod_packages), los ajustes (config_loader) y los
+  informes de fallos.
 
 ### Arranque
 

@@ -86,8 +86,6 @@ int      g_rfe_escape_pending, g_exc_escape_reason = PSX_EXC_ESCAPE_NONE;
 uint32_t g_exception_real_epc;
 
 int      psx_get_in_exception(void) { return s_inside; }
-uint32_t psx_last_irq_check_pc(void) { return s_checked_pc; }
-uint32_t psx_compiled_irq_resume_pc(void) { return s_pc; }
 void psx_irq_arm_compiled_resume_pc(uint32_t pc) { if (pc && !(pc & 3u)) s_pc = s_checked_pc = pc; }
 
 /* --- atender ----------------------------------------------------------------------------------------- */
@@ -254,40 +252,14 @@ void interrupts_resync_after_restore(void)
     if (s_kept) { s_rest_until = rest; s_sio_cycle = sio; s_sio_seq = seq; }
     s_kept = 0;
 }
-void interrupts_resume_timing_get(PsxIrqResumeTiming* out)
-{
-    if (out) *out = (PsxIrqResumeTiming){ .cooldown_until = s_rest_until, .sio_seq_seen = s_sio_seq, .sio_progress_cycle = s_sio_cycle };
-}
-void interrupts_resume_timing_set(const PsxIrqResumeTiming* in)
-{
-    if (!in) return;
-    s_rest_until = in->cooldown_until;
-    s_sio_seq = in->sio_seq_seen;
-    s_sio_cycle = in->sio_progress_cycle;
-    s_kept = 1;
-}
 
 /* Un estado solo se guarda entre bloques, sin una llamada del port a medias. */
 void     psx_snapshot_host_call_begin(void) { s_host_calls++; }
 void     psx_snapshot_host_call_end(void) { if (s_host_calls) s_host_calls--; }
 void     psx_snapshot_host_call_reset(void) { s_host_calls = 0; }
 unsigned psx_snapshot_host_call_depth(void) { return s_host_calls; }
-int      psx_irq_resume_context_snapshot_site(void) { return 0; }
-uint32_t psx_irq_resume_context_snapshot_pc(void) { return 0; }
-int psx_irq_resume_context_snapshot_safe_at(uint32_t pc)
-{
-    (void)pc;
-    return !psx_mod_function_entry_active() && !s_host_calls;
-}
 
 /* --- lo que pregunta psxrecomp ------------------------------------------------------------------------------------ */
-uint64_t psx_exception_setjmp_epoch(void) { return s_entries; }
-int psx_deferred_switch_is_pending(void) { return 0; }
-int psx_interrupt_delivery_needed(const CPUState* cpu)
-{
-    const uint32_t sr = cpu->cop0[SR];
-    return !s_inside && (i_stat & i_mask) && (sr & SR_ON) && (sr & SR_HARDWARE) && psx_get_cycle_count() >= s_rest_until;
-}
 uint32_t cycles_to_next_event(void)
 {
     extern uint32_t timers_cycles_to_irq(uint32_t), cdrom_cycles_to_irq(uint32_t), dma_cycles_to_irq(uint32_t);
@@ -307,9 +279,4 @@ void psx_get_freeze_diag(uint64_t* checks, uint32_t* dispatches, int* inside, in
     if (rest) *rest = s_rest_until > now ? (int)(s_rest_until - now) : 0;
     if (entries) *entries = s_entries;
     if (again) *again = 0;
-}
-void psx_interrupt_check_path_diag(uint64_t* a, uint64_t* b, uint64_t* c, uint64_t* d, uint64_t* e, uint64_t* f)
-{
-    uint64_t* const all[6] = { a, b, c, d, e, f };
-    for (int i = 0; i < 6; i++) if (all[i]) *all[i] = 0;
 }
