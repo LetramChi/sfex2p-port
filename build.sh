@@ -47,10 +47,11 @@ echo "== 4/6 generar el C del juego (tarda varios minutos la primera vez)"
 echo "== 5/6 compilar"
 cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DSFEX_GEKKONET="$GEKKONET"
-cmake --build "$BUILD_DIR" --target psx-runtime
+cmake --build "$BUILD_DIR" --target sfex2plus
 
-# De builds anteriores: el icono de psxrecomp, que el port ya no usa.
-rm -f "$BUILD_DIR/assets/psxrecomp.png"
+# De builds anteriores al 25 dic 2026 (con las instrucciones de psxrecomp): ya no sirven.
+rm -rf "$BUILD_DIR"/CMakeFiles/psx-runtime* "$BUILD_DIR/shared-cores" "$BUILD_DIR/psx_execution" \
+    "$BUILD_DIR/recomp-net" "$BUILD_DIR/assets" "$BUILD_DIR"/_deps/psx_libwebp* "$BUILD_DIR"/_deps/libjuice*
 
 # Windows: copiar las DLL de MinGW (zlib, libstdc++, etc.) junto al .exe
 bash tools/copy_dlls.sh "$BUILD_DIR"

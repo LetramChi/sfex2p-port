@@ -1,6 +1,6 @@
 /* sfex2p-port: lo que el port quita de psxrecomp porque este juego no lo usa
- * (docs/NATIVO.md, "Limpieza"). CMakeLists.txt saca del build los archivos de
- * SFEX_SLIM_OUT y aqui queda lo minimo que el resto del runtime les pide:
+ * (docs/NATIVO.md, "Limpieza"). Aqui queda lo minimo que el resto del runtime
+ * les pide a esos archivos:
  *
  *   debug_server.c, tas_checkpoint.c  servidor TCP, historiales, pausas remotas
  *   autocompile.c                     compilar overlays mientras se juega
@@ -175,3 +175,9 @@ int mdec_snapshot_read(const uint8_t* p, uint32_t len)
     memset(s_md + MD_AGE, 0xFF, 8);
     return 1;
 }
+
+/* --- BIOS ------------------------------------------------------------------- */
+/* Ninguna compilada dentro del ejecutable: el nucleo es sfex_kernel.c. */
+#include "psx_bios_backend.h"
+const PsxBiosBackend* const psx_bios_builtin_registry[] = { 0 };
+const uint32_t psx_bios_builtin_registry_count = 0;

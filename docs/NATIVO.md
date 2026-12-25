@@ -356,8 +356,8 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
   la calculaba psxrecomp con sus fuentes: al apagar la red cambiaba y los estados viejos
   no abrian. Tocar gte.cpp y los demas de aquella lista ya no la cambia; lo que manda
   ahora es que el resultado sea el mismo.
-- Antes de subir algo que saque archivos: tools/prueba/win_simbolos.py (un minuto). El
-  dibujo nuevo se subio sin pasarlo y no enlazaba en Windows.
+- Antes de subir algo que saque archivos, compilar tambien para Windows (tools/prueba/README.md). El
+  dibujo nuevo se subio sin hacerlo y no enlazaba.
 - Quedan de psxrecomp en el ejecutable 107 archivos de runtime/src (79.900 lineas, con
   mucho que no se usa) y las bibliotecas "shared-cores".
 
@@ -558,8 +558,18 @@ las toma de nuevo en cada cuadro.
 - El paquete baja de 21 a 14 archivos: fuera el icono, psx_game_version.txt y las licencias de
   bibliotecas que el .exe no lleva.
 - Se queda a proposito licenses/psxrecomp-LICENSE y PERMISSIONS: su licencia lo pide mientras haya codigo suyo.
-- Falta: los 46 archivos que siguen saliendo de psxrecomp, sus bibliotecas, y un CMakeLists.txt propio
-  en vez de runtime.cmake, que es de donde salen los mensajes "psxrecomp:" al compilar.
+
+**Paso 5: instrucciones de compilacion propias (25 dic 2026)**
+
+- `CMakeLists.txt` (210 lineas) ya no usa runtime.cmake de psxrecomp (3.300, mas 30 archivos de cmake). Lista
+  lo que se compila; antes se partia de todo lo de psxrecomp y se quitaba (SFEX_SLIM_OUT).
+- De las diez bibliotecas internas de psxrecomp quedan 8 archivos sueltos, los que el ejecutable usaba.
+  Salen libwebp, OpenSSL y las demas. El .exe ya no necesita ninguna DLL aparte.
+- Salen codegen_setup.c/.h y tools/prueba/win_simbolos.py, que servian para lo anterior.
+- Las definiciones del compilador son las mismas que cambian el resultado: estados y repeticiones siguen
+  abriendo.
+- Falta: los 45 archivos que siguen saliendo de psxrecomp, los 8 de sus bibliotecas y sus
+  cabeceras. El traductor de disco a C se queda como herramienta.
 
 ### Arranque
 
