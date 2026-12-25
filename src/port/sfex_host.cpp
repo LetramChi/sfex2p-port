@@ -113,18 +113,13 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "mod_local_input_policy.h"
 #include "sfex_options.h"
 #include "video_texture_filter.h"
-#include "host_launch_timing.h"
 #include "mod_packages.h"
 #include "present_image_ring.h"
 #include "gpu_timeline.h"
 #include "crc32.h"
-#include "disc_identity.h"
-#include "disc_content_hash.h"
-#include "sbi_setup.h"
-#include "disc_roster.h"
-#include "program_set_lock.h"
-#include "disc_path.h"
-#include "iso_reader.h"
+#include "sfex_data.h"
+#include "sfex_image.h"
+#include "sfex_setup.h"
 #include "sfex_audio.h"
 #include "sfex_saves.h"
 #include "psx_netplay.h"
@@ -275,12 +270,12 @@ enum : uint32_t { kExeBase = 0x80130000u, kExeSize = 0x000B5000u, kExeEntry = 0x
  * memory.c keeps the buffer. */
 static void arm_text_image_guard(const std::string &disc_path) {
     static const char kProgram[] = "SLUS_011.05";
-    PS1::ISOReader disc;
-    PS1::ISOFileEntry file;
+    SfexImage disc;
+    SfexImage::File file;
     std::vector<uint8_t> data;
-    if (disc.Open(disc_path) && disc.FindFile(kProgram, file) && file.size > 2048u) {
-        data.resize(file.size);
-        data.resize(disc.ReadFile(kProgram, data.data(), data.size()));
+    if (disc.open(disc_path).empty() && disc.find(kProgram, file) && file.bytes > 2048u) {
+        data.resize(file.bytes);
+        if (!disc.read(file, data.data())) data.clear();
     }
     if (data.size() <= 2048u) {
         std::fprintf(stdout, "sfex: WARNING: %s could not be read from the disc\n", kProgram);
@@ -1388,234 +1383,51 @@ static bool pick_runtime_file(const char* title, const char* filter,
 #endif
 }
 
-/* Per-disc metadata follows the roster order. Paths with equal basenames in
- * different directories are distinct discs. The shared resolver preserves
- * same-directory CUE/BIN alternatives and unambiguous relocated names. */
-static std::vector<std::filesystem::path> g_disc_metadata_roster;
-static std::vector<std::string> g_disc_serials;
-static std::vector<std::string> g_disc_netplay_fps;
-/* [game] program_discs: the 1-based positions of the set roster above that
- * THIS build boots. Empty for every title except a program of a set whose
- * discs boot different programs (see disc_roster.h). The three vectors above
- * always describe the whole set. */
-static std::vector<int> g_program_discs;
+/* Why the last disc was refused; empty when none was. */
+static std::string s_disc_refused;
 
-static std::string uppercase_ascii(std::string s);
-
-/* The serial THIS image is expected to carry: the set's per-disc value when
- * the game declared one, the game's own id otherwise. An image that belongs
- * to a declared set but has no serial listed is returned ungated (""), never
- * gated against another disc's number. A disc that another program of the set
- * boots is gated against this program's own id, so it reads as the wrong disc
- * here, which it is. */
-static std::string expected_serial_for_disc(const std::filesystem::path& disc,
-                                            const std::string& fallback) {
-    return PSXRecompV4::disc_roster_expected_serial(
-        g_disc_metadata_roster, g_disc_serials, g_program_discs, disc, fallback);
-}
-
-static std::string uppercase_ascii(std::string s) {
-    for (char& c : s) {
-        c = (char)std::toupper((unsigned char)c);
-    }
-    return s;
-}
-
-/* The missing-SBI warning of the disc in the drive, for stderr. Empty when the disc needs no SBI or its SBI was loaded. */
-static void note_mounted_disc_warning(const std::filesystem::path& image,
-                                      const std::string& serial) {
-    const auto warning = PSXRecompV4::missing_sbi_warning(
-        image, serial, cdrom_has_sbi() != 0);
-    if (!warning.empty())
-        std::fprintf(stderr, "sfex: %s\n", warning.c_str());
-}
-
-struct DiscValidation {
-    std::string sbi_warning;   // missing-SBI warning; empty when none applies
-    bool opened = false;
-    bool has_header = false;
-    bool id_matches = false;
-    std::string detail;
-    std::string wrong_disc;   // the sentence, when the disc is refused for its serial
-};
-
-static DiscValidation validate_disc_image(const std::filesystem::path& selected_path,
-                                          const std::string& game_id) {
-    // Delegate to the shared disc-identity module so the launch-time check and
-    // the launcher badge can never drift apart. No CRC here — the launch check
-    // only cares about openability / header / serial; the launcher does the
-    // (slower) CRC pass when an expected CRC is configured.
-    /* A multi-disc set is checked against the SELECTED disc's serial, not the
-     * boot disc's -- see expected_serial_for_disc(). */
-    const std::string expect = expected_serial_for_disc(selected_path, game_id);
-    const PSXRecompV4::DiscIdentity id =
-        PSXRecompV4::identify_disc(selected_path, expect, /*expected_crc*/0,
-                                   /*has_expected_crc*/false, /*compute_crc*/false);
-    /* A build with a serial list expects nothing of an image its disc list
-     * does not know, so `expect` is empty for it and nothing was compared:
-     * another game's disc started with no warning, where a build with no
-     * list warns. Such an image is
-     * judged as the launcher's panel judges it, by the serial read against
-     * every serial of the list, and gets the same warning. Whether the start
-     * should be refused is not decided here: it is not. */
-    const PSXRecompV4::DiscSetSerial outside = PSXRecompV4::disc_roster_outside_list(
-        g_disc_metadata_roster, g_disc_serials, selected_path,
-        id.expected_serial_given, id.opened && id.has_header, id.detected_serial);
-    const bool outside_wrong = PSXRecompV4::disc_roster_wrong_disc(outside);
-    DiscValidation v;
-    v.opened     = id.opened;
-    v.sbi_warning = id.sbi_warning;
-    v.has_header = id.has_header;
-    v.id_matches = expect.empty() ? !outside_wrong : id.serial_matches;
-    v.detail     = id.detail;
-    /* A readable disc whose serial is not the one this build needs is the
-     * wrong disc, and a start with it is refused:
-     * another game's disc cannot run on this game's code. The sentence is the
-     * panel's. */
-    if (id.opened && id.has_header && !v.id_matches)
-        v.wrong_disc = PSXRecompV4::disc_roster_wrong_disc_sentence(
-            id.detected_serial,
-            expect.empty() ? PSXRecompV4::disc_roster_serial_list(g_disc_serials)
-                           : PSXRecompV4::disc_roster_serial_list({uppercase_ascii(expect)}));
-    return v;
-}
-
-/* The sentence of the last disc this start checked and refused for its
- * serial; empty when the last disc checked was not refused for that. The
- * start's refusal reads it for the run report (kind `wrong_disc`). */
-static std::string s_wrong_disc_sentence;
-
-/* The box for a disc that is refused for its serial. As every refusal's box
- * it opens only when a person started the program: a scripted start gets the
- * line on stderr and the run report. */
-static void wrong_disc_notice(const std::string& sentence) {
-    ++s_player_message_seq;
-    s_player_message_text  = sentence;
-    std::fprintf(stderr, "Disc verification failed: %s\n", sentence.c_str());
-    if (s_start_interactive && !frontend_unattended())
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Disc verification failed",
-                                 sentence.c_str(), NULL);
-}
-
-static bool validate_disc_for_launch(const std::filesystem::path& path,
-                                     const std::string& game_id) {
-    s_wrong_disc_sentence.clear();
-    std::string identity_error;
-    if (!PSXRecompV4::required_original_disc_matches(path, &identity_error)) {
-        std::fprintf(stderr, "sfex: %s\n", identity_error.c_str());
-        return false;
-    }
-    const DiscValidation v = validate_disc_image(path, game_id);
-    if (!v.opened) {
-        launcher_warning("Disc Image Not Found", v.detail + "\n\nSelected path:\n" + path.string());
-        return false;
-    }
-    /* The wrong disc is refused, as the launcher's PLAY refuses it.
-     * Until then a start from the command line warned and
-     * ran another game's disc on this game's code. */
-    if (!v.wrong_disc.empty()) {
-        s_wrong_disc_sentence = v.wrong_disc;
-        wrong_disc_notice(v.wrong_disc);
-        return false;
-    }
-    /* What the warning still covers: an image that opens and has no ISO 9660
-     * header where a PlayStation disc has one. Its serial cannot be read, so
-     * it cannot be called another game's disc. */
-    if (!v.has_header) {
-        launcher_warning("Disc Image Warning",
-            v.detail + "\n\nThis may be the wrong game or a corrupt image. The runtime will try to run it anyway.");
-    }
-    const auto resolved = PSXRecompV4::resolve_disc_path(path);
-    const auto companion = PSXRecompV4::check_sbi_setup(resolved.data, resolved.mount);
-    if (!companion.ready) {
-        launcher_warning("SBI file required", companion.message);
-        return false;
-    }
-    if (!v.sbi_warning.empty())
-        launcher_warning("Missing SBI", v.sbi_warning);
-    return true;
-}
-
-static std::filesystem::path normalize_disc_path_for_launch(const std::filesystem::path& path) {
-    // Keep the resolver's mount path so a usable CUE retains its track map.
-    return PSXRecompV4::resolve_disc_path(path).mount;
+static bool disc_accepted(const std::filesystem::path& path)
+{
+    s_disc_refused = sfex_image_check(path);
+    if (s_disc_refused.empty()) return true;
+    launcher_warning("Disc image", s_disc_refused + "\n\n" + path.string());
+    return false;
 }
 
 static std::filesystem::path resolve_persisted_disc_path(
     const std::filesystem::path& path, const std::filesystem::path& exe_dir) {
-    if (path.empty()) return {};
-    return normalize_disc_path_for_launch(PSXRecompV4::host_resolve(exe_dir, path));
+    return path.empty() ? path : PSXRecompV4::host_resolve(exe_dir, path);
 }
 
-/* Which image of a MULTI-DISC set to mount, given the roster this build was
- * made from (game.toml [game] discs), the player's persisted [disc] selected
- * index, and the [disc] path the launcher last wrote.
- *
- * The index names the disc; the path only survives when it IS that disc.
- * That ordering is the whole point of storing the index: an external launcher
- * (or a hand edit) changes discs by writing one integer, and it takes effect
- * even though settings.toml still carries the previous disc's path. A player
- * who browsed for their own copy of the selected disc is still honoured
- * when the shared resolver identifies it as that disc (disc_roster.h): its
- * directory-qualified path matches a roster entry (".. (Disc 2).cue" and a
- * same-directory ".. (Disc 2).bin" are one disc), or it was relocated and its
- * stem names exactly one roster entry. Equal file names in different
- * directories are different discs; an ambiguous relocated name is no disc.
- *
- * Single-disc titles (roster of 0 or 1) are returned unchanged: the persisted
- * path wins, exactly as it did before any of this existed. */
-
-static std::filesystem::path resolve_disc_for_runtime(const std::filesystem::path& config_disc,
+/* The disc to play: the one of the command line, else the known one, the one
+ * chosen another time (disc.cfg) or the one the player picks now. */
+static std::filesystem::path resolve_disc_for_runtime(const std::filesystem::path& known,
                                                       const char* disc_override,
-                                                      const std::string& game_id,
                                                       const char* argv0) {
+    std::error_code ec;
     if (disc_override && disc_override[0]) {
-        std::filesystem::path p = normalize_disc_path_for_launch(disc_override);
-        return validate_disc_for_launch(p, game_id) ? p : std::filesystem::path{};
+        const std::filesystem::path p = disc_override;
+        return disc_accepted(p) ? p : std::filesystem::path{};
     }
-
-    // A relative disc path in game.toml resolves against the exe dir (never cwd);
-    // resolve_existing_runtime_path also walks up from there (build/ -> game dir),
-    // so an out-of-tree build layout still finds the bundled disc.
-    if (!config_disc.empty()) {
-        std::filesystem::path cd = config_disc;
-        if (cd.is_relative()) {
-            std::filesystem::path r = resolve_existing_runtime_path(config_disc.string().c_str(), argv0);
-            if (!r.empty()) cd = r;
+    if (!known.empty()) {
+        std::filesystem::path p = known;
+        if (p.is_relative()) {
+            const auto found = resolve_existing_runtime_path(known.string().c_str(), argv0);
+            if (!found.empty()) p = found;
         }
-        cd = normalize_disc_path_for_launch(cd);
-        if (std::filesystem::exists(cd) && validate_disc_for_launch(cd, game_id)) {
-            return cd;
-        }
+        if (std::filesystem::exists(p, ec) && disc_accepted(p)) return p;
     }
+    const auto cached = resolve_persisted_disc_path(read_cached_path(argv0, "disc.cfg"), exe_dir_from_argv(argv0));
+    if (!cached.empty() && std::filesystem::exists(cached, ec) && disc_accepted(cached)) return cached;
 
-    std::filesystem::path cached = read_cached_path(argv0, "disc.cfg");
-    if (!cached.empty()) {
-        cached = resolve_persisted_disc_path(cached, exe_dir_from_argv(argv0));
-    }
-    /* disc.cfg is shared by the programs of a set; the other program's disc
-     * is not this build's. */
-    if ((!cached.empty() && std::filesystem::exists(cached)) &&
-        validate_disc_for_launch(cached, game_id)) {
-        return cached;
-    }
-
-    // Go straight to the native picker. A preliminary modal was redundant,
-    // visually inconsistent with the picker, and was easy to encounter on
-    // ordinary direct launches with no remembered disc path.
-    std::string disc_title =
-        "Select " + s_picker_game_name +
-        " disc image (.cue / .bin / .img / .iso / .car / .chd)";
     for (;;) {
         std::filesystem::path picked;
         if (!pick_runtime_file(
-                disc_title.c_str(),
-                "PS1 Disc Images (*.cue;*.bin;*.img;*.iso;*.car;*.chd)\0*.cue;*.bin;*.img;*.iso;*.car;*.chd\0All Files (*.*)\0*.*\0",
-                picked, "--disc")) {
+                ("Select " + s_picker_game_name + " disc image (.cue / .bin / .chd)").c_str(),
+                "PS1 Disc Images (*.cue;*.bin;*.img;*.chd)\0*.cue;*.bin;*.img;*.chd\0All Files (*.*)\0*.*\0",
+                picked, "--disc"))
             return {};
-        }
-        picked = normalize_disc_path_for_launch(picked);
-        if (validate_disc_for_launch(picked, game_id)) {
+        if (disc_accepted(picked)) {
             write_cached_path(argv0, "disc.cfg", picked);
             return picked;
         }
@@ -3582,10 +3394,8 @@ extern "C" int psx_starts_from_file(void) {
 }
 static const char *g_replay_cli_verdict = nullptr;
 static bool g_replay_cli_fast = false;
-static std::string s_replay_exe_sha256, s_replay_saved_settings;
-static bool s_replay_bios_crc_ok = false, s_replay_product_hashed = false;
+static std::string s_replay_saved_settings;
 static const CPUState *s_replay_cpu = nullptr;
-static std::string s_replay_serial;
 
 extern "C" void replay_host_osd(const char *text, int ms) {
     std::fprintf(stdout, "replay_osd: %s\n", text);
@@ -4613,7 +4423,6 @@ static std::filesystem::path g_launcher_disc_path;
 
 namespace {
     /* El disco que espera el juego (game.toml). */
-    std::string g_lnch_expected_serial;
 }
 
 /* [timing] guest_cycle_scale_gate reader: main RAM only, side-effect free
@@ -5416,13 +5225,11 @@ int main(int argc, char** argv) {
 
     std::string window_title = PSX_WINDOW_TITLE;
     int resolved_audio_buffer_ms = 60;
-    const std::string game_id = "SLUS-01105";
 
     /* Overlay cache init is deferred until after the launcher window so ABI
      * preflight / resident DLL loads do not delay first paint. */
 
-    g_disc_metadata_roster = {root / "disc" / "Street Fighter EX2 Plus (USA).cue"};
-    std::filesystem::path resolved_disc = g_disc_metadata_roster.front();
+    std::filesystem::path resolved_disc = root / "disc" / "Street Fighter EX2 Plus (USA).cue";
     s_picker_game_name = window_title;
 
     /* Los ajustes del jugador (sfex_settings.cpp). */
@@ -5495,8 +5302,8 @@ int main(int argc, char** argv) {
         std::filesystem::path found = resolved_disc;
         if (!found.empty() && found.is_relative())
             found = resolve_existing_runtime_path(found.string().c_str(), argv[0]);
-        const std::filesystem::path kept = PSXRecompV4::disc_or_folder(
-            memcard_dir, found, PSXRecompV4::DiscFolderAsk::Look);
+        const std::filesystem::path kept = sfex_data_choose(
+            memcard_dir, found, SfexDataAsk::Look);
         if (kept != found) resolved_disc = kept;
     }
 
@@ -5519,15 +5326,14 @@ int main(int argc, char** argv) {
                         (pad_ui && !std::strcmp(pad_ui, "1"));
     }
     if (cli_game_mode && !g_headless && !g_hidden_window) g_fullscreen = 1;
-    g_lnch_expected_serial = game_id;
-    const bool title_start = (s_start_interactive && !disc_override_path) && PSXRecompV4::first_run_provider();
+    const bool title_start = s_start_interactive && !disc_override_path;
 
     {
         /* The disc check shows its own box for an image it cannot open or
          * that lacks its .sbi; a cancelled picker shows none. */
         const unsigned disc_messages = s_player_message_seq;
         if (title_start) {
-            PSXRecompV4::FirstRun ask;
+            SfexFirstRun ask;
             ask.saves = memcard_dir;
             ask.disc = resolved_disc;
             if (!ask.disc.empty() && ask.disc.is_relative()) {
@@ -5542,16 +5348,6 @@ int main(int argc, char** argv) {
             }
             ask.title = window_title;
             ask.fullscreen = g_fullscreen != 0;
-            ask.check = [&](std::filesystem::path& p) -> std::string {
-                p = normalize_disc_path_for_launch(p);
-                std::string why;
-                const DiscValidation v = validate_disc_image(p, game_id);
-                if (!v.opened) return v.detail.empty() ? "This file is not a disc image." : v.detail;
-                if (!v.has_header) return "This file is not a PlayStation disc image.";
-                if (!v.wrong_disc.empty()) return v.wrong_disc;
-                if (!PSXRecompV4::required_original_disc_matches(p, &why)) return why;
-                return {};
-            };
             ask.remember = [&](const std::filesystem::path& p) {
                 write_cached_path(argv[0], "disc.cfg", p);
                 /* A disc remembered in settings.toml comes first: update it too. */
@@ -5562,21 +5358,16 @@ int main(int argc, char** argv) {
                     (void)us.save(settings_file);
                 }
             };
-            resolved_disc = PSXRecompV4::first_run_provider()(ask);
+            resolved_disc = sfex_setup_run(ask);
             if (resolved_disc.empty()) {   /* the player quit */
                 sfex_closing("no disc chosen");
                 SDL_Quit();
                 return 0;
             }
         }
-        resolved_disc = resolve_disc_for_runtime(
-            resolved_disc, disc_override_path, game_id, argv[0]);
-        if (resolved_disc.empty() && !s_wrong_disc_sentence.empty()) {
-            /* The disc check has shown its box (a person's start) and printed
-             * its line; the report gets the kind and that sentence. */
-            return refuse_start("wrong_disc", "Disc verification failed",
-                                s_wrong_disc_sentence, disc_messages);
-        }
+        resolved_disc = resolve_disc_for_runtime(resolved_disc, disc_override_path, argv[0]);
+        if (resolved_disc.empty() && !s_disc_refused.empty())
+            return refuse_start("wrong_disc", "Disc image", s_disc_refused, disc_messages);
         if (resolved_disc.empty()) {
             std::fprintf(stderr, "sfex: no disc image selected; exiting.\n");
             return refuse_start("no_disc", "No disc selected",
@@ -5586,15 +5377,11 @@ int main(int argc, char** argv) {
         /* sfex2p-port: from its own files when they are there. A match neither
          * starts nor needs the copy: both give the same disc. */
         if (!disc_override_path)
-            resolved_disc = PSXRecompV4::disc_or_folder(
-                memcard_dir, resolved_disc, PSXRecompV4::DiscFolderAsk::Boot);
+            resolved_disc = sfex_data_choose(
+                memcard_dir, resolved_disc, SfexDataAsk::Boot);
     }
 
-    {
-        PSXRecompV4::HostLaunchTimingScope timing(HOST_LAUNCH_RUNTIME_COMMIT);
-        sfex_options_commit(resolved_disc);
-        timing.success();
-    }
+    sfex_options_commit(resolved_disc);
     /* Session start: every session runs this after its mod commit or netplay
      * clear -- the first boot here, and the lobby rematch, which re-enters at
      * session_reboot below this block and so calls it itself. Both paths reach
@@ -5647,15 +5434,6 @@ int main(int argc, char** argv) {
     g_video_res_live_failed.store(false);
     g_video_res_live_capable.store(false);
 
-    // Check the untouched base, never a mod's derived private image. Covers
-    // CLI, no-launcher, zero-mod builds, and a changed disc on lobby rematch.
-    {
-        std::string identity_error;
-        if (!PSXRecompV4::required_original_disc_matches(resolved_disc, &identity_error)) {
-            std::fprintf(stderr, "sfex: %s\n", identity_error.c_str());
-            return 1;
-        }
-    }
     /* Rematch after lobby soft-return re-enters here with updated net_cfg. */
     /* Soft-exit longjmps out of device service with a leftover guest clock;
      * rematch must start from cycle 0 or vblanks never fire again. */
@@ -5814,74 +5592,19 @@ int main(int argc, char** argv) {
     spu_init();
     cdrom_init(disc_path_str.empty() ? NULL : disc_path_str.c_str());
 
-    /* A disc was requested but nothing mounted. cdrom_init() is non-fatal here
-     * (BIOS-only targets run with an empty drive on purpose), so without this
-     * check the game would boot into an empty drive and render NOTHING -- the
-     * "black screen on a .cue that works as a .bin" symptom. The earlier
-     * validate_disc_for_launch() pass cannot catch it: identify_disc() reads
-     * the data track FILE directly, so a cue whose sheet the mounting reader
-     * rejects still shows a green "Disc verified" badge. Report the actual
-     * failure instead of leaving the player staring at black. */
-    if (!disc_path_str.empty() && !cdrom_has_disc()) {
-        const PSXRecompV4::DiscPathResolution r =
-            PSXRecompV4::resolve_disc_path(disc_path_str);
-        std::string detail =
-            "The disc image was found and verified, but the CD-ROM drive could "
-            "not mount it, so the game would boot with an empty drive.\n\n"
-            "Selected:\n" + disc_path_str;
-        if (r.mount != r.picked) detail += "\nMounted as:\n" + r.mount.string();
-        if (!r.note.empty())     detail += "\n\n" + r.note;
-        detail += "\n\nIf this is a .cue, check that every FILE line it names "
-                  "exists next to it; selecting the .bin directly also works.";
-        const unsigned mount_messages = s_player_message_seq;
-        launcher_warning("Disc Could Not Be Mounted", detail);
-        return refuse_start("disc_not_mounted", "Disc Could Not Be Mounted",
-                            detail, mount_messages);
-    }
+    if (!disc_path_str.empty() && !cdrom_has_disc())
+        return refuse_start("disc_not_mounted", "Disc image", "The game files could not be opened:\n\n" + disc_path_str);
 
-    /* A PAL console's BIOS starts the GPU in PAL; any other disc (or none)
-     * starts NTSC. The game's own GP1(08h) writes decide the rate from then
-     * on: VBlank, Timer 1 HBlank and host pacing all follow
-     * psx_video_timing. Re-derived on every session reboot (disc swap). */
-    int power_on_pal = 0;
     if (!disc_path_str.empty()) {
-        /* GetID must report the inserted disc's license region (the BIOS CD
-         * driver revalidates it mid-game). Derive it from the disc's boot
-         * serial via the same disc_identity module the launch check uses. */
-
-        const std::string& expected_serial = g_lnch_expected_serial;
-
-        const auto ident = PSXRecompV4::identify_disc(
-            disc_path_str, expected_serial, 0, false, /*compute_crc*/false);
-        note_mounted_disc_warning(disc_path_str, ident.detected_serial);
-        if (ident.region == "PAL") {
-            power_on_pal = 1;
-        }
-        else if (ident.region == "NTSC-J") {}
-        else if (ident.region == "NTSC-U") {}
-        if (!ident.region.empty())
-            std::fprintf(stdout, "sfex: disc region %s (serial %s)\n",
-                         ident.region.c_str(), ident.detected_serial.c_str());
-        /* The disc and BIOS a replay is played against. */
-        replay_identity_set_product(ident.detected_serial.c_str(), disc_path_str.c_str(), "");
-        /* sfex2p-port: by content, so a .chd and the .cue/.bin it came from
-         * share replays, and renaming files or editing the cue does not
-         * matter. */
+        /* What a recording is played against. By content, so a .chd, the .bin
+         * it came from and data/ share recordings. */
+        replay_identity_set_product("SLUS-01105", disc_path_str.c_str(), "");
         replay_identity_set_content_hasher([](const char* path, uint8_t out[32]) -> int {
-            std::string hex_digest, error;
-            if (!PSXRecompV4::disc_content_sha256(std::filesystem::u8path(path), hex_digest, &error) ||
-                hex_digest.size() != 64)
-                return 0;
-            for (int i = 0; i < 32; ++i)
-                out[i] = (uint8_t)std::stoul(hex_digest.substr((size_t)i * 2, 2), nullptr, 16);
-            return 1;
+            return sfex_image_sha256(std::filesystem::u8path(path), out);
         });
-        s_replay_serial = ident.detected_serial;
-        s_replay_product_hashed = s_replay_bios_crc_ok = false;
-        s_replay_exe_sha256.clear();
     }
 
-    gpu_set_power_on_video_mode(power_on_pal);
+    gpu_set_power_on_video_mode(0);   /* NTSC */
     sync_guest_cadence_to_video_standard();
     arm_text_image_guard(disc_path_str);
 

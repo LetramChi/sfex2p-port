@@ -11,7 +11,7 @@
  * sector por sector, se escribe disc.map. Desde ahi se usa la carpeta y la imagen
  * ya no hace falta. Sin disc.map (se cerro antes, falta espacio) no pasa nada: se
  * empieza de nuevo la proxima vez.
- * El lector es disc_folder.h (patch 0021); aqui esta lo que la escribe. */
+ * El lector es sfex_folder.h; aqui esta lo que la escribe. */
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -26,12 +26,10 @@
 #include <thread>
 #include <vector>
 
-#include "disc_path.h"
 #include "host_osd.h"
-#include "iso_reader.h"
 #include "psx_sha256.h"
-#include "psx_sha256_file.h"
 #include "sfex_data.h"
+#include "sfex_image.h"
 extern "C" {
 #include "sfex_log.h"
 }
@@ -64,13 +62,12 @@ public:
 
     /* "" = lista; si no, por que no. */
     std::string run() {
-        const auto r = PSXRecompV4::resolve_disc_path(image_);
-        if (!disc_.Open(r.mount.string())) return "the disc image does not open";
-        if (disc_.TrackCount() != 1 || disc_.TrackIsAudio(1)) return "not a single data track";
-        out_.sectors = disc_.GetSectorCount();
+        if (!disc_.open(image_).empty()) return "the disc image does not open";
+        out_.sectors = disc_.sectors();
         std::error_code ec;
-        out_.source_bytes = fs::file_size(r.data, ec);
-        out_.source_mtime = stamp(r.data);
+        const fs::path data = sfex_image_data(image_);
+        out_.source_bytes = fs::file_size(data, ec);
+        out_.source_mtime = stamp(data);
 
         /* Lo de una copia anterior: primero el indice, para que nadie la use. */
         fs::remove(root_ / "disc.map", ec);
@@ -104,12 +101,12 @@ public:
         /* La prueba: la carpeta, leida como la leera el juego. */
         if (!write_map(root_ / "new.map")) return "cannot write";
         {
-            PS1::ISOReader check;
-            if (!check.Open((root_ / "new.map").string())) return "the copy does not open";
+            DiscFolder check;
+            if (!check.open(root_ / "new.map")) return "the copy does not open";
             psx_sha256_init(&hash_);
             uint8_t s[cd::kRaw];
             for (uint32_t i = 0; i < out_.sectors; ++i) {
-                if (!check.ReadRawSector(i, s)) return "the copy cannot be read";
+                if (!check.read_raw(i, s)) return "the copy cannot be read";
                 psx_sha256_update(&hash_, s, sizeof s);
                 if (!breathe(i)) return "closed before finishing";
                 tick(i, 500);
@@ -141,10 +138,10 @@ private:
         if (gentle_ && lba % 1024 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(4));
         return !stop_;
     }
-    void add(const PS1::ISOFileEntry& e, const std::string& name, std::map<uint32_t, DiscFolder::File>& m) {
+    void add(const SfexImage::File& e, const std::string& name, std::map<uint32_t, DiscFolder::File>& m) {
         DiscFolder::File f;
-        f.lba = e.lba; f.bytes = e.size; f.name = name;
-        f.sectors = (uint32_t)(((uint64_t)e.size + cd::kUser - 1) / cd::kUser);
+        f.lba = e.lba; f.bytes = e.bytes; f.name = name;
+        f.sectors = (uint32_t)(((uint64_t)e.bytes + cd::kUser - 1) / cd::kUser);
         if (!f.sectors || !DiscFolder::safe_name(name) || (uint64_t)f.lba + f.sectors > out_.sectors) return;
         m.emplace(f.lba, f);
     }
@@ -152,10 +149,10 @@ private:
      * archivo propio: sus sectores van a disc.bin o al del otro. */
     void plan() {
         std::map<uint32_t, DiscFolder::File> m;
-        for (const auto& e : disc_.ListFiles("")) {
-            if (!e.is_directory) { add(e, e.name, m); continue; }
-            for (const auto& s : disc_.ListFiles(e.name))
-                if (!s.is_directory) add(s, e.name + "/" + s.name, m);
+        for (const auto& e : disc_.list()) {
+            if (!e.folder) { add(e, e.name, m); continue; }
+            for (const auto& s : disc_.list(e.name))
+                if (!s.folder) add(s, e.name + "/" + s.name, m);
         }
         uint32_t end = 0;
         for (auto& [lba, f] : m) {
@@ -164,7 +161,7 @@ private:
             out_.files.push_back(f);
         }
     }
-    bool read(uint32_t lba, uint8_t* s) { return breathe(lba) && disc_.ReadRawSector(lba, s); }
+    bool read(uint32_t lba, uint8_t* s) { return breathe(lba) && disc_.raw(lba, s); }
     bool keep_raw(uint32_t lba, const uint8_t* s) {
         if (!out_.runs.empty() && out_.runs.back().lba + out_.runs.back().sectors == lba)
             out_.runs.back().sectors++;
@@ -257,7 +254,7 @@ private:
     fs::path root_, image_;
     const std::atomic<bool>& stop_;
     const std::atomic<bool>& gentle_;
-    PS1::ISOReader disc_;
+    SfexImage disc_;
     DiscFolder out_;
     std::ofstream raw_;
     uint32_t raw_count_ = 0;
@@ -305,12 +302,10 @@ struct Worker {
     }
 } g_worker;
 
-/* La imagen esta completa: un .cue sin su .bin se resuelve a si mismo. */
+/* La imagen esta completa: un .cue, con su .bin. */
 bool present(const fs::path& image) {
-    if (image.empty()) return false;
-    const auto r = PSXRecompV4::resolve_disc_path(image);
     std::error_code ec;
-    return fs::exists(r.data, ec) && (r.data != r.mount || r.data.extension() != ".cue");
+    return !image.empty() && fs::is_regular_file(sfex_image_data(image), ec);
 }
 
 /* La carpeta sirve y sale de esta imagen (si la imagen esta). */
@@ -319,7 +314,7 @@ bool ready(const fs::path& map, const fs::path& image) {
     if (!f.open(map)) return false;
     if (!present(image)) return true;
     std::error_code ec;
-    const fs::path data = PSXRecompV4::resolve_disc_path(image).data;
+    const fs::path data = sfex_image_data(image);
     const auto bytes = fs::file_size(data, ec);
     return !ec && bytes == f.source_bytes && stamp(data) == f.source_mtime;
 }
@@ -331,34 +326,19 @@ fs::path root_of(const fs::path& saves) {
     return dir.parent_path() / "data";
 }
 
-/* psxrecomp pregunta que disco usar (DiscFolderAsk en disc_path.h). La copia
- * parte cuando el launcher acepta el disco, o al jugar si no hubo launcher. */
-using Ask = PSXRecompV4::DiscFolderAsk;
-fs::path choose(const fs::path& saves, const fs::path& image, Ask ask) {
-    const bool booting = ask == Ask::Boot;
+}  // namespace
+
+fs::path sfex_data_choose(const fs::path& saves, const fs::path& image, SfexDataAsk ask) {
+    const bool booting = ask == SfexDataAsk::Boot, here = !DiscFolder::is_map(image) && present(image);
+    const fs::path root = root_of(saves), map = DiscFolder::is_map(image) ? image : root / "disc.map";
     if (booting) g_worker.gentle = true;
-    if (DiscFolder::is_map(image)) {
-        if (booting) sfex_logf("sfex: datos del juego desde data/ (sin el disco)\n");
-        return image;
-    }
-    const fs::path root = root_of(saves), map = root / "disc.map";
-    const bool here = present(image);
-    if (!here || ask != Ask::Look) {
-        if (ready(map, image)) {
-            if (booting) sfex_logf("sfex: datos del juego desde data/ (sin el disco)\n");
-            return map;
-        }
-        if (booting) sfex_logf("sfex: datos del juego desde la imagen\n");
-        if (here) g_worker.start(root, image, booting);
-    }
+    if (!booting && here) return image;
+    const bool kept = DiscFolder::is_map(image) || ready(map, image);
+    if (booting) sfex_logf(kept ? "sfex: datos del juego desde data/ (sin el disco)\n" : "sfex: datos del juego desde la imagen\n");
+    if (kept) return map;
+    if (booting && here) g_worker.start(root, image, true);
     return image;
 }
-
-struct Register {
-    Register() { PSXRecompV4::set_disc_folder_provider(choose); }
-} g_register;
-
-}  // namespace
 
 /* --- para la pantalla de primera vez (sfex_setup.cpp) --------------------- */
 fs::path sfex_data_ready(const fs::path& saves, const fs::path& image) {
@@ -415,20 +395,4 @@ extern "C" int sfex_data_copy_now(const char* root, const char* image) {
     const std::string e = c.run();
     std::printf("%s | %s\n", e.empty() ? "ok" : e.c_str(), c.summary().c_str());
     return e.empty();
-}
-
-/* La suma de un archivo entero (el disco, cuando se juega desde su imagen). */
-PsxFileHashResult psx_sha256_file(const std::filesystem::path& path, uint8_t out[32]) {
-    std::error_code ec;
-    if (!fs::is_regular_file(path, ec)) return PsxFileHashResult::OpenError;
-    std::ifstream in(path, std::ios::binary);
-    if (!in) return PsxFileHashResult::OpenError;
-    std::vector<char> part(1u << 20);
-    psx_sha256_ctx sum;
-    psx_sha256_init(&sum);
-    while (in.read(part.data(), (std::streamsize)part.size()) || in.gcount())
-        psx_sha256_update(&sum, reinterpret_cast<const uint8_t*>(part.data()), (size_t)in.gcount());
-    if (in.bad()) return PsxFileHashResult::ReadError;
-    psx_sha256_final(&sum, out);
-    return PsxFileHashResult::Ok;
 }

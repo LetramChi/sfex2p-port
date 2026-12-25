@@ -1,5 +1,5 @@
 // disco sintetico con los archivos reales de US en sus LBA, XA con un tono por canal y un sector dañado
-#include "iso_reader.h"
+#include "sfex_folder.h"
 #include <cmath>
 #include <cstdlib>
 #include <map>
