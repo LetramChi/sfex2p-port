@@ -10,12 +10,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "interrupts.h"
-#include "mod_runtime.h"
-#include "psx_cycles.h"
-#include "psx_runtime.h"
-#include "psx_scheduler.h"
+#include "sfex_cpu.h"
+#include "sfex_console.h"
+#include "sfex_game.h"
 #include "sfex_crash.h"
 
 extern void psx_exception_longjmp(void);
@@ -23,7 +20,7 @@ extern void psx_irq_refresh_cause_ip2(void);
 extern void psx_irq_arm_compiled_resume_pc(uint32_t pc);
 extern void psx_check_interrupts_dispatch_entry(CPUState* cpu, uint32_t pc);
 extern void psx_snapshot_host_call_reset(void);
-extern int  g_psx_dispatch_depth, g_call_unit_depth;
+extern int  g_psx_dispatch_depth;
 
 enum { SR = 12, CAUSE = 13, EPC = 14, K0 = 26 };
 /* Ficha de un hilo: estado, 32 registros desde +8, y despues: */
@@ -52,39 +49,39 @@ static void stop(const char* what, uint32_t a, uint32_t b)
 /* --- fichas ------------------------------------------------------------------------------ */
 static uint32_t task_now(CPUState* cpu)
 {
-    const uint32_t at = cpu->read_word(CURRENT);
-    return at ? cpu->read_word(at) : 0;
+    const uint32_t at = psx_read_word(CURRENT);
+    return at ? psx_read_word(at) : 0;
 }
 static void set_task(CPUState* cpu, uint32_t task)
 {
-    const uint32_t at = cpu->read_word(CURRENT);
-    if (at) cpu->write_word(at, task);
+    const uint32_t at = psx_read_word(CURRENT);
+    if (at) psx_write_word(at, task);
 }
 static int is_task(CPUState* cpu, uint32_t task)
 {
-    const uint32_t base = cpu->read_word(TABLE), size = cpu->read_word(TABLE + 4u);
+    const uint32_t base = psx_read_word(TABLE), size = psx_read_word(TABLE + 4u);
     return base && size && task - base < size && (task - base) % T_BYTES == 0;
 }
 static void save_task(CPUState* cpu, uint32_t task, uint32_t pc)
 {
     const uint32_t sr = cpu->cop0[SR];
-    for (uint32_t i = 1; i < 32u; i++) if (i != K0) cpu->write_word(task + T_REGS + i * 4u, cpu->gpr[i]);
-    cpu->write_word(task + T_PC, pc);
-    cpu->write_word(task + T_HI, cpu->hi);
-    cpu->write_word(task + T_LO, cpu->lo);
-    cpu->write_word(task + T_SR, (sr & ~0x3Fu) | (sr & 0x0Fu) << 2);
-    cpu->write_word(task + T_CAUSE, cpu->cop0[CAUSE]);
+    for (uint32_t i = 1; i < 32u; i++) if (i != K0) psx_write_word(task + T_REGS + i * 4u, cpu->gpr[i]);
+    psx_write_word(task + T_PC, pc);
+    psx_write_word(task + T_HI, cpu->hi);
+    psx_write_word(task + T_LO, cpu->lo);
+    psx_write_word(task + T_SR, (sr & ~0x3Fu) | (sr & 0x0Fu) << 2);
+    psx_write_word(task + T_CAUSE, cpu->cop0[CAUSE]);
 }
 static uint32_t load_task(CPUState* cpu, uint32_t task)
 {
-    for (uint32_t i = 1; i < 32u; i++) if (i != K0) cpu->gpr[i] = cpu->read_word(task + T_REGS + i * 4u);
-    cpu->hi = cpu->read_word(task + T_HI);
-    cpu->lo = cpu->read_word(task + T_LO);
-    const uint32_t sr = cpu->read_word(task + T_SR);
+    for (uint32_t i = 1; i < 32u; i++) if (i != K0) cpu->gpr[i] = psx_read_word(task + T_REGS + i * 4u);
+    cpu->hi = psx_read_word(task + T_HI);
+    cpu->lo = psx_read_word(task + T_LO);
+    const uint32_t sr = psx_read_word(task + T_SR);
     cpu->cop0[SR] = (sr & ~0x0Fu) | (sr >> 2 & 0x0Fu);
-    cpu->cop0[CAUSE] = cpu->read_word(task + T_CAUSE);
+    cpu->cop0[CAUSE] = psx_read_word(task + T_CAUSE);
     psx_irq_refresh_cause_ip2();
-    return cpu->gpr[K0] = cpu->read_word(task + T_PC);
+    return cpu->gpr[K0] = psx_read_word(task + T_PC);
 }
 
 /* --- planificador --------------------------------------------------------------------------- */
@@ -96,8 +93,8 @@ static int change_task(CPUState* cpu, uint32_t to)
     const uint32_t from = task_now(cpu);
     if (!is_task(cpu, from) || !is_task(cpu, to)) return 0;
     if (from == to) return 1;
-    if (cpu->read_word(to) != READY) return 0;
-    const uint32_t state = cpu->read_word(from);
+    if (psx_read_word(to) != READY) return 0;
+    const uint32_t state = psx_read_word(from);
     if (state == READY || state == CLOSED) save_task(cpu, from, cpu->gpr[31]);
     set_task(cpu, to);
     s_return_to = from;
@@ -139,12 +136,8 @@ void psx_scheduler_run(CPUState* cpu)
             const ModFunctionEntryContext none = {0};
             psx_snapshot_host_call_reset();
             mod_runtime_function_entry_context_restore(&none);
-            g_psx_dispatch_depth = g_psx_call_bail = g_call_unit_depth = 0;
+            g_psx_dispatch_depth = g_psx_call_bail = 0;
             psx_in_device_service = 0;
-            if (g_psx_cyc_local_acc) *g_psx_cyc_local_acc = 0;
-            g_psx_cyc_local_acc = NULL;
-            g_psx_cyc_bb_defer = 0;
-            g_psx_cyc_batch = 0;
         }
         if (s_next.why == PSX_RUN_RETURN_TO_LOBBY) break;
 
@@ -188,10 +181,10 @@ static void critical(CPUState* cpu, uint32_t what)
     const uint32_t sr = cpu->cop0[SR], task = task_now(cpu);
     if (task && is_task(cpu, task)) {
         save_task(cpu, task, cpu->pc + 4u);
-        const uint32_t saved = cpu->read_word(task + T_SR), on = 1u << 2 | 1u << 10;
-        cpu->write_word(task + T_SR, what == 1u ? saved & ~on : saved | on);
-        if (what == 1u) cpu->write_word(task + T_REGS + 2u * 4u, (sr & 0x401u) == 0x401u);
-        cpu->write_word(task + T_CAUSE, (cpu->cop0[CAUSE] & ~(0x80000000u | 0x7Cu)) | SYSCALL_CODE);
+        const uint32_t saved = psx_read_word(task + T_SR), on = 1u << 2 | 1u << 10;
+        psx_write_word(task + T_SR, what == 1u ? saved & ~on : saved | on);
+        if (what == 1u) psx_write_word(task + T_REGS + 2u * 4u, (sr & 0x401u) == 0x401u);
+        psx_write_word(task + T_CAUSE, (cpu->cop0[CAUSE] & ~(0x80000000u | 0x7Cu)) | SYSCALL_CODE);
     }
     if (what == 1u) {
         cpu->cop0[SR] = sr & ~1u;
@@ -213,7 +206,7 @@ int psx_syscall(CPUState* cpu, uint32_t code)
             return 1;
         }
         /* Volver de un aviso: el hilo de la ficha sigue donde quedo. */
-        const uint32_t k0 = cpu->read_word(task + T_REGS + K0 * 4u), cause = cpu->cop0[CAUSE];
+        const uint32_t k0 = psx_read_word(task + T_REGS + K0 * 4u), cause = cpu->cop0[CAUSE];
         cpu->pc = load_task(cpu, task);
         cpu->gpr[K0] = k0;
         cpu->cop0[CAUSE] = cause;
@@ -225,7 +218,7 @@ int psx_syscall(CPUState* cpu, uint32_t code)
         }
         return 1;
     }
-    if (!cpu->read_word(0x80000080u)) { stop("SYSCALL without a handler", what, cpu->pc); return 1; }
+    if (!psx_read_word(0x80000080u)) { stop("SYSCALL without a handler", what, cpu->pc); return 1; }
     cpu->cop0[EPC] = cpu->pc;
     cpu->cop0[CAUSE] = (cpu->cop0[CAUSE] & ~0x7Cu) | SYSCALL_CODE;
     cpu->cop0[SR] = (sr & ~0x3Fu) | (sr & 0x0Fu) << 2;

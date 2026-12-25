@@ -7,9 +7,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "mod_plugins.h"
-#include "psx_static_calls.h"
+#include "sfex_cpu.h"
+#include "sfex_game.h"
 #include "sfex_code.h"
 #include "sfex_kernel.h"
 

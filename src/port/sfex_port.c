@@ -18,17 +18,14 @@
 #include "sfex_hud_gl.h"
 #include "sfex_wide.h"
 
-#include "host_overlay.h"
-#include "host_osd.h"
+#include "sfex_overlay.h"
+#include "sfex_osd.h"
 #include "sfex_data.h"
-#include "mod_plugins.h"
-#include "psx_rewind.h"
-#include "psx_savestate_menu.h"
+#include "sfex_game.h"
 #include "sfex_training.h"
 #include "sfex_replay.h"
-#include "psx_menu_host.h"
-#include "host_keymap.h"
-#include "psx_sdl.h"
+#include "sfex_hotkeys.h"
+#include "sfex_sdl.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -114,11 +111,7 @@ static void quit_game(void)
 {
     SDL_Event e;
     memset(&e, 0, sizeof(e));
-#if defined(PSX_SDL3)
     e.type = SDL_EVENT_QUIT;
-#else
-    e.type = SDL_QUIT;
-#endif
     SDL_PushEvent(&e);
 }
 
@@ -138,23 +131,19 @@ static void dlg_action(SfexDlgAction a)
     else dlg_close(r);
 }
 
-/* El runtime tiene UNA sola captura de eventos y el menu en pantalla (F10,
- * recomp-ui) usa la misma. Nuestra captura se registra despues que la suya
- * (primer vblank) y le reenvia todo lo que no usa, para no romper F10. */
-#if defined(__GNUC__)
-extern const PsxMenuProvider* recomp_ui_psx_menu_provider(void) __attribute__((weak));
-/* Pagina de atajos del menu F10 (patch recomp-ui 0008): nombres de las teclas
- * configuradas en el runtime (config.ini [KeyMap]). */
+/* Hay UNA sola captura de eventos y el menu F1 (src/menu) usa la misma. La de aca se registra
+ * despues (primer vblank) y le reenvia todo lo que no usa. */
+extern const PsxMenuProvider* recomp_ui_psx_menu_provider(void);
+/* Pagina de atajos del menu F1: nombres de las teclas de config.ini [KeyMap]. */
 extern void recomp_ui_psx_menu_set_hotkey_label(
-    const char* (*fn)(int action, char* out, size_t cap)) __attribute__((weak));
+    const char* (*fn)(int action, char* out, size_t cap));
 static const char* hotkey_label(int action, char* out, size_t cap)
 {
     return host_keymap_label((HostKeymapAction)action, out, cap);
 }
-/* Controles del menu F10 (patch recomp-ui 0012): la distribucion de golpes
+/* Pagina CONTROLS del menu F1: la distribucion de golpes
  * del propio juego (BUTTON CONFIG, docs/RAM_MAP.md). */
-extern void recomp_ui_psx_menu_set_attack_buttons(int (*fn)(int player, int attack))
-    __attribute__((weak));
+extern void recomp_ui_psx_menu_set_attack_buttons(int (*fn)(int player, int attack));
 #define RAM_BTN_CFG 0x801F54A0u
 /* Valor del juego = boton PS1 >> 8 -> indice de boton del menu (kPsxPadButtons). */
 static int cfg_to_button(uint8_t v)
@@ -184,13 +173,10 @@ static int attack_button(int player, int attack)
     }
     return cfg_to_button(v);
 }
-#endif
 static const PsxMenuProvider* menu_provider(void)
 {
     const PsxMenuProvider* p = psx_menu_provider();
-#if defined(__GNUC__)
-    if (!p && recomp_ui_psx_menu_provider) p = recomp_ui_psx_menu_provider();
-#endif
+    if (!p) p = recomp_ui_psx_menu_provider();
     return p;
 }
 static int forward_to_menu(const void* event)
@@ -217,15 +203,9 @@ static Uint64 s_alt_enter_until;
 static void note_alt_enter(const void* event)
 {
     const SDL_Event* e = (const SDL_Event*)event;
-#if defined(PSX_SDL3)
     if (e->type != SDL_EVENT_KEY_DOWN || e->key.repeat) return;
     SDL_Keycode key = e->key.key;
     int alt = (e->key.mod & SDL_KMOD_ALT) != 0;
-#else
-    if (e->type != SDL_KEYDOWN || e->key.repeat) return;
-    SDL_Keycode key = e->key.keysym.sym;
-    int alt = (e->key.keysym.mod & KMOD_ALT) != 0;
-#endif
     if (alt && (key == SDLK_RETURN || key == SDLK_KP_ENTER)) {
         s_alt_enter_hold = 1;
         s_alt_enter_until = (Uint64)SDL_GetTicks() + ALT_ENTER_GUARD_MS;
@@ -243,11 +223,7 @@ static int enter_key_down(void)
  * transform tambien mira en vivo si Alt y Enter estan abajo. */
 static int alt_enter_live(void)
 {
-#if defined(PSX_SDL3)
     int alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
-#else
-    int alt = (SDL_GetModState() & KMOD_ALT) != 0;
-#endif
     return alt && enter_key_down();
 }
 
@@ -263,17 +239,10 @@ static int replay_viewer_event(const void* event)
     if (psx_host_pause_depth() != (sfex_replay_viewer_paused() ? 1 : 0)) return 0;
     const SDL_Event* e = (const SDL_Event*)event;
     int action = -1, down = 0;
-#if defined(PSX_SDL3)
     if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) {
         const SDL_Keycode key = e->key.key;
         const int repeat = e->key.repeat;
         down = e->type == SDL_EVENT_KEY_DOWN && (!repeat || key == SDLK_RIGHT);
-#else
-    if (e->type == SDL_KEYDOWN || e->type == SDL_KEYUP) {
-        const SDL_Keycode key = e->key.keysym.sym;
-        const int repeat = e->key.repeat;
-        down = e->type == SDL_KEYDOWN && (!repeat || key == SDLK_RIGHT);
-#endif
         switch (key) {
         case SDLK_SPACE: case SDLK_P: action = SFEX_RV_PAUSE; break;
         case SDLK_RIGHT:              action = SFEX_RV_STEP; break;
@@ -286,7 +255,6 @@ static int replay_viewer_event(const void* event)
         default: return 0;
         }
     }
-#if defined(PSX_SDL3)
     else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
         down = e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         switch (e->gbutton.button) {
@@ -309,30 +277,6 @@ static int replay_viewer_event(const void* event)
         down = pressed;
         action = SFEX_RV_TAKE_P2;
     }
-#else
-    else if (e->type == SDL_CONTROLLERBUTTONDOWN || e->type == SDL_CONTROLLERBUTTONUP) {
-        down = e->type == SDL_CONTROLLERBUTTONDOWN;
-        switch (e->cbutton.button) {
-        case SDL_CONTROLLER_BUTTON_START:         action = SFEX_RV_PAUSE; break;
-        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:    action = SFEX_RV_STEP; break;
-        case SDL_CONTROLLER_BUTTON_DPAD_UP:       action = SFEX_RV_FASTER; break;
-        case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     action = SFEX_RV_SLOWER; break;
-        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: action = SFEX_RV_NEXT_ROUND; break;
-        case SDL_CONTROLLER_BUTTON_Y:             action = SFEX_RV_STOP; break;
-        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  action = SFEX_RV_TAKE_P1; break;
-        default: return 0;
-        }
-    }
-    else if (e->type == SDL_CONTROLLERAXISMOTION) {          /* L2 es un eje */
-        if (e->caxis.axis != SDL_CONTROLLER_AXIS_TRIGGERLEFT) return 0;
-        static int s_l2_down;
-        const int pressed = e->caxis.value > 16000;
-        if (pressed == s_l2_down) return 1;
-        s_l2_down = pressed;
-        down = pressed;
-        action = SFEX_RV_TAKE_P2;
-    }
-#endif
     else {
         return 0;
     }
@@ -355,13 +299,8 @@ static int sink(const void* event, void* ctx)
 static int training_key(const void* event)
 {
     const SDL_Event* e = (const SDL_Event*)event;
-#if defined(PSX_SDL3)
     if (e->type != SDL_EVENT_KEY_DOWN && e->type != SDL_EVENT_KEY_UP) return 0;
     return sfex_training_key((int)e->key.key, e->type == SDL_EVENT_KEY_DOWN, e->key.repeat);
-#else
-    if (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP) return 0;
-    return sfex_training_key((int)e->key.keysym.sym, e->type == SDL_KEYDOWN, e->key.repeat);
-#endif
 }
 
 /* Captura de eventos del host: ve todo antes que el runtime (hilo principal),
@@ -370,24 +309,13 @@ static int sink_inner(const void* event)
 {
     const SDL_Event* e = (const SDL_Event*)event;
     if (!s_exit_enabled) return 0;
-#if defined(PSX_SDL3)
     const Uint32 KEYDOWN = SDL_EVENT_KEY_DOWN, KEYUP = SDL_EVENT_KEY_UP;
     const Uint32 PADDOWN = SDL_EVENT_GAMEPAD_BUTTON_DOWN, PADUP = SDL_EVENT_GAMEPAD_BUTTON_UP;
     const Uint32 AXIS = SDL_EVENT_GAMEPAD_AXIS_MOTION;
-#else
-    const Uint32 KEYDOWN = SDL_KEYDOWN, KEYUP = SDL_KEYUP;
-    const Uint32 PADDOWN = SDL_CONTROLLERBUTTONDOWN, PADUP = SDL_CONTROLLERBUTTONUP;
-    const Uint32 AXIS = SDL_CONTROLLERAXISMOTION;
-#endif
 
     if (e->type == KEYDOWN || e->type == KEYUP) {
-#if defined(PSX_SDL3)
         SDL_Keycode key = e->key.key;
         int repeat = e->key.repeat;
-#else
-        SDL_Keycode key = e->key.keysym.sym;
-        int repeat = e->key.repeat;
-#endif
         if (!sfex_dlg_is_open()) {
             if (e->type == KEYDOWN && !repeat && key == SDLK_ESCAPE && !other_menu_open()) {
                 dlg_open();
@@ -411,7 +339,6 @@ static int sink_inner(const void* event)
     if (!sfex_dlg_is_open()) return 0;
 
     if (e->type == PADDOWN) {
-#if defined(PSX_SDL3)
         int b = e->gbutton.button;
         switch (b) {
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT:  dlg_action(SFEX_DLG_LEFT); break;
@@ -424,31 +351,12 @@ static int sink_inner(const void* event)
             dlg_action(SFEX_DLG_CANCEL); break;
         default: break;
         }
-#else
-        int b = e->cbutton.button;
-        switch (b) {
-        case SDL_CONTROLLER_BUTTON_DPAD_LEFT:  dlg_action(SFEX_DLG_LEFT); break;
-        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: dlg_action(SFEX_DLG_RIGHT); break;
-        case SDL_CONTROLLER_BUTTON_DPAD_UP: case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-            dlg_action(SFEX_DLG_TOGGLE); break;
-        case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START:
-            dlg_action(SFEX_DLG_ACCEPT); break;
-        case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_BACK:
-            dlg_action(SFEX_DLG_CANCEL); break;
-        default: break;
-        }
-#endif
         return 1;
     }
     if (e->type == PADUP) return 1;
     if (e->type == AXIS) {
-#if defined(PSX_SDL3)
         int axis = e->gaxis.axis, v = e->gaxis.value;
         const int AX_X = SDL_GAMEPAD_AXIS_LEFTX;
-#else
-        int axis = e->caxis.axis, v = e->caxis.value;
-        const int AX_X = SDL_CONTROLLER_AXIS_LEFTX;
-#endif
         if (axis == AX_X) {
             int dir = v < -16000 ? -1 : (v > 16000 ? 1 : 0);
             if (dir != s_axis_dir && dir != 0)
@@ -1051,12 +959,8 @@ __attribute__((constructor)) static void sfex_register(void)
     sfex_autosave_register();            /* guardado automatico (sfex_autosave.c) */
     sfex_loads_register();               /* sin pantallas de carga (sfex_loads.c) */
     sfex_netbench_install();             /* SFEX_NET_BENCH=1: prueba del rollback */
-#if defined(PSX_SDL3) && defined(__GNUC__)
-    /* Menu F10 completo (recomp-ui): registrado por el titulo, se muestra
-     * tambien en juegos de un disco (por defecto recomp-ui solo aparece en
-     * multidisco y queda el menu basico del runtime). */
-    if (recomp_ui_psx_menu_provider) psx_menu_set_provider(recomp_ui_psx_menu_provider());
-    if (recomp_ui_psx_menu_set_hotkey_label) recomp_ui_psx_menu_set_hotkey_label(hotkey_label);
-    if (recomp_ui_psx_menu_set_attack_buttons) recomp_ui_psx_menu_set_attack_buttons(attack_button);
-#endif
+    /* El menu F1 (src/menu), con los nombres de las teclas y los golpes de cada boton. */
+    psx_menu_set_provider(recomp_ui_psx_menu_provider());
+    recomp_ui_psx_menu_set_hotkey_label(hotkey_label);
+    recomp_ui_psx_menu_set_attack_buttons(attack_button);
 }

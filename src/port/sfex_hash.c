@@ -2,8 +2,7 @@
  * disco y las repeticiones, y CRC-32 (la de zip) para comprobar datos en memoria. */
 #include <string.h>
 
-#include "crc32.h"
-#include "psx_sha256.h"
+#include "sfex_hash.h"
 
 /* --- SHA-256 ------------------------------------------------------------------------- */
 static const uint32_t K[64] = {

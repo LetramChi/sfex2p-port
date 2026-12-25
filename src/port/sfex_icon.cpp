@@ -5,7 +5,7 @@
  * assets/icon.svg. */
 #include "sfex_icon.h"
 
-#include "psx_sdl.h"
+#include "sfex_sdl.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG

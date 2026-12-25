@@ -1,7 +1,7 @@
 /* sfex_log.c - ver sfex_log.h */
 #include "sfex_log.h"
 
-#include "psx_sdl.h"
+#include "sfex_sdl.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -9,7 +9,7 @@
 #include <string.h>
 
 /* Ajuste General "Save log (sfex_port.log)": [runtime] port_log en
- * settings.toml junto al exe (patches/psxrecomp/0011). Sin la linea vale
+ * settings.toml junto al exe. Sin la linea vale
  * true. Se lee en el primer mensaje; cambiarlo aplica al reiniciar. */
 static FILE* s_log;
 static int s_state;   /* 0 sin decidir, 1 escribiendo, -1 apagado */
@@ -54,9 +54,6 @@ static void open_log(void)
             s_state = 1;
         }
     }
-#if !defined(PSX_SDL3)
-    if (base) SDL_free((void*)base);
-#endif
 }
 
 static char s_last[SFEX_LOG_KEPT][200];

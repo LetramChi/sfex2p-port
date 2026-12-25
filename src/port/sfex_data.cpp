@@ -26,8 +26,8 @@
 #include <thread>
 #include <vector>
 
-#include "host_osd.h"
-#include "psx_sha256.h"
+#include "sfex_osd.h"
+#include "sfex_hash.h"
 #include "sfex_data.h"
 #include "sfex_image.h"
 extern "C" {

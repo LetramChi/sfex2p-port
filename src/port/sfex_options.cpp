@@ -12,12 +12,11 @@
  *    propio archivo (sfex_port.c, sfex_blood.c...).
  *  - Lo que rige en la partida (`run`) se fija al arrancar; el menu cambia lo elegido
  *    (`pick`) y, si la funcion lo admite, tambien lo que rige. */
-#include "cpu_state.h"
+#include "sfex_cpu.h"
 #include "sfex_image.h"
-#include "mod_plugins.h"
-#include "mod_runtime.h"            /* ModFunctionEntryContext, para fntrace.c y el cambio de tarea */
+#include "sfex_game.h"
 #include "sfex_options.h"
-#include "psx_path_utf8.h"
+#include "sfex_path.h"
 #include "recomp_launcher.h"
 
 #include <algorithm>
@@ -257,11 +256,11 @@ bool save()
             if (!f.artwork.empty()) out << "[feature.resources]\nartwork = " << quoted(f.artwork) << "\n";
         }
         out.close();
-        if (!out) { s_error = "Could not write " + psx_path::utf8(temp); return false; }
+        if (!out) { s_error = "Could not write " + path_utf8(temp); return false; }
     }
     std::filesystem::rename(temp, path, ec);
     if (ec) { std::filesystem::remove(path, ec); ec.clear(); std::filesystem::rename(temp, path, ec); }
-    if (ec) { s_error = "Could not write " + psx_path::utf8(path); return false; }
+    if (ec) { s_error = "Could not write " + path_utf8(path); return false; }
     s_error.clear();
     return true;
 }
@@ -652,7 +651,7 @@ int psx_mod_current_resource_path(const char* name, char* out, uint32_t size)
     if (out && size) out[0] = 0;
     const Feature* f = s_call.plugin ? s_call.plugin->owner : nullptr;
     if (!f || !name || std::strcmp(name, "artwork") || f->artwork.empty()) return 0;
-    const std::string text = psx_path::utf8(s_root / std::filesystem::u8path(f->artwork));
+    const std::string text = path_utf8(s_root / std::filesystem::u8path(f->artwork));
     if (text.size() + 1 > size) return 0;
     std::memcpy(out, text.c_str(), text.size() + 1);
     return 1;

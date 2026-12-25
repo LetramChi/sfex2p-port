@@ -31,8 +31,8 @@
 #include <unistd.h>
 #endif
 
-#include "cpu_state.h"
-#include "psx_sdl.h"
+#include "sfex_cpu.h"
+#include "sfex_sdl.h"
 #include "sfex_log.h"
 
 #ifndef SFEX_BUILD

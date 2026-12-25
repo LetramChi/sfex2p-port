@@ -11,15 +11,10 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "gpu.h"
-#include "interrupts.h"
-#include "mod_runtime.h"
-#include "psx_cycles.h"
-#include "psx_runtime.h"
-#include "psx_scheduler.h"
-#include "psx_video_timing.h"
-#include "savestate.h"
+#include "sfex_cpu.h"
+#include "sfex_console.h"
+#include "sfex_game.h"
+#include "sfex_state.h"
 #include "sfex_log.h"
 
 extern uint32_t i_stat, i_mask;          /* memory.c */
@@ -81,7 +76,6 @@ static uint32_t s_sio_seq, s_kept;
 static uint64_t s_sio_cycle;
 
 int      g_rfe_escape_pending, g_exc_escape_reason = PSX_EXC_ESCAPE_NONE;
-uint32_t g_exception_real_epc;
 
 int      psx_get_in_exception(void) { return s_inside; }
 void psx_irq_arm_compiled_resume_pc(uint32_t pc) { if (pc && !(pc & 3u)) s_pc = s_checked_pc = pc; }
@@ -98,8 +92,8 @@ static int same_pc(uint32_t a, uint32_t b) { return !((a ^ b) & 0x1FFFFFFFu); }
 static uint32_t handler(CPUState* cpu, uint32_t sr)
 {
     if (sr & SR_BOOT) return 0xBFC00180u;
-    const uint32_t low = cpu->read_word(VECTOR + 4u), reg = low >> 16 & 31u;
-    const uint32_t target = (cpu->read_word(VECTOR) << 16) + (uint32_t)(int32_t)(int16_t)low;
+    const uint32_t low = psx_read_word(VECTOR + 4u), reg = low >> 16 & 31u;
+    const uint32_t target = (psx_read_word(VECTOR) << 16) + (uint32_t)(int32_t)(int16_t)low;
     if (reg) cpu->gpr[reg] = target;
     return target;
 }
@@ -116,7 +110,7 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
     cpu->cop0[CAUSE] &= ~0x7Cu;
     psx_irq_refresh_cause_ip2();
     cpu->cop0[SR] = (sr & ~0x3Fu) | (sr & 0x0Fu) << 2;
-    cpu->cop0[EPC] = g_exception_real_epc = pc;
+    cpu->cop0[EPC] = pc;
     g_rfe_escape_pending = 0;
     g_exc_escape_reason = PSX_EXC_ESCAPE_NONE;
     memcpy(gpr, cpu->gpr, sizeof gpr);
@@ -156,7 +150,6 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
     static int told;
     if (told++ < 8) sfex_logf("sfex: aviso atendido en %08X vuelve a %08X\n", (unsigned)pc, (unsigned)cpu->pc);
     if (psx_scheduler_can_resume_at(cpu->pc)) {
-        psx_cyc_batch_flush();
         s_pc = 0;
         psx_scheduler_rfe_resume(cpu, cpu->pc, current_task());     /* no vuelve */
     }
@@ -179,7 +172,6 @@ static void look(CPUState* cpu)
 }
 void psx_check_interrupts(CPUState* cpu)
 {
-    psx_cyc_batch_flush();
     if (!s_inside && ((i_stat & i_mask) || g_psx_savestate_pending || (cpu->cop0[CAUSE] & cpu->cop0[SR] & SOFTWARE)))
         look(cpu);
 }
@@ -225,7 +217,6 @@ static void forget(void)
     s_checked_at = UINT64_MAX;
     s_sio_seq = 0;
     s_sio_cycle = psx_get_cycle_count();
-    g_exception_real_epc = 0;
     g_rfe_escape_pending = 0;
     g_exc_escape_reason = PSX_EXC_ESCAPE_NONE;
 }
@@ -252,5 +243,3 @@ void     psx_snapshot_host_call_begin(void) { s_host_calls++; }
 void     psx_snapshot_host_call_end(void) { if (s_host_calls) s_host_calls--; }
 void     psx_snapshot_host_call_reset(void) { s_host_calls = 0; }
 unsigned psx_snapshot_host_call_depth(void) { return s_host_calls; }
-
-/* --- lo que pregunta psxrecomp ------------------------------------------------------------------------------------ */

@@ -21,19 +21,12 @@
 #include <direct.h>
 #endif
 
-#include "boot_state.h"
-#include "dirty_ram_interp.h"
-#include "execution_profile.h"
-#include "fntrace.h"
-#include "gpu.h"
+#include "sfex_console.h"
+#include "sfex_execution.h"
 #include "sfex_draw.h"
-#include "interrupts.h"
-#include "memcard.h"
-#include "psx_cycles.h"
-#include "psx_icache.h"
-#include "psx_memory.h"
-#include "psx_scheduler.h"
-#include "savestate.h"
+#include "sfex_kernel.h"
+#include "sfex_saves.h"
+#include "sfex_cpu.h"
 #include "sfex_log.h"
 #include "sfex_state.h"
 
@@ -105,7 +98,6 @@ static void block_part(Out* o, uint32_t tag, uint32_t n, void (*write)(uint8_t*)
 
 static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry)
 {
-    psx_cyc_batch_flush();
     psx_devices_service_to_now();
     spu_catch_up();
     const uint32_t head[9] = { BOOT_STATE_MAGIC, 15u, kernel, entry, TRANSLATOR, 0x29u, 18u, 20u, PSX_EXECUTION_COOKIE };
@@ -136,7 +128,6 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry)
         timers_get_snapshot(count, mode, target, line, part);
         memcpy(p, count, 6); memcpy(p + 6, mode, 12); memcpy(p + 18, target, 6); memcpy(p + 24, line, 12); memcpy(p + 36, part, 12);
     }
-    psx_cyc_batch_flush();
     block_from(o, BS_SEC_CLOCK, &psx_cycle_count, 8);
     block_part(o, BS_SEC_GPU, gpu_snapshot_bytes(), gpu_snapshot_write);
     /* Las filas de video se copian de a 16 bits y un bloque puede caer en direccion impar. */
@@ -652,4 +643,4 @@ void savestate_poll(CPUState* cpu, uint32_t hint)
     update_pending();
 }
 
-/* --- lo que preguntan otras partes de psxrecomp y el port no usa ----------------------------------------- */
+/* --- llamadas del programa al juego en curso --- */

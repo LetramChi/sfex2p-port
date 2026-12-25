@@ -16,9 +16,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "mod_plugins.h"
-#include "psx_netplay.h"
+#include "sfex_cpu.h"
+#include "sfex_game.h"
 #include "sfex_log.h"
 #include "sfex_replay.h"
 #include "sfex_saves.h"

@@ -9,10 +9,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "host_overlay.h"
-#include "mod_plugins.h"
-#include "psx_netplay.h"
+#include "sfex_cpu.h"
+#include "sfex_overlay.h"
+#include "sfex_game.h"
 #include "sfex_cd.h"
 #include "sfex_loads.h"
 #include "sfex_log.h"

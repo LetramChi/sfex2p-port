@@ -1,146 +1,46 @@
 /* sfex2p-port: ventana, opciones, controles, sonido de salida y arranque del .exe.
  *
- * Es main.cpp de psxrecomp (d5cab160 + patches/psxrecomp; PolyForm Noncommercial,
+ * Es main.cpp de psxrecomp (d5cab160, con cambios; PolyForm Noncommercial,
  * ver psxrecomp/LICENSE) sin lo que este juego no usa: de 25.654 lineas quedaron
  * unas 9.900. Se sigue recortando por partes (docs/NATIVO.md, "paso 4"). */
 
-/* main.cpp — Phase 3 runtime entry point.
- *
- * Loads BIOS ROM, initializes CPU state + SDL display, calls into
- * the recompiled reset vector. BIOS drives execution; SDL presents
- * VRAM at each vblank via callback from gpu_vblank_tick().
- */
-
-#include "cpu_state.h"
-#include "mod_memory.h"
-#include "mod_texture_banks.h"
-#include "execution_profile.h"
-#include "player_settings.h"
-#include "window_size.h"     /* default game-window size */
-#include "internal_resolution.h" /* [video] internal_resolution and the player setting */
-#include "mod_internal_resolution.h"
-#include "dynamic_resolution.h"  /* [video] dynamic_resolution: the step controller */
-#include "render_thread.h"        /* rt_get_stats: queue backpressure (dynres) */
-#include "psx_scheduler.h"   /* psx_scheduler_run — deterministic TCB scheduler */
-#include "psx_interpreter.h"
-#include "cdrom.h"
-#include "boot_state.h"
-#include "source_stateio_identity.h"
-#include "psx_cycles.h"
-#include "savestate.h"
-#include "tas_checkpoint.h"
-#include "replay_identity.h"
-#include "replay_session.h"
-#include "replay_frontend.h"
-#include "replay_input_scope.h"
-static bool s_replay_terminal_boundary;
-#include "netplay_state_digest.h"
-#include "psx_rewind.h"
-#include "psx_savestate_menu.h"
-#include "host_osd.h"
-#include "host_keymap.h"
-#include "png_write.h"       /* png_write_rgb — present_shot readback */
-#include "autocompile.h"
-#include "code_provider.h"
-#include "host_span_ring.h"
-#include "headroom_counters.h"
-#include "live_commands.h"
-#include "stderr_async.h"
-#include "input_replay.h"
-
-extern "C" void psx_overlay_static_get_stats(uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-
-extern "C" void psx_event_step_conservative_env_init(void);
-/* Host lifecycle glue; generated guest code does not use this callback. */
-extern "C" void debug_server_set_shutdown_callback(void (*shutdown)(void));
-/* memory.c's last-word-store record for the idle-loop detector. */
-extern "C" int g_psx_track_last_store;
-extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
-#include "gpu.h"
-#include "draw_distance.h"
-#include "mod_immediate.h"
-#include "display_scanout.h"
-#include "interrupts.h"
-#include "psx_video_timing.h"
+#include "recomp_launcher.h"       /* los ajustes, como los ve el menu F1 (src/menu) */
+#include "sfex_audio.h"
+#include "sfex_clock.h"
+#include "sfex_console.h"
+#include "sfex_controllers.h"
+#include "sfex_crash.h"
+#include "sfex_data.h"
 #include "sfex_draw.h"
 #include "sfex_exact.h"
-#include "gpu_gl_renderer.h"
-#include "presentation_gpu.h"
-#include "render_pass.h"
-/* Declarations only: STB_IMAGE_IMPLEMENTATION lives in sfex_icon.cpp. */
-#define STBI_NO_STDIO
-#include "../third_party/stb_image.h"
-#include "present_sync.h"
-#include "latency_ring.h"
-#include "sio.h"
-#ifndef PSX_MAX_PLAYERS
-#define PSX_MAX_PLAYERS 2
-#endif
-#ifndef PSX_MEMCARD_SLOTS
-#define PSX_MEMCARD_SLOTS 2   /* runtime.cmake MEMCARD_SLOTS */
-#endif
-#include "psx_trigger.h"     /* continuous SDL trigger -> 0..255 magnitude */
-#include "digital_pad_snapshot.h"
-#include "psx_hotkey_pad.h"   /* host shortcut bindings, direct claims */
-#include "psx_controller_type.h" /* mapped wheel-name classification */
-#include "psx_selfcheck.h"
-#include "netplay_exit_reason.h"
-
-#include "spu.h"
-#include "spu_shadow.h"
-
-/* Shared clock-domain bridge: band-limited polyphase resampler + P-only DRC.
- * The SPU renders at a fixed 44100/60 per wall-clock frame while the host
- * consumes on its own crystal; with no resampling/DRC the queue slowly drifts
- * to underrun (silence gaps). The bridge resamples ~1:1 with a <=+/-0.5% ratio
- * trim to hold the ring near target -- no gaps. See recomp_audio_drc.h. */
-#include "memcard.h"
-#include "debug_server.h"
-#include "host_sampler.h"
-#include "sfex_crash.h"
-#include "sfex_log.h"
-#include "sfex_settings.h"
-#include "host_path.h"
-#include "launcher_device.h"
-
-#include "fast_forward.h"
-#include "game_options.h"
-#include "mod_plugins.h"
-#include "mod_local_input_policy.h"
-#include "sfex_options.h"
-#include "video_texture_filter.h"
-#include "mod_packages.h"
-#include "present_image_ring.h"
-#include "gpu_timeline.h"
-#include "crc32.h"
-#include "sfex_data.h"
+#include "sfex_execution.h"
+#include "sfex_game.h"
+#include "sfex_hash.h"
+#include "sfex_hotkeys.h"
+#include "sfex_icon.h"
 #include "sfex_image.h"
-#include "sfex_setup.h"
-#include "sfex_audio.h"
-#include "sfex_saves.h"
-#include "psx_netplay.h"
-#include "sfex_clock.h"
 #include "sfex_kernel.h"
+#include "sfex_keybinds.h"
+#include "sfex_log.h"
+#include "sfex_netbench.h"
+#include "sfex_options.h"
+#include "sfex_osd.h"
+#include "sfex_overlay.h"
+#include "sfex_path.h"
+#include "sfex_png.h"
+#include "sfex_record.h"
+#include "sfex_saves.h"
+#include "sfex_sdl.h"
+#include "sfex_settings.h"
+#include "sfex_setup.h"
+#include "sfex_state.h"
 #include "sfex_training.h"
 #include "sfex_wide.h"
-#include "psx_keybinds.h"
-#include "psx_menu_host.h"     /* optional in-game menu hooks (P1 pause, ...) */    /* configurable keyboard->DualShock keybinds (keybinds.ini) */
-#include "sfex_icon.h"
+#include "sfex_window.h"
+#define STBI_NO_STDIO                   /* lo implementa sfex_icon.cpp */
+#include "../third_party/stb/stb_image.h"
 
-#include "recomp_launcher.h"   /* shared recomp-ui Dear ImGui launcher */
-
-#include "launcher_vsync.h"
-
-#include "psx_sdl.h"
-#include "window_fullscreen.h"
-
-/*
- * SDL_main.h is a single-header implementation in SDL3. Keep it in the one
- * translation unit that defines main(); including it through psx_sdl.h makes
- * every SDL-using source emit WinMain under MinGW.
- */
-#include <SDL3/SDL_main.h>
-
+#include <SDL3/SDL_main.h>              /* solo aqui: trae WinMain */
 
 #include <algorithm>
 #include <atomic>
@@ -155,7 +55,6 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include <exception>
 #include <array>
 #include <filesystem>
-#include "psx_path_utf8.h"
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -163,6 +62,63 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+enum { PSX_MAX_PLAYERS = 2 };
+static bool s_replay_terminal_boundary;
+
+/* Adelantar: cuantas veces mas rapido, de 1.0 a 5.0. */
+static inline double psx_fast_forward_preference(double value) {
+    if (!std::isfinite(value)) return 4.0;
+    if (value < 1.0) value = 1.0;
+    if (value > 5.0) value = 5.0;
+    return floor(value * 10.0 + 0.5) / 10.0;
+}
+static inline double psx_fast_forward_target(double preference, const char *env) {
+    if (!env || !*env) return psx_fast_forward_preference(preference);
+    if (!strcmp(env,"max") || !strcmp(env,"MAX") || !strcmp(env,"0")) return -1.0;
+    char *end;
+    const double value = strtod(env, &end);
+    return end != env && !*end && std::isfinite(value) && value >= 1.0 && value <= 16.0
+        ? floor(value * 10.0 + 0.5) / 10.0 : psx_fast_forward_preference(preference);
+}
+static inline int psx_fast_forward_present_every(double factor) {
+    return factor < 0.0 ? 4 : (int)ceil(factor);
+}
+
+/* Atajos en el control: un boton, un eje (100 y mas) o varios botones juntos (1000 + mascara). */
+#define PSX_HOTKEY_PAD_COMBO_BASE 1000
+typedef int (*PsxHotkeyButtonDown)(void *ctx, int sdl_button);
+typedef int (*PsxHotkeyAxisValue)(void *ctx, int sdl_axis);
+static inline int psx_hotkey_pad_single_button(int binding) {
+    if (binding < PSX_HOTKEY_PAD_COMBO_BASE) return -1;
+    const uint32_t mask = (uint32_t)(binding - PSX_HOTKEY_PAD_COMBO_BASE);
+    if (!mask || (mask & (mask - 1u))) return -1;
+    int code = 0;
+    while (!(mask & (1u << code))) code++;
+    return code;
+}
+static inline int psx_hotkey_pad_down(int binding, int direct_allowed, int back,
+                                      PsxHotkeyButtonDown button_down,
+                                      PsxHotkeyAxisValue axis_value, void *ctx) {
+    if (binding <= 0) return 0;
+    if (binding >= PSX_HOTKEY_PAD_COMBO_BASE) {
+        const uint32_t mask = (uint32_t)(binding - PSX_HOTKEY_PAD_COMBO_BASE);
+        if (!mask) return 0;
+        if (psx_hotkey_pad_single_button(binding) >= 0 && !direct_allowed &&
+            !button_down(ctx, back))
+            return 0;
+        for (int code = 0; code < 32; ++code)
+            if ((mask & (1u << code)) && !button_down(ctx, code)) return 0;
+        return 1;
+    }
+    if (!button_down(ctx, back)) return 0;
+    if (binding < 100) return button_down(ctx, binding - 1);
+    {
+        const int axis = (binding - 100) / 2;
+        const int v = axis_value ? axis_value(ctx, axis) : 0;
+        return ((binding - 100) & 1) ? (v > 16000) : (v < -16000);
+    }
+}
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -173,7 +129,6 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include <iphlpapi.h>
 #include <windows.h>
 #include <commdlg.h>
-#include "psx_win_utf8.h"
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -185,13 +140,6 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
-#endif
-
-#ifndef PSX_BUNDLED_BIOS_PATH
-#define PSX_BUNDLED_BIOS_PATH "bios/openbios.bin"
-#endif
-#ifndef PSX_WINDOW_TITLE
-#define PSX_WINDOW_TITLE "Street Fighter EX2 Plus"
 #endif
 
 extern "C" uint64_t gte_get_exec_count(void);
@@ -206,11 +154,8 @@ extern "C" {
     extern uint64_t s_frame_count;
     extern uint32_t g_overlay_region_floor;
     extern uint32_t g_text_image_lo;
-    extern int      g_psx_cps_mode;
     /* memory.c */
     extern uint32_t i_stat, i_mask;
-    /* overlay_loader.c */
-    extern int      g_call_unit_depth;
     /* sfex_kernel_dispatch.c */
     extern int      g_psx_dispatch_depth;
 }
@@ -220,7 +165,6 @@ extern "C" {
 
 /* memory.c */
 extern "C" void     memory_init(const char* bios_path);
-extern "C" void     memory_set_sr_ptr(const uint32_t *p);
 /* interrupts.c */
 extern "C" void     psx_irq_set_cause_ptr(uint32_t *p);
 extern "C" void     psx_set_midframe_audio_pump(void (*fn)(void));
@@ -324,7 +268,7 @@ static SDL_Texture*  sdl_texture;
 struct PlayerInput {
     int   kind = 0;            /* 0=none, 1=keyboard, 2=controller, 3=PS1 Mouse, 4=GunCon */
     char  guid[40] = {0};      /* SDL joystick GUID string when kind==controller */
-    /* Pad input mode (PSXRecompV4::PadMode): 1=analog (default), 2=digital.
+    /* Pad input mode (PadMode): 1=analog (default), 2=digital.
      * Game-owned plugins may register a trusted per-sample presentation policy
      * for title-specific switching, but the global launcher/config surface only
      * persists analog or digital. */
@@ -1091,7 +1035,7 @@ static int ensure_sw_sdl_present(void) {
         const int tex_scale = g_video_scale;
         if (ensure_sdl_present_texture(
                 640 * tex_scale,
-                (int)PSX_DISPLAY_PRESENT_MAX_HEIGHT * tex_scale) != 0) {
+                512 * tex_scale) != 0) {
             std::fprintf(stderr,
                          "sfex: netplay SW present: SDL_CreateTexture failed: %s\n",
                          SDL_GetError());
@@ -1102,7 +1046,7 @@ static int ensure_sw_sdl_present(void) {
         int tex_scale = g_video_scale;
         if (tex_scale > SFEX_SOFT_MAX_SCALE) tex_scale = SFEX_SOFT_MAX_SCALE;
         if (!ensure_sdl_pixel_buf_capacity(
-                (size_t)640 * tex_scale * PSX_DISPLAY_PRESENT_MAX_HEIGHT *
+                (size_t)640 * tex_scale * 512 *
                 tex_scale)) {
             std::fprintf(stderr, "sfex: netplay SW present: staging alloc failed\n");
             return -1;
@@ -1114,7 +1058,7 @@ static int ensure_sw_sdl_present(void) {
 static std::filesystem::path find_upward(std::filesystem::path start,
                                          const std::filesystem::path& marker) {
     std::error_code ec;
-    start = PSXRecompV4::host_absolute(start, ec);
+    start = host_absolute(start, ec);
     if (ec) start = std::filesystem::current_path();
     if (!std::filesystem::is_directory(start, ec)) start = start.parent_path();
 
@@ -1153,12 +1097,12 @@ static std::filesystem::path exe_dir_from_argv(const char* argv0) {
     // is the .AppImage's own path, so settings.toml anchors next to it.
     if (exe_dir.empty()) {
         if (const char* appimg = std::getenv("APPIMAGE"); appimg && appimg[0]) {
-            exe_dir = PSXRecompV4::host_absolute(appimg, ec).parent_path();
+            exe_dir = host_absolute(appimg, ec).parent_path();
             if (ec) exe_dir.clear();
         }
     }
     if (exe_dir.empty() && argv0 && argv0[0]) {
-        exe_dir = PSXRecompV4::host_absolute(argv0, ec).parent_path();
+        exe_dir = host_absolute(argv0, ec).parent_path();
         if (ec) exe_dir.clear();
     }
     // Last-ditch only (should be unreachable on a normal launch); a bare "." so
@@ -1186,15 +1130,15 @@ static std::filesystem::path resolve_existing_runtime_path(const char* requested
 
     std::error_code ec;
     fs::path p(requested);
-    if (PSXRecompV4::host_path_is_absolute(p))
-        return fs::exists(p, ec) ? PSXRecompV4::host_absolute(p, ec) : fs::path{};
+    if (host_path_is_absolute(p))
+        return fs::exists(p, ec) ? host_absolute(p, ec) : fs::path{};
 
     // Anchor exclusively on the exe directory — never cwd (see exe_dir_from_argv).
     const fs::path root = exe_dir_from_argv(argv0);
     fs::path direct = root / p;
-    if (fs::exists(direct, ec)) return PSXRecompV4::host_absolute(direct, ec);
+    if (fs::exists(direct, ec)) return host_absolute(direct, ec);
     fs::path found = find_upward(root, p);
-    if (!found.empty()) return PSXRecompV4::host_absolute(found / p, ec);
+    if (!found.empty()) return host_absolute(found / p, ec);
     return {};
 }
 
@@ -1210,7 +1154,7 @@ static std::filesystem::path sidecar_cfg_path(const char* argv0, const char* fil
 static std::filesystem::path anchor_on_exe_dir(const char* argv0,
                                                const std::filesystem::path& p) {
     if (p.empty()) return p;
-    return PSXRecompV4::host_resolve(exe_dir_from_argv(argv0), p);
+    return host_resolve(exe_dir_from_argv(argv0), p);
 }
 
 /* The same for a [memcard] value. A setup install keeps its cards one level
@@ -1219,7 +1163,7 @@ static std::filesystem::path anchor_on_exe_dir(const char* argv0,
  * it is shown or compared. An absolute value is returned unchanged. */
 static std::filesystem::path anchor_card_path(const char* argv0,
                                               const std::filesystem::path& p) {
-    if (p.empty() || PSXRecompV4::host_path_is_absolute(p)) return p;
+    if (p.empty() || host_path_is_absolute(p)) return p;
     return anchor_on_exe_dir(argv0, p).lexically_normal();
 }
 
@@ -1319,8 +1263,16 @@ static bool pick_runtime_file(const char* title, const char* filter,
     // ANSI entry point decodes it in the process code page. The manifest makes
     // that UTF-8 on Windows 10 1903+, but older Windows keeps the legacy code
     // page and the em dash renders as kanji on CP932 (issue #371).
-    const std::wstring wtitle = psx_win_utf8::from_utf8(title);
-    const std::wstring wfilter = psx_win_utf8::multi_sz_from_utf8(filter);
+    size_t filter_size = 0;                     // pares de textos, hasta uno vacio
+    while (filter && filter[filter_size]) filter_size += std::strlen(filter + filter_size) + 1;
+    const auto wide = [](const char* text, size_t size) {
+        std::wstring w((size_t)MultiByteToWideChar(CP_UTF8, 0, text, (int)size, nullptr, 0), L'\0');
+        if (!w.empty()) MultiByteToWideChar(CP_UTF8, 0, text, (int)size, &w[0], (int)w.size());
+        return w;
+    };
+    const std::wstring wtitle = title && *title ? wide(title, std::strlen(title)) : std::wstring();
+    std::wstring wfilter = filter_size ? wide(filter, filter_size) : std::wstring(1, L'\0');
+    wfilter.push_back(L'\0');
     wchar_t path_buf[4096];
     std::memset(path_buf, 0, sizeof(path_buf));
 
@@ -1371,7 +1323,7 @@ static bool disc_accepted(const std::filesystem::path& path)
 
 static std::filesystem::path resolve_persisted_disc_path(
     const std::filesystem::path& path, const std::filesystem::path& exe_dir) {
-    return path.empty() ? path : PSXRecompV4::host_resolve(exe_dir, path);
+    return path.empty() ? path : host_resolve(exe_dir, path);
 }
 
 /* The disc to play: the one of the command line, else the known one, the one
@@ -3291,13 +3243,12 @@ static std::string replay_mods_fingerprint(void) {
 static std::string replay_settings_capture(void) {
     char text[1024];
     std::snprintf(text, sizeof(text),
-                  "cd_speed=%d\ncd_instant_rate=%d\nturbo_loads=0\nturbo_load_wall=0\n"
+                  "cd_speed=1\ncd_instant_rate=0\nturbo_loads=0\nturbo_load_wall=0\n"
                   "p1_connected=%d\np1_config_capable=%d\nmods=%s\n"
-                  "cd_game_speed=%d\nauto_skip_fmv=%d\nidle_skip=%d\n"
+                  "cd_game_speed=1\nauto_skip_fmv=0\nidle_skip=0\n"
                   "p1_analog=%d\np2_connected=%d\np2_config_capable=%d\np2_analog=%d\n",
-                  cdrom_get_speed(), cdrom_get_instant_rate(),
                   sio_get_pad_connected(0), sio_get_pad_config_capable(0), replay_mods_fingerprint().c_str(),
-                  cdrom_get_game_speed(), g_auto_skip_fmv, psx_idle_skip_is_enabled(), sio_get_pad_analog(0),
+                  sio_get_pad_analog(0),
                   sio_get_pad_connected(1), sio_get_pad_config_capable(1), sio_get_pad_analog(1));
     return text;
 }
@@ -3313,10 +3264,7 @@ static void replay_settings_apply_text(const char *text, char *differs, size_t c
         const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
         const int v = std::atoi(value.c_str());
         bool ok = true;
-        if (key == "cd_speed") {}
-        else if (key == "cd_instant_rate") { if (v > 0) {} }
-        else if (key == "turbo_loads" || key == "turbo_load_wall") {}
-        else if (key == "p1_connected" || key == "p2_connected") sio_set_pad_connected(key[1] - '1', v ? 1 : 0);
+        if (key == "p1_connected" || key == "p2_connected") sio_set_pad_connected(key[1] - '1', v ? 1 : 0);
         else if (key == "p1_config_capable" || key == "p2_config_capable")
             sio_set_pad_config_capable(key[1] - '1', v ? 1 : 0);
         else if (key == "p1_analog" || key == "p2_analog") {
@@ -3325,9 +3273,6 @@ static void replay_settings_apply_text(const char *text, char *differs, size_t c
             if (sio_get_pad_analog(slot) != v) sio_set_pad_type(slot, v, 0x80, 0x80, 0x80, 0x80);
         }
         else if (key == "mods") ok = value == replay_mods_fingerprint();
-        else if (key == "cd_game_speed") {}
-        else if (key == "auto_skip_fmv") g_auto_skip_fmv = v ? 1 : 0;
-        else if (key == "idle_skip") g_idle_skip_enabled = v ? 1 : 0;
         else ok = false;
         if (!ok && differs && cap) {
             const size_t n = std::strlen(differs);
@@ -4214,9 +4159,6 @@ void mh_launcher_settings_get(RecompLauncherCSettings* out) {
     ls.vsync = psx_vsync_to_launcher(v.vsync);
     ls.render_thread = v.render_thread;
     ls.present_thread = v.present_thread;
-#if defined(RECOMP_LAUNCHER_HAS_JOGCON_FORCE_FEEDBACK) && \
-    defined(PSX_HAS_JOGCON_FFB_PLAYER_SETTING)
-#endif
     for (int i = 0; i < PSX_MAX_PLAYERS && i < RECOMP_LAUNCHER_MAX_PLAYERS; ++i) {
         /* An adopted pad is not the seat's configured device: the launcher
          * keeps showing (and saving) Keyboard. */
@@ -4429,12 +4371,7 @@ void ovl_draw(int w, int h, void*) { if (g_ovl && g_ovl->draw) g_ovl->draw(g_ovl
 }  // namespace
 
 /* Main thread, once per GL context (windowed OpenGL only). */
-#if defined(__has_include)
-#if __has_include("recomp_ui_psx_menu.h")
-#include "recomp_ui_psx_menu.h"   /* the maintained UI's provider: the default */
-#define PSX_MENU_HAS_DEFAULT_PROVIDER 1
-#endif
-#endif
+#include "recomp_ui_psx_menu.h"
 
 static void recomp_overlay_setup(const char* argv0, const std::string& title,
                                  const std::string& disc) {
@@ -4525,8 +4462,7 @@ static void host_pause_service(void) {
             const int configured_kind = p.kind;
             const std::string guid = kind == 2 ? post.player_gamepad_guid[i] : "";
             const int instance = kind == 2 ? post.player_gamepad_instance[i] : -1;
-            const int mode = PSXRecompV4::resolve_player_mode_after_launcher(
-                post.pad_mode[i], false, 0, -1);
+            const int mode = post.pad_mode[i];
             const int deadzone = std::max(0, std::min(100, post.deadzone[i])) * 32767 / 100;
             const bool device_changed = (configured_kind != kind || (kind == 2 &&
                  (guid != p.guid || instance != p.preferred_instance)));
@@ -4677,7 +4613,7 @@ int main(int argc, char** argv) {
      * when it is not in effect: narrow file calls then disagree with the
      * UTF-8 paths SDL, the launcher and std::filesystem use, so a non-ASCII
      * path may fail to open. First thing to know about a path bug. */
-    if (!psx_win_utf8::utf8_code_page_active()) {
+    if (GetACP() != CP_UTF8) {
         std::fprintf(stderr,
             "sfex: UTF-8 code page not active (ANSI code page %u, "
             "Windows 10 1903+ needed); non-ASCII file paths may fail\n",
@@ -4837,7 +4773,7 @@ int main(int argc, char** argv) {
         player_deadzone[i] = kDefaultDeadzoneRaw;
     }
 
-    std::string window_title = PSX_WINDOW_TITLE;
+    std::string window_title = "Street Fighter EX2 Plus";
     int resolved_audio_buffer_ms = 60;
 
     /* Overlay cache init is deferred until after the launcher window so ABI
@@ -5010,11 +4946,6 @@ int main(int argc, char** argv) {
          * those process-lifetime resources by default. A title declaring the
          * session-owned build contract recreates all handles on activation;
          * retire registrations first, after renderer/audio/window teardown. */
-        if (!psx_mod_memory_begin_session(PSX_MOD_SESSION_RESOURCES)) {
-            std::fprintf(stderr,
-                         "sfex: cannot reset enhancement resources at session start\n");
-            return false;
-        }
         sfex_options_activate();
         return true;
     };
@@ -5434,7 +5365,7 @@ int main(int argc, char** argv) {
              * exe directory -- never cwd (see exe_dir_from_argv). An absolute
              * path, such as the builtin bezel's owner-selected resource, is
              * used unchanged. */
-            const std::filesystem::path bp = PSXRecompV4::host_resolve(
+            const std::filesystem::path bp = host_resolve(
                 exe_dir_from_argv(argv[0]), std::filesystem::path(g_bezel_path));
             std::vector<unsigned char> file;
             /* fs::path stream: the exe directory is a wide Windows path, which
@@ -5547,7 +5478,7 @@ int main(int argc, char** argv) {
         int tex_scale = g_video_scale;
         if (tex_scale > SFEX_SOFT_MAX_SCALE) tex_scale = SFEX_SOFT_MAX_SCALE;
         if (!ensure_sdl_pixel_buf_capacity(
-                (size_t)640 * tex_scale * PSX_DISPLAY_PRESENT_MAX_HEIGHT *
+                (size_t)640 * tex_scale * 512 *
                 tex_scale)) {
             std::fprintf(stderr, "failed to allocate %dx staging buffer\n", tex_scale);
             return refuse_start("video_init", "Game window could not be opened",
@@ -5561,7 +5492,7 @@ int main(int argc, char** argv) {
     const int tex_scale = g_video_scale;
     if (ensure_sdl_present_texture(
             640 * tex_scale,
-            (int)PSX_DISPLAY_PRESENT_MAX_HEIGHT * tex_scale) != 0) {
+            512 * tex_scale) != 0) {
         std::fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
         return refuse_start("video_init", "Game window could not be opened",
             std::string("The picture surface could not be created, so the game "
@@ -5581,16 +5512,7 @@ int main(int argc, char** argv) {
     cpu.ld_which_t = 0x20;
     psx_icache_reset();   /* all I-cache lines cold at reset */
 
-    /* Wire memory function pointers. Guest data loads now route their CPU cycle
-     * cost through the faithful load-delay interlock (psx_cyc_load_* in memory.c),
-     * so these VALUE accessors are the UNCHARGED psx_read_* — the data-access
-     * wait-state is charged once, inside the interlock, never here. */
-    cpu.read_word  = psx_read_word;
-    cpu.write_word = psx_write_word;
-    cpu.read_half  = psx_read_half;
-    cpu.write_half = psx_write_half;
-    cpu.read_byte  = psx_read_byte;
-    cpu.write_byte = psx_write_byte;
+    cpu.read_word = psx_read_word;
     /* (sljit removed 2026-07-15: overlay_sljit_init_helpers wired the JIT-shard
      * host-helper table into cpu here; no shards consume it now.) */
 
@@ -5611,7 +5533,6 @@ int main(int argc, char** argv) {
     s_replay_cpu = &cpu;
 
     /* Let memory subsystem see SR for cache-isolation checks. */
-    memory_set_sr_ptr(&cpu.cop0[12]);
 
     /* Wire the CAUSE.IP2 mirror. IP2 is combinational on real hardware and has
      * to track (I_STAT & I_MASK) through raises, acks and mask writes; this

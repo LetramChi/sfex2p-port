@@ -28,8 +28,8 @@ command -v cmake >/dev/null || die "falta cmake"
 command -v ninja >/dev/null || die "falta ninja"
 
 echo "== 1-2/6 submodulos y parches propios (patches/)"
-# Restaura el submodulo y aplica la serie entera si cambio el commit fijado o
-# algun parche (tools/apply_patches.py); si no, no toca nada.
+# psxrecomp solo traduce el juego a C (paso 4). Restaura el submodulo y aplica la
+# serie entera si cambio el commit fijado o algun parche (tools/apply_patches.py); si no, no toca nada.
 "$PY" tools/apply_patches.py --update-submodules
 
 echo "== 3/6 identidad del disco"

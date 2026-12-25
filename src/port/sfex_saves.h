@@ -23,6 +23,21 @@ const uint8_t* sfex_saves_data(int slot, const char* id);
 int sfex_saves_create(int slot, const char* id, uint32_t blocks);
 int sfex_saves_write(int slot, const char* id, uint32_t at, const uint8_t* data, uint32_t bytes);
 
+/* --- las dos tarjetas, como las lee y escribe el juego: 1024 sectores de 128 bytes --- */
+#define MEMCARD_SIZE         (128 * 1024)
+#define MEMCARD_SECTORS      1024
+int memcard_last_flush_result(int card);
+void memcard_flush_sector(int card);
+void memcard_service(void);
+int memcard_read_sector(int card, int sector, uint8_t* buf);
+int memcard_write_sector(int card, int sector, const uint8_t* buf);
+void memcard_flush(int card);
+void memcard_flush_all(void);
+int memcard_is_present(int card);
+int memcard_export_raw(int card, uint8_t *dst);
+int memcard_replay_begin(const uint8_t *images, uint32_t mask);
+void memcard_replay_end(void);
+
 /* Aviso de la carga ("Save data imported"...), "" si no hay. */
 const char* sfex_saves_note(void);
 

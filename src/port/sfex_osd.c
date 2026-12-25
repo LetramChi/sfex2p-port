@@ -1,17 +1,78 @@
 /* sfex2p-port: avisos en pantalla, barra de volumen y el visor de estados (F7). Aqui se
  * pintan en memoria; sfex_gl_present.c los pone en la ventana. */
-#include "host_osd.h"
+#include "sfex_osd.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
 #include "font8x8_basic.h"
-#include "host_keymap.h"
-#include "host_osd_wrap.h"
-#include "psx_savestate_menu.h"
-#include "psx_sdl.h"
-#include "savestate.h"
+#include "sfex_hotkeys.h"
+#include "sfex_sdl.h"
+#include "sfex_state.h"
+
+/* Un aviso largo, en renglones: corta por palabras y, si no cabe, termina en "...". */
+#define HOST_OSD_COLS   38
+#define HOST_OSD_LINES  3
+static int host_osd_wrap_fill(const char *text, char lines[][HOST_OSD_COLS + 1],
+                                     int first, int *left)
+{
+    int n = first;
+    const char *p = text;
+    *left = 0;
+    while (*p == ' ') ++p;
+    while (*p) {
+        if (n == HOST_OSD_LINES) { *left = 1; break; }
+        int len = 0;
+        while (*p) {
+            const char *word = p;
+            int w = 0;
+            while (word[w] && word[w] != ' ') ++w;
+            if (len && len + 1 + w > HOST_OSD_COLS) break;
+            if (!len && w > HOST_OSD_COLS) {
+                memcpy(lines[n], word, HOST_OSD_COLS);
+                len = HOST_OSD_COLS;
+                p = word + HOST_OSD_COLS;
+                break;
+            }
+            if (len) lines[n][len++] = ' ';
+            memcpy(lines[n] + len, word, (size_t)w);
+            len += w;
+            p = word + w;
+            while (*p == ' ') ++p;
+        }
+        lines[n][len] = 0;
+        ++n;
+    }
+    return n;
+}
+static int host_osd_wrap(const char *msg, char lines[HOST_OSD_LINES][HOST_OSD_COLS + 1],
+                                int *truncated)
+{
+    int left = 0, n;
+    const size_t total = msg ? strlen(msg) : 0;
+    if (truncated) *truncated = 0;
+    for (int i = 0; i < HOST_OSD_LINES; ++i) lines[i][0] = 0;
+    if (!total) return 0;
+    if (total <= HOST_OSD_COLS) { memcpy(lines[0], msg, total + 1); return 1; }
+    const char *colon = strstr(msg, ": ");
+    if (colon && colon - msg < HOST_OSD_COLS && colon[2]) {
+        const size_t head = (size_t)(colon - msg) + 1;
+        memcpy(lines[0], msg, head);
+        lines[0][head] = 0;
+        n = host_osd_wrap_fill(colon + 2, lines, 1, &left);
+        if (!left) return n;
+    }
+    n = host_osd_wrap_fill(msg, lines, 0, &left);
+    if (left) {
+        char *last = lines[HOST_OSD_LINES - 1];
+        size_t len = strlen(last);
+        if (len > HOST_OSD_COLS - 3) len = HOST_OSD_COLS - 3;
+        memcpy(last + len, "...", 4);
+        if (truncated) *truncated = 1;
+    }
+    return n;
+}
 
 typedef struct { uint32_t* px; int w, h; } Image;
 

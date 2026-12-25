@@ -97,22 +97,23 @@ Pasos, opciones y problemas comunes: [docs/COMPILAR.md](docs/COMPILAR.md).
 ## Cómo está hecho
 
 El punto de partida fue [psxrecomp](https://github.com/mstan/psxrecomp), que traduce juegos de PS1 a C.
-La meta es no depender de él, y se avanza por partes. Ya son propios del port el núcleo que
-reemplaza a la BIOS, la memoria y los tiempos, el cálculo 3D, el dibujo con OpenGL, el sonido, la lectura de
-archivos, los controles, los guardados, las repeticiones, las opciones y los informes de fallo. Lo que
-falta está en [docs/NATIVO.md](docs/NATIVO.md).
+Hoy solo se usa para eso: traducir el juego desde tu disco, una vez, al compilar. Todo lo que corre es del
+port: el núcleo que reemplaza a la BIOS, la memoria y los tiempos, el cálculo 3D, el dibujo, el sonido, la
+lectura del disco, los controles, los guardados, las repeticiones y las opciones. Algunas partes empezaron
+como código de psxrecomp y conservan su licencia. El recorrido está en [docs/NATIVO.md](docs/NATIVO.md).
 
 | Carpeta | Qué tiene |
 |---|---|
 | `src/port/` | El port |
+| `src/game/` | Lo que incluye el código traducido |
 | `src/menu/` | El menú F1 y los archivos de controles |
 | `src/net/`, `tests/net/` | Base del juego en red y su prueba (en pausa) |
 | `aot/`, `seeds/`, `symbols.toml`, `game.toml` | Lo que necesita el traductor |
 | `assets/` | El ícono |
-| `patches/` | Cambios propios sobre psxrecomp |
+| `patches/` | Un cambio propio al traductor |
 | `packaging/` | Textos del paquete para testers |
 | `tools/` | Paquete, imágenes, pruebas e investigación del juego |
-| `psxrecomp/`, `third_party/` | Submódulos |
+| `psxrecomp/`, `third_party/` | Submódulos: el traductor y GekkoNet |
 
 `python tools/imagenes/extraer.py` saca todas las imágenes de tu disco, clasificadas, y arma
 `imagenes/index.html` para verlas en el navegador.

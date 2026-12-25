@@ -4,17 +4,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "host_osd.h"
-#include "psx_cycles.h"
-#include "replay_session.h"
-#include "savestate.h"
+#include "sfex_osd.h"
+#include "sfex_console.h"
+#include "sfex_record.h"
+#include "sfex_state.h"
 #include "sfex_log.h"
 #include "sfex_replay.h"
 #include "sfex_wide.h"
 
 #define FIRST_MOMENTS (60ull * 565045ull)   /* 1 segundo: despues ya no es un arranque */
 
-extern int psx_starts_from_file(void);      /* main.cpp, patches/psxrecomp/0027 */
+extern int psx_starts_from_file(void);      /* main.cpp */
 
 enum { ST_WAIT, ST_SAVING, ST_READY, ST_NONE };
 static int s_state = ST_WAIT;

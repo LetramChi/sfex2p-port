@@ -3,14 +3,7 @@
 // Every value shown comes from the host and every change goes back through
 // it, so the runtime's policies (live apply, restart bits, pause refusal in
 // netplay, tray, exits) are the same ones any other provider gets.
-#if defined(__has_include)
-#if __has_include("psx_menu_host.h")
-#define RUI_PSX_HAS_MENU_HOST 1
-#endif
-#endif
-
-#if defined(RUI_PSX_HAS_MENU_HOST)
-#include "psx_menu_host.h"
+#include "../port/sfex_overlay.h"
 #include "recomp_launcher.h"
 #include "recomp_ui_psx_menu.h"
 #include "psx_menu_provider_internal.h"
@@ -56,17 +49,13 @@ const int kVsyncValues[] = {0, 1, -1, 2};
 int g_renderers = 2;
 bool g_vsync_overridden = false;
 enum { RENDERER,
-#ifdef PSX_HOST_VIDEO_HAS_VSYNC
        VSYNC,
-#endif
        DISC, INSERT };
 RecompRuntimeUiItem g_extra[] = {
     {"graphics.renderer", "Graphics", "Renderer", "Applies with a restart when the menu closes.",
      RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kRenderers, 2, kRendererValues},
-#ifdef PSX_HOST_VIDEO_HAS_VSYNC
     {"graphics.vsync", "Graphics", "VSync", "Driver synchronization and variable-refresh presentation.",
      RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, kVsync, 3, kVsyncValues},
-#endif
     {"media.disc", "Disc", "Selected disc", "Choose a disc, then Insert disc and resume.",
      RECOMP_RUNTIME_UI_INT, 1, 1, 1, nullptr, 0, nullptr},
     {"media.insert", "Disc", "Insert disc and resume", "Change the disc while the game keeps running.",
@@ -119,7 +108,6 @@ const RecompRuntimeUiItem g_session_rows[] = {
 constexpr size_t kSessionRowCount = sizeof g_session_rows / sizeof g_session_rows[0];
 RecompRuntimeUiItem g_items[sizeof g_extra / sizeof g_extra[0] + kSessionRowCount];
 
-#if defined(PSX_MENU_HOST_HAS_SESSION)
 bool has_session() { return g_host && g_host->session_get && g_host->session_set && g_host->session_enabled; }
 int session_of(const RecompRuntimeUiItem *item) {
     if (!item || !item->key) return 0;
@@ -127,7 +115,6 @@ int session_of(const RecompRuntimeUiItem *item) {
     if (!std::strcmp(item->key, RECOMP_RUNTIME_UI_KEY_VOLUME)) return PSX_MENU_SESSION_VOLUME;
     if (!std::strcmp(item->key, "input.controller_port")) return PSX_MENU_SESSION_CONTROLLER_PORT;
     if (!std::strcmp(item->key, "media.reinsert")) return PSX_MENU_SESSION_REINSERT_DISC;
-#if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
     static const struct { const char *key; int setting; } kLook[] = {
         {"system.restart_game", PSX_MENU_SESSION_RESTART_GAME},
         {"graphics.pgxp", PSX_MENU_SESSION_PGXP},
@@ -140,12 +127,8 @@ int session_of(const RecompRuntimeUiItem *item) {
     };
     for (const auto &l : kLook)
         if (!std::strcmp(item->key, l.key)) return l.setting;
-#endif
     return 0;
 }
-#else
-bool has_session() { return false; }
-#endif
 
 bool is(const RecompRuntimeUiItem *item, const char *key) { return item && item->key && !std::strcmp(item->key, key); }
 int disc_count() { return g_host && g_host->disc_count ? g_host->disc_count() : 0; }
@@ -167,7 +150,6 @@ void apply_video() {
                 (bits & PSX_VIDEO_RESTART_RENDERER);   // sfex2p-port: the resolution always applies live
     if (g_restart) status("Applies with a quick restart when you close the menu");
 }
-
 
 // ---- sfex2p-port: launcher settings and mods as menu rows ------------------
 // The launcher's Settings pages (General / Display / PGXP: the runtime's
@@ -702,7 +684,6 @@ DynRow *find_dyn(const char *pkg, const char *feat, const char *opt) {
 }
 // The rows shown as live session rows: their preset value as a session value.
 int session_value(const char *opt, const char *value, int *setting) {
-#if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
     if (!std::strcmp(opt, "video.antialiasing_mode")) {
         *setting = PSX_MENU_SESSION_ANTIALIASING;
         return !std::strcmp(value, "fxaa_hq") ? 2 : !std::strcmp(value, "fxaa") ? 1 : 0;
@@ -711,7 +692,6 @@ int session_value(const char *opt, const char *value, int *setting) {
         *setting = PSX_MENU_SESSION_DITHERING;
         return !std::strcmp(value, "fine") ? 2 : !std::strcmp(value, "on") ? 1 : 0;
     }
-#endif
     (void)opt; (void)value;
     *setting = 0;
     return 0;
@@ -943,15 +923,11 @@ void add_replay_rows() {
 int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
     if (DynRow *r = dyn_of(item)) return dyn_get(*r, out);
     if (is(item, kPresetKey)) { *out = preset_current(); return 1; }
-#if defined(PSX_MENU_HOST_HAS_SESSION)
     if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
-#endif
     if (is(item, RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) *out = g_video.fullscreen;
     else if (is(item, "graphics.renderer")) *out = g_video.renderer;
     else if (is(item, "graphics.internal_resolution")) *out = ires_index();
-#ifdef PSX_HOST_VIDEO_HAS_VSYNC
     else if (is(item, "graphics.vsync")) *out = g_video.vsync;
-#endif
     else if (is(item, RECOMP_RUNTIME_UI_KEY_PAUSE_IN_MENU)) *out = g_pause_in_menu ? 1 : 0;
     else if (is(item, "media.disc")) *out = g_disc;
     else return 0;
@@ -961,19 +937,15 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
 int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
     if (DynRow *r = dyn_of(item)) return dyn_set(*r, v);
     if (is(item, kPresetKey)) return preset_apply(v);
-#if defined(PSX_MENU_HOST_HAS_SESSION)
     if (const int s = session_of(item)) {
         const int rc = has_session() ? g_host->session_set(s, v) : 0;
-#if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
         if (rc == PSX_MENU_SESSION_AT_RESTART) {
             g_restart |= kSessionRestart;
             status("Applies with a quick restart when you close the menu");
         }
-#endif
         if (!rc && netplay()) status("Unavailable online");
         return rc != 0;
     }
-#endif
     if (is(item, RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) g_video.fullscreen = v;
     else if (is(item, "graphics.renderer")) {
         if (v < 0 || v >= g_renderers) return 0;
@@ -984,9 +956,7 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
         if (netplay()) { status("Unavailable online"); return 0; }
         g_video.internal_resolution = ires_value(v);
     }
-#ifdef PSX_HOST_VIDEO_HAS_VSYNC
     else if (is(item, "graphics.vsync")) g_video.vsync = v;
-#endif
     else if (is(item, RECOMP_RUNTIME_UI_KEY_PAUSE_IN_MENU)) {
         g_pause_in_menu = v != 0;
         const bool want = g_pause_in_menu && recomp_runtime_ui_is_open(g_ui);
@@ -1012,7 +982,6 @@ int restart_pending();
 int cb_action(void *, const RecompRuntimeUiItem *item) {
     if (!g_host) return 0;
     if (const int c = ctl_action(item); c >= 0) return c;   // 0012: Controls rows
-#if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
     if (is(item, "system.restart_game")) {
         if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
             status("Restart is unavailable online.");
@@ -1036,7 +1005,6 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
         g_host->request_exit(PSX_MENU_EXIT_RELAUNCH);
         return 0;
     }
-#endif
     g_restart_armed = false;
     if (const PsxReplayMenu *m = replays()) {
         const int row = replay_row(item);
@@ -1063,14 +1031,12 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
     } else if (is(item, RECOMP_RUNTIME_UI_KEY_QUIT)) {
         close_menu();
         g_host->request_exit(PSX_MENU_EXIT_QUIT);
-#if defined(PSX_MENU_HOST_HAS_SESSION)
     } else if (is(item, "media.reinsert")) {
         if (!has_session() || !g_host->session_set(PSX_MENU_SESSION_REINSERT_DISC, 1)) {
             status("Disc changes are unavailable in this game mode.");
             return 0;
         }
         close_menu();  // the lid cycle runs in the game
-#endif
     } else if (is(item, "media.insert")) {
         const int rc = g_host->disc_insert ? g_host->disc_insert(g_disc) : -1;
         if (rc != 0) {
@@ -1109,9 +1075,7 @@ int cb_enabled(void *, const RecompRuntimeUiItem *item) {
     if (const DynRow *r = dyn_of(item))
         return !r->disabled && !netplay() && (!r->follows_merged || merged_row_on(*r)) &&
                !side_panel_option_off(*r) && !dummy_option_off(*r);
-#if defined(PSX_MENU_HOST_HAS_SESSION)
     if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
-#endif
     if (replay_row(item) >= 0)
         return !replay_playing() && g_rp_page * kReplayRows + replay_row(item) < replay_count();
     if (is(item, "replay.stop")) return replay_playing();
@@ -1160,9 +1124,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
     if (!host || host->abi_version != PSX_MENU_ABI_VERSION) return 0;
     // Chosen by default (the title chose no provider): keep the title's
     // presentation -- recomp-ui's game menu is for multi-disc titles.
-#if defined(PSX_MENU_HOST_HAS_DEFAULT_SELECTION)
     if (host->default_selection && (!host->disc_count || host->disc_count() < 2)) return 0;
-#endif
     g_host = host;
     if (g_ui) recomp_runtime_ui_destroy(g_ui);
     g_ui = nullptr;
@@ -1174,10 +1136,8 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
     g_extra[RENDERER].choice_count = g_renderers;
     g_extra[RENDERER].maximum = g_renderers - 1;
     g_extra[RENDERER].choices = gi.renderer_labels ? gi.renderer_labels : kRenderers;
-#ifdef PSX_HOST_VIDEO_HAS_VSYNC
     g_extra[VSYNC].choice_count = gi.has_vsync_vrr ? 4 : 3;
     g_extra[VSYNC].maximum = gi.has_vsync_vrr ? 3 : 2;
-#endif
     g_vsync_overridden = false;
     if (gi.mods && gi.mods->feature_count && gi.mods->feature_get) {
         const int count = gi.mods->feature_count(gi.mods->ctx);
@@ -1213,9 +1173,7 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
     if (session) {
         if (discs > 1) g_items[n++] = g_session_rows[REINSERT];   // one disc: nothing to change
         g_items[n++] = g_session_rows[CONTROLLER_PORT];
-#if defined(PSX_MENU_HOST_HAS_LOOK_ROWS)
         for (size_t i = LOOK_FIRST; i < kSessionRowCount; ++i) g_items[n++] = g_session_rows[i];
-#endif
     }
     // sfex2p-port: the launcher's sections, then its Settings pages and mods.
     g_all_items.clear();
@@ -1585,9 +1543,4 @@ extern "C" const PsxMenuProvider *recomp_ui_psx_menu_provider(void) { return &ru
 extern "C" void recomp_ui_psx_menu_set_hotkey_label(recomp_ui_psx_hotkey_label_fn fn) {
     rui_psx::g_hotkey_label = fn;
 }
-extern "C" void recomp_ui_psx_menu_input(int in) {
-    std::lock_guard<std::mutex> lk(rui_psx::lock());
-    rui_psx::input(in);
-}
 
-#endif  // RUI_PSX_HAS_MENU_HOST

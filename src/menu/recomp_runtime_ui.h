@@ -257,8 +257,6 @@ int recomp_runtime_ui_handle_input(RecompRuntimeUi *ui,
  * runs only when press and release hit the same visible control. The host owns
  * the primary pointer and must suppress duplicate synthetic mouse events.
  * All pointer events belong to an open menu, including those outside it. */
-int recomp_runtime_ui_handle_pointer(RecompRuntimeUi *ui, int width, int height,
-                                     int x, int y, int pressed);
 
 /*
  * Non-zero while a RECOMP_RUNTIME_UI_TEXT row has keyboard focus. The host must
@@ -279,7 +277,6 @@ int recomp_runtime_ui_wants_text_input(const RecompRuntimeUi *ui);
 /* The step of RECOMP_RUNTIME_UI_STANDARD_MENU_BACKDROP's dimming row nearest
  * RECOMP_RUNTIME_UI_DEFAULT_DIM. */
 #define RECOMP_RUNTIME_UI_DEFAULT_DIM_PERCENT 60
-void recomp_runtime_ui_set_backdrop(RecompRuntimeUi *ui, float dim, float opacity);
 
 /*
  * Shows `text` in the footer's status slot for about three seconds, as the
@@ -320,15 +317,12 @@ int recomp_runtime_ui_confirm(RecompRuntimeUi *ui,
  * Like the menu, a toast is presentation only: draw it after the game's
  * picture is captured for anything that must be the game alone.
  */
-void recomp_runtime_ui_set_toast(RecompRuntimeUi *ui, const char *title, const char *body);
-int  recomp_runtime_ui_toast_visible(const RecompRuntimeUi *ui);
 
 /*
  * Opens the menu inside `section`, so a one-page menu skips the section list.
  * Back at that page's root climbs to the section list as usual. Returns 0, and
  * changes nothing, when no section has that name.
  */
-int recomp_runtime_ui_open_section(RecompRuntimeUi *ui, const char *section);
 
 /*
  * Read-only view of the open page, for a host that draws the menu in its own
@@ -347,7 +341,6 @@ typedef struct RecompRuntimeUiRowView {
 } RecompRuntimeUiRowView;
 
 size_t recomp_runtime_ui_view_row_count(const RecompRuntimeUi *ui);
-size_t recomp_runtime_ui_view_selected_row(const RecompRuntimeUi *ui);
 /* Fills *out for `row`; returns 0 for a row past the end. */
 int recomp_runtime_ui_view_row(RecompRuntimeUi *ui, size_t row,
                                RecompRuntimeUiRowView *out);
@@ -357,8 +350,6 @@ int recomp_runtime_ui_view_row(RecompRuntimeUi *ui, size_t row,
  * The frame remains owned by the host and may be presented by SDL, OpenGL, or
  * another backend after this call. No renderer/context dependency is required.
  */
-void recomp_runtime_ui_render_argb8888(RecompRuntimeUi *ui, void *pixels,
-                                       int width, int height, int pitch_bytes);
 
 /*
  * Draws the menu into the caller's active Dear ImGui frame. This is the

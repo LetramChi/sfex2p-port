@@ -11,7 +11,7 @@
 #include <libchdr/cdrom.h>
 #include <libchdr/chd.h>
 
-#include "psx_sha256.h"
+#include "sfex_hash.h"
 
 namespace fs = std::filesystem;
 namespace {

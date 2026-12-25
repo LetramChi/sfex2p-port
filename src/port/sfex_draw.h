@@ -45,6 +45,43 @@ typedef struct SfexDraw {
 extern const SfexDraw SFEX_DRAW_GL, SFEX_DRAW_SOFT;
 extern const SfexDraw *sfex_draw;               /* el elegido */
 
+/* --- la ventana con OpenGL (sfex_gl.c y sfex_gl_present.c) --- */
+/* Filtro de texturas (set_filter). STABLE_WORLD: solo en el escenario y los personajes. */
+#define PSX_TEXTURE_FILTER_NEAREST      0
+#define PSX_TEXTURE_FILTER_BILINEAR     1
+#define PSX_TEXTURE_FILTER_STABLE_WORLD 2
+#define PSX_TEXTURE_FILTER_XBR          3
+struct SDL_Window;
+int  gl_renderer_init_context(struct SDL_Window *win);
+void gl_renderer_set_swap_interval(int interval);
+int  gl_renderer_set_bezel(const void *rgba, int w, int h);
+void gl_renderer_set_present_shift_y(int rows);
+void gl_renderer_set_picture_aspect(int num, int den);
+void gl_renderer_set_osd_in_game(int on);
+void gl_renderer_set_osd_in_band(int on);
+enum { GL_POST_AA_OFF = 0, GL_POST_AA_FXAA = 1, GL_POST_AA_FXAA_HQ = 2 };
+void  gl_renderer_set_bloom(float strength);
+int  gl_renderer_set_post_aa(int mode);
+void gl_renderer_present_blank(void);
+int gl_renderer_present_hold_last(void);
+void gl_renderer_flush_cpu_uploads(void);
+void gl_renderer_invalidate_present(void);
+void gl_renderer_restage_vram_after_savestate(void);
+void gl_renderer_present_vram(int disp_x, int disp_y, int w, int h, int linear,
+                              int force_4_3);
+void gl_renderer_set_display_aspect(int num, int den);
+void gl_renderer_set_scanlines(int on, float strength);
+void gl_renderer_set_pgxp_depth(int on);
+void gl_renderer_set_texture_lod(int mode, int aniso);
+void gl_renderer_set_dithering(int mode);
+int  gl_renderer_dithering(void);
+void gl_renderer_set_pgxp_color_perspective(int on);
+void gl_renderer_set_pgxp_seam(int mode);
+void gl_renderer_set_pgxp_depth_threshold(float sz);
+int  gl_renderer_set_internal_scale_live(int scale);
+int  gl_renderer_internal_scale_live_capable(void);
+void gl_renderer_shutdown(void);
+
 /* La pantalla que dejo la CPU, ampliada por su resolucion interna. */
 void sfex_soft_picture(uint32_t *argb, int pitch, int x, int y, int w, int h);
 

@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cpu_state.h"
+#include "sfex_cpu.h"
 #include "sfex_exact.h"
 #include "sfex_log.h"
 
@@ -368,6 +368,3 @@ void gte_canonicalize_cpu_state(struct CPUState* cpu)
     mirrors(cpu);
     sfex_exact_forget();
 }
-
-/* Comparador de overlays de psxrecomp: corre dos veces lo mismo. Se va con el. */
-/* Pantalla ancha y campo de vision: no se usan. */

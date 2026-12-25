@@ -26,9 +26,9 @@
 #include <string.h>
 #include <time.h>
 
-#include "cpu_state.h"
-#include "mod_plugins.h"
-#include "replay_session.h"
+#include "sfex_cpu.h"
+#include "sfex_game.h"
+#include "sfex_record.h"
 #include "sfex_heap.h"
 #include "sfex_log.h"
 

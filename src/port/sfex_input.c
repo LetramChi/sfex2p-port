@@ -10,10 +10,23 @@
  * los controles, del teclado, de una repeticion o de los mods. */
 #include "sfex_input.h"
 
-#include "digital_pad_snapshot.h"
-#include "sio.h"
+#include "sfex_console.h"
 
 #include <string.h>
+
+typedef struct PSXResolvedDigitalPad {
+    uint32_t held, generation, press[16];
+} PSXResolvedDigitalPad;
+static void digital_pad_history_reset(PSXResolvedDigitalPad *s,uint16_t active_low) {
+    uint32_t generation=s->generation+1u;
+    memset(s,0,sizeof *s);s->generation=generation?generation:1u;
+    s->held=(uint16_t)~active_low;
+}
+static void digital_pad_history_record(PSXResolvedDigitalPad *s,uint16_t active_low) {
+    uint32_t held=(uint16_t)~active_low,pressed=held & ~s->held;
+    for(unsigned i=0;i<16;++i)if(pressed & (1u<<i))++s->press[i];
+    s->held=held;
+}
 
 #define PADS 2
 #define VALID(slot) ((slot) >= 0 && (slot) < PADS)
@@ -33,7 +46,6 @@ static Pad      s_pad[PADS] = {
 static int      s_swapped;
 static uint64_t s_type_changes;
 
-void (*g_sio_pad_read_hook)(uint16_t* buttons, uint8_t sticks[4], uint8_t type) = NULL;
 
 int sfex_input_read(uint32_t port, uint8_t out[7])
 {
@@ -43,7 +55,6 @@ int sfex_input_read(uint32_t port, uint8_t out[7])
     uint16_t buttons = p->buttons;
     uint8_t stick[4];
     memcpy(stick, p->stick, 4);
-    if (g_sio_pad_read_hook && slot == 0) g_sio_pad_read_hook(&buttons, stick, p->type);
     out[0] = p->type ? 0x73 : 0x41;
     out[1] = (uint8_t)buttons;
     out[2] = (uint8_t)(buttons >> 8);
@@ -149,13 +160,11 @@ int sio_snapshot_validate(const uint8_t* p, uint32_t len)
 }
 int sio_snapshot_read(const uint8_t* p, uint32_t len)
 {
-    extern int g_psx_render_pass_active;
     if (!sio_snapshot_validate(p, len)) return 0;
     for (int i = 0; i < PADS; i++) {
         s_pad[i].type = p[SNAP_TYPE + i] == SIO_PAD_DUALSHOCK;
         s_pad[i].connected = p[SNAP_CONNECTED] >> i & 1u;
-        if (!g_psx_render_pass_active)
-            digital_pad_history_reset(&s_pad[i].history, s_pad[i].buttons);
+        digital_pad_history_reset(&s_pad[i].history, s_pad[i].buttons);
     }
     return 1;
 }

@@ -3,7 +3,11 @@
 #define SFEX_CODE_H
 #include <stdint.h>
 
-#include "cpu_state.h"
+#include "sfex_cpu.h"
+
+/* generated/SLUS_011.05_dispatch.c: si la direccion es del programa y si sigue como se tradujo. */
+int psx_game_address_in_text(uint32_t addr);
+int psx_game_text_native_ok(uint32_t addr);
 
 int sfex_code_run(CPUState* cpu, uint32_t addr);
 

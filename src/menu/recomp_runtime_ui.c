@@ -34,26 +34,6 @@ int recomp_runtime_ui_item_enabled(const RecompRuntimeUi *ui,
     return ui->config.callbacks.is_enabled(ui->config.callbacks.context, item) != 0;
 }
 
-size_t recomp_runtime_ui_section_item_count(const RecompRuntimeUi *ui,
-                                            size_t section) {
-    size_t count = 0;
-    if (!ui || section >= ui->section_count) return 0;
-    for (size_t i = 0; i < ui->config.item_count; ++i)
-        if (same_text(ui->config.items[i].section, ui->sections[section])) ++count;
-    return count;
-}
-
-const RecompRuntimeUiItem *recomp_runtime_ui_section_item(
-    const RecompRuntimeUi *ui, size_t section, size_t row) {
-    size_t found = 0;
-    if (!ui || section >= ui->section_count) return NULL;
-    for (size_t i = 0; i < ui->config.item_count; ++i) {
-        if (!same_text(ui->config.items[i].section, ui->sections[section])) continue;
-        if (found++ == row) return &ui->config.items[i];
-    }
-    return NULL;
-}
-
 /* Every status write withdraws a pending confirmation: its prompt is gone. */
 /* sfex2p-port: counts every status set, so a change can tell whether its
  * callback already explained itself ("Saved. Applies after Restart game")
@@ -405,30 +385,12 @@ void recomp_runtime_ui_current_text(RecompRuntimeUi *ui,
     buf[buf_size - 1] = '\0';
 }
 
-int recomp_runtime_ui_commit_text(RecompRuntimeUi *ui,
-                                  const RecompRuntimeUiItem *item,
-                                  const char *value) {
-    if (!ui || !item || !value || !ui->config.callbacks.set_text) return 0;
-    const unsigned seq = s_status_seq;
-    if (!ui->config.callbacks.set_text(ui->config.callbacks.context, item,
-                                       value))
-        return 0;
-    accepted_change(ui, "Saved", seq);
-    return 1;
-}
-
 int recomp_runtime_ui_wants_text_input(const RecompRuntimeUi *ui) {
     return (ui && ui->open && ui->editing_text) ? 1 : 0;
 }
 
 static float clamp01(float v) {
     return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
-}
-
-void recomp_runtime_ui_set_backdrop(RecompRuntimeUi *ui, float dim, float opacity) {
-    if (!ui) return;
-    ui->dim = clamp01(dim);
-    ui->opacity = clamp01(opacity);
 }
 
 void recomp_runtime_ui_set_status(RecompRuntimeUi *ui, const char *text) {
@@ -452,33 +414,12 @@ int recomp_runtime_ui_confirm(RecompRuntimeUi *ui,
     return 0;
 }
 
-void recomp_runtime_ui_set_toast(RecompRuntimeUi *ui, const char *title, const char *body) {
-    if (!ui) return;
-    snprintf(ui->toast_title, sizeof(ui->toast_title), "%s", title ? title : "");
-    snprintf(ui->toast_body, sizeof(ui->toast_body), "%s", body ? body : "");
-}
-
-int recomp_runtime_ui_toast_visible(const RecompRuntimeUi *ui) {
-    return ui && (ui->toast_title[0] || ui->toast_body[0]);
-}
-
 void recomp_runtime_ui_enter_section(RecompRuntimeUi *ui, size_t section) {
     if (!ui || section >= ui->section_count) return;
     ui->section_index = section;
     ui->in_section = 1;
     reset_page(ui);
     select_first_row(ui);
-}
-
-int recomp_runtime_ui_open_section(RecompRuntimeUi *ui, const char *section) {
-    if (!ui || !section) return 0;
-    for (size_t i = 0; i < ui->section_count; ++i) {
-        if (!same_text(ui->sections[i], section)) continue;
-        recomp_runtime_ui_open(ui);
-        recomp_runtime_ui_enter_section(ui, i);
-        return 1;
-    }
-    return 0;
 }
 
 void recomp_runtime_ui_leave_section(RecompRuntimeUi *ui) {
@@ -721,11 +662,6 @@ size_t recomp_runtime_ui_view_row_count(const RecompRuntimeUi *ui) {
                           : ui->section_count;
 }
 
-size_t recomp_runtime_ui_view_selected_row(const RecompRuntimeUi *ui) {
-    if (!ui) return 0;
-    return ui->in_section ? ui->row_index : ui->section_index;
-}
-
 int recomp_runtime_ui_view_row(RecompRuntimeUi *ui, size_t row,
                                RecompRuntimeUiRowView *out) {
     if (!ui || !out || row >= recomp_runtime_ui_view_row_count(ui)) return 0;
@@ -826,36 +762,6 @@ static int runtime_pointer_hit(RecompRuntimeUi *ui,RuntimeLayout l,int x,int y,s
     return POINTER_NONE;
 }
 
-int recomp_runtime_ui_handle_pointer(RecompRuntimeUi *ui,int width,int height,int x,int y,int pressed) {
-    if(!ui)return 0;
-    if(pressed<0 || !ui->open) {ui->pointer_down=0;return ui->open;}
-    if(width<=0 || height<=0) {ui->pointer_down=0;return 1;}
-    RuntimeLayout l=runtime_layout(ui,width,height);size_t row=0;
-    const int target=runtime_pointer_hit(ui,l,x,y,&row);
-    if(pressed) {
-        if(!ui->pointer_down) {ui->pointer_down=1;ui->pointer_target=target;ui->pointer_row=row;}
-        return 1;
-    }
-    const int activate=ui->pointer_down && target!=POINTER_NONE && target==ui->pointer_target && row==ui->pointer_row;
-    ui->pointer_down=0;
-    if(!activate)return 1;
-    if(target>=POINTER_BACK) {
-        if(target==POINTER_CLOSE)recomp_runtime_ui_close(ui);
-        else recomp_runtime_ui_handle_input(ui,target==POINTER_BACK?RECOMP_RUNTIME_UI_INPUT_BACK:
-            target==POINTER_UP?RECOMP_RUNTIME_UI_INPUT_UP:RECOMP_RUNTIME_UI_INPUT_DOWN,1,0);
-    } else if(!ui->in_section)recomp_runtime_ui_enter_section(ui,row);
-    else {
-        ui->row_index=row;
-        const RecompRuntimeUiItem *item=recomp_runtime_ui_page_entry(ui,row,NULL,0);
-        if(!item)recomp_runtime_ui_enter_folder(ui,row);
-        else if(target==POINTER_MINUS || target==POINTER_PLUS)
-            recomp_runtime_ui_adjust_current(ui,target==POINTER_MINUS?-1:1,0,0);
-        else if(item->type==RECOMP_RUNTIME_UI_BOOL || item->type==RECOMP_RUNTIME_UI_ACTION)
-            recomp_runtime_ui_adjust_current(ui,1,1,0);
-    }
-    return 1;
-}
-
 static void runtime_button(void *pixels,int width,int height,int pitch,RuntimeRect r,
                            int scale,uint32_t border,uint32_t color,const char *label) {
     outline(pixels,width,height,pitch,r.x,r.y,r.w,r.h,scale,border);
@@ -903,132 +809,3 @@ static void render_toast_argb(RecompRuntimeUi *ui, void *pixels, int width,
     #undef RGB8
 }
 
-void recomp_runtime_ui_render_argb8888(RecompRuntimeUi *ui, void *pixels,
-                                       int width, int height, int pitch) {
-    if (!ui || !pixels || width <= 0 || height <= 0 || pitch < width * 4) return;
-    if (recomp_runtime_ui_toast_visible(ui) && !ui->open) {
-        int toast_scale = height / 224;
-        render_toast_argb(ui, pixels, width, height, pitch, toast_scale < 1 ? 1 : toast_scale);
-    }
-    if (!ui->open) return;
-    LauncherTheme theme = kMenuTheme;
-    const RuntimeLayout layout=runtime_layout(ui,width,height);
-    const int scale=layout.scale,pad=layout.pad;
-    const int panel_w=layout.panel.w,panel_h=layout.panel.h;
-    const int panel_x=layout.panel.x,panel_y=layout.panel.y;
-    #define RGB8(c) (((uint32_t)((c).r * 255.0f) << 16) | \
-                     ((uint32_t)((c).g * 255.0f) << 8) | \
-                     (uint32_t)((c).b * 255.0f))
-    const uint32_t white = RGB8(theme.text), muted = RGB8(theme.text_muted);
-    const uint32_t accent = RGB8(theme.accent2), panel = RGB8(theme.panel);
-    const uint32_t selected = RGB8(theme.control_hovered);
-    const uint32_t disabled = RGB8(theme.text_muted);
-    const uint32_t border = RGB8(theme.border);
-
-    /* This presentation's own default dim is 130/255. */
-    const float dim = 130.0f * ui->dim / RECOMP_RUNTIME_UI_DEFAULT_DIM;
-    rect(pixels,width,height,pitch,0,0,width,height,0x000000,
-         (unsigned)(dim > 255.0f ? 255.0f : dim));
-    rect(pixels,width,height,pitch,panel_x,panel_y,panel_w,panel_h,panel,
-         (unsigned)(238.0f * ui->opacity));
-    outline(pixels,width,height,pitch,panel_x,panel_y,panel_w,panel_h,
-            scale,accent);
-    const char *title = ui->config.title ? ui->config.title : "Settings";
-    const char *subtitle = ui->config.subtitle;
-    char breadcrumb[256];
-    if (ui->in_section && ui->page[0]) {
-        /* Inside a sub-page the breadcrumb is more useful than the subtitle. */
-        recomp_runtime_ui_page_title(ui, breadcrumb, sizeof(breadcrumb));
-        subtitle = breadcrumb;
-    }
-    const int subtitle_w = text_width(subtitle, scale);
-    const int stacked_header = layout.header_extra != 0;
-    draw_text(pixels,width,height,pitch,panel_x+pad,panel_y+pad,scale,accent,
-              title,panel_x+panel_w-pad);
-    if (subtitle && subtitle[0]) {
-        const int subtitle_y = panel_y + pad +
-            (stacked_header ? 10 * scale : 0);
-        int subtitle_x = panel_x + panel_w - pad - subtitle_w;
-        if (subtitle_x < panel_x + pad) subtitle_x = panel_x + pad;
-        draw_text(pixels,width,height,pitch,subtitle_x,
-                  subtitle_y,scale,muted,subtitle,panel_x+panel_w-pad);
-    }
-    const int header_extra = layout.header_extra;
-    rect(pixels,width,height,pitch,panel_x+pad,
-         panel_y+24*scale+header_extra,
-         panel_w-pad*2,scale,border,255);
-
-    const int list_y=layout.list_y,footer_y=layout.footer_y,row_h=layout.row_h;
-    const int visible=layout.visible;
-    const size_t count=layout.count;
-    size_t selection = ui->in_section ? ui->row_index : ui->section_index;
-    const size_t first=layout.first;
-    for (int line = 0; line < visible && first + (size_t)line < count; ++line) {
-        size_t index = first + (size_t)line;
-        int y = list_y + line * row_h;
-        if (index == selection) {
-            RuntimeRect r=runtime_row_rect(layout,line);
-            rect(pixels,width,height,pitch,r.x,r.y,r.w,r.h,selected,255);
-        }
-        char folder[96] = "";
-        const RecompRuntimeUiItem *item = ui->in_section
-            ? recomp_runtime_ui_page_entry(ui, index, folder, sizeof(folder))
-            : NULL;
-        if (!ui->in_section || !item) {
-            /* Section on the top level, or a folder row inside a page. */
-            const char *name = ui->in_section ? folder : ui->sections[index];
-            draw_text(pixels,width,height,pitch,panel_x+pad,y,scale,
-                      index == selection ? white : muted,name,
-                      panel_x+panel_w-pad-12*scale);
-            draw_text(pixels,width,height,pitch,panel_x+panel_w-pad-5*scale,y,
-                      scale,index == selection ? accent : muted,">",
-                      panel_x+panel_w-pad);
-        } else {
-            int enabled = recomp_runtime_ui_item_enabled(ui, item);
-            uint32_t color = enabled ? (index == selection ? white : muted)
-                                     : disabled;
-            char value[96];
-            item_value(ui, item, value, sizeof(value));
-            int value_w = text_width(value, scale);
-            if(layout.touch && item->type<=RECOMP_RUNTIME_UI_CHOICE) {
-                RuntimeRect minus,plus;runtime_value_buttons(ui,item,layout,line,&minus,&plus);
-                draw_text(pixels,width,height,pitch,panel_x+pad,y,scale,color,item->label,minus.x-4*scale);
-                draw_text(pixels,width,height,pitch,minus.x+minus.w+4*scale,y,scale,color,value,plus.x-4*scale);
-                runtime_button(pixels,width,height,pitch,minus,scale,border,color,"-");
-                runtime_button(pixels,width,height,pitch,plus,scale,border,color,"+");
-                continue;
-            }
-            draw_text(pixels,width,height,pitch,panel_x+pad,y,scale,color,
-                      item->label,panel_x+panel_w-pad-value_w-8*scale);
-            draw_text(pixels,width,height,pitch,panel_x+panel_w-pad-value_w,y,
-                      scale,index == selection && enabled ? accent : color,
-                      value,panel_x+panel_w-pad);
-        }
-    }
-
-    const char *help = "UP/DOWN SELECT  LEFT/RIGHT CHANGE  ENTER ACCEPT";
-    if (ui->in_section) {
-        char folder[96];
-        const RecompRuntimeUiItem *item = recomp_runtime_ui_page_entry(
-            ui, ui->row_index, folder, sizeof(folder));
-        if (item && item->description && *item->description) help = item->description;
-        else if (!item && folder[0]) help = "ENTER OPEN  ESC BACK";
-    }
-    rect(pixels,width,height,pitch,panel_x+pad,footer_y-4*scale,
-         panel_w-pad*2,scale,border,255);
-    if(layout.touch) {
-        static const char *labels[]={"Back","Up","Down","Close"};
-        for(int i=0;i<4;++i)runtime_button(pixels,width,height,pitch,layout.footer[i],scale,border,white,labels[i]);
-    } else draw_text(pixels,width,height,pitch,panel_x+pad,footer_y+3*scale,scale,
-                     muted,help,panel_x+panel_w-pad);
-    if (ui->status_frames) {
-        int status_w = text_width(ui->status, scale);
-        draw_text(pixels,width,height,pitch,panel_x+panel_w-pad-status_w,
-                  layout.touch?footer_y+24*scale:panel_y+panel_h-12*scale,scale,accent,ui->status,
-                  panel_x+panel_w-pad);
-        --ui->status_frames;
-    }
-    #undef RGB8
-    if (recomp_runtime_ui_toast_visible(ui))
-        render_toast_argb(ui, pixels, width, height, pitch, scale);
-}

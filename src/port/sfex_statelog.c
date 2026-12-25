@@ -12,8 +12,8 @@
 #include "sfex_log.h"
 #include "sfex_statelog.h"
 
-#include "mod_plugins.h"
-#include "psx_sdl.h"
+#include "sfex_game.h"
+#include "sfex_sdl.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,9 +58,6 @@ static int marker_present(void)
     const char* base = SDL_GetBasePath();
     char path[1024];
     snprintf(path, sizeof(path), "%ssfex_state_log.on", base ? base : "");
-#if !defined(PSX_SDL3)
-    if (base) SDL_free((void*)base);
-#endif
     FILE* f = fopen(path, "rb");
     if (!f) return 0;
     fclose(f);
@@ -72,9 +69,6 @@ static int open_log(void)
     const char* base = SDL_GetBasePath();
     char path[1024];
     snprintf(path, sizeof(path), "%ssfex_state_log.bin", base ? base : "");
-#if !defined(PSX_SDL3)
-    if (base) SDL_free((void*)base);
-#endif
     s_f = fopen(path, "wb");
     if (!s_f) {
         sfex_logf("sfex: no se pudo crear %s\n", path);
