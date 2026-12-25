@@ -86,8 +86,8 @@ cuando exista. El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
 
 ## Ajustes de psxrecomp que no se muestran (22 dic 2026)
 
-`[runtime] hidden_settings` de game.toml: salen del menu y de Settings del
-launcher, y un valor guardado antes se ignora (vale el del juego).
+No existen en este port: un valor guardado antes se ignora y vale el que trae el
+codigo (`src/port/sfex_settings.cpp` y `sfex_host.cpp`).
 
 - No aplican: mouse de PS1, JogCon, anti-deadzone analogo, filtros de video
   (el disco no tiene peliculas, solo musica y voces en STR/*.XA).
@@ -95,14 +95,14 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
   culling, BIOS kernel HLE y Keep BIOS intro.
 - Sin utilidad para el jugador: Skip BIOS boot animation (siempre encendido),
   carpeta de la memory card (siempre `saves`).
-- Demasiado tecnicos, vale el valor de game.toml: los demas de PGXP (tolerance,
+- Demasiado tecnicos: los demas de PGXP (tolerance,
   position fallback, projection, depth buffer y su umbral, color, seam, CPU),
   Texture window batching, Accurate blending, Post shader, Supersample y los
   limites de resolucion dinamica.
 - Enhanced audio: solo actuaba sin musica, asi que en las peleas no se notaba.
 - Renderer: solo con `--renderer software` o `renderer = "software"` en settings.toml
   (los paneles y la imagen necesitan OpenGL).
-- `[controller] select_shortcuts = false`: SELECT + R3 / R1 / L1 parten sin
+- SELECT + R3 / R1 / L1 parten sin
   asignar (SELECT es del juego y del menu). Se pueden asignar en config.ini.
 - Los cambios de disco solo aparecen en juegos de varios discos.
 

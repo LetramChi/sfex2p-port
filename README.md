@@ -70,16 +70,16 @@ Para volver a armarlo sin compilar: `python tools/make_portable.py build-release
 
 - **Control en modo digital.** En modo analog/DualShock el juego ignora los
   botones. Multitap apagado.
-- **Monitores de 120 Hz o mas:** `game.toml` deja `vsync = "off"` para que el
+- **Monitores de 120 Hz o mas:** el VSYNC viene apagado para que el
   juego no corra al doble de velocidad.
 
 ## Estructura
 
 ```text
-game.toml              configuracion del juego (identidad, video, control)
+game.toml              identidad del disco y lo que necesita el traductor
 build.ps1 / build.sh   generar + compilar desde tu disco
 aot/overlays.json      modulos del disco que van compilados en el ejecutable
-src/port/              el port; las opciones del menu F1, en sfex_options.cpp
+src/port/              el port; opciones en sfex_options.cpp, ajustes en sfex_settings.cpp
 src/net/               netplay GekkoNet (adaptador + puente con el runtime)
 tests/net/             prueba del adaptador con dos procesos por UDP
 tools/apply_probe.py   escribe la identidad del disco en game.toml

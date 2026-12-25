@@ -21,9 +21,7 @@ int g_ws_bd_stretch_on, g_ws_bd_stretch_pct;
 /* Cuadros inventados entre los del juego. */
 
 /* Resolucion automatica. */
-void gl_renderer_set_dynamic_resolution(int on) {}
 
 /* Dibujar la escena dos veces: estereo, realidad virtual, dos vistas. */
 
 /* Texturas y colores de reemplazo, video de peliculas, efectos externos. */
-void gl_renderer_set_texture_window_batching(int on) {}

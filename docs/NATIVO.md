@@ -512,7 +512,26 @@ las toma de nuevo en cada cuadro.
 - Pruebas contra el ejecutable anterior: cuatro repeticiones en sincronia, estados viejos, todas las
   paginas de F1 iguales pixel a pixel, mismas opciones guardadas partiendo de las de fabrica y de
   otras cambiadas, y cambios en vivo.
-- Siguientes partes: los ajustes (config_loader) y los informes de fallos.
+
+**Parte 4: los ajustes son del port (24 dic 2026)**
+
+- `src/port/sfex_settings.cpp` (unas 350 lineas) reemplaza config_loader, host_enhancements y las
+  paginas de ajustes del launcher de psxrecomp, unas 6.500 lineas. Una sola tabla dice cada ajuste,
+  su valor de fabrica, que valores acepta y como se muestra en F1.
+- **El juego ya no lee game.toml.** Queda solo para traducir el codigo del disco, y el paquete no
+  lo lleva. Tampoco game_options.toml, que estaba vacio. Sale la opcion `--game`.
+- `settings.toml` sigue igual para el jugador: se leen los archivos de antes y al guardar quedan solo
+  las claves que se usan. Una linea mala se salta; antes se descartaba el archivo entero. Se escribe
+  aparte y se cambia de una vez, asi un corte al guardar no lo deja a medias.
+- La carpeta de disc/ y saves/ se decide como antes (`game_root`): la del ejecutable en el paquete, la
+  raiz del repositorio al desarrollar.
+- sfex_host.cpp baja a unas 8.800 lineas: salen la eleccion de idioma, varios discos, supersample,
+  resolucion automatica y las filas de aspecto de paquetes que no existen.
+- game.toml conserva por ahora lo que nadie lee: cambiarlo obliga a traducir todos los modulos otra
+  vez. Se recorta en el orden final.
+- Pruebas contra el ejecutable anterior: settings.toml viejo con todo cambiado (mismo registro, mismas
+  paginas, mismos valores guardados), repeticiones, estados, primer arranque.
+- Siguiente parte: los informes de fallos.
 
 ### Arranque
 
