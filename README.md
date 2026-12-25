@@ -23,9 +23,11 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
 
 - Al abrir el `.exe` se entra directo al juego, sin pantallas de carga. La primera vez pide el
   disco y copia los archivos; después la imagen ya no hace falta.
-- El progreso se guarda y se carga solo. También se puede traer desde la memory card de un emulador.
+- El progreso se guarda y se carga solo, con una copia de respaldo. Se puede traer desde la memory card de
+  un emulador (`.mcd`, `.mcr` o `.mcs`) y llevarlo de vuelta.
 - Portable: guardados, ajustes y controles quedan en la misma carpeta.
-- Controles de cada jugador configurables, y aviso en pantalla si uno se conecta o se desconecta.
+- Reiniciar el juego es inmediato y no cierra la ventana.
+- Estados guardados, con guardado y carga rápidos.
 
 **Imagen**
 
@@ -33,10 +35,19 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
   una franja negra, y estira la imagen un 5 % a lo alto. El port dibuja esas líneas y usa las proporciones
   del arcade. Viene siempre así.
 - Ventana 16:9 con paneles laterales (historial de botones, personaje y victorias), o 4:3 clásica.
-- Resolución interna alta, corrección de texturas y vértices (PGXP), suavizado y filtros CRT.
-- Las opciones están en el menú F1, con el juego abierto.
+- Tres estilos listos: *Faithful* (como la consola), *Best* (suave y detallado) y *Modern*, el de fábrica
+  (4x, 2D nítido y 3D estable).
+- O cada ajuste por separado: resolución interna, corrección de texturas y vértices (PGXP), suavizado,
+  filtros CRT y scanlines. Están en el menú F1, con el juego abierto.
 
 ![Menú F1, página de video](docs/capturas/menu.jpg)
+
+**Controles**
+
+- Baja latencia: los botones se leen justo antes de calcular cada cuadro.
+- Cada jugador elige su dispositivo y sus botones. *Quick remap* asigna los seis golpes en orden y *Test
+  controller* muestra en un panel arcade lo que recibe el juego.
+- Se puede conectar y desconectar un control jugando; un aviso lo dice.
 
 **Contenido**
 
@@ -44,15 +55,24 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
 - De la versión japonesa: la sangre, la voz del Tiger Genocide de Sagat y el escenario de Shadowgeist
   que la americana quitó.
 - Del arcade: los clones de Shadowgeist en su Meteor Combo.
-- Retadores secretos siempre, opcional.
+- Retadores secretos siempre, opcional: Shadowgeist, Kairi y Bison II aparecen sin cumplir sus condiciones.
+- Director: cada grabación queda en su propio archivo, 7 por ranura. Ya no se llena la memory card.
 
-**Entrenamiento y repeticiones**
+**Entrenamiento**
 
-- Medidor de cuadros con ventaja al golpear y al bloquear.
-- Grabar al rival en Practice, y elegir el escenario.
-- Repeticiones de cada pelea, con pausa, avance por cuadro, velocidad y **TAKE OVER**: tomar el
-  control de un jugador en plena repetición.
-- Estados guardados.
+- Medidor de cuadros con la ventaja al golpear y al bloquear (se enciende en el menú).
+- Golpes, daño y porcentaje del último combo de cada jugador.
+- Historial de botones con nombres de arcade (LP MP HP LK MK HK) o símbolos de PlayStation.
+- Grabar al rival en Practice, hasta 60 segundos, y reproducirlo una vez o en bucle.
+- Practice en cualquiera de los 19 escenarios.
+
+**Repeticiones**
+
+- Graba solas las peleas de Arcade, Versus, Practice, Director y VS Bison II, y conserva las últimas 50. Parte
+  apagado: menú F1 > REPLAYS > Save replays.
+- Pausa, avance por cuadro, velocidad de 1/4x a 4x y salto de round.
+- **TAKE OVER**: tomar el control de un jugador en plena repetición.
+- Se pueden compartir con otros jugadores que tengan la misma versión.
 
 ## Jugar
 
@@ -73,7 +93,11 @@ El manual completo va dentro del paquete: [LEEME.txt](packaging/LEEME.txt) (espa
 | Esc | Salir (pregunta antes) |
 | F11 o Alt+Enter | Pantalla completa |
 | F5 / Shift+F5 / F7 | Guardar estado / cargarlo / ver los estados |
+| Tab / F9 | Avance rápido: mantener / dejar puesto |
+| F6 | Scanlines |
 | F4 / F2 (L3 / R3) | En Practice: grabar al rival / reproducirlo |
+
+La lista completa está en el menú, en ADVANCED > Hotkeys.
 
 Teclado de fábrica del jugador 1; se cambia en el menú, en CONTROLS:
 
