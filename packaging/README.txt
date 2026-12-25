@@ -56,7 +56,8 @@ CONTROLS
 - Progress (records, options, unlocked content) loads by itself when the game
   starts and saves by itself when it changes, in
   saves\progress.mcs. What you save in Director goes to saves\director1.mcs
-  to director7.mcs. progress.mcs.bak is a copy from when the game was last
+  to director7.mcs (slot 1) and director8.mcs to director14.mcs (slot 2).
+  progress.mcs.bak is a copy from when the game was last
   opened; it is used by itself if the save gets damaged.
 - To bring your progress from an emulator or an older version: with the game
   closed, copy the memory card (.mcd or .mcr) or the single save (.mcs) into
@@ -64,6 +65,8 @@ CONTROLS
   to saves\backup and the card to saves\imported. US version only.
 - To take it to an emulator: import progress.mcs in its memory card manager.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
+- Fast forward: Tab (hold) or F9 (toggle). All the keys are in the menu,
+  ADVANCED > Hotkeys.
 - In Practice, SELECT resets the position (that is the game's own).
 - Record the opponent in Practice (off by default): in the menu, set
   TRAINING > Practice: record dummy to Play once or Loop (Max recording:

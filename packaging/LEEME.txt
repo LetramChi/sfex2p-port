@@ -55,7 +55,8 @@ CONTROLES
 - Las pantallas de carga se saltan solas.
 - El progreso (records, opciones, lo desbloqueado) se carga solo al abrir el
   juego y se guarda solo cuando cambia, en saves\progress.mcs. Lo que
-  guardes en Director queda en saves\director1.mcs a director7.mcs.
+  guardes en Director queda en saves\director1.mcs a director7.mcs (ranura 1)
+  y director8.mcs a director14.mcs (ranura 2).
   progress.mcs.bak es una copia de cuando se abrio el juego por ultima vez;
   se usa sola si el save se dana.
 - Traer tu progreso de un emulador o de una version anterior: con el juego
@@ -65,6 +66,8 @@ CONTROLES
 - Llevarlo a un emulador: importa progress.mcs en su administrador de memory
   cards.
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
+- Avance rapido: Tab (mantener) o F9 (dejar puesto). Todas las teclas estan en
+  el menu, en ADVANCED > Hotkeys.
 - En Practice, SELECT reinicia la posicion (es del juego).
 - Grabar al rival en Practice (parte apagado): en el menu, TRAINING >
   Practice: record dummy en Play once o Loop (Max recording: 15, 30 o 60
