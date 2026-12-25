@@ -14,9 +14,6 @@
 
 extern void psx_unknown_dispatch(CPUState* cpu, uint32_t addr, uint32_t phys);
 extern void psx_check_interrupts(CPUState* cpu);
-extern uint32_t g_psx_mod_guest_functions;
-extern int psx_mod_dispatch_guest_function(CPUState*, uint32_t);
-extern int (*g_psx_func_override_hook)(CPUState* cpu, uint32_t phys);
 extern void fntrace_record(CPUState* cpu, uint32_t target);
 extern int g_psx_dispatch_depth;
 
@@ -30,19 +27,6 @@ static void return_boundary(CPUState* cpu, uint32_t stop_addr)
     }
 }
 
-/* Primero los mods, despues el nucleo, despues las funciones reemplazadas. */
-static int hooks(CPUState* cpu, uint32_t addr)
-{
-    cpu->pc = 0;
-    if (g_psx_mod_guest_functions && psx_mod_dispatch_guest_function(cpu, addr)) return 1;
-    if (sfex_kernel_run(cpu, addr)) return 1;
-    if (g_psx_func_override_hook && g_psx_func_override_hook(cpu, addr & 0x1FFFFFFFu)) {
-        cpu->pc = cpu->gpr[31];
-        return 1;
-    }
-    return 0;
-}
-
 static void dispatch(CPUState* cpu, uint32_t addr, uint32_t stop_addr)
 {
     const int outermost = g_psx_dispatch_depth++ == 0;
@@ -50,7 +34,8 @@ static void dispatch(CPUState* cpu, uint32_t addr, uint32_t stop_addr)
     const uint32_t sp_at_call = cpu->gpr[29];
     for (;;) {
         fntrace_record(cpu, addr);
-        if (!hooks(cpu, addr) && !sfex_code_run(cpu, addr))
+        cpu->pc = 0;
+        if (!sfex_kernel_run(cpu, addr) && !sfex_code_run(cpu, addr))
             psx_unknown_dispatch(cpu, addr, addr & 0x1FFFFFFFu);
 
         /* Vuelta de una interrupcion: sale directo a psx_check_interrupts. */

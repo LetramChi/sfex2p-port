@@ -463,7 +463,6 @@ uint8_t* spu_get_ram_ptr(void) { return s_ram; }
 uint32_t spu_get_ram_bytes(void) { return RAM_SIZE; }
 
 /* --- lo que ya no hay: voces y muestras agregadas por mods, diagnosticos ----------------------- */
-void spu_set_pcm_overlay(void (*callback)(int16_t*, uint32_t)) { (void)callback; }
 int  spu_register_sample_bank(uint32_t bank, const void* adpcm, uint32_t bytes)
 {
     (void)bank; (void)adpcm; (void)bytes;

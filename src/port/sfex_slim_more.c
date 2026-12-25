@@ -63,7 +63,6 @@ void psx_capture_store_frame(const uint8_t *rgb_top_down, int w, int h) {}
 int psx_capture_wants_readback(void) { return 0; }
 
 /* Segunda pasada de la escena. */
-int psx_mod_local_view_scope(void) { return 0; }
 
 /* Hilo de dibujo. */
 

@@ -53,7 +53,7 @@ Para compilar con el netplay en desarrollo: `-GekkoNet` (Windows) o
 
 El ultimo paso del build (`tools/make_portable.py`) arma `dist/SFEX2Plus/` y
 `dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip` con su `.sha256`. Trae el
-.exe, sus DLL, el catalogo de mods, el arte, las licencias y `LEEME.txt`
+.exe, sus DLL, el arte, las licencias y `LEEME.txt`
 (instrucciones para el tester, plantilla en `packaging/LEEME.txt`). No trae
 disco, saves, ajustes personales ni logs: el script se detiene si
 encuentra alguno. Cada tester elige su disco la primera vez.
@@ -79,8 +79,7 @@ Para volver a armarlo sin compilar: `python tools/make_portable.py build-release
 game.toml              configuracion del juego (identidad, video, control)
 build.ps1 / build.sh   generar + compilar desde tu disco
 aot/overlays.json      modulos del disco que van compilados en el ejecutable
-src/port/              funciones del port: salida con confirmacion, cargas rapidas
-mods/preloaded/        paquete sfex.port (opciones del menu F1)
+src/port/              el port; las opciones del menu F1, en sfex_options.cpp
 src/net/               netplay GekkoNet (adaptador + puente con el runtime)
 tests/net/             prueba del adaptador con dos procesos por UDP
 tools/apply_probe.py   escribe la identidad del disco en game.toml

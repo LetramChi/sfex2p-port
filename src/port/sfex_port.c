@@ -1,10 +1,8 @@
-/* sfex_port.c - plugins propios del port (paquete mods/preloaded sfex.port).
+/* sfex_port.c - funciones propias del port (la lista, en sfex_options.cpp).
  *
  *  sfex.exit-dialog   Esc pausa y pregunta EXIT GAME? NO / YES (NO por
  *                     defecto).
  *  sfex.menu-button   boton del control que abre el menu (SELECT + START...).
- *  sfex.fast-loading  acelera el ritmo de pared mientras el juego lee del CD.
- *  sfex.cd-speed      lector de CD emulado mas rapido (experimental).
  *  sfex.unlock-all    todo desbloqueado.
  *  sfex.wide-overlay  ventana 16:9 con paneles laterales (sfex_wide.c).
  *  sfex.image-position imagen completa y con la proporcion del arcade.
@@ -763,20 +761,6 @@ static void exit_reset(void)
 }
 
 /* ========================================================================== *
- *  Cargas rapidas
- * ========================================================================== */
-static void fast_loading_activate(void)
-{
-    char v[16];
-    uint32_t mult = 8;
-    if (psx_mod_current_option_value("speed", v, sizeof(v)))
-        mult = (uint32_t)strtoul(v, NULL, 10); /* 0 = sin limite */
-    if (mult > PSX_MOD_LOAD_ACCEL_MAX) mult = PSX_MOD_LOAD_ACCEL_MAX;
-    psx_mod_set_load_acceleration(mult, 0);
-    sfex_logf("sfex: carga acelerada %s%u\n", mult ? "x" : "sin limite ", mult);
-}
-
-/* ========================================================================== *
  *  Notificaciones (avisos arriba a la izquierda, host_osd_set_level)
  * ========================================================================== */
 static void notifications_activate(void)
@@ -810,18 +794,6 @@ static int notifications_option_changed(const char* option_id, const char* value
     if (!option_id || strcmp(option_id, "show") != 0) return 0;
     notifications_activate();
     return 1;
-}
-
-static void cd_speed_activate(void)
-{
-    char v[16];
-    uint32_t div = 2;
-    if (psx_mod_current_option_value("multiplier", v, sizeof(v)))
-        div = (uint32_t)strtoul(v, NULL, 10);
-    if (div < 1) div = 1;
-    if (div > 8) div = 8;
-    psx_mod_set_disc_speed(div, 0);
-    sfex_logf("sfex: lector de CD x%u\n", div);
 }
 
 /* ========================================================================== *
@@ -1096,8 +1068,6 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.menu-button", menu_button_activate);
     psx_mod_register_vblank_plugin("sfex.menu-button", menu_button_vblank);
     psx_mod_register_option_changed_plugin("sfex.menu-button", menu_button_changed);
-    psx_mod_register_activation_plugin("sfex.fast-loading", fast_loading_activate);
-    psx_mod_register_activation_plugin("sfex.cd-speed", cd_speed_activate);
     psx_mod_register_activation_plugin("sfex.notifications", notifications_activate);
     psx_mod_register_session_reset_plugin("sfex.notifications", notifications_reset);
     psx_mod_register_option_changed_plugin("sfex.notifications", notifications_option_changed);

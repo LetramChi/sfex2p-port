@@ -360,14 +360,6 @@ void psx_host_write_word(uint32_t addr, uint32_t v) { g_host_store_depth++; writ
 void psx_host_write_half(uint32_t addr, uint16_t v) { g_host_store_depth++; write_any(addr, v, 2u); g_host_store_depth--; }
 void psx_host_write_byte(uint32_t addr, uint8_t v) { g_host_store_depth++; write_any(addr, v, 1u); g_host_store_depth--; }
 /* Mirar sin tocar nada. */
-int psx_peek_word(uint32_t addr, uint32_t* out)
-{
-    const uint8_t* const p = place(addr, addr & 0x1FFFFFFFu);
-    if (!p || (addr & 3u)) return 0;
-    if (out) memcpy(out, p, 4);
-    return 1;
-}
-uint32_t psx_peek_word_untraced(uint32_t addr) { uint32_t v = 0; psx_peek_word(addr, &v); return v; }
 
 /* --- lo que tarda una lectura (lo normal va dentro del codigo traducido) ----------- */
 int g_psx_load_delay = 1;
@@ -417,8 +409,6 @@ void memory_init(const char* bios)
 
 /* --- lo que preguntan otras partes de psxrecomp y el port no usa ------------------------------------------- */
 /* Sin memoria aparte para mods: los del port trabajan en la del juego. */
-uint32_t psx_mod_memory_alloc(uint32_t size, uint32_t align) { (void)size; (void)align; return 0; }
-uint32_t psx_mod_gpu_dma_memory_alloc(uint32_t size, uint32_t align) { (void)size; (void)align; return 0; }
 int      psx_mod_gpu_dma_memory_contains(uint32_t addr, uint32_t bytes) { (void)addr; (void)bytes; return 0; }
 uint32_t psx_mod_gpu_dma_resolve_address(uint32_t addr) { return addr & (RAM_BYTES - 4u); }
 uint32_t psx_gpu_packet_key(uint32_t addr) { return addr & (RAM_BYTES - 4u); }

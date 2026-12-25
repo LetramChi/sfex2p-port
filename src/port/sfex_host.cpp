@@ -145,8 +145,7 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "mod_local_input_policy.h"
 #include "mod_session_baseline.h"
 #include "host_enhancements.h"
-#include "func_override.h"
-#include "mod_runtime.h"
+#include "sfex_options.h"
 #include "video_texture_filter.h"
 #include "video_telemetry.h"
 #include "host_launch_timing.h"
@@ -640,7 +639,7 @@ extern "C" void psx_frontend_on_savestate_loaded(void) {
     s_replay_terminal_boundary = false;
     replay_session_on_state_restore();
     ++s_fmv_timeline_epoch;
-    mod_runtime_on_savestate_loaded();
+    sfex_options_state_loaded();
     dynres_note_savestate_loaded();
 
     s_disabled_frame_presented = false;
@@ -841,15 +840,12 @@ static int video_scale_ceiling(void) {
     return g_video_renderer == 1 ? GL_MAX_INTERNAL_SCALE : SW_MAX_INTERNAL_SCALE;
 }
 
-/* Session priority: environment override, a title mod's request
- * (psx_mod_set_internal_resolution), then the session's choice: the Internal
- * Resolution mod's, or the title's baseline.
+/* Session priority: environment override, then the player's choice.
  * Auto renders at its ceiling, Match display; dynres_requested() says whether
  * the scale may step down under it. */
 static int effective_internal_resolution(void) {
-    const uint32_t mod_lines = psx_mod_internal_resolution_request();
     return psx_ir_ceiling(g_video_internal_res_env != PSX_IR_UNSET ? g_video_internal_res_env
-        : mod_lines ? (int)mod_lines : g_video_internal_res);
+                                                                     : g_video_internal_res);
 }
 
 /* Resolve the Internal resolution preset into g_video_scale. display_px_h is
@@ -1062,30 +1058,12 @@ static bool ensure_sdl_pixel_buf_capacity(size_t pixels) {
 /* [widescreen] auto_ui_size from game.toml; a mod may override it per session
  * (psx_mod_set_widescreen_hud_size), reset_mod_owned_presentation restores. */
 
-extern "C" int psx_mod_set_fixed_display_aspect(
-    uint32_t numerator, uint32_t denominator) {
-    if (numerator == 0 || denominator == 0 ||
-        numerator > 99 || denominator > 99 ||
-        3u * numerator < 4u * denominator) {
-        std::fprintf(stderr,
-            "psxrecomp: mod rejected invalid display aspect %u:%u\n",
-            (unsigned)numerator, (unsigned)denominator);
-        return 0;
-    }
-    // A title can select a fixed view after adaptive Fit has already updated
-    // the live drawable. Both renderers must finish using the new aspect.
-    gl_renderer_set_display_aspect(g_video_aspect_num, g_video_aspect_den);
-    std::fprintf(stdout, "psxrecomp: mod selected fixed display aspect %u:%u\n",
-                 (unsigned)numerator, (unsigned)denominator);
-    return 1;
-}
-
 /*
  * Mod-owned session state: what a trusted plugin's psx_mod_* setters (or the
  * netplay local viewport, through the same setters) change and no launcher
  * control owns. Called at every session start, BEFORE activation: by
  * start_mod_session() in main(), immediately before
- * mod_runtime_activate_plugins(). The first boot and the lobby rematch both
+ * sfex_options_activate(). The first boot and the lobby rematch both
  * run that sequence after their commit or netplay clear.
  *
  * The rematch is the only in-process second session, and the session before
@@ -1115,7 +1093,6 @@ static int launcher_vsync_preference(void) {
 }
 
 static void reset_mod_owned_presentation(void) {
-    psx_mod_internal_resolution_reset();
     memcard_set_extension_codec(nullptr, nullptr);
     debug_server_request(0);
     psx_keybinds_clear_session_players();
@@ -1143,8 +1120,6 @@ static void reset_mod_owned_presentation(void) {
     if (!first) {
         psx_ram_reset_size_request();
     }
-    psx_mod_set_adaptive_backdrop_preload(0);
-    psx_mod_immediate_reset();  /* [[mod_immediate.sites]] selectors */
     g_bezel_path.clear();
     g_bezel_pixels.clear();
     g_bezel_pixels_w = g_bezel_pixels_h = 0;
@@ -1163,19 +1138,6 @@ static void reset_mod_owned_presentation(void) {
      * session's requests (host_enhancements.h), resolved at the renderer
      * setup. */
     psx_host_enh_reset();
-}
-
-/* The disc a session mounts: a disc-patching mod's private patched image when
- * the committed plan built one, else the stock disc, which stays untouched
- * (master behaviour). Every session start calls it after its commit. */
-static std::string session_disc_path(const std::filesystem::path& stock_disc) {
-    const std::filesystem::path& mod_disc =
-        PSXRecompV4::mod_runtime_effective_disc_path();
-    if (mod_disc.empty()) return stock_disc.string();
-    std::fprintf(stdout,
-        "psxrecomp: stock disc remains %s; mounting private mod cache %s\n",
-        stock_disc.string().c_str(), mod_disc.string().c_str());
-    return mod_disc.string();
 }
 
 extern "C" int psx_mod_set_present_shift_y(int rows) {
@@ -1260,44 +1222,6 @@ extern "C" int psx_mod_set_bezel_pixels(const void* rgba, int w, int h) {
     g_bezel_path.clear();
     g_video_renderer = 1;
     std::fprintf(stdout, "psxrecomp: mod selected bezel pixels %dx%d\n", w, h);
-    return 1;
-}
-
-extern "C" int psx_mod_set_load_acceleration(
-    uint32_t wall_clock_multiplier, uint32_t release_frames) {
-    /* Host pacing only changes how fast wall-clock time is fed to a load; every
-     * guest frame, CD deadline, interrupt and callback still happens, so a high
-     * multiplier cannot desync the guest -- it just approaches "as fast as the
-     * host can". Ceiling raised from 16 for the same reason as disc speed:
-     * players set this as an integer and want to find their own limit. */
-    if (wall_clock_multiplier > PSX_MOD_LOAD_ACCEL_MAX || release_frames > 60) {
-        std::fprintf(stderr,
-            "psxrecomp: mod rejected load acceleration "
-            "(multiplier %u, release frames %u)\n",
-            (unsigned)wall_clock_multiplier, (unsigned)release_frames);
-        return 0;
-    }
-    return 1;
-}
-
-extern "C" int psx_mod_set_disc_speed(
-    uint32_t divisor, uint32_t instant_max_per_frame) {
-    /* Any positive divisor is arithmetically safe: cdrom.c divides the sector
-     * delay by it and floors the result at CDROM_MIN_DELAY, and XA streaming
-     * keeps authentic timing regardless. The old 2-or-4 allowlist was policy,
-     * not a hardware constraint, and it blocked players from finding the
-     * highest speed their game tolerates (GH TombaRecomp#5). Games expose the
-     * value as a player-set integer, so accept the full sane range and let the
-     * mod's own description carry the risk warning. */
-    if (divisor > PSX_MOD_DISC_SPEED_MAX ||
-        (divisor == 0 &&
-         (instant_max_per_frame < 1 || instant_max_per_frame > 256))) {
-        std::fprintf(stderr,
-            "psxrecomp: mod rejected disc speed "
-            "(divisor %u, instant budget %u)\n",
-            (unsigned)divisor, (unsigned)instant_max_per_frame);
-        return 0;
-    }
     return 1;
 }
 
@@ -5924,7 +5848,7 @@ extern "C" int replay_host_take_load_result(void) {
 
 static std::string replay_mods_fingerprint(void) {
     std::string out;
-    for (char c : PSXRecompV4::mod_runtime_fingerprint())
+    for (char c : sfex_options_fingerprint())
         if (c >= 0x21 && c <= 0x7e && out.size() < 200) out.push_back(c);
     return out.empty() ? std::string("none") : out;
 }
@@ -7387,7 +7311,7 @@ void mh_launcher_game_info(RecompLauncherCGameInfo* out) {
     gi.num_renderers = 2;
     gi.has_render_pipeline = 1;
     gi.has_vsync = 1;
-    gi.mods = player_settings_provider(PSXRecompV4::mod_runtime_launcher_provider());
+    gi.mods = player_settings_provider(sfex_options_launcher_provider());
 
 }
 
@@ -7435,7 +7359,7 @@ std::atomic<bool> g_ovl_look_available[PSX_MENU_SESSION_DITHERING + 1];
 void ovl_look_catalog_snapshot(void) {
     for (auto& available : g_ovl_look_available) available = false;
 
-    const auto* mods = PSXRecompV4::mod_runtime_launcher_provider();
+    const auto* mods = sfex_options_launcher_provider();
     if (!mods || !mods->feature_count || !mods->feature_get) return;
     for (int setting=PSX_MENU_SESSION_INTERNAL_RESOLUTION;
          setting<=PSX_MENU_SESSION_TEXTURE_FILTERING; ++setting) {
@@ -7894,7 +7818,6 @@ static void host_pause_service(void) {
 }
 
 static int g_player_title_select_allowed=1;
-#include "legacy_player_settings.h"
 #include "player_startup_settings.inc"
 
 /* Live display and audio rows of the in-game menu (psx_runtime_menu.h). The
@@ -8332,25 +8255,6 @@ int main(int argc, char** argv) {
             g_frame_interpolation_fps = gc.runtime.video_frame_interpolation_fps;
             if (gc.runtime.video_fmv_skip_end_total)
                 g_fmv_skip_end_total = gc.runtime.video_fmv_skip_end_total;
-            {
-                /* [[mod_immediate.sites]]: the interpreter's copy of the
-                 * sites the generated code switches on. */
-                std::vector<PSXModImmediateSite> sites;
-                sites.reserve(gc.mod_immediate_sites.size());
-                for (const auto& site : gc.mod_immediate_sites) {
-                    PSXModImmediateSite out{};
-                    out.address = site.address;
-                    out.expected = site.expected;
-                    out.group = site.group;
-                    out.count = (uint32_t)site.values.size();
-                    for (size_t i = 0; i < site.values.size() &&
-                                       i < PSX_MOD_IMMEDIATE_VALUES_MAX; i++)
-                        out.values[i] = site.values[i];
-                    sites.push_back(out);
-                }
-                (void)psx_mod_immediate_set_sites(sites.data(), (int)sites.size());
-            }
-
             /* gc.runtime.offer_turbo_loads is deprecated and ignored — see
              * turbo_loads_offered above. Nothing to assign. */
 
@@ -8418,9 +8322,6 @@ int main(int argc, char** argv) {
             fast_boot     = gc.runtime.fast_boot;
             bios_hle      = gc.runtime.bios_hle;
             bios_hle_keep_intro = gc.runtime.bios_hle_keep_intro;
-
-            PSXRecompV4::mod_runtime_set_hide_hidden_features(
-                gc.runtime.hide_hidden_mod_features);
 
             /* Let the dispatch layer distinguish "dirty because text was
              * loaded" from "diverged because runtime wrote different code over
@@ -8498,11 +8399,6 @@ int main(int argc, char** argv) {
 
         g_overlay_settings_path = settings_path;
 
-        std::string preservation_error;
-        if (!PSXRecompV4::preserve_legacy_player_settings(settings_path,&preservation_error,
-                game_config_path ? std::filesystem::path(game_config_path) : std::filesystem::path{}))
-            std::fprintf(stderr,"psxrecomp: legacy player settings were not preserved: %s\n",
-                         preservation_error.c_str());
         PSXRecompV4::UserSettings us =
             PSXRecompV4::load_user_settings(settings_path);
         if (us.has_volume) host_volume_set(us.volume);
@@ -8723,17 +8619,9 @@ int main(int argc, char** argv) {
      * <memcard_dir>/<game_id>.options. Best-effort: a malformed file disables
      * the feature, it never blocks boot. */
 
-    /* Scan <exe_dir>/mods and load persisted enable/option state. Everything
-     * downstream — the launcher Mods tab (gi.mods), disc patching, the
-     * psx_mod_set_* callbacks — is inert until this runs. */
+    /* Lo que el jugador eligio (sfex_options.cpp). */
     {
-        std::string mod_error;
-        if (!PSXRecompV4::mod_runtime_initialize(
-                exe_dir_from_argv(argv[0]) / "mods", game_id,
-                game_entry_pc, text_guard_exe_path, &mod_error)) {
-            std::fprintf(stderr, "psxrecomp: mods unavailable: %s\n",
-                         mod_error.c_str());
-        }
+        sfex_options_initialize(exe_dir_from_argv(argv[0]) / "mods");
     }
 
     /* Overlay cache: run ABI preflight / resident DLL loads on a worker so the
@@ -8826,17 +8714,8 @@ int main(int argc, char** argv) {
     }
 
     {
-        /* Netplay is vanilla unless the title opted into content negotiation
-         * ([netplay] content_negotiation); either way the user's persisted
-         * offline mod selection is left untouched. */
         PSXRecompV4::HostLaunchTimingScope timing(HOST_LAUNCH_RUNTIME_COMMIT);
-        std::string mod_error;
-        if (!PSXRecompV4::mod_runtime_commit(resolved_disc, &mod_error)) {
-            std::fprintf(stderr, "psxrecomp: cannot launch with selected mods: %s\n",
-                         mod_error.c_str());
-            return refuse_start("mods", "Mods could not be applied",
-                "The game cannot start with the selected mods.\n\n" + mod_error);
-        }
+        sfex_options_commit(resolved_disc);
         timing.success();
     }
     /* Session start: every session runs this after its mod commit or netplay
@@ -8847,7 +8726,6 @@ int main(int argc, char** argv) {
      * activates and the session stays vanilla. */
     const int configured_audio_buffer_ms = resolved_audio_buffer_ms;
     auto start_mod_session = [&]() -> bool {
-        mod_runtime_set_progress_hook(starvation_watchdog_heartbeat);
         /* Clear game-owned controller overrides/policies and load/disc-speed
          * choices first so disabling a package cannot leave its prior state
          * latched across a soft return. */
@@ -8877,25 +8755,8 @@ int main(int argc, char** argv) {
                          "psxrecomp: cannot reset enhancement resources at session start\n");
             return false;
         }
-        psx_mod_immediate_begin_session(0);
-        mod_runtime_activate_plugins();
-        if (const char* error = mod_runtime_activation_error()) {
-            std::fprintf(stderr,"psxrecomp: %s\n",error);
-            return false;
-        }
+        sfex_options_activate();
         resolved_audio_buffer_ms = psx_audio_sync_target(configured_audio_buffer_ms);
-        func_override_install();
-        if (!psx_mod_immediate_session_valid()) {
-            std::fprintf(stderr, "psxrecomp: immediate-selector enhancements are offline-only\n");
-            return false;
-        }
-        std::string save_scope, save_error;
-        if (!PSXRecompV4::mod_runtime_savestate_scope(save_scope, &save_error) ||
-            !savestate_set_content_scope(save_scope.c_str())) {
-            (void)savestate_set_content_scope("invalid");
-            std::fprintf(stderr, "psxrecomp: cannot establish save-state scope: %s\n", save_error.c_str());
-            return false;
-        }
         for (int i = 0; i < PSX_MAX_PLAYERS; ++i) {
             if (g_mod_controller_mode_override[i] >= 0)
                 player_mode[i] = g_mod_controller_mode_override[i];
@@ -8927,7 +8788,7 @@ int main(int argc, char** argv) {
 
     std::string bios_path_str    = resolved_bios.string();
     std::string memcard_dir_str  = memcard_dir.string();
-    std::string disc_path_str = session_disc_path(resolved_disc);
+    std::string disc_path_str = resolved_disc.string();
 
     /* A replay belongs to the session it started in. */
     replay_frontend_reset();
@@ -8940,7 +8801,6 @@ int main(int argc, char** argv) {
     g_video_res_live_failed.store(false);
     g_video_res_live_capable.store(false);
 
-    mod_runtime_set_mounted_disc_resolver(nullptr, nullptr);
     psx_disc_tray_reset_session();
     // Check the untouched base, never a mod's derived private image. Covers
     // CLI, no-launcher, zero-mod builds, and a changed disc on lobby rematch.
@@ -9235,9 +9095,6 @@ int main(int argc, char** argv) {
     if (game_config_path)
         arm_text_image_guard(text_guard_exe_path, text_guard_load_addr,
                              disc_path_str);
-    /* Executable/overlay patches from enabled mods, applied once the guard is
-     * armed so a patched image is never mistaken for a divergent one. */
-    mod_runtime_enable_disc_patches();
 
     {
         std::string mc1 = memcard1_path.string();

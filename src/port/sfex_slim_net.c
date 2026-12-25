@@ -23,29 +23,12 @@
 int g_sc_trace_slot = -1;
 
 /* Lo que los mods declaran para la red. */
-int psx_mod_netplay_aspect(void) { return 0; }
-int psx_mod_netplay_content_feature(const char *package_id, const char *feature_id) { return 0; }
-int psx_mod_netplay_content_identity(const char *execution_content, char out[65])
-{
-    const char *s = execution_content ? execution_content : "";
-    const size_t n = strlen(s);
-    if (!out || (n != 0 && n != 64)) return 0;
-    for (size_t i = 0; i <= n; i++) out[i] = (char)(s[i] >= 'A' && s[i] <= 'F' ? s[i] + 32 : s[i]);
-    return 1;
-}
-int psx_mod_netplay_is_active(void) { return 0; }
-int psx_mod_netplay_loading_feature(const char *package_id, const char *feature_id) { return 0; }
-const PSXModNetplayProfile *psx_mod_netplay_profile(void) { return NULL; }
-void psx_mod_netplay_set_active(int active) {}
-void psx_mod_netplay_set_loading(int enabled) {}
-int psx_mod_netplay_set_options_identity(const char *identity) { return 1; }
 
 /* Mensajes. */
 
 /* Equipo del anfitrion. */
 
 /* Las salas. */
-const PsxLobbyMatchCaps *psx_lobby_match_caps(void) { static PsxLobbyMatchCaps none; return &none; }
 
 /* La sesion. */
 int psx_netplay_active(void) { return 0; }
