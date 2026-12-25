@@ -383,12 +383,7 @@ void dyn_build(const RecompLauncherCModProvider *mods) {
             }
             std::string section = base;
             if (player) {
-                // "Saved to [video] x. Applies next launch. Explicit ... win." is
-                // for developers: keep what the setting does, say when it applies.
                 std::string d = o.description;
-                const size_t cut = d.find("overrides win.");
-                if (cut != std::string::npos) d = d.substr(cut + 14);
-                while (!d.empty() && d[0] == ' ') d.erase(0, 1);
                 d = d.empty() ? "Applies when the game restarts." : "Applies when the game restarts. " + d;
                 std::snprintf(o.description, sizeof o.description, "%s", d.c_str());
                 // A heading with a single row (Rewind) needs no folder.

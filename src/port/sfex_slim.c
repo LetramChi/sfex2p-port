@@ -152,7 +152,6 @@ void gpu_hd_textures_invalidate(int x, int y, int w, int h) { (void)x; (void)y; 
 /* --- video HD -------------------------------------------------------------- */
 
 /* --- traduccion ------------------------------------------------------------ */
-void text_xlate_init(const char* root, const char* lang) { (void)root; (void)lang; }
 void text_xlate_on_dispatch(struct CPUState* cpu, uint32_t target) { (void)cpu; (void)target; }
 
 /* --- MDEC ------------------------------------------------------------------ */

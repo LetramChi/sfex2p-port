@@ -8,12 +8,9 @@ dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip (una carpeta SFEX2Plus/
 adentro) con su .sha256 al lado. Nunca incluye el disco, la BIOS retail, saves,
 ajustes personales ni logs: cada tester pone su propio disco.
 
-Por que los saves quedan junto al .exe: el runtime toma como raiz del juego la
-carpeta del game.toml, salvo que suba hasta encontrar .git / .gitignore /
-CMakeLists.txt (eso pasa en build-release dentro del repo, y por eso los saves
-caian en la raiz del repo). Una carpeta con licenses/psxrecomp-LICENSE es su
-propia raiz (psxrecomp/recompiler/src/config_loader.cpp, find_project_root), y
-este paquete la trae.
+Los saves quedan junto al .exe porque la carpeta trae licenses/psxrecomp-LICENSE:
+asi game_root (src/port/sfex_host.cpp) sabe que es el paquete y no una copia del
+repositorio, donde el .exe esta en build-release/ y los saves en la raiz.
 
 Sigue la lista de psxrecomp/tools/package_title_release.py (stage_payload) en
 lo que aplica a un build de desarrollo; el empaquetado oficial (PGO, OpenBIOS
@@ -97,7 +94,7 @@ def stage_payload(build, stage, version, commit):
     identity = re.search(r'PSX_EXECUTION_ID "([0-9a-f]{64})"', header).group(1)
     if identity.encode('ascii') not in exe.read_bytes():
         die('el ejecutable no lleva la identidad de src/port/sfex_execution.h (compila de nuevo)')
-    for name in ('psx_game_version.txt', 'game.toml', 'game_options.toml'):
+    for name in ('psx_game_version.txt',):
         if not (build / name).is_file():
             die('falta %s junto al ejecutable' % name)
         copy(build / name, stage / name)

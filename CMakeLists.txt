@@ -106,6 +106,7 @@ psxrecomp_add_game_runtime(psx-runtime
     # Codigo propio del port.
     EXTRAS_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_options.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_settings.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_port.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_exit_dialog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_hud_gl.c"
@@ -239,7 +240,9 @@ set(SFEX_SLIM_OUT
     runtime/src/mod_runtime.cpp runtime/src/mod_packages.cpp runtime/src/legacy_player_settings.cpp
     runtime/src/iso_reader_c.cpp runtime/src/mod_builtin_bezel.c runtime/src/mod_builtin_speed.c
     runtime/src/mod_function_replacements.c runtime/src/func_override.c
-    runtime/src/mod_immediate.c runtime/src/mod_internal_resolution.c)
+    runtime/src/mod_immediate.c runtime/src/mod_internal_resolution.c
+    # los ajustes: sfex_settings.cpp.
+    recompiler/src/config_loader.cpp runtime/src/host_enhancements.c)
 # La identidad de estados y repeticiones es del port, no de los fuentes de psxrecomp.
 get_target_property(_sfex_defs psx-runtime COMPILE_DEFINITIONS)
 list(FILTER _sfex_defs EXCLUDE REGEX "^PSX_EXECUTION_PROFILE_CONFIG=")
@@ -306,19 +309,6 @@ endif()
 
 # El arte lateral de fabrica lo genera el port (sfex_panel_builtin_art); no
 # se copia ninguna imagen junto al exe.
-
-# Stage runtime configs next to the exe for direct build/ launches. Only copy
-# files that exist — never fail POST_BUILD when game_options.toml is absent.
-foreach(_PSX_RUNTIME_CONFIG game.toml game_options.toml)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_PSX_RUNTIME_CONFIG}")
-        add_custom_command(TARGET psx-runtime POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/${_PSX_RUNTIME_CONFIG}"
-                "$<TARGET_FILE_DIR:psx-runtime>/${_PSX_RUNTIME_CONFIG}"
-            COMMENT "Staging ${_PSX_RUNTIME_CONFIG}"
-            VERBATIM)
-    endif()
-endforeach()
 
 # --- Netplay GekkoNet (propio de este port) ---------------------------------
 # Apagado por defecto mientras el puente con el runtime esta en desarrollo.
