@@ -23,7 +23,6 @@ typedef enum HostKeymapAction {
     HOST_KEYMAP_QUICK_LOAD,
     HOST_KEYMAP_ANALOG_MODE,
     HOST_KEYMAP_MOUSE_CAPTURE,
-    HOST_KEYMAP_SWAP_CONTROLLER_PORTS,
     HOST_KEYMAP_ACTION_COUNT
 } HostKeymapAction;
 void host_keymap_load(const char *config_ini_path);

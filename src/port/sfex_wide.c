@@ -956,7 +956,7 @@ void sfex_wide_vblank(void)
 {
     note_stall();
     sfex_pads_vblank();
-    sfex_select_hold_vblank();   /* SELECT mantenido: menu F10 (sfex_port.c) */
+    sfex_select_hold_vblank();   /* SELECT mantenido: menu F1 (sfex_port.c) */
     sfex_wide_note_vblank();
     sfex_restart_vblank();
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
@@ -1001,7 +1001,7 @@ void sfex_wide_vblank(void)
                         (uint16_t)s_pressed[0], (uint16_t)s_pressed[1]);
 }
 
-/* Cambio de opcion en vivo (menu F10): botones, historial y franja se
+/* Cambio de opcion en vivo (menu F1): botones, historial y franja se
  * aplican al momento; 16:9 / 4:3 necesita reiniciar (devuelve 0). */
 int sfex_wide_option_changed(const char* option_id, const char* value)
 {

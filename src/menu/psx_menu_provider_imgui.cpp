@@ -52,7 +52,7 @@ int sdl_event(const void *p) {
     if (e.type == SDL_EVENT_KEY_DOWN) {
         const SDL_Keycode k = e.key.key;
         const bool ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
-        if (!e.key.repeat && (k == SDLK_F1 || k == SDLK_F10 || (ctrl && k == SDLK_L))) {
+        if (!e.key.repeat && k == SDLK_F1) {
             input(RECOMP_RUNTIME_UI_INPUT_TOGGLE);
             return 1;
         }

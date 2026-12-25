@@ -12,17 +12,16 @@
 typedef struct { int key, scan, mods; } Key;
 
 static const struct { HostKeymapAction action; const char *name, *keys; } k_actions[] = {
-    { HOST_KEYMAP_FULLSCREEN, "Fullscreen", "Alt+Return,Ctrl+F" },
+    { HOST_KEYMAP_FULLSCREEN, "Fullscreen", "Alt+Return" },
     { HOST_KEYMAP_TURBO, "Turbo", "Tab" },
     { HOST_KEYMAP_TURBO_TOGGLE, "TurboToggle", "F9" },
     { HOST_KEYMAP_VOLUME_UP, "VolumeUp", "Keypad +" },
     { HOST_KEYMAP_VOLUME_DOWN, "VolumeDown", "Keypad -" },
-    { HOST_KEYMAP_DISPLAY_PERF, "DisplayPerf", "F" },
+    { HOST_KEYMAP_DISPLAY_PERF, "DisplayPerf", "F3" },
     { HOST_KEYMAP_SAVE_STATE_MENU, "SaveStateMenu", "F7" },
     { HOST_KEYMAP_QUICK_SAVE, "QuickSave", "F5" },
     { HOST_KEYMAP_QUICK_LOAD, "QuickLoad", "Shift+F5" },
     { HOST_KEYMAP_SCANLINES, "Scanlines", "F6" },
-    { HOST_KEYMAP_SWAP_CONTROLLER_PORTS, "SwapControllerPorts", "Ctrl+F6" },
 };
 #define ACTIONS (sizeof k_actions / sizeof k_actions[0])
 static Key s_keys[HOST_KEYMAP_ACTION_COUNT][MAX_KEYS];     /* key 0 = no hay mas */

@@ -573,7 +573,7 @@ int ctl_event(const void *ev) {
     const bool keyboard = g_dev[g_player].kind == 1;
     if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP) {
         const bool down = e.type == SDL_EVENT_KEY_DOWN;
-        if (down && (e.key.key == SDLK_F1 || e.key.key == SDLK_F10)) return 0;           // the menu's own toggle
+        if (down && e.key.key == SDLK_F1) return 0;           // the menu's own toggle
         const SDL_Scancode sc = e.key.scancode;
         if (sc < SDL_SCANCODE_COUNT) g_key[sc] = down;
         if (!down || e.key.repeat) return 1;

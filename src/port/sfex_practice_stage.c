@@ -241,7 +241,7 @@ static void read_option(void)
     }
 }
 
-/* Desde el menu F10: vale la proxima vez que se entra a Practice. */
+/* Desde el menu F1: vale la proxima vez que se entra a Practice. */
 static int option_changed(const char* option_id, const char* value)
 {
     (void)value;
