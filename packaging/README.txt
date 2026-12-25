@@ -33,9 +33,9 @@ If Windows shows "Windows protected your PC", press "More info" and then
 
 PICTURE
 -------
-The full picture is shown, as in the arcade: the PlayStation game cuts the top
-12 lines (a black band) and stretches the image about 5% taller. Here those
-lines are drawn and the proportions are the arcade ones. It is always on.
+The full picture is shown, as in the arcade: the PlayStation game leaves the
+top 12 lines black, and here they are drawn. The image keeps its own
+proportions instead of being stretched to 4:3 (about 5% taller). Always on.
 
 
 CONTROLS
