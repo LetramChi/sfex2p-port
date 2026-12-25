@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SF EX2 Plus - Imágenes</title>
+<style>
+:root{--f:#15151c;--p:#1f1f2a;--b:#33334a;--t:#ececf4;--s:#a3a3ba;--a:#ff8a3c}
+*{box-sizing:border-box}body{margin:0;background:var(--f);color:var(--t);font:15px/1.45 system-ui,"Segoe UI",sans-serif;display:flex;min-height:100vh}
+nav{width:270px;flex:none;background:var(--p);border-right:1px solid var(--b);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+h1{font-size:18px;margin:0 8px 14px}
+nav button{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:var(--t);font:inherit;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer}
+nav button:hover{background:#2a2a39}nav button.on{background:var(--a);color:#1a1008;font-weight:600}nav button span:last-child{opacity:.7}
+main{flex:1;padding:18px 22px;min-width:0}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+input,select,.b{background:var(--p);color:var(--t);border:1px solid var(--b);border-radius:6px;padding:8px 10px;font:inherit}
+input[type=search]{flex:1;min-width:180px}.b{cursor:pointer;text-decoration:none}
+:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+h2{font-size:16px;margin:22px 0 10px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--w,220px),1fr));gap:12px}
+.c{background:var(--p);border:1px solid var(--b);border-radius:8px;overflow:hidden;cursor:pointer;padding:0;color:inherit;font:inherit;text-align:left;display:flex;flex-direction:column}
+.c:hover{border-color:var(--a)}.c .i{height:170px;display:flex;align-items:center;justify-content:center;padding:8px}
+.c img{max-width:100%;max-height:100%;min-width:32px;object-fit:contain;image-rendering:pixelated}
+.c div:last-child{padding:8px 10px;border-top:1px solid var(--b)}small{color:var(--s);display:block;overflow-wrap:anywhere}
+.cu{background:repeating-conic-gradient(#3a3a48 0 25%,#2a2a35 0 50%) 0 0/16px 16px}.ne{background:#000}.bl{background:#fff}.ma{background:#f0f}
+dialog{width:96vw;height:94vh;max-width:none;max-height:none;background:var(--p);color:var(--t);border:1px solid var(--b);border-radius:10px;padding:0}
+dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#000b}
+.h{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--b)}.h>div{flex:1;min-width:220px}
+.v{flex:1;overflow:auto;display:flex}.v>*{margin:auto;image-rendering:pixelated;flex:none}
+@media(max-width:760px){body{display:block}nav{width:auto;height:auto;position:static;display:flex;overflow:auto;gap:4px}nav h1{display:none}nav button{white-space:nowrap;gap:8px;width:auto}}
+</style></head><body>
+<nav id="n"><h1>SF EX2 Plus</h1></nav>
+<main><div class="bar"><input id="q" type="search" placeholder="Buscar: Ryu, escenario, KAO_0C..." aria-label="Buscar">
+<label>Fondo <select id="f"><option value="cu">Cuadros</option><option value="ne">Negro</option><option value="bl">Blanco</option><option value="ma">Magenta</option></select></label>
+<label>Tamaño <select id="z"><option value="160px">Chico</option><option value="220px" selected>Mediano</option><option value="420px">Grande</option></select></label></div>
+<div id="m"></div></main>
+<dialog id="d"><div class="h"><div><b id="t"></b><small id="s"></small></div>
+<label id="pl">Paleta <select id="p"></select></label>
+<button class="b" id="me" aria-label="Alejar">−</button><span id="x"></span><button class="b" id="ma" aria-label="Acercar">+</button>
+<button class="b" id="an">◀ Anterior</button><button class="b" id="si">Siguiente ▶</button><a class="b" id="ba">Descargar PNG</a><button class="b" id="ce">Cerrar</button></div>
+<div class="v" id="v"></div></dialog>
+<script src="datos.js"></script>
+<script>
+const $=i=>document.getElementById(i),N=DATOS;let cat='',L=[],k=0,esc=2;
+const cats=[...new Set(N.map(e=>e.c))];
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const url=e=>e.a.split('/').map(encodeURIComponent).join('/');
+function menu(){for(const c of['',...cats]){const b=el('button');b.append(el('span','',c||'Todo'),el('span','',c?N.filter(e=>e.c==c).length:N.length));
+ b.onclick=()=>{cat=c;[...document.querySelectorAll('nav button')].forEach(o=>o.classList.toggle('on',o==b));scrollTo(0,0);ver()};if(!c)b.className='on';$('n').append(b)}}
+function ver(){const q=$('q').value.toLowerCase().trim().split(/\s+/);const m=$('m');m.replaceChildren();
+ L=N.filter(e=>(!cat||e.c==cat)&&q.every(w=>(e.n+' '+e.c+' '+e.o).toLowerCase().includes(w)));let u='',g;
+ L.forEach((e,i)=>{if(e.c!=u){u=e.c;m.append(el('h2','',u));g=el('div','g');m.append(g)}
+  const b=el('button','c'),w=el('div','i '+$('f').value),im=el('img');im.loading='lazy';im.src=url(e);im.alt=e.n;w.append(im);
+  const t=el('div','',e.n);t.append(el('small','',e.w+' × '+e.h+' · '+e.o));b.append(w,t);b.onclick=()=>abrir(i);g.append(b)});
+ if(!L.length)m.append(el('p','','No hay imágenes con ese nombre.'))}
+const bin=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function abrir(i){k=(i+L.length)%L.length;const e=L[k];$('t').textContent=e.n;$('s').textContent=[e.w+' × '+e.h,e.o,e.t].filter(Boolean).join(' · ');
+ $('pl').hidden=!e.p;$('p').replaceChildren(new Option('Colores del juego',-1));if(e.p)e.p.l.forEach((x,j)=>$('p').add(new Option(x[0],j)));
+ esc=Math.max(1,Math.min(6,Math.floor(Math.min(innerWidth*.9/e.w,innerHeight*.75/e.h))));pinta();if(!$('d').open)$('d').showModal()}
+function pinta(){const e=L[k],j=+$('p').value;let o;$('v').className='v '+$('f').value;
+ if(j<0||!e.p){o=el('img');o.src=url(e);o.alt=e.n;$('ba').href=url(e);$('ba').download=e.a.split('/').pop()}
+ else{o=el('canvas');o.width=e.w;o.height=e.h;const x=o.getContext('2d'),d=x.createImageData(e.w,e.h),I=bin(e.p.i),P=bin(e.p.l[j][1]);
+  for(let n=0;n<e.w*e.h;n++){const c=e.p.b==4?(I[n>>1]>>(n&1)*4)&15:I[n],v=P[c*2]|P[c*2+1]<<8;d.data.set([(v&31)*255/31,(v>>5&31)*255/31,(v>>10&31)*255/31,v?255:0],n*4)}
+  x.putImageData(d,0,0);$('ba').href=o.toDataURL();$('ba').download=e.a.split('/').pop().replace('.png',' - '+e.p.l[j][0]+'.png')}
+ o.style.width=e.w*esc+'px';o.style.height=e.h*esc+'px';$('x').textContent=esc+'x';$('v').replaceChildren(o)}
+$('q').oninput=ver;$('f').onchange=ver;$('z').onchange=()=>$('m').style.setProperty('--w',$('z').value);$('p').onchange=pinta;
+$('ma').onclick=()=>{esc=Math.min(16,esc+1);pinta()};$('me').onclick=()=>{esc=Math.max(1,esc-1);pinta()};
+$('an').onclick=()=>abrir(k-1);$('si').onclick=()=>abrir(k+1);$('ce').onclick=()=>$('d').close();
+$('d').onkeydown=e=>{if(e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')abrir(k-1);if(e.key=='ArrowRight')abrir(k+1);if(e.key=='+')$('ma').click();if(e.key=='-')$('me').click()};
+menu();ver();
+</script></body></html>
