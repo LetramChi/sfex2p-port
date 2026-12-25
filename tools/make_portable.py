@@ -38,7 +38,8 @@ PERSONAL_NAMES = {'settings.toml', 'disc.cfg', 'bios.cfg', 'rom.cfg', 'state.tom
                   'state.toml.tmp', 'keybinds.ini', 'input.ini', 'config.ini',
                   'overlay_captures.json', 'diagnostics-location.txt',
                   'psx_last_run_report.json', 'psx_crash.txt',
-                  'psx_freeze_heartbeat.json', 'sfex_profile.txt'}
+                  'psx_freeze_heartbeat.json', 'sfex_profile.txt',
+                  'sfex_crash.txt', 'sfex_freeze.txt'}
 PERSONAL_DIRS = {'saves', 'installed', 'disc', 'iso', 'generated', 'texture-packs'}
 NEVER_SUFFIXES = {'.log', '.map', '.c', '.o', '.obj', '.a', '.gcda', '.gcno'}
 

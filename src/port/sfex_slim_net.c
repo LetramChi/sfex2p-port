@@ -40,4 +40,3 @@ int psx_netplay_local_view(uint32_t display_w, uint32_t display_h, uint32_t *x, 
 /* La prueba de rollback de psxrecomp (PSX_RB_SELFCHECK). */
 void psx_selfcheck_init(struct CPUState *cpu, uint32_t bios_checksum, uint32_t entry_pc) {}
 int psx_selfcheck_replay_input(void) { return 0; }
-/* Solo la llama el informe de cuelgues de Windows (starvation_ring.c). */

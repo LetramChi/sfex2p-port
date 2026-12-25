@@ -9,9 +9,21 @@
 #ifndef SFEX_LOG_H
 #define SFEX_LOG_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #if defined(__GNUC__)
 __attribute__((format(printf, 1, 2)))
 #endif
 void sfex_logf(const char* fmt, ...);
+
+/* Los ultimos mensajes, para los informes de fallo: 0 es el mas nuevo. */
+#define SFEX_LOG_KEPT 32        /* potencia de 2 */
+const char* sfex_log_last(int back);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

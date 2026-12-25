@@ -16,15 +16,13 @@
 #include "psx_cycles.h"
 #include "psx_runtime.h"
 #include "psx_scheduler.h"
-#include "sfex_log.h"
+#include "sfex_crash.h"
 
 extern void psx_exception_longjmp(void);
 extern void psx_irq_refresh_cause_ip2(void);
 extern void psx_irq_arm_compiled_resume_pc(uint32_t pc);
 extern void psx_check_interrupts_dispatch_entry(CPUState* cpu, uint32_t pc);
 extern void psx_snapshot_host_call_reset(void);
-extern void psx_crash_trace_dump(const char* reason, void* info);
-extern void psx_fatal_halt(const char* reason);
 extern int  g_psx_dispatch_depth, g_call_unit_depth;
 
 enum { SR = 12, CAUSE = 13, EPC = 14, K0 = 26 };
@@ -49,8 +47,6 @@ static void stop(const char* what, uint32_t a, uint32_t b)
 {
     char text[160];
     snprintf(text, sizeof text, "%s (%08X, %08X)", what, (unsigned)a, (unsigned)b);
-    sfex_logf("sfex: fatal: %s\n", text);
-    psx_crash_trace_dump(text, NULL);
     psx_fatal_halt(text);
 }
 
@@ -244,15 +240,4 @@ void psx_unknown_dispatch(CPUState* cpu, uint32_t addr, uint32_t phys)
     (void)phys;
     if (addr == 0) { cpu->pc = 0; return; }
     stop("unknown code address", addr, cpu->gpr[31]);
-}
-void psx_break_guest_vector_stats(uint32_t out[3]) { memset(out, 0, 3 * sizeof *out); }
-void psx_changethread_in_handler_stats(uint32_t out[6]) { memset(out, 0, 6 * sizeof *out); }
-/* El informe de cuelgue de Windows (freeze_heartbeat.c) escribe estos datos. */
-uint32_t g_bail_first_site_ra, g_bail_first_wild_pc, g_bail_first_frame, g_bail_first_in_exc;
-uint32_t g_ra_tw_latched, g_ra_tw_site, g_ra_tw_pc, g_ra_tw_prev_ra, g_ra_tw_frame, g_ra_tw_in_exc, g_ra_tw_sp;
-void psx_bail_ledger_top(uint32_t* ra, uint32_t* pc, uint32_t* site_sp, uint32_t* sp, uint64_t* count, uint32_t* unique)
-{
-    uint32_t* const all[5] = { ra, pc, site_sp, sp, unique };
-    for (int i = 0; i < 5; i++) if (all[i]) *all[i] = 0;
-    if (count) *count = 0;
 }

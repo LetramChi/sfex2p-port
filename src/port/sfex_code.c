@@ -19,12 +19,10 @@
 /* Las tablas del interprete no existen: aca abajo quedan solo los nombres. */
 #define g_dirty_ram_pc_table  undefined_pc_table
 #define g_dirty_ram_block_log undefined_block_log
-#include "interp_report.h"
 #undef g_dirty_ram_pc_table
 #undef g_dirty_ram_block_log
 #include "overlay_api.h"
 #include "overlay_loader.h"
-#include "psx_segment_miss.h"
 #include "sfex_code.h"
 #include "sfex_log.h"
 
@@ -77,7 +75,7 @@ void psx_native_bad_entry(CPUState* cpu, uint32_t function, uint32_t pc)
 
 /* --- lo que preguntan otras partes de psxrecomp y el port no usa ---------------------------------
  * Lo que contestaban el interprete sin nada que interpretar y el cargador sin modulos
- * sueltos. Lo pide el codigo generado, main.cpp y los informes de cierre. */
+ * sueltos. Lo piden el codigo generado y sfex_host.cpp. */
 /* codigo generado */
 int g_ls_mode, g_ls_replay_active, g_psx_precise_slice;
 int psx_slice_block_impl(CPUState* cpu, uint32_t pc, uint32_t cycles, int effects) { (void)cpu; (void)pc; (void)cycles; (void)effects; return 0; }
@@ -85,54 +83,7 @@ int g_psx_cps_mode = 1, g_call_unit_depth, g_exec_phase, g_precise_mode, g_insn_
 /* donde empieza y termina el programa; main.cpp los pone al cargarlo */
 uint32_t g_overlay_region_floor = 0x98000u, g_text_image_lo = 0xFFFFFFFFu;
 
-/* contadores: cero */
-uint64_t g_dirty_ram_blocks_run, g_dirty_ram_insns_run, g_dirty_window_dispatches, g_dirty_ram_aborts, g_dirty_ram_guard_yields;
-uint64_t g_dirty_ram_native_handoffs, g_dirty_ram_unsupported_midblock, g_dirty_pump_count, g_dirty_pump_max_gap_insns;
-uint64_t g_dirty_ram_block_log_seq, g_dirty_ram_block_log[8], g_dirty_ram_pc_table[8];
-uint32_t g_dirty_ram_last_unsupported_entry, g_dirty_ram_last_unsupported_entry_ra, g_dirty_ram_last_unsupported_entry_sp;
-uint32_t g_dirty_ram_last_unsupported_insns, g_dirty_ram_last_unsupported_pc, g_dirty_ram_last_unsupported_insn;
-const char* g_dirty_ram_last_unsupported_reason;
-uint64_t g_slice_fired, g_slice_irq_taken;
-uint32_t g_slice_exit_pc, g_slice_exit_reason, g_slice_exit_iter, g_slice_exit_want;
-uint32_t g_slice_exit_dispatchable, g_slice_exit_dirty, g_slice_exit_in_text;
-void dirty_ram_pc_table_game_load(void) {}
-void dirty_ram_pc_table_preload(PsxInterpPreload* out) { memset(out, 0, sizeof *out); }
-int  dirty_ram_re954_json(char* out, int room) { (void)out; (void)room; return 0; }
-int  dirty_ram_xprobe_json(char* out, int room) { (void)out; (void)room; return 0; }
-int  psx_interp_report_json(char* out, int room, const PsxInterpReportInput* in) { (void)out; (void)room; (void)in; return 0; }
-uint64_t psx_interp_after_entry(uint64_t total, uint64_t before, int started) { (void)total; (void)before; (void)started; return 0; }
-
 /* Los estados guardan una lectura a medias del interprete: en el codigo traducido no hay. */
 
-uint64_t    psx_segment_miss_total(void) { return 0; }
-uint32_t    psx_segment_miss_unique(void) { return 0; }
-const char* psx_segment_miss_kind_name(uint32_t kind) { (void)kind; return "game"; }
-uint32_t    psx_segment_miss_summary(uint32_t* a, uint32_t* b, uint64_t* c, uint32_t* d, uint32_t most) { (void)a; (void)b; (void)c; (void)d; (void)most; return 0; }
-
-/* cargador */
-int      overlay_loader_load_frozen(void) { return 0; }
-int      overlay_loader_registered_count(void) { return 0; }
-uint32_t overlay_loader_get_inprogress(void) { return 0; }
-void overlay_loader_get_counters(uint32_t* loads, uint32_t* invalid, uint32_t* gone, uint64_t* native, uint64_t* interp, uint64_t* stale,
-                                 uint32_t* pc, uint32_t* addr, uint32_t* size, int* regions, uint32_t* again)
-{
-    uint32_t* const words[] = { loads, invalid, gone, pc, addr, size, again };
-    uint64_t* const longs[] = { native, interp, stale };
-    for (int i = 0; i < 7; i++) if (words[i]) *words[i] = 0;
-    for (int i = 0; i < 3; i++) if (longs[i]) *longs[i] = 0;
-    if (regions) *regions = 0;
-}
-void overlay_loader_get_miss_reasons(uint64_t* a, uint64_t* b) { memset(a, 0, PSX_INTERP_MISS_REASONS * sizeof *a); memset(b, 0, PSX_INTERP_MISS_REASONS * sizeof *b); }
-void overlay_loader_get_status(int* active, int* registered, int* regions, char* dir, int dir_room, char* id, int id_room,
-                               uint32_t* checked, int most, int* written, uint32_t* crc, int* found)
-{
-    int* const all[] = { active, registered, regions, written, found };
-    for (int i = 0; i < 5; i++) if (all[i]) *all[i] = 0;
-    if (dir && dir_room > 0) *dir = 0;
-    if (id && id_room > 0) *id = 0;
-    if (crc) *crc = 0;
-    (void)checked; (void)most;
-}
-/* informe de cuelgue de Windows (guest_cycle_profile.c) */
 /* compilar modulos mientras se juega */
 static const CodeProvider s_none = { .name = "none" };

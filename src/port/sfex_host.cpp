@@ -40,7 +40,6 @@
 #include "psx_bios_known_images.h"
 #include "psx_bios_backend.h"
 #include "psx_cycles.h"
-#include "starvation_ring.h"
 #include "load_accel.h"
 #include "savestate.h"
 #include "tas_checkpoint.h"
@@ -114,7 +113,6 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "psx_controller_type.h" /* mapped wheel-name classification */
 #include "psx_selfcheck.h"
 #include "netplay_exit_reason.h"
-#include "start_refusal.h"
 #include "host_time.h"
 
 #include "spu.h"
@@ -129,10 +127,9 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include "memcard.h"
 #include "debug_server.h"
 #include "host_sampler.h"
-#include "crash_trace.h"
+#include "sfex_crash.h"
+#include "sfex_log.h"
 #include "bios_phase_report.h"
-#include "interp_report.h"
-#include "freeze_heartbeat.h"
 #include "sfex_settings.h"
 #include "game_mode.h"
 #include "bios_rom_alias.h"
@@ -259,19 +256,8 @@ extern "C" {
     extern uint32_t g_overlay_region_floor;
     extern uint32_t g_text_image_lo;
     extern int      g_psx_cps_mode;
-    extern uint64_t g_slice_fired, g_slice_irq_taken, g_dirty_ram_insns_run;
-    extern uint64_t g_dirty_window_dispatches;
-    extern uint32_t g_slice_exit_pc, g_slice_exit_reason, g_slice_exit_iter;
-    extern uint32_t g_slice_exit_dispatchable, g_slice_exit_dirty, g_slice_exit_in_text, g_slice_exit_want;
     /* memory.c */
     extern uint32_t i_stat, i_mask;
-    extern uint64_t g_guest_store_count;
-    extern uint64_t g_vblank_ack_count;
-    /* interrupts.c */
-    extern uint64_t g_vblank_raise_count, g_vblank_deliver_count;
-    /* dirty_ram_interp.c */
-    extern uint64_t g_dirty_ram_blocks_run;
-    extern uint64_t g_dirty_pump_count;
     /* overlay_loader.c */
     extern int      g_call_unit_depth;
     /* psx_bios_backend.c */
@@ -1504,12 +1490,10 @@ static bool frontend_unattended() { return g_headless || g_hidden_window; }
 /* The last warning shown to the player, and how many there have been. A
  * refused start reports the box its own check has just shown. */
 static unsigned    s_player_message_seq = 0;
-static std::string s_player_message_title;
 static std::string s_player_message_text;
 
 static void launcher_warning(const char* title, const std::string& msg) {
     ++s_player_message_seq;
-    s_player_message_title = title ? title : "";
     s_player_message_text  = msg;
     std::fprintf(stderr, "%s: %s\n", title, msg.c_str());
     // Unattended (--headless / PSX_HEADLESS / --hidden-window): NEVER pop a blocking modal — it would
@@ -1533,28 +1517,18 @@ static bool start_is_interactive(bool force_launcher, bool force_no_launcher) {
     return !frontend_unattended() && (force_launcher || !force_no_launcher);
 }
 
-/* A start that is refused before the first frame. The run report
- * gets the kind and the sentence; until now every refusal, a closed launcher
- * and a setup program's exit all read "atexit / unknown / frame 0".
- *
- * `seq_before` is s_player_message_seq read before the check ran. When the
- * check has shown its own warning since, that warning is the reason and no
- * second box opens. Otherwise `title` and `sentence` are the reason.
- * Returns the exit code for main(). */
+/* El juego no puede empezar. `seq_before` es s_player_message_seq antes de la
+ * comprobacion: si ella ya mostro su aviso, no se abre otro. El motivo queda en
+ * el log. Devuelve el codigo de salida de main(). */
 static int refuse_start(const char* kind, const char* title,
                         const std::string& sentence, unsigned seq_before,
                         int code = 1) {
-    if (s_player_message_seq != seq_before) {
-        psx_start_refusal_set(kind, s_player_message_title.c_str(),
-                              s_player_message_text.c_str());
-    } else {
-        psx_start_refusal_set(kind, title, sentence.c_str());
-        if (s_start_interactive && !frontend_unattended())
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, title,
-                                     sentence.c_str(), NULL);
-    }
-    std::fprintf(stderr, "psxrecomp: start refused (%s)\n", kind);
-    psx_crash_trace_set_exit_origin("start_refused");
+    const bool shown = s_player_message_seq != seq_before;
+    if (!shown && s_start_interactive && !frontend_unattended())
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, title, sentence.c_str(), NULL);
+    sfex_logf("sfex: the game could not start (%s): %s\n", kind,
+              shown ? s_player_message_text.c_str() : sentence.c_str());
+    sfex_closing(kind);
     return code;
 }
 
@@ -1657,13 +1631,11 @@ static std::string uppercase_ascii(std::string s) {
     return s;
 }
 
-/* The missing-SBI warning of the disc in the drive, for the run report and
- * stderr. Empty when the disc needs no SBI or its SBI was loaded. */
+/* The missing-SBI warning of the disc in the drive, for stderr. Empty when the disc needs no SBI or its SBI was loaded. */
 static void note_mounted_disc_warning(const std::filesystem::path& image,
                                       const std::string& serial) {
     const auto warning = PSXRecompV4::missing_sbi_warning(
         image, serial, cdrom_has_sbi() != 0);
-    psx_disc_warning_set(warning.c_str());
     if (!warning.empty())
         std::fprintf(stderr, "psxrecomp: %s\n", warning.c_str());
 }
@@ -1728,7 +1700,6 @@ static std::string s_wrong_disc_sentence;
  * line on stderr and the run report. */
 static void wrong_disc_notice(const std::string& sentence) {
     ++s_player_message_seq;
-    s_player_message_title = "Disc verification failed";
     s_player_message_text  = sentence;
     std::fprintf(stderr, "Disc verification failed: %s\n", sentence.c_str());
     if (s_start_interactive && !frontend_unattended())
@@ -4531,62 +4502,6 @@ static void sample_headless_pad_into_sio(int override) {
  * non-~60Hz / unknown-refresh panels so vsync cannot run the sim fast.
  * Declared with the early video/mod globals. */
 
-/* ── Host-stack-usage profile (RECURSION_BUG.md §17) ──────────────────────────
- * The decisive instrument for the long-run freeze. The guest call graph mirrors
- * onto the 1MB guest fiber stack (traps.c), and the native-stack guard trips at
- * ~768KB used. The open question is the SHAPE of host-stack usage over frames:
- *   - LINEAR climb from gameplay start  => a per-frame interp<->compiled boundary
- *     leak: every game tick leaks one un-unwound host call chain (~13 frames),
- *     overflowing the fiber after ~50k frames. 50k is a CAPACITY limit, not a
- *     trigger. (Model A — predicted.)
- *   - FLAT, then a cliff at one frame   => a within-one-frame runaway re-entry at
- *     a real ~frame-50k trigger. (Model W — the old §15 premise.)
- * (TEB StackBase - rsp), sampled on the guest fiber each vblank, IS the leaked
- * depth. Sampled in sdl_vblank_present — a gpu_vblank_tick callback off
- * psx_check_interrupts, i.e. ON the guest fiber, every vblank, in both builds.
- * Decimated 1-per-STRIDE frames so the ring spans the whole run; "now" carries
- * the exact latest sample. ALWAYS-ON: read live via the `stack_profile` TCP
- * command while the game is still responsive (no need to reach the overflow),
- * and dumped in the crash report. Query the ring; never arm-and-capture. */
-#if defined(_WIN32)
-#include <intrin.h>   /* __readgsqword — fiber TEB StackBase */
-static size_t host_stack_used(void) {
-    char probe;
-    uintptr_t base = (uintptr_t)__readgsqword(0x08);   /* TEB StackBase (high) */
-    uintptr_t sp   = (uintptr_t)&probe;
-    return (base > sp) ? (size_t)(base - sp) : 0;
-}
-#else
-static size_t host_stack_used(void) { return 0; }
-#endif
-
-#define STACK_PROFILE_CAP    512u
-#define STACK_PROFILE_STRIDE 128u   /* 512 * 128 = 65536 frames of coverage */
-typedef struct { uint32_t frame; uint32_t used_kb; } StackSample;
-static StackSample g_stack_prof[STACK_PROFILE_CAP];
-static uint32_t    g_stack_prof_seq    = 0;
-static uint32_t    g_stack_used_now_kb = 0;
-static uint32_t    g_stack_frame_now   = 0;
-static uint32_t    g_stack_used_max_kb = 0;
-
-/* JSON dump of the profile (callable from C: crash report + TCP command). */
-extern "C" int stack_profile_json(char *out, int cap) {
-    uint32_t total = g_stack_prof_seq;
-    uint32_t avail = total < STACK_PROFILE_CAP ? total : STACK_PROFILE_CAP;
-    uint32_t start = total - avail;
-    int n = snprintf(out, cap,
-        "{\"now\":{\"f\":%u,\"kb\":%u},\"max_kb\":%u,\"stride\":%u,\"count\":%u,\"samples\":[",
-        g_stack_frame_now, g_stack_used_now_kb, g_stack_used_max_kb,
-        STACK_PROFILE_STRIDE, avail);
-    for (uint32_t i = 0; i < avail && n < cap - 48; i++) {
-        StackSample *e = &g_stack_prof[(start + i) & (STACK_PROFILE_CAP - 1u)];
-        n += snprintf(out + n, cap - n, "%s{\"f\":%u,\"kb\":%u}",
-                      i ? "," : "", e->frame, e->used_kb);
-    }
-    n += snprintf(out + n, cap - n, "]}");
-    return n;
-}
-
 /* ---- Present-classification ring (see present_ring.h) -----------------
  * Always-on record of how each present was classified, for every backend.
  * A native-wide present that silently falls back to the canonical width is
@@ -5130,7 +5045,7 @@ static void runtime_menu_poll_toggle(void) {
 }
 static void runtime_menu_host_loop(void) {
     if (!psx_runtime_menu_is_open()) return;
-    freeze_heartbeat_set_paused(1);
+    sfex_crash_pause(1);
     psx_sdl_audio_set_paused(sdl_audio_device, 1);
     const int buttons[] = { SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_DPAD_UP,
         SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT,
@@ -5144,7 +5059,7 @@ static void runtime_menu_host_loop(void) {
         while (!g_headless && SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) {
                 psx_runtime_menu_close();
-                psx_crash_trace_set_exit_origin("sdl_window_close");
+                sfex_closing("window closed");
                 shutdown_runtime();
                 std::exit(0);
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
@@ -5176,12 +5091,11 @@ static void runtime_menu_host_loop(void) {
             held[i] = down;
         }
         if (!g_headless || g_headless_opengl) rewind_pause_present();
-        starvation_watchdog_heartbeat();
         SDL_Delay(g_headless ? 1 : 8);
     }
     runtime_menu_chord_was = runtime_menu_chord_down();
     psx_sdl_audio_set_paused(sdl_audio_device, 0);
-    freeze_heartbeat_set_paused(0);
+    sfex_crash_pause(0);
     present_session_reset();
     g_audio_cycle_resync = 1;
     savestate_input_guard_arm();
@@ -5225,7 +5139,7 @@ static void host_pause_loop(void) {
     /* sfex2p-port: a frame step lets the rest of this vblank and the next
      * guest frame run; the pause holds again at the next vblank. */
     if (s_host_step_serial == s_host_vblank_serial) return;
-    freeze_heartbeat_set_paused(1);
+    sfex_crash_pause(1);
     psx_sdl_audio_set_paused(sdl_audio_device, 1);
     while (psx_host_pause_depth() > 0) {
         /* Keep pause-pop and quit serviceable in shipping builds too.
@@ -5235,7 +5149,7 @@ static void host_pause_loop(void) {
         while (!g_headless && SDL_PollEvent(&ev)) {
             if (host_pause_event(ev)) continue;
             if (ev.type == SDL_QUIT) {
-                psx_crash_trace_set_exit_origin("sdl_window_close");
+                sfex_closing("window closed");
                 shutdown_runtime();
                 std::exit(0);
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
@@ -5251,11 +5165,10 @@ static void host_pause_loop(void) {
             break;
         }
         if (!g_headless) rewind_pause_present();
-        starvation_watchdog_heartbeat();
         SDL_Delay(g_headless ? 1 : 8);
     }
     psx_sdl_audio_set_paused(sdl_audio_device, 0);
-    freeze_heartbeat_set_paused(0);
+    sfex_crash_pause(0);
     /* Resume the way a savestate load does: the pacer's deadline is now in
      * the past, and without a re-anchor it pays the pause back as up to ~12
      * unpaced frames (a visible catch-up burst). Re-anchor presentation and
@@ -5272,13 +5185,13 @@ static int host_pause_refuse_netplay(void) { return 0; }
 /* Freeze guest in vblank present while the save-state slot menu is open. */
 static void savestate_menu_host_pause_loop(void) {
     jogcon_ffb_neutral_all();   /* the wheel goes slack while paused */
-    freeze_heartbeat_set_paused(1);
+    sfex_crash_pause(1);
     while (savestate_menu_open) {
 
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) {
-                psx_crash_trace_set_exit_origin("sdl_window_close");
+                sfex_closing("window closed");
                 shutdown_runtime();
                 std::exit(0);
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
@@ -5304,10 +5217,9 @@ static void savestate_menu_host_pause_loop(void) {
         }
         savestate_menu_poll_nav((uint32_t)SDL_GetTicks());
         rewind_pause_present();
-        starvation_watchdog_heartbeat();
         SDL_Delay(8);
     }
-    freeze_heartbeat_set_paused(0);
+    sfex_crash_pause(0);
     /* Swallow the close press; a just-queued save must not snapshot it. */
     savestate_input_guard_arm();
 }
@@ -5379,7 +5291,7 @@ static bool drain_host_events() {
         /* In-game overlay provider sees events first (host_overlay.h P3). */
         if (psx_host_input_sink_dispatch(&ev)) continue;
         if (ev.type == SDL_QUIT) {
-            psx_crash_trace_set_exit_origin("sdl_window_close");
+            sfex_closing("window closed");
             shutdown_runtime();
             std::exit(0);
         } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
@@ -5720,7 +5632,7 @@ static void replay_live_p1(int override, uint16_t *buttons, uint8_t sticks[4]) {
 
 static void replay_exit(int status, const char *origin) {
     std::fflush(stdout);
-    psx_crash_trace_set_exit_origin(origin);
+    sfex_closing(origin);
     std::exit(status);
 }
 
@@ -5781,15 +5693,14 @@ static bool host_slow_hold(void) {
     const double hold_ms = g_frame_period_ms * (100.0 / (double)pct - 1.0);
     const uint64_t freq = SDL_GetPerformanceFrequency();
     const uint64_t until = SDL_GetPerformanceCounter() + (uint64_t)((double)freq * hold_ms / 1000.0);
-    freeze_heartbeat_set_paused(1);
+    sfex_crash_pause(1);
     while (SDL_GetPerformanceCounter() < until && psx_host_pause_depth() == 0 &&
            psx_host_speed_percent() < 100) {
-        if (!drain_host_events()) { freeze_heartbeat_set_paused(0); return false; }
+        if (!drain_host_events()) { sfex_crash_pause(0); return false; }
         host_pause_service();
-        starvation_watchdog_heartbeat();
         SDL_Delay(1);
     }
-    freeze_heartbeat_set_paused(0);
+    sfex_crash_pause(0);
     present_session_reset();
     g_audio_cycle_resync = 1;
     return true;
@@ -7322,14 +7233,14 @@ static void host_pause_service(void) {
         if (how == PSX_MENU_EXIT_RELAUNCH) {
             std::fprintf(stdout, "psxrecomp: in-game menu -> relaunch into the game\n");
             std::fflush(stdout);
-            psx_crash_trace_set_exit_origin("menu_relaunch");
+            sfex_closing("restart from the menu");
             shutdown_runtime();
             std::fprintf(stderr, "psxrecomp: relaunching\n");
             ovl_relaunch_into_game();
             std::fprintf(stderr, "psxrecomp: relaunch failed (%s)\n", std::strerror(errno));
             std::exit(0); /* relaunch failed: leave rather than run torn down */
         }
-        psx_crash_trace_set_exit_origin("menu_quit");
+        sfex_closing("quit from the menu");
         shutdown_runtime();
         std::exit(0);
     }
@@ -7447,7 +7358,6 @@ static const PsxRuntimeMenuHost kRuntimeMenuHost = {
 };
 
 int main(int argc, char** argv) {
-    psx_disc_warning_set("");
     g_main_argc = argc;
     g_main_argv = argv;
     /* Reject retired selections before starting a regional child, launcher,
@@ -7474,10 +7384,8 @@ int main(int argc, char** argv) {
 
     psx_host_pause_set_refuse_probe(host_pause_refuse_netplay);
 
-    /* Install crash handlers early so they catch issues during init too.
-     * Writes psx_last_run_report.json on signal/SEH/atexit/fail-fast. */
-    psx_crash_trace_install_handlers();
-    g_fntrace_game_load_hook = dirty_ram_pc_table_game_load;
+    /* Lo antes posible: tambien informa lo que falle al arrancar. */
+    sfex_crash_install();
 
   /* Explicit firmware diagnostic; no title config. */
     const char* disc_override_path = nullptr;
@@ -7784,7 +7692,7 @@ int main(int argc, char** argv) {
             };
             resolved_disc = PSXRecompV4::first_run_provider()(ask);
             if (resolved_disc.empty()) {   /* the player quit */
-                psx_crash_trace_set_exit_origin("first_run_quit");
+                sfex_closing("no disc chosen");
                 SDL_Quit();
                 return 0;
             }
@@ -7911,7 +7819,6 @@ int main(int argc, char** argv) {
     /* Soft-exit longjmps out of device service with a leftover guest clock;
      * rematch must start from cycle 0 or vblanks never fire again. */
     psx_cycles_reset_for_boot();
-    starvation_ring_reset();
     present_session_reset();
     /* Cold start activates via resolve_bios_for_runtime before this label.
      * Rematch only rewrites bios_path_str — without re-activate, memory_init
@@ -8192,8 +8099,7 @@ int main(int argc, char** argv) {
         std::atexit(game_options_save_now);
    /* diagnostic history; a no-op without rings */
 
-        /* Heartbeat always on — see freeze_heartbeat.c rationale. */
-        freeze_heartbeat_start("psx-runtime");
+        sfex_crash_watch();
     }
     /* Register game entry_pc for post-BIOS disc speed switch. Fires once when
      * the BIOS hands control to the game EXE — not on the BIOS shell. */
@@ -8713,10 +8619,6 @@ int main(int argc, char** argv) {
     /* Solo rollback resim self-check (PSX_RB_SELFCHECK=1, offline only). */
     psx_selfcheck_init(&cpu, memory_get_bios_checksum(), kExeEntry);
 
-    /* The game runs from here: nothing refused this start, and what the
-     * launcher's rows said is no longer why anything ended. */
-    psx_start_refusal_reset();
-
     /* Execute. */
     std::fprintf(stdout, "psxrecomp runtime: executing from PC=0x%08X\n", cpu.pc);
 
@@ -8735,64 +8637,8 @@ int main(int argc, char** argv) {
 
     psx_scheduler_run(&cpu);
 
-    /* If we reach here, all execution completed without MMIO abort.
-     * During normal operation the guest runs an infinite main loop and the
-     * top-level psx_dispatch NEVER returns. Reaching this point means the
-     * outermost trampoline loop saw cpu->pc == 0 (some jr/tail-transfer
-     * published a null PC) — an abnormal boot exit. Dump the always-on
-     * fntrace ring tail (last dispatch chain) to a JSON artifact so we can
-     * see exactly which targets led to the null PC. (CLAUDE.md ring-buffer
-     * model: consume the always-on ring after the fact, not arm-and-time.) */
-    {
-        FILE* tf = std::fopen("psx_cps_exit_trace.json", "wb");
-        if (tf) {
-            std::fprintf(tf, "{\n  \"final_pc\": \"0x%08X\",\n  \"final_ra\": \"0x%08X\",\n"
-                            "  \"final_sp\": \"0x%08X\",\n  \"fntrace_seq\": %llu,\n  \"tail\": [\n",
-                         cpu.pc, cpu.gpr[31], cpu.gpr[29],
-                         (unsigned long long)g_fntrace_seq);
-            uint64_t seq = g_fntrace_seq;
-            uint32_t n = seq < 128u ? (uint32_t)seq : 128u;
-            for (uint32_t i = 0; i < n; i++) {
-                uint64_t idx = seq - n + i;
-                const FntraceEntry* e = &g_fntrace_ring[idx % FNTRACE_RING_CAP];
-                std::fprintf(tf,
-                    "    {\"seq\":%llu,\"frame\":%u,\"target\":\"0x%08X\",\"ra\":\"0x%08X\","
-                    "\"sp\":\"0x%08X\",\"a0\":\"0x%08X\",\"a1\":\"0x%08X\"}%s\n",
-                    (unsigned long long)idx, e->frame, e->target, e->ra, e->sp,
-                    e->a0, e->a1, (i + 1 < n) ? "," : "");
-            }
-            std::fprintf(tf, "  ],\n  \"stack\": [\n");
-            uint32_t sbase = (cpu.gpr[29] - 0x40u) & ~3u;
-            for (int w = 0; w < 40; w++) {
-                uint32_t a = sbase + (uint32_t)w * 4u;
-                uint32_t v = cpu.read_word(a);
-                std::fprintf(tf, "    {\"addr\":\"0x%08X\",\"val\":\"0x%08X\"}%s\n",
-                             a, v, (w < 39) ? "," : "");
-            }
-            std::fprintf(tf, "  ]\n}\n");
-            std::fclose(tf);
-        }
-    }
-
-    std::fprintf(stdout, "psxrecomp runtime: execution completed, PC=0x%08X\n", cpu.pc);
-    { extern uint64_t g_slice_fired, g_slice_irq_taken, g_dirty_ram_insns_run;
-      extern uint32_t g_slice_exit_pc, g_slice_exit_reason, g_slice_exit_iter;
-      extern uint32_t g_slice_exit_dispatchable, g_slice_exit_dirty, g_slice_exit_in_text, g_slice_exit_want;
-      std::fprintf(stdout, "psxrecomp runtime: [slice diag] slice_fired=%llu slice_irq_taken=%llu dirty_insns=%llu exit_pc=0x%08X reason=%u iter=%u dispatchable=%u dirty=%u in_text=%u want=%u\n",
-                   (unsigned long long)g_slice_fired, (unsigned long long)g_slice_irq_taken,
-                   (unsigned long long)g_dirty_ram_insns_run, g_slice_exit_pc, g_slice_exit_reason,
-                   g_slice_exit_iter, g_slice_exit_dispatchable, g_slice_exit_dirty,
-                   g_slice_exit_in_text, g_slice_exit_want); }
-
-    shutdown_runtime();
-    if (g_gl_active) gl_renderer_shutdown();
-    SDL_DestroyTexture(sdl_texture);   /* NULL-safe in GL mode */
-    SDL_DestroyRenderer(sdl_renderer); /* NULL-safe in GL mode */
-    SDL_DestroyWindow(sdl_window);
-    SDL_DestroyWindow(s_headless_gl_window);
-    s_headless_gl_window = nullptr;
-    SDL_Quit();
-
-    return 0;
-
+    /* El juego es un lazo sin fin: llegar aqui es que una funcion salto a la
+     * direccion 0. */
+    psx_fatal_halt("the game code ended (jump to address 0)");
+    return 1;
 }

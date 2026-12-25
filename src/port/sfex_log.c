@@ -59,9 +59,19 @@ static void open_log(void)
 #endif
 }
 
+static char s_last[SFEX_LOG_KEPT][200];
+static unsigned s_last_at;
+
+const char* sfex_log_last(int back) { return s_last[(s_last_at - 1u - (unsigned)back) % SFEX_LOG_KEPT]; }
+
 void sfex_logf(const char* fmt, ...)
 {
     va_list ap;
+    char* const kept = s_last[s_last_at++ % SFEX_LOG_KEPT];
+    va_start(ap, fmt);
+    vsnprintf(kept, sizeof s_last[0], fmt, ap);
+    va_end(ap);
+    kept[strcspn(kept, "\r\n")] = 0;
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);

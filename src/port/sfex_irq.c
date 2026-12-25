@@ -50,7 +50,6 @@ void psx_irq_raise(uint32_t bit, uint32_t detail)
 }
 
 /* --- fin de cuadro ------------------------------------------------------------------------- */
-uint64_t g_vblank_raise_count, g_vblank_deliver_count, g_irq_deliver_count;
 static uint32_t s_frame;                 /* ciclos desde el ultimo */
 static void   (*s_sound)(void);          /* el sonido avanza con el tiempo del juego */
 void psx_set_midframe_audio_pump(void (*fn)(void)) { s_sound = fn; }
@@ -60,7 +59,6 @@ void interrupts_service_scheduled_events(void)
     while (psx_vblank_edge_due(s_frame)) {
         psx_vblank_consume_edge(&s_frame);
         psx_irq_raise(IRQ_VBLANK, 0);
-        g_vblank_raise_count++;
         gpu_vblank_tick();
         if (s_sound) s_sound();
     }
@@ -75,7 +73,7 @@ static int      s_inside;                /* atendiendo un aviso */
 static uint32_t s_pc;                    /* bloque que esta por empezar */
 static uint32_t s_checked_pc;
 static uint64_t s_checked_at = UINT64_MAX;
-static uint64_t s_rest_until, s_entries;
+static uint64_t s_rest_until;
 static jmp_buf  s_back;                  /* adonde vuelve el sistema al terminar de atender */
 static unsigned s_host_calls;
 /* Del estado guardado: se devuelven como vinieron (sfex2p-port no los usa). */
@@ -114,9 +112,6 @@ static void deliver(CPUState* cpu, uint32_t pc, uint32_t sr)
     const unsigned host_calls = s_host_calls;
     ModFunctionEntryContext mods;
 
-    s_entries++;
-    g_irq_deliver_count++;               /* informe de cuelgue de Windows */
-    if (i_stat & i_mask & 1u << IRQ_VBLANK) g_vblank_deliver_count++;
     s_inside = 1;
     cpu->cop0[CAUSE] &= ~0x7Cu;
     psx_irq_refresh_cause_ip2();
@@ -238,7 +233,6 @@ void interrupts_init(void)
 {
     g_psx_dispatch_depth = 0;
     s_frame = 0;
-    s_entries = g_vblank_raise_count = 0;
     s_kept = 0;
     i_stat = i_mask = 0;
     forget();
@@ -268,15 +262,4 @@ uint32_t cycles_to_next_event(void)
     if ((n = cdrom_cycles_to_irq(i_mask)) < best) best = n;
     if ((n = dma_cycles_to_irq(i_mask)) < best) best = n;
     return best;
-}
-/* Para el informe de cuelgue. */
-void psx_get_freeze_diag(uint64_t* checks, uint32_t* dispatches, int* inside, int* rest, uint64_t* entries, uint64_t* again)
-{
-    const uint64_t now = psx_get_cycle_count();
-    if (checks) *checks = s_entries;
-    if (dispatches) *dispatches = 0;
-    if (inside) *inside = s_inside;
-    if (rest) *rest = s_rest_until > now ? (int)(s_rest_until - now) : 0;
-    if (entries) *entries = s_entries;
-    if (again) *again = 0;
 }
