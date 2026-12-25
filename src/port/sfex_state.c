@@ -156,7 +156,7 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry)
     const uint32_t n = dirty_ram_get_bitmap_word_count();
     for (uint32_t i = 0; i < n && i < 64u; i++) pages[i] = dirty_ram_get_bitmap_word(i);
     block_from(o, BS_SEC_DIRTY, pages, n * 4u);
-    const uint32_t started = fntrace_is_game_started() ? 1u : 0u;
+    const uint32_t started = sfex_game_started() ? 1u : 0u;
     block_from(o, BS_SEC_GAME_START, &started, 4);
     block_part(o, BS_SEC_SPUCD, spu_cd_snapshot_bytes(), spu_cd_snapshot_write);
     if ((p = block(o, BS_SEC_CPUTIM, WAIT_BYTES))) {
@@ -334,7 +334,7 @@ static int apply(const Part part[32], CPUState* cpu)
     uint32_t pages[64] = { 0 };
     memcpy(pages, part[BS_SEC_DIRTY].p, part[BS_SEC_DIRTY].len < sizeof pages ? part[BS_SEC_DIRTY].len : sizeof pages);
     dirty_ram_set_bitmap_words(pages, part[BS_SEC_DIRTY].len / 4u);
-    fntrace_restore_game_started(part[BS_SEC_GAME_START].p[0]);
+    sfex_game_started_restore(part[BS_SEC_GAME_START].p[0]);
     if (part[BS_SEC_SPUCD].p) ok = ok && spu_cd_snapshot_read(P(BS_SEC_SPUCD));
     if (part[BS_SEC_CPUTIM].p) {
         const uint8_t* const p = part[BS_SEC_CPUTIM].p;

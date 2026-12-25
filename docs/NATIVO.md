@@ -171,8 +171,8 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - sfex_kernel_dispatch.c es el despachador que psxrecomp genera para una BIOS, sin
   la tabla de la BIOS. **Al actualizar psxrecomp hay que compararlo con el nuevo**
   (recompiler, generacion del dispatch de OpenBIOS).
-- **Si cambia el comportamiento del nucleo, subir KERNEL_ID** (el 0x53464B31 de
-  sfex_kernel_dispatch.c): sfex_kernel.c no entra en la identidad de ejecucion, y ese numero
+- **Si cambia el comportamiento del nucleo, subir SFEX_KERNEL_ID** (el 0x53464B31 de
+  sfex_kernel.h): sfex_kernel.c no entra en la identidad de ejecucion, y ese numero
   es lo que evita abrir un estado o una repeticion hechos con otro nucleo.
 - La identidad de ejecucion cambio: los savestates y repeticiones anteriores no
   abren. El progreso y los Director si. Los estados van ahora en saves/states/
@@ -568,8 +568,24 @@ las toma de nuevo en cada cuadro.
 - Salen codegen_setup.c/.h y tools/prueba/win_simbolos.py, que servian para lo anterior.
 - Las definiciones del compilador son las mismas que cambian el resultado: estados y repeticiones siguen
   abriendo.
-- Falta: los 45 archivos que siguen saliendo de psxrecomp, los 8 de sus bibliotecas y sus
-  cabeceras. El traductor de disco a C se queda como herramienta.
+
+### Paso 5: los archivos que quedaban, primer lote (25 dic 2026)
+- De 53 archivos de psxrecomp quedan 17. Salen 36 (unas 4.400 lineas) y sfex_host.cpp baja otras 1.700.
+- Nuevos: `sfex_clock.c` (esperar el cuadro siguiente, contador de cuadros mostrados) y `sfex_hash.c`
+  (SHA-256 y CRC-32: habia tres copias de la primera). Lo demas entro en archivos que ya estaban: el
+  comienzo del juego y llamar a sus funciones en sfex_kernel_dispatch.c; la memoria de instrucciones y el
+  paso de la pantalla en sfex_time.c; escribir en su memoria y comparar el programa en sfex_memory.c.
+- Ya no hay "BIOS elegida": el nucleo es uno, sin registro ni respaldo.
+- Controles: siempre digitales (el juego ignora los analogicos). Antes un control puesto en "analog" perdia
+  la palanca, y uno reconocido como volante se presentaba como JogCon. El filtro de botones del port
+  (`sfex_pad_filter`) y el dummy de Practice (`sfex_training_p2`) se llaman directo, sin registro de mods.
+- Salen: el menu de respaldo sin OpenGL (3 ajustes; ahora un aviso), Ctrl+C para "reinsertar" el disco,
+  boton Analog, vibracion de volantes, y la entrada de prueba por red.
+- El titulo con FPS ahora cuenta tambien los cuadros mostrados con OpenGL (daba 0).
+- Quedan: disc_identity, disc_path, cue_sheet, image_reader, atomic_file (disco y guardado), gpu_render,
+  gpu_sw_renderer, pgxp, pgxp_session (dibujo), host_keymap, host_osd, host_overlay, psx_savestate_menu,
+  recomp_input (avisos y teclas), memcard, psx_sdl_audio y psx_audio (sonido). Despues, las cabeceras, los
+  parches de fuentes que ya no se compilan y, al final, el traductor (queda como herramienta).
 
 ### Arranque
 

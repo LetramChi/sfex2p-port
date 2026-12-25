@@ -272,11 +272,10 @@ static void draw_entry(struct CPUState* cpu, uint32_t address)
     for (uint32_t c = 0; c < 2; c++) {
         const uint32_t copy = block + c * COPY_STEP;
         make_clone(player, block, c, c ? yaw + turn : yaw - turn);
-        psx_mod_call_guest_uncharged(cpu, FN_POSE, ra, copy, copy + 0x88u, copy + P_NODES,
-                                     copy + P_NODES + 8u, 0, NULL);
+        psx_mod_call_guest(cpu, FN_POSE, ra, copy, copy + 0x88u, copy + P_NODES, copy + P_NODES + 8u);
         /* Segundo argumento = juego del cuadro: con luz (el juego la calcula
          * un cuadro para cada jugador). */
-        psx_mod_call_guest_uncharged(cpu, FN_DRAW, ra, copy, rd(RAM_BUFFER), 0, 0, 0, NULL);
+        psx_mod_call_guest(cpu, FN_DRAW, ra, copy, rd(RAM_BUFFER), 0, 0);
     }
     if (!s_logged) {
         s_logged = 1;

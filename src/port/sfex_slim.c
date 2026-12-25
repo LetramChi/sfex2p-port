@@ -92,16 +92,6 @@ int debug_server_get_host_pad(uint16_t* b, uint8_t st[4], uint8_t* lt, uint8_t* 
 /* overlay_cache = false en game.toml: ya estaba apagada. */
 volatile int g_ds_recording = 0;
 
-/* --- trazas ---------------------------------------------------------------- */
-
-/* "Enhanced audio": otro mezclador, que se apagaba con musica (docs/MENU.md). */
-
-uint32_t g_parity_trace_armed = 0;
-int  parity_trace_is_armed(void) { return 0; }
-void parity_trace_record(parity_kind_t k, uint32_t pc, uint32_t ra, uint32_t sp, uint32_t t,
-                         parity_read_word_fn rd, void* ctx)
-{ (void)k; (void)pc; (void)ra; (void)sp; (void)t; (void)rd; (void)ctx; }
-
 /* --- realidad virtual ------------------------------------------------------ */
 
 /* --- texturas HD ----------------------------------------------------------- */
@@ -119,9 +109,6 @@ void gpu_hd_textures_end_copy(void) {}
 void gpu_hd_textures_invalidate(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
 
 /* --- video HD -------------------------------------------------------------- */
-
-/* --- traduccion ------------------------------------------------------------ */
-void text_xlate_on_dispatch(struct CPUState* cpu, uint32_t target) { (void)cpu; (void)target; }
 
 /* --- MDEC ------------------------------------------------------------------ */
 /* El chip en reposo. Su seccion en savestates, repeticiones y comprobaciones de
@@ -176,8 +163,6 @@ int mdec_snapshot_read(const uint8_t* p, uint32_t len)
     return 1;
 }
 
-/* --- BIOS ------------------------------------------------------------------- */
-/* Ninguna compilada dentro del ejecutable: el nucleo es sfex_kernel.c. */
-#include "psx_bios_backend.h"
-const PsxBiosBackend* const psx_bios_builtin_registry[] = { 0 };
-const uint32_t psx_bios_builtin_registry_count = 0;
+/* El nombre con que la pide host_osd.c. */
+int psx_savestate_menu_overlay_image(const uint32_t** pixels, int* w, int* h);
+int psx_host_menu_overlay_image(const uint32_t** pixels, int* w, int* h) { return psx_savestate_menu_overlay_image(pixels, w, h); }

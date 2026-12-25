@@ -79,9 +79,9 @@ find_package(Threads REQUIRED)
 
 # --- Fuentes ---------------------------------------------------------------------------
 set(SFEX_PORT
-    sfex_autosave.c sfex_blood.c sfex_cd.c sfex_clones.c sfex_code.c sfex_combo.c sfex_crash.c
+    sfex_autosave.c sfex_blood.c sfex_cd.c sfex_clock.c sfex_clones.c sfex_code.c sfex_combo.c sfex_crash.c
     sfex_data.cpp sfex_director.c sfex_disc.c sfex_dma.c sfex_exit_dialog.c sfex_frames.c sfex_gl.c
-    sfex_gl_none.c sfex_gl_present.c sfex_gpu.c sfex_gpu_none.c sfex_gte.c sfex_host.cpp
+    sfex_gl_none.c sfex_gl_present.c sfex_gpu.c sfex_gpu_none.c sfex_gte.c sfex_hash.c sfex_host.cpp
     sfex_hud_gl.c sfex_icon.cpp sfex_input.c sfex_irq.c sfex_jp_stage.c sfex_jp_voice.c
     sfex_kernel.c sfex_kernel_dispatch.c sfex_keybinds.c sfex_loads.c sfex_log.c sfex_memory.c
     sfex_motion.c sfex_netbench.c sfex_options.cpp sfex_pads.cpp sfex_panel.c sfex_port.c
@@ -104,28 +104,16 @@ list(TRANSFORM SFEX_IMGUI PREPEND "src/third_party/imgui/")
 
 # Lo que todavia sale de psxrecomp (docs/NATIVO.md). Lo demas lo reemplaza src/port.
 set(SFEX_PSXRECOMP
-    recompiler/src/ps1_exe_parser.cpp runtime/src/audio_sync.c runtime/src/bios_hle.c
-    runtime/src/bios_hle_plan.c runtime/src/crc32.c runtime/src/debug_server_policy.c
-    runtime/src/disc_boot_image.cpp runtime/src/disc_identity.cpp runtime/src/disc_path.cpp
-    runtime/src/fntrace.c runtime/src/frame_pacing.c runtime/src/game_mode.c
-    runtime/src/gpu_render.c runtime/src/gpu_sw_renderer.c runtime/src/host_deadline.c
-    runtime/src/host_keymap.c runtime/src/host_osd.c runtime/src/host_overlay.c
-    runtime/src/host_time.c runtime/src/load_accel.c runtime/src/memcard.c
-    runtime/src/mod_controller_source.c runtime/src/mod_guest_services.c
-    runtime/src/mod_pad_transform.c runtime/src/pad_external_input.c runtime/src/pgxp.cpp
-    runtime/src/pgxp_session.cpp runtime/src/projection_scale_config.cpp
-    runtime/src/psx_bios_backend.c runtime/src/psx_disc_tray.c runtime/src/psx_host_menu.c
-    runtime/src/psx_icache.c runtime/src/psx_menu_host.c runtime/src/psx_pad_apply.c
-    runtime/src/psx_ram_geometry.c runtime/src/psx_runtime_menu.c runtime/src/psx_savestate_menu.c
-    runtime/src/psx_sdl_audio.cpp runtime/src/psx_sha256.c runtime/src/psx_sha256_file.cpp
-    runtime/src/psx_stick.c runtime/src/psx_video_timing.c runtime/src/text_source_guard.c
-    runtime/src/turbo_loads_gate.c runtime/src/video_telemetry.cpp)
+    runtime/src/disc_identity.cpp runtime/src/disc_path.cpp runtime/src/gpu_render.c
+    runtime/src/gpu_sw_renderer.c runtime/src/host_keymap.c runtime/src/host_osd.c
+    runtime/src/host_overlay.c runtime/src/memcard.c runtime/src/pgxp.cpp
+    runtime/src/pgxp_session.cpp runtime/src/psx_savestate_menu.c
+    runtime/src/psx_sdl_audio.cpp)
 list(TRANSFORM SFEX_PSXRECOMP PREPEND "psxrecomp/")
 set(SFEX_CORES
     recomp-audio-core/src/psx_audio.c recomp-image-core/src/cue_sheet.cpp
-    recomp-image-core/src/image_reader.cpp recomp-image-core/src/image_sha256.c
-    recomp-input-core/src/effects.c recomp-input-core/src/recomp_input.c
-    recomp-mod-core/src/rmod_sha256.c recomp-persistence-core/src/atomic_file.c)
+    recomp-image-core/src/image_reader.cpp recomp-input-core/src/recomp_input.c
+    recomp-persistence-core/src/atomic_file.c)
 list(TRANSFORM SFEX_CORES PREPEND "psxrecomp/external/shared-cores/")
 
 add_executable(sfex2plus ${SFEX_GAME} ${SFEX_PORT} ${SFEX_MENU} ${SFEX_IMGUI} ${SFEX_PSXRECOMP} ${SFEX_CORES})

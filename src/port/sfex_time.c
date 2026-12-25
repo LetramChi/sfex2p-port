@@ -15,8 +15,10 @@
 #include "cpu_state.h"
 #include "dma.h"
 #include "interrupts.h"
-#include "psx_cycle_freeze.h"
 #include "psx_cycles.h"
+#include "psx_icache.h"
+#include "psx_instr_cost.h"
+#include "psx_video_timing.h"
 #include "timers.h"
 
 #define ANY_IRQ     0xFFFFFFFFu
@@ -30,6 +32,20 @@ uint64_t g_psx_cycle_fast_limit;
 uint32_t g_psx_cyc_batch, g_psx_cyc_batch_limit;
 int      g_psx_cyc_bb_defer;
 uint32_t* g_psx_cyc_local_acc;
+
+/* La pantalla marca el paso: 60 cuadros de 263 lineas en NTSC, 50 de 314 en PAL. */
+uint32_t g_psx_vblank_cycles = PSX_VBLANK_CYCLES_NTSC, g_psx_hblank_cycles = PSX_HBLANK_CYCLES_NTSC;
+static int s_pal;
+int  psx_video_timing_is_pal(void) { return s_pal; }
+int  psx_video_timing_set_pal(int pal)
+{
+    pal = pal != 0;
+    if (pal == s_pal) return 0;
+    s_pal = pal;
+    g_psx_vblank_cycles = pal ? PSX_VBLANK_CYCLES_PAL : PSX_VBLANK_CYCLES_NTSC;
+    g_psx_hblank_cycles = pal ? PSX_HBLANK_CYCLES_PAL : PSX_HBLANK_CYCLES_NTSC;
+    return 1;
+}
 
 static uint64_t s_done;                  /* hasta aca estan al dia los dispositivos */
 
@@ -193,6 +209,25 @@ uint64_t psx_hr_gpu_hold_implicit_services;
 uint64_t psx_hr_service_requests[PSX_HR_REQUEST_COUNT], psx_hr_service_deadlines[PSX_HR_DEADLINE_COUNT];
 void psx_advance_cycles_slow(uint32_t cycles) { psx_cycle_count += cycles; }
 int  psx_idle_skip_is_enabled(void) { return 0; }
-int  psx_cycle_uncharged_begin(PsxCycleFreeze* save, uint64_t budget) { (void)save; (void)budget; return 0; }
-int  psx_cycle_uncharged_end(const PsxCycleFreeze* save) { (void)save; return 0; }
-uint64_t psx_cycle_uncharged_counted(void) { return 0; }
+
+/* --- la memoria de instrucciones del procesador --------------------------------------- */
+/* 4 KB en 256 lineas de 4 instrucciones. Lo que ya esta en ella no cuesta; si no, se trae
+ * de la memoria desde esa instruccion hasta el final de la linea. Cada casillero guarda de
+ * que direccion es; el bit 1 dice que esa parte de la linea no se trajo. */
+uint32_t g_psx_icache_tv[1024];
+int      g_psx_icache_active = 1;
+void psx_icache_reset(void) { for (int i = 0; i < 1024; i++) g_psx_icache_tv[i] = 1u; }
+void psx_icache_fetch(CPUState* cpu, uint32_t addr)
+{
+    if (g_psx_icache_tv[addr >> 2 & 1023u] == addr) return;
+    cpu->read_absorb[cpu->read_absorb_which] = 0;    /* el procesador esperaba igual */
+    cpu->read_absorb_which = 0;
+    if (psx_fetch_uncached(addr)) {
+        psx_cpu_charge(4u);
+        return;
+    }
+    const uint32_t line = addr & ~15u, from = addr >> 2 & 3u;
+    uint32_t* at = &g_psx_icache_tv[line >> 2 & 1023u];
+    for (uint32_t i = 0; i < 4u; i++) at[i] = line | i << 2 | (i < from ? 2u : 0u);
+    psx_cpu_charge(3u + 4u - from);
+}
