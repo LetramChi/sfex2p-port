@@ -79,7 +79,7 @@ void psx_native_bad_entry(CPUState* cpu, uint32_t function, uint32_t pc)
 /* codigo generado */
 int g_ls_mode, g_ls_replay_active, g_psx_precise_slice;
 int psx_slice_block_impl(CPUState* cpu, uint32_t pc, uint32_t cycles, int effects) { (void)cpu; (void)pc; (void)cycles; (void)effects; return 0; }
-int g_psx_cps_mode = 1, g_call_unit_depth, g_exec_phase, g_precise_mode, g_insn_log_frozen;
+int g_psx_cps_mode = 1, g_call_unit_depth;
 /* donde empieza y termina el programa; main.cpp los pone al cargarlo */
 uint32_t g_overlay_region_floor = 0x98000u, g_text_image_lo = 0xFFFFFFFFu;
 

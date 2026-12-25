@@ -242,7 +242,6 @@ uint32_t dma_cycles_to_internal_event(void)
         if (s_wait[ch].on && s_wait[ch].cycles < best) best = s_wait[ch].cycles;
     return best;
 }
-uint32_t dma_cycles_to_irq(uint32_t i_mask) { return i_mask & 1u << 3 ? dma_cycles_to_internal_event() : NEVER; }
 
 void dma_init(void)
 {

@@ -110,29 +110,8 @@ int      cdrom_snapshot_read(const uint8_t* in, uint32_t len)
 
 /* --- el disco, para el launcher y el menu -------------------------------------------- */
 int  cdrom_has_disc(void) { return s_image != NULL; }
-int  cdrom_has_sbi(void) { return 0; }
-int         cdrom_disc_roster_count(void) { return s_path[0] != 0; }
-int         cdrom_disc_selected(void) { return s_path[0] != 0; }
-const char* cdrom_disc_roster_path(int index) { return index == 1 && s_path[0] ? s_path : NULL; }
-int         cdrom_disc_select(int index) { return index == 1 && s_path[0]; }
-void        debug_force_cd_reinsert(void) {}
 
 /* --- lo que ya no hay ------------------------------------------------------------------- */
-int      cdrom_load_in_progress(void) { return 0; }
-int      cdrom_data_read_active(void) { return 0; }
-int      cdrom_get_delivered_lba(void) { return -1; }
-int      cdrom_get_stream_start_lba(void) { return -1; }
-uint64_t cdrom_get_stream_generation(void) { return 0; }
 int      cdrom_get_speed(void) { return 1; }
 int      cdrom_get_game_speed(void) { return 1; }
 int      cdrom_get_instant_rate(void) { return 0; }
-void     cdrom_notify_game_started(void) {}
-int      cdrom_resident_complete_read(uint32_t lba, uint32_t sectors, const uint8_t* last,
-                                      int (*commit)(void*), void* context)
-{
-    (void)lba; (void)sectors; (void)last; (void)commit; (void)context;
-    return 0;
-}
-int      cdrom_resident_feed_sector(uint32_t lba, const uint8_t* data) { (void)lba; (void)data; return 0; }
-int      cdrom_resident_feed_sector_held(uint32_t lba, const uint8_t* data) { (void)lba; (void)data; return 0; }
-void     cdrom_resident_release_stream(void) {}

@@ -196,17 +196,9 @@ void psx_cycles_resync_after_restore(CPUState* cpu)
 }
 
 /* --- lo que preguntan otras partes de psxrecomp y el port no usa ----------------------------------- */
-int      g_event_step_conservative, g_psx_guest_time_frozen, g_psx_render_pass_active;
+int      g_event_step_conservative, g_psx_render_pass_active;
 uint32_t g_psx_gcs_recip_q16 = 65536u, g_psx_gcs_frac;  /* procesador a velocidad normal */
-int      g_psx_gcs_batch;
-int      g_idle_skip_enabled, g_idle_skip_ext, g_idle_note_suppress, g_plp_cycle_diag;
-uint64_t g_idle_skip_count, g_idle_skip_cycles, g_plp_adv_calls, g_plp_adv_sum, g_plp_svc_calls;
-uint32_t g_idle_skip_last_pc, g_plp_adv_max_chunk;
-uint32_t psx_cycle_sample_period;
-void   (*psx_cycle_sample_hook)(uint64_t cycle, uint32_t periods);
-uint32_t psx_hr_gpu_hold_depth;
-uint64_t psx_hr_gpu_hold_implicit_services;
-uint64_t psx_hr_service_requests[PSX_HR_REQUEST_COUNT], psx_hr_service_deadlines[PSX_HR_DEADLINE_COUNT];
+int      g_idle_skip_enabled;
 void psx_advance_cycles_slow(uint32_t cycles) { psx_cycle_count += cycles; }
 int  psx_idle_skip_is_enabled(void) { return 0; }
 
@@ -215,19 +207,4 @@ int  psx_idle_skip_is_enabled(void) { return 0; }
  * de la memoria desde esa instruccion hasta el final de la linea. Cada casillero guarda de
  * que direccion es; el bit 1 dice que esa parte de la linea no se trajo. */
 uint32_t g_psx_icache_tv[1024];
-int      g_psx_icache_active = 1;
 void psx_icache_reset(void) { for (int i = 0; i < 1024; i++) g_psx_icache_tv[i] = 1u; }
-void psx_icache_fetch(CPUState* cpu, uint32_t addr)
-{
-    if (g_psx_icache_tv[addr >> 2 & 1023u] == addr) return;
-    cpu->read_absorb[cpu->read_absorb_which] = 0;    /* el procesador esperaba igual */
-    cpu->read_absorb_which = 0;
-    if (psx_fetch_uncached(addr)) {
-        psx_cpu_charge(4u);
-        return;
-    }
-    const uint32_t line = addr & ~15u, from = addr >> 2 & 3u;
-    uint32_t* at = &g_psx_icache_tv[line >> 2 & 1023u];
-    for (uint32_t i = 0; i < 4u; i++) at[i] = line | i << 2 | (i < from ? 2u : 0u);
-    psx_cpu_charge(3u + 4u - from);
-}

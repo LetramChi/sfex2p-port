@@ -23,8 +23,7 @@
 #include "gl_scale_limits.h"
 #include "gpu.h"
 #include "gpu_gl_renderer.h"
-#include "gpu_render.h"
-#include "gpu_sw_renderer.h"
+#include "sfex_draw.h"
 
 SfexGl gl;
 SfexGlVram sfex_gl_vram;
@@ -357,7 +356,6 @@ static Kind   s_kind;
 static uint16_t *s_mem;                      /* la memoria de video del juego (CPU) */
 static int s_want_scale = 1, s_max_dim;
 static uint64_t s_budget;
-static int s_dual_cpu;                       /* la CPU tambien dibuja (partida en red) */
 
 static GLuint s_raw_tex, s_raw_fbo;          /* 16 bits, 1024x512 */
 static GLuint s_aux_tex, s_aux_fbo;          /* copia auxiliar, crece si hace falta */
@@ -371,7 +369,6 @@ static int s_area[4] = { 0, 0, VRAM_W - 1, VRAM_H - 1 };
 static int s_semi_on, s_semi_mode;
 static int s_mask_set, s_mask_check;
 static uint32_t s_window;
-static int s_mod[3] = { 128, 128, 128 }, s_mod_raw;
 static int s_dither_bit, s_shaded, s_is_rect;
 
 static int s_filter, s_lod, s_aniso = 1, s_dither = 1, s_glow;
@@ -456,7 +453,7 @@ void sfex_gl_dirty_all(void) { memset(s_tiles, 0xFF, sizeof s_tiles); }
 static void touched(int x0, int y0, int x1, int y1)
 {
     rect_add(&s_pack, x0, y0, x1, y1);
-    if (!s_dual_cpu) rect_add(&s_read, x0, y0, x1, y1);
+    rect_add(&s_read, x0, y0, x1, y1);
     if (!s_mask_check) rect_add(&s_stale_mask, x0, y0, x1, y1);
     tiles_mark(x0, y0, x1, y1);
 }
@@ -796,16 +793,14 @@ static void pack_if_used(int page_x, int page_y, int fmt, int clut_x, int clut_y
 static void read_back(void)
 {
     if (!V.ready || !s_read.set) return;
-    if (!s_dual_cpu) {
-        sfex_gl_flush();
-        pack();
-        gl.BindFramebuffer(GL_READ_FRAMEBUFFER, s_raw_fbo);
-        glPixelStorei(GL_PACK_ROW_LENGTH, VRAM_W);
-        glReadPixels(s_read.x0, s_read.y0, s_read.x1 - s_read.x0 + 1, s_read.y1 - s_read.y0 + 1,
-                     GL_RED_INTEGER, GL_UNSIGNED_SHORT, s_mem + (size_t)s_read.y0 * VRAM_W + s_read.x0);
-        glPixelStorei(GL_PACK_ROW_LENGTH, 0);
-        gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-    }
+    sfex_gl_flush();
+    pack();
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, s_raw_fbo);
+    glPixelStorei(GL_PACK_ROW_LENGTH, VRAM_W);
+    glReadPixels(s_read.x0, s_read.y0, s_read.x1 - s_read.x0 + 1, s_read.y1 - s_read.y0 + 1,
+                 GL_RED_INTEGER, GL_UNSIGNED_SHORT, s_mem + (size_t)s_read.y0 * VRAM_W + s_read.x0);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     s_read.set = 0;
 }
 
@@ -1058,12 +1053,12 @@ static void tex_triangle(const int *x, const int *y, const int *tu, const int *t
 }
 
 static void tex_rect(int x, int y, int w, int h, int u0, int v0, int u1, int v1,
-                     uint16_t clut_x, uint16_t clut_y, uint16_t page)
+                     uint32_t color, uint16_t clut_x, uint16_t clut_y, uint16_t page, int raw)
 {
     if (w <= 0 || h <= 0) return;
     float rgb[9];
     int lim[4];
-    for (int i = 0; i < 9; i++) rgb[i] = (float)s_mod[i % 3] / 255.0f;
+    for (int i = 0; i < 9; i++) rgb[i] = (float)(color >> i % 3 * 8 & 255) / 255.0f;
     uv_axis(u0 < u1 ? u0 : u1, u0 < u1 ? u1 : u0, u1 - u0, &lim[0], &lim[2]);
     uv_axis(v0 < v1 ? v0 : v1, v0 < v1 ? v1 : v0, v1 - v0, &lim[1], &lim[3]);
     if (u1 < u0) { u0++; u1++; }
@@ -1071,8 +1066,8 @@ static void tex_rect(int x, int y, int w, int h, int u0, int v0, int u1, int v1,
     const int xa[3] = { x, x + w, x }, ya[3] = { y, y, y + h }, ua[3] = { u0, u1, u0 }, va[3] = { v0, v0, v1 };
     const int xb[3] = { x + w, x, x + w }, yb[3] = { y, y + h, y + h }, ub_[3] = { u1, u0, u1 }, vb[3] = { v0, v1, v1 };
     s_is_rect = 1;
-    tex_triangle(xa, ya, ua, va, rgb, page, clut_x, clut_y, s_mod_raw, lim);
-    tex_triangle(xb, yb, ub_, vb, rgb, page, clut_x, clut_y, s_mod_raw, lim);
+    tex_triangle(xa, ya, ua, va, rgb, page, clut_x, clut_y, raw, lim);
+    tex_triangle(xb, yb, ub_, vb, rgb, page, clut_x, clut_y, raw, lim);
     s_is_rect = 0;
 }
 
@@ -1154,23 +1149,22 @@ static void mask_from_alpha(void)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Lo que llama gpu_render.c                                                */
+/* Lo que llama sfex_gpu.c (sfex_draw.h)                                    */
 
-/* El estado tambien va al dibujo por CPU: en red dibujan los dos. */
-#define CPU_TOO(call) do { if (!V.ready || s_dual_cpu) call; } while (0)
+/* Mientras no hay contexto de OpenGL dibuja la CPU; los ajustes van siempre a los dos. */
+#define SOFT SFEX_DRAW_SOFT
 
 static void done(void) { s_xy_ok = s_q_ok = s_z_ok = 0; }
 
-static void b_init(uint16_t *vram) { s_mem = vram; sw_renderer_init(vram); }
+static void b_init(uint16_t *vram) { s_mem = vram; SOFT.init(vram); }
 static void b_set_scale(int s)
 {
-    s_want_scale = s < 1 ? 1 : s > GL_MAX_INTERNAL_SCALE ? GL_MAX_INTERNAL_SCALE : s;
-    sw_renderer_set_scale(1);
+    s_want_scale = s < 1 ? 1 : s > SFEX_GL_MAX_SCALE ? SFEX_GL_MAX_SCALE : s;
+    SOFT.set_scale(1);
 }
 static int  b_scale(void) { return V.ready ? V.scale : s_want_scale; }
-static void b_set_filter(int f) { s_filter = f >= 0 && f <= 3 ? f : 0; sw_set_texture_filter(f != 0); }
-static int  b_filter(void) { return s_filter; }
-static void b_set_semi(int on, int mode) { s_semi_on = on; s_semi_mode = mode & 3; sw_set_semi_transparency(on, mode); }
+static void b_set_filter(int f) { s_filter = f >= 0 && f <= 3 ? f : 0; }
+static void b_set_semi(int on, int mode) { s_semi_on = on; s_semi_mode = mode & 3; SOFT.set_semi(on, mode); }
 static void b_set_mask(int set, int check)
 {
     if (V.ready && !check != !s_mask_check) {
@@ -1179,42 +1173,45 @@ static void b_set_mask(int set, int check)
     }
     s_mask_set = set != 0;
     s_mask_check = check != 0;
-    sw_set_mask_bits(set, check);
+    SOFT.set_mask(set, check);
 }
-static void b_set_window(uint32_t raw) { s_window = raw & 0xFFFFF; sw_set_texture_window(raw); }
-static void b_set_mod(int r, int g, int b, int raw)
+static void b_set_window(uint32_t raw) { s_window = raw & 0xFFFFF; SOFT.set_window(raw); }
+static void b_set_area(int x1, int y1, int x2, int y2)
 {
-    s_mod[0] = r; s_mod[1] = g; s_mod[2] = b; s_mod_raw = raw;
-    sw_set_color_modulation(r, g, b, raw);
-}
-static void b_set_precise(int on, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
-{
-    s_xy_ok = on != 0;
-    if (on) {
-        s_px[0] = (float)x0 / 65536.0f; s_py[0] = (float)y0 / 65536.0f;
-        s_px[1] = (float)x1 / 65536.0f; s_py[1] = (float)y1 / 65536.0f;
-        s_px[2] = (float)x2 / 65536.0f; s_py[2] = (float)y2 / 65536.0f;
+    if (s_area[0] != x1 || s_area[1] != y1 || s_area[2] != x2 || s_area[3] != y2) {
+        if (s_depth_used) s_depth_stale = 1;
+        if (V.ready) draw_batch();
+        s_area[0] = x1; s_area[1] = y1; s_area[2] = x2; s_area[3] = y2;
     }
-    sw_set_precise_triangle(on, x0, y0, x1, y1, x2, y2);
-}
-static void b_set_perspective(int on, float a, float b, float c)
-{
-    s_q_ok = on && a > 0.0f && b > 0.0f && c > 0.0f;
-    s_q[0] = a; s_q[1] = b; s_q[2] = c;
-    sw_set_perspective_triangle(on, a, b, c);
-}
-static void b_set_depth(int on, float a, float b, float c)
-{
-    s_z_ok = on && a > 0.0f && b > 0.0f && c > 0.0f;
-    s_z[0] = a; s_z[1] = b; s_z[2] = c;
+    SOFT.set_area(x1, y1, x2, y2);
 }
 static void b_set_dither(int on) { s_dither_bit = on != 0; }
+static void b_set_exact(const int32_t *x, const int32_t *y)
+{
+    s_xy_ok = x != NULL;
+    for (int i = 0; s_xy_ok && i < 3; i++) {
+        s_px[i] = (float)x[i] / 65536.0f;
+        s_py[i] = (float)y[i] / 65536.0f;
+    }
+    SOFT.set_exact(x, y);
+}
+static void b_set_q(const float *q)
+{
+    s_q_ok = q && q[0] > 0.0f && q[1] > 0.0f && q[2] > 0.0f;
+    if (s_q_ok) memcpy(s_q, q, sizeof s_q);
+    SOFT.set_q(q);
+}
+static void b_set_z(const float *z)
+{
+    s_z_ok = z && z[0] > 0.0f && z[1] > 0.0f && z[2] > 0.0f;
+    if (s_z_ok) memcpy(s_z, z, sizeof s_z);
+}
 
 static void b_fill(int x, int y, int w, int h, uint16_t c)
 {
     if (s_depth_used) s_depth_stale = 1;
-    CPU_TOO(sw_fill_rect(x, y, w, h, c));
-    if (!V.ready || w <= 0 || h <= 0) return;
+    if (!V.ready) { SOFT.fill(x, y, w, h, c); return; }
+    if (w <= 0 || h <= 0) return;
     sfex_gl_flush();
     begin_vram();
     glClearColor((float)((c & 31) << 3) / 255.0f, (float)(((c >> 5) & 31) << 3) / 255.0f,
@@ -1226,137 +1223,65 @@ static void b_fill(int x, int y, int w, int h, uint16_t c)
 }
 static void b_copy(int sx, int sy, int dx, int dy, int w, int h)
 {
-    CPU_TOO(sw_copy_rect(sx, sy, dx, dy, w, h));
-    if (V.ready && w > 0 && h > 0) copy_vram(sx, sy, dx, dy, w, h);
+    if (!V.ready) SOFT.copy(sx, sy, dx, dy, w, h);
+    else if (w > 0 && h > 0) copy_vram(sx, sy, dx, dy, w, h);
 }
-static void b_flat_tri(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c)
+static void b_triangle(const int *x, const int *y, const uint16_t *c, int shaded)
 {
-    CPU_TOO(sw_draw_flat_triangle(x0, y0, x1, y1, x2, y2, c));
-    if (!V.ready) return;
-    flat_triangle((int[]){ x0, x1, x2 }, (int[]){ y0, y1, y2 }, (uint16_t[]){ c, c, c });
-    done();
-}
-static void b_gouraud_tri(int x0, int y0, uint16_t c0, int x1, int y1, uint16_t c1, int x2, int y2, uint16_t c2)
-{
-    CPU_TOO(sw_draw_gouraud_triangle(x0, y0, c0, x1, y1, c1, x2, y2, c2));
-    if (!V.ready) return;
-    s_shaded = 1;
-    flat_triangle((int[]){ x0, x1, x2 }, (int[]){ y0, y1, y2 }, (uint16_t[]){ c0, c1, c2 });
-    s_shaded = 0;
-    done();
-}
-static void b_tex_tri(int x0, int y0, int u0, int v0, int x1, int y1, int u1, int v1,
-                      int x2, int y2, int u2, int v2, uint16_t cx, uint16_t cy, uint16_t page)
-{
-    CPU_TOO(sw_draw_textured_triangle(x0, y0, u0, v0, x1, y1, u1, v1, x2, y2, u2, v2, cx, cy, page));
     if (V.ready) {
-        float rgb[9];
-        for (int i = 0; i < 9; i++) rgb[i] = (float)s_mod[i % 3] / 255.0f;
-        tex_triangle((int[]){ x0, x1, x2 }, (int[]){ y0, y1, y2 }, (int[]){ u0, u1, u2 },
-                     (int[]){ v0, v1, v2 }, rgb, page, cx, cy, s_mod_raw, NULL);
+        s_shaded = shaded;
+        flat_triangle(x, y, c);
+        s_shaded = 0;
+    } else {
+        SOFT.triangle(x, y, c, shaded);
     }
     done();
 }
-static void b_shaded_tex_tri(int x0, int y0, int u0, int v0, uint32_t c0, int x1, int y1, int u1, int v1,
-                             uint32_t c1, int x2, int y2, int u2, int v2, uint32_t c2,
-                             uint16_t cx, uint16_t cy, uint16_t page, int raw)
+static void b_tex_triangle(const int *x, const int *y, const int *tu, const int *tv, const uint32_t *c,
+                           uint16_t cx, uint16_t cy, uint16_t page, int raw)
 {
-    CPU_TOO(sw_draw_shaded_textured_triangle(x0, y0, u0, v0, c0, x1, y1, u1, v1, c1, x2, y2, u2, v2, c2,
-                                             cx, cy, page, raw));
     if (V.ready) {
-        const uint32_t c[3] = { c0, c1, c2 };
         float rgb[9];
-        for (int i = 0; i < 9; i++) rgb[i] = (float)((c[i / 3] >> (i % 3 * 8)) & 255) / 255.0f;
-        tex_triangle((int[]){ x0, x1, x2 }, (int[]){ y0, y1, y2 }, (int[]){ u0, u1, u2 },
-                     (int[]){ v0, v1, v2 }, rgb, page, cx, cy, raw, NULL);
+        for (int i = 0; i < 9; i++) rgb[i] = (float)(c[i / 3] >> i % 3 * 8 & 255) / 255.0f;
+        tex_triangle(x, y, tu, tv, rgb, page, cx, cy, raw, NULL);
+    } else {
+        SOFT.tex_triangle(x, y, tu, tv, c, cx, cy, page, raw);
     }
     done();
 }
-static void b_flat_rect(int x, int y, int w, int h, uint16_t c)
+static void b_rect(int x, int y, int w, int h, uint16_t c)
 {
-    CPU_TOO(sw_draw_flat_rect(x, y, w, h, c));
-    if (!V.ready || w <= 0 || h <= 0) return;
+    if (!V.ready) { SOFT.rect(x, y, w, h, c); return; }
+    if (w <= 0 || h <= 0) return;
     flat_triangle((int[]){ x, x + w, x }, (int[]){ y, y, y + h }, (uint16_t[]){ c, c, c });
     flat_triangle((int[]){ x + w, x, x + w }, (int[]){ y, y + h, y + h }, (uint16_t[]){ c, c, c });
 }
-static void b_tex_rect(int x, int y, int w, int h, int tu, int tv, uint16_t cx, uint16_t cy, uint16_t page)
+static void b_tex_rect(int x, int y, int w, int h, int u0, int v0, int u1, int v1, uint32_t c,
+                       uint16_t cx, uint16_t cy, uint16_t page, int raw)
 {
-    CPU_TOO(sw_draw_textured_rect(x, y, w, h, tu, tv, cx, cy, page));
-    if (V.ready) tex_rect(x, y, w, h, tu, tv, tu + w, tv + h, cx, cy, page);
+    if (V.ready) tex_rect(x, y, w, h, u0, v0, u1, v1, c, cx, cy, page, raw);
+    else SOFT.tex_rect(x, y, w, h, u0, v0, u1, v1, c, cx, cy, page, raw);
 }
-static void b_tex_rect_scaled(int x, int y, int w, int h, int u0, int v0, int u1, int v1,
-                              uint16_t cx, uint16_t cy, uint16_t page)
+static void b_line(int x0, int y0, uint16_t c0, int x1, int y1, uint16_t c1, int shaded)
 {
-    CPU_TOO(sw_draw_textured_rect_scaled(x, y, w, h, u0, v0, u1, v1, cx, cy, page));
-    if (V.ready) tex_rect(x, y, w, h, u0, v0, u1, v1, cx, cy, page);
-}
-static void b_line(int x0, int y0, int x1, int y1, uint16_t c)
-{
-    CPU_TOO(sw_draw_line(x0, y0, x1, y1, c));
-    if (V.ready) line(x0, y0, c, x1, y1, c);
-}
-static void b_shaded_line(int x0, int y0, uint16_t c0, int x1, int y1, uint16_t c1)
-{
-    CPU_TOO(sw_draw_shaded_line(x0, y0, c0, x1, y1, c1));
-    if (!V.ready) return;
-    s_shaded = 1;
+    if (!V.ready) { SOFT.line(x0, y0, c0, x1, y1, c1, shaded); return; }
+    s_shaded = shaded;
     line(x0, y0, c0, x1, y1, c1);
     s_shaded = 0;
 }
-static int b_display(uint32_t *out, int pitch, int x, int y, int w, int h)
+static uint16_t b_read(int x, int y) { read_back(); return SOFT.read(x, y); }
+static void b_put(int x, int y, int w, int h, const uint16_t *pixels)
 {
-    read_back();
-    return sw_render_display(out, pitch, x, y, w, h);
-}
-static int b_display_hires(uint32_t *out, int pitch, int x, int y, int w, int h)
-{
-    read_back();
-    return sw_render_display_hires(out, pitch, x, y, w, h);
-}
-static void b_write(int x, int y, uint16_t c)
-{
-    read_back();
-    sw_vram_write(x, y, c);
-    wrapped(x, y, 1, 1, upload_piece);
-}
-static uint16_t b_read(int x, int y) { read_back(); return sw_vram_read(x, y); }
-static void b_in(int x, int y, int w, int h, const uint16_t *d)
-{
-    sw_vram_transfer_in(x, y, w, h, d);
+    SOFT.put(x, y, w, h, pixels);
     wrapped(x, y, w, h, upload_piece);
 }
-static void b_out(int x, int y, int w, int h, uint16_t *d) { read_back(); sw_vram_transfer_out(x, y, w, h, d); }
-static void b_set_area(int x1, int y1, int x2, int y2)
-{
-    if (s_area[0] != x1 || s_area[1] != y1 || s_area[2] != x2 || s_area[3] != y2) {
-        if (s_depth_used) s_depth_stale = 1;
-        if (V.ready) draw_batch();
-        s_area[0] = x1; s_area[1] = y1; s_area[2] = x2; s_area[3] = y2;
-    }
-    sw_set_draw_area(x1, y1, x2, y2);
-}
-static void b_set_offset(int x, int y) { sw_set_draw_offset(x, y); }
+static void b_get_all(uint16_t *pixels) { read_back(); SOFT.get_all(pixels); }
 
-static const GpuRenderBackend BACKEND = {
-    .name = "opengl",
-    .init = b_init, .set_scale = b_set_scale, .scale = b_scale,
-    .set_texture_filter = b_set_filter, .texture_filter = b_filter,
-    .set_semi_transparency = b_set_semi, .set_mask_bits = b_set_mask,
-    .set_texture_window = b_set_window, .set_color_modulation = b_set_mod,
-    .set_precise_triangle = b_set_precise, .set_perspective_triangle = b_set_perspective,
-    .set_depth_triangle = b_set_depth, .set_dither = b_set_dither,
-    .fill_rect = b_fill, .copy_rect = b_copy,
-    .draw_flat_triangle = b_flat_tri, .draw_gouraud_triangle = b_gouraud_tri,
-    .draw_textured_triangle = b_tex_tri, .draw_shaded_textured_triangle = b_shaded_tex_tri,
-    .draw_flat_rect = b_flat_rect, .draw_textured_rect = b_tex_rect,
-    .draw_textured_rect_scaled = b_tex_rect_scaled,
-    .draw_line = b_line, .draw_shaded_line = b_shaded_line,
-    .render_display = b_display, .render_display_hires = b_display_hires,
-    .vram_write = b_write, .vram_read = b_read,
-    .vram_transfer_in = b_in, .vram_transfer_out = b_out,
-    .set_draw_area = b_set_area, .get_draw_area = sw_get_draw_area, .set_draw_offset = b_set_offset,
+const SfexDraw SFEX_DRAW_GL = {
+    b_init, b_set_scale, b_scale, b_set_filter, b_set_semi, b_set_mask, b_set_window, b_set_area, b_set_dither,
+    b_set_exact, b_set_q, b_set_z, b_fill, b_copy, b_triangle, b_tex_triangle, b_rect, b_tex_rect, b_line,
+    b_read, b_put, b_get_all,
 };
-const GpuRenderBackend *gl_backend_get(void) { return &BACKEND; }
 
 /* ------------------------------------------------------------------------ */
 /* Opciones                                                                 */
@@ -1389,8 +1314,6 @@ void gl_renderer_set_pgxp_depth_threshold(float z) { s_depth_jump = z; }
 /* sfex_gpu.c manda la profundidad de cada vertice solo si alguien la usa. */
 int  gl_renderer_pgxp_render_wanted(void) { return s_pgxp_depth || s_pgxp_color || s_pgxp_seam || s_glow; }
 
-void gl_renderer_set_cpu_auth_dual(int on) { s_dual_cpu = on != 0; if (on) s_read.set = 0; }
-void gl_renderer_sync_cpu(void) { read_back(); }
 void gl_renderer_flush_cpu_uploads(void) { sfex_gl_flush(); }
 /* La memoria de video entera cambio (partida cargada, repeticion). */
 void gl_renderer_restage_vram_after_savestate(void)
@@ -1435,7 +1358,7 @@ static int make_vram(int scale, GLuint *tex, GLuint *fbo, GLuint *rb)
 static int fit_scale(int scale)
 {
     int why = 0;
-    return psx_gl_clamp_full_vram_scale(scale, GL_MAX_INTERNAL_SCALE, s_max_dim, s_budget, &why);
+    return psx_gl_clamp_full_vram_scale(scale, SFEX_GL_MAX_SCALE, s_max_dim, s_budget, &why);
 }
 
 static void use_scale(int scale)

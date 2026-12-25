@@ -29,7 +29,6 @@ void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 #include "mod_plugins.h"
 #include "psx_sdl.h"
 #include "gpu.h"
-#include "psx_selfcheck.h"
 #include "psx_netplay.h"
 
 /* stb_image ya esta compilado dentro del runtime (sfex_icon.cpp, PNG y
@@ -920,14 +919,9 @@ static void update_band(void)
 }
 
 /* --- plugin ----------------------------------------------------------------- */
-/* Cuadros re-simulados (rollback de netplay o selfcheck de psxrecomp): el
- * juego vuelve atras y corre de nuevo cuadros que ya se mostraron. Los paneles,
- * la franja, el medidor, los wins y el log son del cuadro en vivo; si avanzaran
- * aqui contarian dos veces (el selfcheck sumaba 4 wins por un round). */
-static int resimulating(void)
-{
-    return psx_selfcheck_replay_input() || psx_netplay_is_resimulating();
-}
+/* Con el juego en red (GekkoNet) habra cuadros que se simulan otra vez: los paneles, la franja,
+ * el medidor, los wins y el log son del cuadro en vivo; si avanzaran aqui contarian dos veces. */
+static int resimulating(void) { return 0; }
 
 /* Duracion de los super (sfex_motion.h): las direcciones se pasan a relativas
  * (mirando a la derecha si esta a la izquierda del rival; x en estructura +

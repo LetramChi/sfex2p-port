@@ -252,12 +252,6 @@ Sint16 sfex_pads_axis(SDL_Gamepad* g, SDL_GamepadAxis a)
     if (!p) return SDL_GetGamepadAxis(g, a);
     return a >= 0 && a < SDL_GAMEPAD_AXIS_COUNT && !stale() ? p->axes[a].load() : (Sint16)0;
 }
-bool sfex_pads_has_axis(SDL_Gamepad* g, SDL_GamepadAxis a)
-{
-    Pad* p = of(g);
-    if (!p) return SDL_GamepadHasAxis(g, a);
-    return a >= 0 && a < SDL_GAMEPAD_AXIS_COUNT && (p->has_axis >> a & 1u);
-}
 const char* sfex_pads_name(SDL_Gamepad* g)
 {
     Pad* p = of(g);

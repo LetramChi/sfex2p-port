@@ -3,24 +3,21 @@
  * Reemplaza gpu.c de psxrecomp (9.100 lineas: el chip de video completo mas
  * pantalla ancha, peliculas y diagnosticos de otros juegos). El juego arma listas
  * de ordenes (poligonos, rectangulos, lineas, copias y texturas) y aqui se traducen
- * a llamadas gr_* del que dibuja. Medido en peleas, menus, bonus y Director: no lee
+ * a llamadas al que dibuja (sfex_draw.h). Medido en peleas, menus, bonus y Director: no lee
  * de vuelta la memoria de video ni usa color de 24 bits; si lo hiciera queda en
  * sfex_port.log.
  *
- * tools/prueba/video compara, orden por orden, contra gpu.c dentro del juego.
- *
  * Se conservan los nombres gpu_* porque por ahi entran las escrituras del codigo
- * traducido, los estados guardados y la presentacion en pantalla. Lo de pantalla
- * ancha que psxrecomp todavia consulta esta en sfex_gpu_none.c. */
+ * traducido, los estados guardados y la presentacion en pantalla. */
 #include "gpu.h"
 
 #include "display_scanout.h"
 #include "gpu_primitive_reject.h"
-#include "gpu_render.h"
 #include "interrupts.h"
 #include "mod_plugins.h"
+#include "sfex_draw.h"
+#include "sfex_exact.h"
 #include "sfex_options.h"
-#include "pgxp.h"
 #include "psx_board_config.h"
 #include "psx_video_timing.h"
 #include "sfex_log.h"
@@ -32,11 +29,8 @@
 #define VRAM_H    512u
 #define FULL_QUAD 256               /* ancho minimo de una franja que se sube */
 
-extern int      gte_geometry_correction_enabled(void);
-extern int      gte_precision_load_word(uint32_t addr, uint32_t word, int32_t* x16, int32_t* y16, uint16_t* z);
 extern int      gl_renderer_pgxp_render_wanted(void);
 extern uint32_t psx_mod_gpu_dma_resolve_address(uint32_t address);
-extern uint32_t psx_gpu_packet_key(uint32_t address);
 
 enum { IDLE, COLLECTING, UPLOAD, POLYLINE, POLYLINE_SHADED };
 
@@ -79,7 +73,6 @@ static int32_t  s_rd_active;
 static uint32_t s_show_a, s_show_b, s_show_h, s_show_rows;
 static int      s_whole_pages;
 
-static int      s_perspective;      /* texturas con perspectiva correcta (PGXP) */
 static gpu_vblank_cb s_present;
 static int      s_present_pending, s_presenting;
 
@@ -127,78 +120,51 @@ static void raise_band(Vertex* v)
 }
 
 /* --- PGXP: posiciones y profundidad exactas, si estan activas ---------------------------- */
-void gpu_pgxp_rederive_enable(void) { pgxp_set_enabled(s_perspective || gte_geometry_correction_enabled()); }
-void gpu_texture_correction_set(int on)
-{
-    s_perspective = on != 0;
-    gpu_pgxp_rederive_enable();
-}
 static uint32_t word_addr(const Vertex* v) { return s_addr == NO_ADDR ? NO_ADDR : s_addr + (uint32_t)v->word * 4u; }
 
 static void precise(const Vertex* const t[3])
 {
     const int want_depth = gl_renderer_pgxp_render_wanted();
-    gr_set_perspective_triangle(0, 0, 0, 0);
-    if (want_depth) gr_set_depth_triangle(0, 0, 0, 0);
     int exact = 0;
     int32_t x[3], y[3];
     float z[3] = { 0 };
-    if (gte_geometry_correction_enabled()) {
+    if (sfex_exact_geometry) {
         for (int i = 0; i < 3; i++) {
             const uint32_t word = s_cmd[t[i]->word];
-            const int32_t raw_x = signed11(word), raw_y = signed11(word >> 16);
-            uint16_t depth = 0;
-            x[i] = raw_x * 65536;
-            y[i] = raw_y * 65536;
-            if (pgxp_get_precise_vertex(word_addr(t[i]), word, raw_x, raw_y, &x[i], &y[i], &depth) != PGXP_SRC_NATIVE)
-                exact++;
-            z[i] = depth;
-            if (depth == 65535u) {
-                const float full = pgxp_get_unclamped_depth(word_addr(t[i]), word);
-                if (full > 0) z[i] = full;
-            }
-            x[i] = (int32_t)((int64_t)x[i] + (int64_t)(t[i]->x - raw_x) * 65536);
-            y[i] = (int32_t)((int64_t)y[i] + (int64_t)(t[i]->y - raw_y) * 65536);
+            exact += sfex_exact_find(word_addr(t[i]), word, &x[i], &y[i], &z[i]) != SFEX_EXACT_NONE;
+            x[i] = (int32_t)((int64_t)x[i] + (int64_t)(t[i]->x - signed11(word)) * 65536);
+            y[i] = (int32_t)((int64_t)y[i] + (int64_t)(t[i]->y - signed11(word >> 16)) * 65536);
         }
     }
     const int depth = want_depth && z[0] && z[1] && z[2];
-    if (!exact && !depth) {
-        gr_set_precise_triangle(0, 0, 0, 0, 0, 0, 0);
-        return;
-    }
-    gr_set_precise_triangle(1, x[0], y[0], x[1], y[1], x[2], y[2]);
-    if (depth) gr_set_depth_triangle(1, z[0], z[1], z[2]);
+    sfex_draw->set_exact(exact || depth ? x : NULL, y);
+    sfex_draw->set_z(depth ? z : NULL);
 }
 
 static void perspective(const Vertex* const t[3])
 {
     float q[3], most = 0;
-    gr_set_perspective_triangle(0, 0, 0, 0);
-    if (!s_perspective || s_addr == NO_ADDR) return;
+    sfex_draw->set_q(NULL);
+    if (!sfex_exact_perspective || s_addr == NO_ADDR) return;
     for (int i = 0; i < 3; i++) {
-        const uint32_t addr = psx_gpu_packet_key(word_addr(t[i])), word = s_cmd[t[i]->word];
-        uint16_t z;
-        if (!gte_precision_load_word(addr, word, NULL, NULL, &z) || !z) return;
-        float depth = z;
-        if (z == 65535u) {
-            const float full = pgxp_get_unclamped_depth(addr, word);
-            if (full > 0) depth = full;
-        }
+        const float depth = sfex_exact_depth(word_addr(t[i]), s_cmd[t[i]->word]);
+        if (depth <= 0) return;
         q[i] = 1.0f / depth;
         if (q[i] > most) most = q[i];
     }
-    if (most > 0) gr_set_perspective_triangle(1, q[0] / most, q[1] / most, q[2] / most);
+    for (int i = 0; i < 3; i++) q[i] /= most;
+    sfex_draw->set_q(q);
 }
 
 /* Las cuatro esquinas vienen exactas del calculo 3D: es parte del escenario, no un
  * dibujo plano, aunque calce en un rectangulo. */
 static int is_scenery(const Vertex* v)
 {
-    if ((!gte_geometry_correction_enabled() && !s_perspective) || s_addr == NO_ADDR) return 0;
+    if (!sfex_exact_on || s_addr == NO_ADDR) return 0;
     for (int i = 0; i < 4; i++) {
-        const uint32_t word = s_cmd[v[i].word];
-        if (pgxp_probe_precise_vertex(word_addr(&v[i]), word, signed11(word), signed11(word >> 16)) !=
-            PGXP_SRC_DATAFLOW)
+        int32_t x, y;
+        float z;
+        if (sfex_exact_find(word_addr(&v[i]), s_cmd[v[i].word], &x, &y, &z) != SFEX_EXACT_TRACKED)
             return 0;
     }
     return 1;
@@ -222,11 +188,6 @@ static int polygon_outside(const Vertex* v, int n)
 }
 static uint16_t page(void) { return (uint16_t)(s_page_x | s_page_y << 4 | s_blend << 5 | s_page_depth << 7); }
 
-static void modulate(uint32_t color, int raw)
-{
-    gr_set_color_modulation((int)(color & 0xFF), (int)(color >> 8 & 0xFF), (int)(color >> 16 & 0xFF), raw);
-}
-
 /* Una textura que llega al borde de su pagina guarda 255 donde va 256. */
 static void whole_page(int* a, int* b, int size)
 {
@@ -235,7 +196,7 @@ static void whole_page(int* a, int* b, int size)
 }
 
 /* Cuatro puntas que forman un rectangulo derecho, en la pantalla y en la textura. */
-static int textured_rect(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint16_t tpage)
+static int textured_rect(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint16_t tpage, int raw)
 {
     if (v[0].y != v[1].y || v[2].y != v[3].y || v[0].x != v[2].x || v[1].x != v[3].x ||
         v[0].u != v[2].u || v[1].u != v[3].u || v[0].v != v[1].v || v[2].v != v[3].v || is_scenery(v))
@@ -251,8 +212,7 @@ static int textured_rect(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint
         whole_page(&u0, &u1, w);
         whole_page(&v0, &v1, h);
     }
-    if (u1 - u0 == w && v1 - v0 == h) gr_draw_textured_rect(l->x, t->y, w, h, u0, v0, clut_x, clut_y, tpage);
-    else gr_draw_textured_rect_scaled(l->x, t->y, w, h, u0, v0, u1, v1, clut_x, clut_y, tpage);
+    sfex_draw->tex_rect(l->x, t->y, w, h, u0, v0, u1, v1, v[0].color, clut_x, clut_y, tpage, raw);
     return 1;
 }
 
@@ -283,19 +243,17 @@ static void triangle(const Vertex* a, const Vertex* b, const Vertex* c, int text
                      uint16_t clut_x, uint16_t clut_y, uint16_t tpage)
 {
     const Vertex* const t[3] = { a, b, c };
+    const int x[3] = { a->x, b->x, c->x }, y[3] = { a->y, b->y, c->y };
     precise(t);
-    if (textured) perspective(t);
-    if (textured && shaded)
-        gr_draw_shaded_textured_triangle(a->x, a->y, a->u, a->v, a->color, b->x, b->y, b->u, b->v, b->color,
-                                         c->x, c->y, c->u, c->v, c->color, clut_x, clut_y, tpage, raw);
-    else if (textured)
-        gr_draw_textured_triangle(a->x, a->y, a->u, a->v, b->x, b->y, b->u, b->v, c->x, c->y, c->u, c->v,
-                                  clut_x, clut_y, tpage);
-    else if (shaded)
-        gr_draw_gouraud_triangle(a->x, a->y, rgb15(a->color), b->x, b->y, rgb15(b->color),
-                                 c->x, c->y, rgb15(c->color));
-    else
-        gr_draw_flat_triangle(a->x, a->y, b->x, b->y, c->x, c->y, rgb15(a->color));
+    if (textured) {
+        const int u[3] = { a->u, b->u, c->u }, v[3] = { a->v, b->v, c->v };
+        const uint32_t color[3] = { a->color, b->color, c->color };
+        perspective(t);
+        sfex_draw->tex_triangle(x, y, u, v, color, clut_x, clut_y, tpage, raw);
+    } else {
+        const uint16_t color[3] = { rgb15(a->color), rgb15(b->color), rgb15(c->color) };
+        sfex_draw->triangle(x, y, color, shaded);
+    }
 }
 
 /* 20..3F: 3 o 4 puntas, con o sin textura, de un color o con degradado. */
@@ -336,8 +294,8 @@ static void polygon(uint32_t op)
         GpuDisplayInfo d;
         gpu_get_display_info(&d);
         if (v[1].x >= (int32_t)(d.width ? d.width : 320u) && v[2].y >= (int32_t)(d.height ? d.height : 240u)) {
-            gr_set_semi_transparency(semi, (int)s_blend);
-            gr_draw_flat_rect(v[0].x + s_off_x, v[0].y + s_off_y, v[1].x - v[0].x, v[2].y - v[0].y,
+            sfex_draw->set_semi(semi, (int)s_blend);
+            sfex_draw->rect(v[0].x + s_off_x, v[0].y + s_off_y, v[1].x - v[0].x, v[2].y - v[0].y,
                               rgb15(v[0].color));
             return;
         }
@@ -349,14 +307,13 @@ static void polygon(uint32_t op)
     if (quad && !textured) raise_band(v);
     if (polygon_outside(v, n)) return;
 
-    if (textured && !shaded) modulate(v[0].color, raw);
-    gr_set_semi_transparency(semi, (int)s_blend);
+    sfex_draw->set_semi(semi, (int)s_blend);
     if (quad && !shaded) {
         int32_t x, y;
         int w, h;
-        if (textured && textured_rect(v, clut_x, clut_y, tpage)) return;
+        if (textured && textured_rect(v, clut_x, clut_y, tpage, raw)) return;
         if (!textured && semi && flat_rect(v, &x, &y, &w, &h) && w > 0 && h > 0) {
-            gr_draw_flat_rect(x, y, w, h, rgb15(v[0].color));
+            sfex_draw->rect(x, y, w, h, rgb15(v[0].color));
             return;
         }
     }
@@ -382,14 +339,13 @@ static void rectangle(uint32_t op)
         if (h > 511) h = 511;
     }
     if (w <= 0 || h <= 0 || outside(x, y, x + w - 1, y + h - 1)) return;
-    if (textured) modulate(s_cmd[0] & 0xFFFFFFu, raw);
-    gr_set_semi_transparency(semi, (int)s_blend);
+    sfex_draw->set_semi(semi, (int)s_blend);
     if (!textured) {
-        gr_draw_flat_rect(x, y, w, h, rgb15(s_cmd[0]));
+        sfex_draw->rect(x, y, w, h, rgb15(s_cmd[0]));
         return;
     }
     const int u = (int)(s_cmd[2] & 0xFF), v = (int)(s_cmd[2] >> 8 & 0xFF);
-    const uint32_t clut = s_cmd[2] >> 16;
+    const uint32_t clut = s_cmd[2] >> 16, color = s_cmd[0] & 0xFFFFFFu;
     const uint16_t clut_x = (uint16_t)((clut & 0x3F) * 16), clut_y = (uint16_t)(clut >> 6 & (VRAM_H - 1));
     if (!fixed && (uint32_t)h == s_show_h && starts_at_top(y)) {
         /* Un fondo de alto completo cubre tambien las filas reveladas: si la textura se
@@ -397,15 +353,15 @@ static void rectangle(uint32_t op)
         const int up = (int)s_show_rows;
         const uint32_t mask = s_window >> 5 & 0x1F;
         if (!mask) {
-            gr_draw_textured_rect_scaled(x, y - up, w, h + up, u, v, u + w, v + h, clut_x, clut_y, page());
+            sfex_draw->tex_rect(x, y - up, w, h + up, u, v, u + w, v + h, color, clut_x, clut_y, page(), raw);
             return;
         }
         const int period = (int)(mask & (~mask + 1u)) * 8;
         int above = v - up;
         while (above < 0) above += period;
-        gr_draw_textured_rect(x, y - up, w, up, u, above, clut_x, clut_y, page());
+        sfex_draw->tex_rect(x, y - up, w, up, u, above, u + w, above + up, color, clut_x, clut_y, page(), raw);
     }
-    gr_draw_textured_rect(x, y, w, h, u, v, clut_x, clut_y, page());
+    sfex_draw->tex_rect(x, y, w, h, u, v, u + w, v + h, color, clut_x, clut_y, page(), raw);
 }
 
 /* 40..47 y 50..57: una linea suelta. */
@@ -420,9 +376,8 @@ static void line(uint32_t op)
     y0 += s_off_y;
     y1 += s_off_y;
     if (outside(x0 < x1 ? x0 : x1, y0 < y1 ? y0 : y1, x0 > x1 ? x0 : x1, y0 > y1 ? y0 : y1)) return;
-    gr_set_semi_transparency(op >> 1 & 1, (int)s_blend);
-    if (shaded) gr_draw_shaded_line(x0, y0, rgb15(s_cmd[0]), x1, y1, rgb15(s_cmd[2]));
-    else gr_draw_line(x0, y0, x1, y1, rgb15(s_cmd[0]));
+    sfex_draw->set_semi(op >> 1 & 1, (int)s_blend);
+    sfex_draw->line(x0, y0, rgb15(s_cmd[0]), x1, y1, rgb15(s_cmd[shaded ? 2 : 0]), shaded);
 }
 
 /* 48..4F y 58..5F: linea de varios puntos, hasta la marca de fin. La marca solo vale
@@ -434,7 +389,7 @@ static void polyline(uint32_t word)
     if (s_state == POLYLINE) {
         if (s_line_step >= 2 && end) { s_state = IDLE; return; }
         if (s_line_step && !psx_gpu_line_oversize(s_line_x, s_line_y, x, y))
-            gr_draw_line(s_line_x, s_line_y, x, y, s_line_color);
+            sfex_draw->line(s_line_x, s_line_y, s_line_color, x, y, s_line_color, 0);
         if (s_line_step < 2) s_line_step++;
     } else if (s_line_step & 1) {
         if (s_line_step == 3 && end) { s_state = IDLE; return; }
@@ -443,7 +398,7 @@ static void polyline(uint32_t word)
         return;
     } else {
         if (s_line_step && !psx_gpu_line_oversize(s_line_x, s_line_y, x, y))
-            gr_draw_shaded_line(s_line_x, s_line_y, s_line_prev_color, x, y, s_line_color);
+            sfex_draw->line(s_line_x, s_line_y, s_line_prev_color, x, y, s_line_color, 1);
         s_line_prev_color = s_line_color;
         s_line_step = s_line_step ? 3 : 1;
     }
@@ -459,7 +414,7 @@ static void fill(void)
         y -= s_show_rows;
         h += s_show_rows;
     }
-    gr_fill_rect((int)(s_cmd[1] & 0x3F0), (int)y, (int)(((s_cmd[2] & 0x3FF) + 15u) & ~15u), (int)h, rgb15(s_cmd[0]));
+    sfex_draw->fill((int)(s_cmd[1] & 0x3F0), (int)y, (int)(((s_cmd[2] & 0x3FF) + 15u) & ~15u), (int)h, rgb15(s_cmd[0]));
 }
 static void copy(void)
 {
@@ -472,7 +427,7 @@ static void copy(void)
         dy -= (int)s_show_rows;
         h += (int)s_show_rows;
     }
-    gr_copy_rect((int)(s_cmd[1] & 0x3FF), sy, (int)(s_cmd[2] & 0x3FF), dy, w, h);
+    sfex_draw->copy((int)(s_cmd[1] & 0x3FF), sy, (int)(s_cmd[2] & 0x3FF), dy, w, h);
 }
 static void area(uint16_t* x, uint16_t* y, uint16_t* w, uint16_t* h)
 {
@@ -484,7 +439,6 @@ static void area(uint16_t* x, uint16_t* y, uint16_t* w, uint16_t* h)
 static void upload_begin(void)
 {
     area(&s_up_x, &s_up_y, &s_up_w, &s_up_h);
-    gr_vram_upload_begin(s_up_x, s_up_y, s_up_w, s_up_h);
     s_up_col = s_up_row = 0;
     s_up_left = ((uint32_t)s_up_w * s_up_h + 1u) / 2u;
     s_state = UPLOAD;
@@ -494,7 +448,7 @@ static void upload_end(void)
     for (uint32_t r = 0; r < s_up_h; r++)
         for (uint32_t c = 0; c < s_up_w; c++)
             s_up_pixels[r * s_up_w + c] = s_vram[((s_up_y + r) % VRAM_H) * VRAM_W + (s_up_x + c) % VRAM_W];
-    gr_vram_upload_commit(s_up_x, s_up_y, s_up_w, s_up_h, s_up_pixels);
+    sfex_draw->put(s_up_x, s_up_y, s_up_w, s_up_h, s_up_pixels);
     s_state = IDLE;
     s_up_left = 0;
 }
@@ -502,7 +456,7 @@ static void upload(uint32_t word)
 {
     for (int i = 0; i < 2; i++, word >>= 16) {
         const uint32_t x = (uint32_t)(s_up_x + s_up_col) % VRAM_W, y = (uint32_t)(s_up_y + s_up_row) % VRAM_H;
-        if (!s_mask_check || !(gr_vram_read((int)x, (int)y) & 0x8000)) {
+        if (!s_mask_check || !(sfex_draw->read((int)x, (int)y) & 0x8000)) {
             s_vram[y * VRAM_W + x] = (uint16_t)(word | (s_mask_set ? 0x8000u : 0u));
         }
         if (++s_up_col == s_up_w) {
@@ -525,7 +479,7 @@ uint32_t gpu_read_gpuread(void)
     uint32_t word = 0;
     if (!s_rd_active) return s_answer;
     for (int i = 0; i < 2; i++) {
-        word |= (uint32_t)gr_vram_read((s_rd_x + s_rd_col) % (int)VRAM_W, (s_rd_y + s_rd_row) % (int)VRAM_H)
+        word |= (uint32_t)sfex_draw->read((s_rd_x + s_rd_col) % (int)VRAM_W, (s_rd_y + s_rd_row) % (int)VRAM_H)
                 << (i * 16);
         if (++s_rd_col == s_rd_w) {
             if (s_rd_row + 1 == s_rd_h) s_rd_active = 0;
@@ -537,7 +491,7 @@ uint32_t gpu_read_gpuread(void)
 }
 
 /* --- ordenes ----------------------------------------------------------------------------------- */
-static void set_area(void) { gr_set_draw_area((int)s_left, (int)s_top, (int)s_right, (int)s_bottom); }
+static void set_area(void) { sfex_draw->set_area((int)s_left, (int)s_top, (int)s_right, (int)s_bottom); }
 
 static void setting(uint32_t op, uint32_t v)
 {
@@ -549,11 +503,11 @@ static void setting(uint32_t op, uint32_t v)
         s_page_depth = v >> 7 & 3;
         s_dither = v >> 9 & 1;
         s_to_display = v >> 10 & 1;
-        gr_set_dither((int)s_dither);
+        sfex_draw->set_dither((int)s_dither);
         break;
     case 0xE2:
         s_window = v & 0xFFFFF;
-        gr_set_texture_window(s_window);
+        sfex_draw->set_window(s_window);
         break;
     case 0xE3:
         s_left = v & 0x3FF;
@@ -569,12 +523,11 @@ static void setting(uint32_t op, uint32_t v)
     case 0xE5:
         s_off_x = signed11(v);
         s_off_y = signed11(v >> 11);
-        gr_set_draw_offset(s_off_x, s_off_y);
         break;
     case 0xE6:
         s_mask_set = v & 1;
         s_mask_check = v >> 1 & 1;
-        gr_set_mask_bits((int)s_mask_set, (int)s_mask_check);
+        sfex_draw->set_mask((int)s_mask_set, (int)s_mask_check);
         break;
     }
 }
@@ -632,7 +585,7 @@ void gpu_write_gp0(uint32_t word)
             s_line_semi = (int32_t)(word >> 25 & 1);
             s_line_color = s_line_prev_color = rgb15(word);
             s_line_step = 0;
-            gr_set_semi_transparency(s_line_semi, (int)s_blend);
+            sfex_draw->set_semi(s_line_semi, (int)s_blend);
             s_count_draw++;
             return;
         }
@@ -673,7 +626,7 @@ static void reset(int clear)
     if (clear) {
         memset(s_vram, 0, sizeof(s_vram));
     }
-    gr_init(s_vram);
+    sfex_draw->init(s_vram);
     memset(s_cmd, 0, sizeof(s_cmd));
     s_state = IDLE;
     s_have = s_need = 0;
@@ -685,7 +638,7 @@ static void reset(int clear)
     s_rd_x = s_rd_y = s_rd_w = s_rd_h = s_rd_col = s_rd_row = 0;
     s_rd_active = 0;
     s_page_x = s_page_y = s_blend = s_page_depth = s_dither = s_to_display = 0;
-    gr_set_dither(0);
+    sfex_draw->set_dither(0);
     s_window = s_mask_set = s_mask_check = 0;
     s_left = s_top = s_right = s_bottom = 0;
     s_off_x = s_off_y = 0;
@@ -699,7 +652,6 @@ static void reset(int clear)
     s_v1 = 0x010;
     s_v2 = 0x100;
     s_answer = s_answer_bus = 0;
-    gr_display_mode_changed();
 }
 void gpu_init(void)
 {
@@ -730,7 +682,6 @@ static void set_display_mode(uint32_t v)
     (void)psx_video_timing_set_pal((int)s_pal);
     if (display_mode() == before) return;
     if (s_deep) sfex_logf("sfex: el juego pidio video de 24 bits\n");
-    gr_display_mode_changed();
 }
 static void get_info(uint32_t which)
 {
@@ -752,7 +703,6 @@ void gpu_write_gp1(uint32_t v)
     switch (op) {
     case 0: reset(0); break;
     case 1:
-        if (s_state == UPLOAD) gr_vram_upload_set_open(0);
         s_state = IDLE;
         s_have = s_need = 0;
         s_up_left = 0;
@@ -936,7 +886,8 @@ int gpu_snapshot_read(const uint8_t* in, uint32_t len)
     s_hres &= 3u;
     (void)psx_video_timing_set_pal((int)s_pal);
     set_area();
-    gr_set_dither((int)s_dither);
-    gr_vram_upload_set_open(s_state == UPLOAD);
+    sfex_draw->set_window(s_window);
+    sfex_draw->set_mask((int)s_mask_set, (int)s_mask_check);
+    sfex_draw->set_dither((int)s_dither);
     return 1;
 }

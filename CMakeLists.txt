@@ -81,16 +81,15 @@ find_package(Threads REQUIRED)
 set(SFEX_PORT
     sfex_audio.c sfex_autosave.c sfex_blood.c sfex_cd.c sfex_clock.c sfex_clones.c
     sfex_code.c sfex_combo.c sfex_crash.c sfex_data.cpp sfex_director.c sfex_disc.c
-    sfex_dma.c sfex_exit_dialog.c sfex_file.c sfex_frames.c sfex_gl.c sfex_gl_none.c
-    sfex_gl_present.c sfex_gpu.c sfex_gpu_none.c sfex_gte.c sfex_hash.c sfex_host.cpp
+    sfex_dma.c sfex_exact.c sfex_exit_dialog.c sfex_file.c sfex_frames.c sfex_gl.c
+    sfex_gl_present.c sfex_gpu.c sfex_gte.c sfex_hash.c sfex_host.cpp
     sfex_hotkeys.c sfex_image.cpp sfex_hud_gl.c sfex_icon.cpp sfex_input.c sfex_irq.c sfex_jp_stage.c
     sfex_jp_voice.c sfex_kernel.c sfex_kernel_dispatch.c sfex_keybinds.c sfex_loads.c
     sfex_log.c sfex_memory.c sfex_motion.c sfex_netbench.c sfex_options.cpp sfex_osd.c
     sfex_overlay.c sfex_pads.cpp sfex_panel.c sfex_port.c sfex_practice_stage.c sfex_prof.c
     sfex_record.c sfex_replay.c sfex_restart.c sfex_saves.cpp sfex_settings.cpp
-    sfex_setup.cpp sfex_slim.c sfex_slim_host.cpp sfex_slim_more.c sfex_slim_net.c
-    sfex_sound.c sfex_state.c sfex_statelog.c sfex_threads.c sfex_time.c sfex_timers.c
-    sfex_training.c sfex_wide.c)
+    sfex_setup.cpp sfex_slim.c sfex_soft.c sfex_sound.c sfex_state.c sfex_statelog.c
+    sfex_threads.c sfex_time.c sfex_timers.c sfex_training.c sfex_wide.c)
 list(TRANSFORM SFEX_PORT PREPEND "src/port/")
 
 # El menu F1 y sus controles (de recomp-ui; src/menu/LICENSE) y la biblioteca que lo dibuja.
@@ -104,13 +103,7 @@ set(SFEX_IMGUI
     backends/imgui_impl_sdl3.cpp backends/imgui_impl_opengl3.cpp)
 list(TRANSFORM SFEX_IMGUI PREPEND "src/third_party/imgui/")
 
-# Lo que todavia sale de psxrecomp (docs/NATIVO.md). Lo demas lo reemplaza src/port.
-set(SFEX_PSXRECOMP
-    runtime/src/gpu_render.c
-    runtime/src/gpu_sw_renderer.c runtime/src/pgxp.cpp runtime/src/pgxp_session.cpp)
-list(TRANSFORM SFEX_PSXRECOMP PREPEND "psxrecomp/")
-
-add_executable(sfex2plus ${SFEX_GAME} ${SFEX_PORT} ${SFEX_MENU} ${SFEX_IMGUI} ${SFEX_PSXRECOMP})
+add_executable(sfex2plus ${SFEX_GAME} ${SFEX_PORT} ${SFEX_MENU} ${SFEX_IMGUI})
 set_target_properties(sfex2plus PROPERTIES OUTPUT_NAME Street_Fighter_EX2_Plus)
 
 # --- Opciones --------------------------------------------------------------------------

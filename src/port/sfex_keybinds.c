@@ -86,12 +86,6 @@ static const PsxKeyBinds s_default_binds = PSXKB_DEFAULTS;
 static PsxKeyBinds       s_alt_binds;
 static PsxPlayerBinds s_session_binds[PSXKB_MAX_PLAYERS];
 static uint8_t s_session_active[PSXKB_MAX_PLAYERS];
-int psx_keybinds_set_session_player(int player, const PsxPlayerBinds *profile) {
-    if (player < 1 || player > PSXKB_MAX_PLAYERS || !profile) return 0;
-    s_session_binds[player - 1] = *profile;
-    s_session_active[player - 1] = 1;
-    return 1;
-}
 void psx_keybinds_clear_session_players(void) {
     memset(s_session_active, 0, sizeof s_session_active);
 }
@@ -383,8 +377,6 @@ void psx_keybinds_init(const char *exe_path) {
     else       write_ini(s_ini_path);
 }
 
-const PsxKeyBinds *psx_keybinds_get(void) { return &s_binds; }
-
 static const PsxPlayerBinds *player_binds_c(int player) {
     if (player < 1 || player > PSXKB_MAX_PLAYERS) return &s_binds.player[0];
     return &s_binds.player[player - 1];
@@ -399,11 +391,6 @@ static PsxPlayerBinds *player_binds(int player) {
  * beyond the keyboard state array (SDL_NUM_SCANCODES entries). */
 static uint8_t s_suppressed[PSXKB_MAX_PLAYERS][PSXKB_MOUSE_SC_BASE + 6];
 
-void psx_keybinds_suppress_control(int player, SDL_Scancode sc) {
-    if (player >= 1 && player <= PSXKB_MAX_PLAYERS && (int)sc > 0 &&
-        (int)sc < PSXKB_MOUSE_SC_BASE + 6)
-        s_suppressed[player - 1][(int)sc] = 1;
-}
 void psx_keybinds_release_control(int player, SDL_Scancode sc) {
     if (player >= 1 && player <= PSXKB_MAX_PLAYERS && (int)sc > 0 &&
         (int)sc < PSXKB_MOUSE_SC_BASE + 6)
@@ -463,44 +450,7 @@ uint16_t psx_keybinds_pad_word(const uint8_t *keys, int player) {
     return b;
 }
 
-void psx_keybinds_sticks(const uint8_t *keys, int player, uint8_t out[4]) {
-    if (!keys || !out || player < 1 || player > PSXKB_MAX_PLAYERS) return;
-    const PsxPlayerBinds *pb = player_binds_c(player);
-    if (held(keys, pb, PSX_KB_LS_LEFT))  out[0] = 0x00;
-    if (held(keys, pb, PSX_KB_LS_RIGHT)) out[0] = 0xFF;
-    if (held(keys, pb, PSX_KB_LS_UP))    out[1] = 0x00;
-    if (held(keys, pb, PSX_KB_LS_DOWN))  out[1] = 0xFF;
-    if (held(keys, pb, PSX_KB_RS_LEFT))  out[2] = 0x00;
-    if (held(keys, pb, PSX_KB_RS_RIGHT)) out[2] = 0xFF;
-    if (held(keys, pb, PSX_KB_RS_UP))    out[3] = 0x00;
-    if (held(keys, pb, PSX_KB_RS_DOWN))  out[3] = 0xFF;
-}
-
-int psx_keybinds_dpad_active(const uint8_t *keys, int player) {
-    if (!keys || player < 1 || player > PSXKB_MAX_PLAYERS) return 0;
-    const PsxPlayerBinds *pb = player_binds_c(player);
-    return held(keys, pb, PSX_KB_UP)   || held(keys, pb, PSX_KB_DOWN) ||
-           held(keys, pb, PSX_KB_LEFT) || held(keys, pb, PSX_KB_RIGHT);
-}
-
 /* ── Rebind API ───────────────────────────────────────────────────────────── */
-
-int psx_keybinds_button_count(void) { return PSXKB_N; }
-
-const char *psx_keybinds_button_name(int button) {
-    if (button < 0 || button >= PSXKB_N) return "?";
-    return s_buttons[button].name;
-}
-const char *psx_keybinds_button_label(int button) {
-    if (button < 0 || button >= PSXKB_N) return "?";
-    return s_buttons[button].label;
-}
-
-SDL_Scancode psx_keybinds_get_button(int player, int button) {
-    if (button < 0 || button >= PSXKB_N) return SDL_SCANCODE_UNKNOWN;
-    if (player < 1 || player > PSXKB_MAX_PLAYERS) return SDL_SCANCODE_UNKNOWN;
-    return *(SDL_Scancode *)((char *)player_binds(player) + s_buttons[button].offset);
-}
 
 /* A key drives ONE input per player: clear it from every other primary and
  * alternate slot before it lands, or one press asserts two buttons. */
@@ -515,56 +465,11 @@ static void take_key(int player, int button, int alt, SDL_Scancode sc) {
     }
 }
 
-void psx_keybinds_set_button(int player, int button, SDL_Scancode sc) {
-    if (button < 0 || button >= PSXKB_N) return;
-    if (player < 1 || player > PSXKB_MAX_PLAYERS) return;
-    take_key(player, button, 0, sc);
-    *(SDL_Scancode *)((char *)player_binds(player) + s_buttons[button].offset) = sc;
-}
-
 static PsxPlayerBinds *player_alt_binds(int player) {
     if (player < 1 || player > PSXKB_MAX_PLAYERS)
         return &s_alt_binds.player[0];
     return &s_alt_binds.player[player - 1];
 }
 
-SDL_Scancode psx_keybinds_get_button_alt(int player, int button) {
-    if (button < 0 || button >= PSXKB_N) return SDL_SCANCODE_UNKNOWN;
-    return *(SDL_Scancode *)((char *)player_alt_binds(player) + s_buttons[button].offset);
-}
-
-void psx_keybinds_set_button_alt(int player, int button, SDL_Scancode sc) {
-    if (button < 0 || button >= PSXKB_N) return;
-    take_key(player, button, 1, sc);
-    *(SDL_Scancode *)((char *)player_alt_binds(player) + s_buttons[button].offset) = sc;
-}
-
-void psx_keybinds_reset_player(int player) {
-    if (player < 1 || player > PSXKB_MAX_PLAYERS) return;
-    *player_binds(player) = s_default_binds.player[0];
-    memset(player_alt_binds(player), 0, sizeof(PsxPlayerBinds)); /* alts: unbound */
-}
-
-void psx_keybinds_save(void) {
-    if (!s_ini_path[0]) strcpy(s_ini_path, "keybinds.ini");
-    write_ini(s_ini_path);
-}
-
 /* ── GunCon controls ──────────────────────────────────────────────────────── */
 
-int psx_keybinds_guncon_held(const uint8_t *keys, int control) {
-    if (!keys || control < 0 || control >= PSX_GC_COUNT) return 0;
-    /* GunCon actions share the host pointer and the primary host-key guard. */
-    return held_sc(keys, s_guncon[control][0], 0) ||
-           held_sc(keys, s_guncon[control][1], 0);
-}
-
-SDL_Scancode psx_keybinds_guncon_get(int control, int alt) {
-    if (control < 0 || control >= PSX_GC_COUNT) return SDL_SCANCODE_UNKNOWN;
-    return s_guncon[control][alt ? 1 : 0];
-}
-
-const char *psx_keybinds_guncon_name(int control) {
-    if (control < 0 || control >= PSX_GC_COUNT) return "?";
-    return s_guncon_names[control];
-}

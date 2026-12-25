@@ -388,11 +388,3 @@ extern "C" void sfex_data_vblank(void) {
     }
 }
 
-/* Banco de pruebas: la copia sin juego. */
-extern "C" int sfex_data_copy_now(const char* root, const char* image) {
-    static const std::atomic<bool> never{false};
-    Copy c(root, image, never, never);
-    const std::string e = c.run();
-    std::printf("%s | %s\n", e.empty() ? "ok" : e.c_str(), c.summary().c_str());
-    return e.empty();
-}

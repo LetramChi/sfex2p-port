@@ -107,7 +107,6 @@ void host_osd_set_status(const char* msg)
     s_status.dirty = 1;
 }
 /* 1 = la linea fija va en su lugar (los paneles); 0 = donde los avisos. */
-void host_osd_set_split_status(int on) { s_split = on != 0; }
 int host_osd_image(const uint32_t** px, int* w, int* h)
 {
     if (still_on(&s_toast_on, s_toast_until)) return show(1, draw_note(&s_toast), px, w, h);

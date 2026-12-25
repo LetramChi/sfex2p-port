@@ -247,7 +247,6 @@ void spu_init(void)
 }
 
 /* --- lo que saca el programa hacia la tarjeta de sonido -------------------------------- */
-void     spu_set_output_gate(int (*muted)(void)) { s_muted = muted; }
 uint32_t spu_output_available(void) { return s_out_n; }
 void     spu_output_flush(void) { s_out_at = s_out_n = 0; }
 void     spu_output_drop(uint32_t frames)
@@ -340,7 +339,6 @@ uint32_t spu_dma_read(void)
     s_transfer = (s_transfer + 4u) & RAM_MASK;
     return word;
 }
-uint16_t spu_ctrl_read(void) { return s_reg[CONTROL]; }
 
 /* --- estados guardados ----------------------------------------------------------------------
  * El mismo formato que escribia spu.c, con en cero lo que aqui no existe: los estados
@@ -463,37 +461,3 @@ uint8_t* spu_get_ram_ptr(void) { return s_ram; }
 uint32_t spu_get_ram_bytes(void) { return RAM_SIZE; }
 
 /* --- lo que ya no hay: voces y muestras agregadas por mods, diagnosticos ----------------------- */
-int  spu_register_sample_bank(uint32_t bank, const void* adpcm, uint32_t bytes)
-{
-    (void)bank; (void)adpcm; (void)bytes;
-    return 0;
-}
-uint32_t spu_sample_bank_epoch(void) { return 1; }
-int  spu_bind_next_voice_bank(unsigned voice, uint32_t bank) { (void)voice; (void)bank; return 0; }
-int  spu_private_voice_play(unsigned slot, uint32_t bank, const uint16_t regs[8], unsigned mode)
-{
-    (void)slot; (void)bank; (void)regs; (void)mode;
-    return 0;
-}
-void spu_private_voice_stop(uint32_t mask) { (void)mask; }
-int  spu_private_voice_volume(unsigned slot, uint16_t left, uint16_t right)
-{
-    (void)slot; (void)left; (void)right;
-    return 0;
-}
-int      spu_private_voice_claim(uint64_t owner, uint32_t mask) { (void)owner; (void)mask; return 0; }
-int      spu_private_voice_release(uint64_t owner, uint32_t mask) { (void)owner; (void)mask; return 0; }
-uint64_t spu_private_voice_owner(unsigned slot) { (void)slot; return 0; }
-int      spu_private_voice_play_owned(uint64_t owner, unsigned slot, uint32_t bank,
-                                      const uint16_t regs[8], unsigned mode)
-{
-    (void)owner;
-    return spu_private_voice_play(slot, bank, regs, mode);
-}
-int      spu_private_voice_stop_owned(uint64_t owner, uint32_t mask) { (void)owner; (void)mask; return 0; }
-int      spu_private_voice_volume_owned(uint64_t owner, unsigned slot, uint16_t left, uint16_t right)
-{
-    (void)owner;
-    return spu_private_voice_volume(slot, left, right);
-}
-uint32_t spu_private_voice_active(void) { return 0; }

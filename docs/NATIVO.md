@@ -121,7 +121,7 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 
 - Otros 26 archivos fuera (6.300 lineas): captura de overlays, trazas de
   desarrollo que quedaban, ordenes por archivo, mouse, volante JogCon, 8 MB de RAM y restos de realidad virtual.
-  Los reemplazos van en sfex_slim.c y sfex_slim_host.cpp.
+  Los reemplazos van en sfex_slim.c.
 - Enhanced audio (segundo mezclador): Pablo la saco el mismo dia.
 - Vulkan (5.400 lineas) con PSX_ENABLE_VULKAN=OFF. Quedan OpenGL y software; una
   configuracion guardada con Vulkan abre en OpenGL.
@@ -604,6 +604,21 @@ las toma de nuevo en cada cuadro.
 - Un disco que no sirve se rechaza siempre y dice por que. Antes, uno sin indice se probaba igual, y un .iso de
   2048 bytes por sector (que no tiene musica ni voces) se aceptaba.
 - Salen: juegos de varios discos, .sbi, pistas de audio, .car / .iso, y la region PAL / JP.
+
+### Paso 5: el dibujo (25 dic 2026)
+- **Ya no se compila ningun archivo de fuente de psxrecomp.** Salen los cuatro que quedaban (5.100 lineas).
+- `sfex_draw.h` es la lista de lo que sabe hacer quien dibuja; la cumplen `sfex_gl.c` (OpenGL) y `sfex_soft.c`
+  (CPU, para cuando no hay OpenGL). sfex_gpu.c los llama directo.
+- `sfex_soft.c` da los mismos pixeles que gpu_sw_renderer.c en las cuatro escalas (tools/prueba/dibujo.c:
+  40.000 ordenes al azar por escala). No filtra texturas: en este juego tampoco lo hacia.
+- `sfex_exact.c`: la opcion PGXP. pgxp.cpp seguia los registros de la CPU; este juego guarda sus vertices
+  directo del chip, asi que basta con recordar esa copia. 10 millones de pasos al azar sin diferencias
+  (tools/prueba/exacto). Con PGXP activo, la imagen de tres repeticiones (dos con OpenGL, una por CPU) es
+  igual pixel por pixel en los cuadros comparados.
+- En la presentacion salen las peliculas de 24 bits, la pantalla ancha propia de psxrecomp y las vistas por
+  jugador en red. Salen tambien mas de 120 funciones de relleno que solo pedian los archivos que ya no estan;
+  lo que queda esta en `sfex_slim.c`.
+- Queda de psxrecomp: las cabeceras (runtime/include), libchdr, y el traductor con sus parches.
 
 ### Arranque
 

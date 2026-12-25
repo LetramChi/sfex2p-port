@@ -41,8 +41,8 @@ static int   s_band_px, s_band_y;             /* franja negra de arriba, en la v
 static int   s_scanlines, s_aa;
 static float s_scan_strength = 0.5f, s_bloom;
 
-static GLuint s_quad_prog, s_bezel, s_osd_tex, s_cpu_tex;
-static int    s_osd_w, s_osd_h, s_cpu_w, s_cpu_h;
+static GLuint s_quad_prog, s_bezel, s_osd_tex;
+static int    s_osd_w, s_osd_h;
 static struct { GLint tex, uv_rect, area, tex_size, ratio, lines, strength, pitch; } q;
 
 static GLuint s_hold_tex;                     /* la ultima imagen mostrada */
@@ -418,7 +418,6 @@ static void draw_overlays(int ww, int wh)
     const int osd_x = s_osd_in_game ? g.x + margin : margin;
 
     psx_host_hud_draw(ww, wh);
-    if (psx_capture_active()) return;
     if (host_osd_image(&px, &w, &h) && px) {
         if (s_osd_in_band && s_band_px >= 10 && h > 0 && h <= 30) {
             int f = s_band_px * 9 / 10 / h;
@@ -473,11 +472,6 @@ static void swap_window(void)
         if (f) fclose(f);
         free(rgb);
         present_shot_done(ok);
-    }
-    if (psx_capture_wants_readback() && ww > 0 && wh > 0) {
-        uint8_t *rgb = read_window(ww, wh);
-        if (rgb) psx_capture_store_frame(rgb, ww, wh);
-        free(rgb);
     }
     const Uint64 t0 = SDL_GetPerformanceCounter();
     SDL_GL_SwapWindow(s_win);
@@ -577,35 +571,6 @@ void gl_renderer_present_vram(int x, int y, int w, int h, int linear, int force_
 }
 
 /* Imagen armada por la CPU (sin uso normal: queda para partidas en red sin GPU). */
-void gl_renderer_present(const uint32_t *pixels, int w, int h, int linear, int force_4_3, int content_w,
-                         uint64_t cycle, uint64_t frame, uint64_t epoch, uint64_t generation, int lba,
-                         int delivered, uint32_t serial)
-{
-    (void)content_w; (void)cycle; (void)frame; (void)epoch; (void)generation; (void)lba; (void)delivered; (void)serial;
-    int ww, wh;
-    if (!sfex_gl_vram.ready || !pixels || w <= 0 || h <= 0) return;
-    window_size(&ww, &wh);
-    const Box b = force_4_3 ? fit(ww, wh, 4, 3) : game_box(ww, wh);
-    window_begin(ww, wh);
-    draw_bezel(ww, wh, b);
-    gl.ActiveTexture(GL_TEXTURE0);
-    if (!s_cpu_tex) s_cpu_tex = sfex_gl_texture(GL_RGBA8, 0, 0, 0, 0, GL_NEAREST);
-    glBindTexture(GL_TEXTURE_2D, s_cpu_tex);
-    if (w != s_cpu_w || h != s_cpu_h)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-    else
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-    s_cpu_w = w;
-    s_cpu_h = h;
-    const float iu = 0.5f / (float)w, iv = 0.5f / (float)h;
-    quad_begin();
-    quad(s_cpu_tex, b, iu, iv, 1.0f - iu, 1.0f - iv, linear, (float)h, h);
-    gl.UseProgram(0);
-    s_last.on = 0;
-    keep_window();
-    swap_window();
-}
-
 /* Sin imagen del juego: los paneles y el recuadro negro. */
 void gl_renderer_present_blank(void)
 {
@@ -760,8 +725,8 @@ void gl_renderer_shutdown(void)
     sfex_gl_core_shutdown();
     SDL_GL_DeleteContext(s_ctx);              /* se lleva texturas y programas */
     s_ctx = NULL;
-    s_quad_prog = s_bezel = s_osd_tex = s_cpu_tex = s_hold_tex = s_marks_rb = 0;
-    s_osd_w = s_osd_h = s_cpu_w = s_cpu_h = 0;
+    s_quad_prog = s_bezel = s_osd_tex = s_hold_tex = s_marks_rb = 0;
+    s_osd_w = s_osd_h = 0;
     s_hold_ok = 0;
     s_last.on = 0;
     Fx *fx[] = { &s_fxaa, &s_mark, &s_map, &s_bright, &s_blur, &s_glow };

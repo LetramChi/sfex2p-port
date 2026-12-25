@@ -26,7 +26,7 @@
 #include "execution_profile.h"
 #include "fntrace.h"
 #include "gpu.h"
-#include "gpu_render.h"
+#include "sfex_draw.h"
 #include "interrupts.h"
 #include "memcard.h"
 #include "psx_cycles.h"
@@ -142,7 +142,7 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry)
     /* Las filas de video se copian de a 16 bits y un bloque puede caer en direccion impar. */
     if ((p = block(o, BS_SEC_VRAM, VRAM_BYTES))) {
         static uint16_t picture[VRAM_BYTES / 2u];
-        gr_vram_transfer_out(0, 0, 1024, 512, picture);
+        sfex_draw->get_all(picture);
         memcpy(p, picture, VRAM_BYTES);
     }
     block_part(o, BS_SEC_SPU, spu_snapshot_bytes(), spu_snapshot_write);
@@ -325,7 +325,7 @@ static int apply(const Part part[32], CPUState* cpu)
     int ok = gpu_snapshot_read(P(BS_SEC_GPU));
     static uint16_t picture[VRAM_BYTES / 2u];
     memcpy(picture, part[BS_SEC_VRAM].p, VRAM_BYTES);
-    gr_vram_transfer_in(0, 0, 1024, 512, picture);
+    sfex_draw->put(0, 0, 1024, 512, picture);
     ok = ok && spu_snapshot_read(P(BS_SEC_SPU));
     memcpy(spu_get_ram_ptr(), part[BS_SEC_SPURAM].p, part[BS_SEC_SPURAM].len);
     ok = ok && cdrom_snapshot_read(P(BS_SEC_CDROM)) && dma_snapshot_read(P(BS_SEC_DMA)) &&
@@ -402,8 +402,6 @@ static void cancel(void)
     if (s_anchor.saving || s_anchor.loading) anchor_done(-1);
     update_pending();
 }
-int  savestate_title_blocked(void) { return s_blocked; }
-void savestate_set_title_blocked(int blocked) { if ((s_blocked = blocked != 0)) cancel(); }
 
 static int allowed(int load, int slot)
 {
@@ -510,7 +508,6 @@ void savestate_configure(const char* dir, uint32_t kernel, uint32_t entry, const
     }
 }
 const char* savestate_root_dir(void) { return s_root; }
-void savestate_bios_token_for_image(const char* id, int own, char* out, size_t cap) { (void)id; (void)own; snprintf(out, cap, "states"); }
 /* Con archivos del juego cambiados (mods de contenido) los estados llevan su firma en el nombre. */
 static int slot_file(int slot, const char* kind, char* out, size_t cap)
 {
@@ -656,7 +653,3 @@ void savestate_poll(CPUState* cpu, uint32_t hint)
 }
 
 /* --- lo que preguntan otras partes de psxrecomp y el port no usa ----------------------------------------- */
-void boot_state_trigger_capture(const CPUState* cpu) { (void)cpu; }
-/* Un solo disco. */
-int  savestate_disc_scope(void) { return 0; }
-int  savestate_slot_disc(int slot) { (void)slot; return 0; }

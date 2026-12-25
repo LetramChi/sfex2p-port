@@ -254,12 +254,3 @@ void     psx_snapshot_host_call_reset(void) { s_host_calls = 0; }
 unsigned psx_snapshot_host_call_depth(void) { return s_host_calls; }
 
 /* --- lo que pregunta psxrecomp ------------------------------------------------------------------------------------ */
-uint32_t cycles_to_next_event(void)
-{
-    extern uint32_t timers_cycles_to_irq(uint32_t), cdrom_cycles_to_irq(uint32_t), dma_cycles_to_irq(uint32_t);
-    uint32_t best = i_mask & 1u << IRQ_VBLANK ? interrupts_cycles_to_vblank() : 0xFFFFFFFFu, n;
-    if ((n = timers_cycles_to_irq(i_mask)) < best) best = n;
-    if ((n = cdrom_cycles_to_irq(i_mask)) < best) best = n;
-    if ((n = dma_cycles_to_irq(i_mask)) < best) best = n;
-    return best;
-}
