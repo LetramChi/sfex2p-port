@@ -13,7 +13,7 @@
  *  - Lo que rige en la partida (`run`) se fija al arrancar; el menu cambia lo elegido
  *    (`pick`) y, si la funcion lo admite, tambien lo que rige. */
 #include "cpu_state.h"
-#include "iso_reader.h"
+#include "sfex_image.h"
 #include "mod_plugins.h"
 #include "mod_runtime.h"            /* ModFunctionEntryContext, para fntrace.c y el cambio de tarea */
 #include "sfex_options.h"
@@ -414,57 +414,14 @@ const char* menu_error(void*) { return s_error.c_str(); }
 
 /* ---- los archivos del juego (data/ o la imagen) --------------------------------------- */
 std::filesystem::path s_disc;
-PS1::ISOReader* s_mounted;              /* el que abrio sfex_disc.c */
-PS1::ISOReader s_early;                 /* antes de eso, para lo que lee al activarse */
+SfexImage* s_mounted;                   /* el que abrio sfex_disc.c */
+SfexImage s_early;                      /* antes de eso, para lo que lee al activarse */
 
-PS1::ISOReader* files()
+SfexImage* files()
 {
     if (s_mounted) return s_mounted;
-    if (!s_early.IsOpen() && !s_early.Open(s_disc.string())) return nullptr;
+    if (!s_early.is_open() && !s_early.open(s_disc).empty()) return nullptr;
     return &s_early;
-}
-bool sector(PS1::ISOReader& disc, uint32_t lba, uint8_t* out)
-{
-    uint8_t raw[2352];
-    if (!disc.ReadRawSector(lba, raw)) return disc.ReadSector(lba, out);
-    if (raw[15] != 1 && (raw[15] != 2 || (raw[18] & 0x20u))) return false;      /* no es de datos */
-    std::memcpy(out, raw + (raw[15] == 1 ? 16 : 24), 2048);
-    return true;
-}
-uint32_t le32(const uint8_t* p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-
-/* Busca "CARPETA/ARCHIVO.EXT" en los directorios del disco. */
-bool find(PS1::ISOReader& disc, std::string path, uint32_t& lba, uint32_t& size)
-{
-    uint8_t s[2048];
-    if (!sector(disc, 16, s) || std::memcmp(s + 1, "CD001", 5)) return false;
-    lba = le32(s + 158);
-    size = le32(s + 166);
-    bool directory = true;
-    for (char& c : path) c = c == '\\' ? '/' : (char)std::toupper((unsigned char)c);
-    for (size_t at = 0; at < path.size();) {
-        const size_t end = std::min(path.find('/', at), path.size());
-        const std::string want = path.substr(at, end - at);
-        at = end + 1;
-        if (want.empty()) continue;
-        if (!directory) return false;
-        bool found = false;
-        for (uint32_t i = 0, n = (size + 2047u) / 2048u; i < n && !found; i++) {
-            if (!sector(disc, lba + i, s)) return false;
-            for (uint32_t p = 0; p + 33u < 2048u && s[p] && p + s[p] <= 2048u; p += s[p]) {
-                std::string name((const char*)s + p + 33, std::min<size_t>(s[p + 32], 2048u - p - 33u));
-                name = name.substr(0, name.find(';'));
-                if (name != want) continue;
-                directory = (s[p + 25] & 2u) != 0;
-                lba = le32(s + p + 2);
-                size = le32(s + p + 10);
-                found = true;
-                break;
-            }
-        }
-        if (!found) return false;
-    }
-    return !directory && size;
 }
 
 }  // namespace
@@ -726,39 +683,35 @@ void     psx_mod_write_code_word(uint32_t a, uint32_t v)
 /* ---- archivos del juego -------------------------------------------------------------------------------- */
 void* iso_open(const char* path)
 {
-    auto* disc = new PS1::ISOReader();
-    if (!disc->Open(path)) { delete disc; return nullptr; }
-    s_early.Close();
+    auto* disc = new SfexImage();
+    if (!disc->open(path).empty()) { delete disc; return nullptr; }
+    s_early.close();
     return s_mounted = disc;
 }
 void iso_close(void* disc)
 {
     if (disc == s_mounted) s_mounted = nullptr;
-    delete static_cast<PS1::ISOReader*>(disc);
+    delete static_cast<SfexImage*>(disc);
 }
-int iso_mounted_read_raw(uint32_t lba, uint8_t* out) { return s_mounted && s_mounted->ReadRawSector(lba, out); }
+int iso_mounted_read_raw(uint32_t lba, uint8_t* out) { return s_mounted && s_mounted->raw(lba, out); }
 
 int psx_mod_disc_file_extent(const char* path, uint32_t* lba, uint32_t* size)
 {
-    PS1::ISOReader* disc = path && *path ? files() : nullptr;
-    *lba = *size = 0;
-    if (disc && find(*disc, path, *lba, *size)) return 1;
-    *lba = *size = 0;
-    return 0;
+    SfexImage* disc = path && *path ? files() : nullptr;
+    SfexImage::File f;
+    const bool found = disc && disc->find(path, f) && !f.folder && f.bytes;
+    *lba = found ? f.lba : 0;
+    *size = found ? f.bytes : 0;
+    return found;
 }
 /* Sin destino: solo el tamano. */
 int psx_mod_read_disc_file(const char* path, void* out, uint32_t room, uint32_t* size)
 {
-    uint32_t lba = 0, bytes = 0;
+    SfexImage::File f;
     *size = 0;
-    if (!psx_mod_disc_file_extent(path, &lba, &bytes)) return 0;
-    if (out && room < bytes) return 0;
-    for (uint32_t at = 0; out && at < bytes; at += 2048u) {
-        uint8_t s[2048];
-        if (!sector(*files(), lba + at / 2048u, s)) return 0;
-        std::memcpy((uint8_t*)out + at, s, std::min(2048u, bytes - at));
-    }
-    *size = bytes;
+    if (!psx_mod_disc_file_extent(path, &f.lba, &f.bytes)) return 0;
+    if (out && (room < f.bytes || !files()->read(f, (uint8_t*)out))) return 0;
+    *size = f.bytes;
     return 1;
 }
 

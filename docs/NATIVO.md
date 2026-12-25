@@ -594,13 +594,20 @@ las toma de nuevo en cada cuadro.
 - Salen de config.ini las acciones que no hacian nada: AnalogMode, OpenLauncher, MouseCapture, CaptureMark
   y Rewind. Si estan escritas, se ignoran.
 - Salen de settings.toml memcard.enable1 / enable2: las ranuras estan siempre (los .mcs las llenan).
-- Quedan: disc_identity, disc_path, cue_sheet, image_reader (disco); gpu_render, gpu_sw_renderer, pgxp,
-  pgxp_session (dibujo). Despues, las cabeceras, los parches de fuentes que ya no se compilan y, al final,
-  el traductor (queda como herramienta).
+
+### Paso 5: el disco (25 dic 2026)
+- De 8 archivos de psxrecomp quedan 4, todos de dibujo: gpu_render, gpu_sw_renderer, pgxp, pgxp_session.
+- `sfex_image.cpp` lee el disco: .bin, .cue (y su .bin, aunque lo hayan renombrado junto con el .cue), .chd o
+  data/. `sfex_folder.h` es el formato de data/ (antes en el patch 0021). Comparado con el lector anterior
+  en .cue, .chd y data/: los 190.104 sectores, los 384 archivos y la firma son iguales.
+- `sfex_data_choose` y `sfex_setup_run` se llaman directo, sin registro de proveedores.
+- Un disco que no sirve se rechaza siempre y dice por que. Antes, uno sin indice se probaba igual, y un .iso de
+  2048 bytes por sector (que no tiene musica ni voces) se aceptaba.
+- Salen: juegos de varios discos, .sbi, pistas de audio, .car / .iso, y la region PAL / JP.
 
 ### Arranque
 
 En cada apertura psxrecomp volvia a leer los 447 MB de data/ para calcular su firma
-(3,7 s en la maquina de pruebas). El patch 0021 usa la firma que ya trae disc.map,
+(3,7 s en la maquina de pruebas). Ahora se usa la firma que ya trae disc.map,
 comprobada al crear la copia; al abrir se revisa el tamano de cada archivo. Desde un
 .cue no cambia nada.

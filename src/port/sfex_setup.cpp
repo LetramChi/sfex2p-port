@@ -1,7 +1,6 @@
 /* sfex2p-port: el arranque sin launcher (docs/NATIVO.md).
  *
- * psxrecomp llama a run() antes de cada partida (set_first_run_provider, patch
- * 0024). Con los archivos en data/ contesta de inmediato y no se ve nada. Si no:
+ * sfex_host.cpp llama a sfex_setup_run() antes de cada partida. Con los archivos en data/ contesta de inmediato y no se ve nada. Si no:
  *
  *   - conoce la imagen del disco: la copia a data/ y muestra el avance;
  *   - no la conoce, o es de otro juego: la pide (boton, o soltarla en la ventana);
@@ -9,7 +8,6 @@
  *
  * Se maneja con mouse, teclado o control. La ventana es propia y se cierra antes
  * de que el juego abra la suya. */
-#if defined(PSX_SDL3)
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -21,11 +19,11 @@
 #include <string>
 #include <vector>
 
-#include "disc_folder.h"
-#include "disc_path.h"
 #include "font8x8_basic.h"
 #include "sfex_data.h"
+#include "sfex_image.h"
 #include "sfex_panel.h"
+#include "sfex_setup.h"
 extern "C" {
 #include "sfex_log.h"
 }
@@ -110,11 +108,11 @@ struct Button { Act act; const char* label; SDL_FRect box; };
 
 class Setup {
 public:
-    explicit Setup(const PSXRecompV4::FirstRun& ask) : ask_(ask), image_(ask.disc) {}
+    explicit Setup(const SfexFirstRun& ask) : ask_(ask), image_(ask.disc) {}
 
     fs::path run() {
         if (image_known()) {
-            const std::string why = ask_.check(image_);
+            const std::string why = sfex_image_check(image_);
             if (why.empty()) copy();
             else choose(why);
         } else {
@@ -147,7 +145,7 @@ private:
     void finish(const fs::path& p) { result_ = p; over_ = true; }
     void take(const std::string& utf8) {
         fs::path p = fs::u8path(utf8);
-        const std::string why = ask_.check(p);
+        const std::string why = sfex_image_check(p);
         sfex_logf("sfex: primera vez: %s\n", why.empty() ? "disco aceptado" : why.c_str());
         if (!why.empty()) return choose(why);
         image_ = p;
@@ -377,7 +375,7 @@ private:
         return "From: " + std::string(u.begin(), u.end());
     }
 
-    const PSXRecompV4::FirstRun& ask_;
+    const SfexFirstRun& ask_;
     fs::path image_, result_;
     Page page_ = Page::Ask;
     std::string error_;
@@ -391,21 +389,15 @@ private:
     Canvas c_;
 };
 
-fs::path run(const PSXRecompV4::FirstRun& ask) {
+}  // namespace
+
+fs::path sfex_setup_run(const SfexFirstRun& ask) {
     /* Un disc.map recordado es el de data/: vale si los archivos siguen ahi. */
     const bool kept = PS1::DiscFolder::is_map(ask.disc);
     fs::path map = sfex_data_ready(ask.saves, kept ? fs::path{} : ask.disc);
     if (map.empty() && sfex_data_image_here(ask.disc)) {
         /* La imagen recordada es de otro juego, pero los archivos ya estan. */
-        fs::path p = ask.disc;
-        if (!ask.check(p).empty()) map = sfex_data_ready(ask.saves, {});
+        if (!sfex_image_check(ask.disc).empty()) map = sfex_data_ready(ask.saves, {});
     }
     return map.empty() ? Setup(ask).run() : map;
 }
-
-struct Register {
-    Register() { PSXRecompV4::set_first_run_provider(run); }
-} g_register;
-
-}  // namespace
-#endif
