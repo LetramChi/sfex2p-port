@@ -4,7 +4,9 @@
 emulador: el código del disco se traduce a C y se compila, y el video, el sonido, los controles
 y los guardados son del port.
 
-**Necesitas tu propio disco.** Este repo no trae nada del juego, y no hace falta una BIOS de PlayStation.
+**Necesitas tu propio disco.** Este repo no trae archivos del juego, y no hace falta una BIOS de PlayStation.
+
+![Pelea en la ventana 16:9, con el historial de botones a los lados](docs/capturas/pelea.jpg)
 
 | Sistema | Estado |
 |---|---|
@@ -30,6 +32,9 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
 - Ventana 16:9 con paneles laterales (historial de botones, personaje y victorias), o 4:3 clásica.
   La pelea mantiene las proporciones del arcade.
 - Resolución interna alta, corrección de texturas y vértices (PGXP), suavizado y filtros CRT.
+- Las opciones están en el menú F1, con el juego abierto.
+
+![Menú F1, página de video](docs/capturas/menu.jpg)
 
 **Contenido**
 
