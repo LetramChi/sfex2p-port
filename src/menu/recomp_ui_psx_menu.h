@@ -12,7 +12,7 @@
  *     are psxrecomp's Image Filtering mod now, not menu rows.)
  *     Disc: selected disc and Insert disc and resume (multi-disc titles,
  *     through the runtime's tray policy).
- *   - Opens with F10 or Ctrl+L, or Select + L3 on a controller; arrows,
+ *   - Opens with F1, or the PS / Guide button on a controller; arrows,
  *     Enter/Space, Esc/Backspace, D-pad, Cross/Circle navigate.
  *
  * psxrecomp uses this provider when the title registers none (recomp-ui is

@@ -683,7 +683,7 @@ int preset_apply(int preset) {
 recomp_ui_psx_hotkey_label_fn g_hotkey_label = nullptr;
 struct HotkeyRow { const char *label, *desc; int action; const char *fallback; };
 const HotkeyRow kHotkeys[] = {   // action = HostKeymapAction, -1 = fixed key
-    {"Game menu", "This menu. On a controller: the PS / Guide button, or the one chosen in Controls > Menu button.", -1, "F1 / F10"},
+    {"Game menu", "This menu. On a controller: the PS / Guide button, or the one chosen in Controls > Menu button.", -1, "F1"},
     {"Record dummy", "Practice: records the dummy with your controller (also L3). Again: stop.", -1, "F4"},
     {"Play dummy", "Practice: plays the recording (also R3).", -1, "F2"},
     {"Save states", "Save and load slots with pictures.", 6, "F7"},
@@ -693,11 +693,10 @@ const HotkeyRow kHotkeys[] = {   // action = HostKeymapAction, -1 = fixed key
     {"Fast forward (toggle)", "Press again to return to normal speed.", 8, "F9"},
     {"Fullscreen", "Switch between window and fullscreen. F11 works too.", 0, "Alt+Return"},
     {"Scanlines", "Turn the scanlines on or off.", 7, "F6"},
-    {"Performance info", "Frame rate and timings on screen.", 4, "F"},
+    {"Performance info", "Frame rate and timings on screen.", 4, "F3"},
     {"Volume up", "", 2, "Keypad +"},
     {"Volume down", "", 3, "Keypad -"},
-    {"Swap controller ports", "Controller 1 to port 2 and back.", 15, "Ctrl+F6"},
-    {"Exit dialog", "Asks before closing the game (Mode Select / title).", -1, "Esc"},
+    {"Exit game", "Asks before closing the game, on any screen. In this menu it goes back.", -1, "Esc"},
 };
 const size_t kHotkeyCount = sizeof kHotkeys / sizeof kHotkeys[0];
 int hotkey_of(const RecompRuntimeUiItem *item) {

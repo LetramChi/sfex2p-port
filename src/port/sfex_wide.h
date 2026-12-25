@@ -27,7 +27,7 @@ int  sfex_image_full(void);
 void sfex_image_shape_refresh(void);
 /* Vuelve a aplicar la posicion de la imagen (Auto depende de la franja). */
 void sfex_image_position_refresh(void);
-/* Callback de opcion en vivo del feature wide-overlay (menu F10). */
+/* Callback de opcion en vivo del feature wide-overlay (menu F1). */
 int  sfex_wide_option_changed(const char* option_id, const char* value);
 
 /* Estado del control de un jugador (botones PS1, 1 = presionado), llamado

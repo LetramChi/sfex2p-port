@@ -237,7 +237,7 @@ void sfex_replay_note_result(int winner, int rounds_p1, int rounds_p2)
     s_res_rounds[1] = rounds_p2 < 0 ? 0 : rounds_p2 > 9 ? 9 : rounds_p2;
 }
 
-/* --- menu F10 ---------------------------------------------------------------- */
+/* --- menu F1 ---------------------------------------------------------------- */
 /* La lista se relee si quedo pendiente y, con el menu abierto, cada pocos
  * segundos (archivos copiados a mano a la carpeta aparecen solos). */
 static int m_count(void)

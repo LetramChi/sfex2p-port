@@ -33,7 +33,7 @@ ports), `psx_menu_provider.cpp` (opciones y navegacion), `psx_menu_controls.cpp`
 
 | | Teclado | Control | Mouse |
 |---|---|---|---|
-| Abrir / cerrar | F1 (tambien F10 y Ctrl+L) | PS / Guide, y el de Menu button; START cierra | |
+| Abrir / cerrar | F1 | PS / Guide, y el de Menu button; START cierra | |
 | Mover | Arriba / Abajo | cruz, palanca izquierda | puntero, rueda |
 | Abrir categoria, cambiar valor | Derecha, Enter | Derecha, ✕ | boton izquierdo |
 | Valor anterior; volver si la linea no tiene valor | Izquierda | Izquierda | |
@@ -53,15 +53,15 @@ que START + golpe y el reinicio L1+L2+R1+R2+START+SELECT siguen igual.
 
 | Tecla | Que hace |
 |---|---|
-| F1, F10 | Menu |
+| F1 | Menu |
 | F2 / F4 | Practice: reproducir / grabar al dummy (R3 / L3). F4 graba tambien en el port de KOF XI Atomiswave |
-| F3 | Modo del control (runtime) |
+| F3 | Mostrar FPS (antes la tecla F) |
 | F5 / Shift+F5 | Guardar / cargar estado rapido |
-| F6 / Ctrl+F6 | Scanlines / intercambiar puertos |
+| F6 | Scanlines |
 | F7 | Estados |
 | F9 | Avance rapido |
-| F11 | Pantalla completa / ventana (tambien Alt+Enter y Ctrl+F) |
-| F12 | Libre |
+| F11 | Pantalla completa / ventana (tambien Alt+Enter) |
+| F8, F10, F12 | Libres |
 
 ## Secciones (formato comun a los ports, 13 dic 2026)
 

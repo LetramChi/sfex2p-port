@@ -1868,7 +1868,7 @@ static void apply_replay_p1_to_sio(void) {
                        g_replay_p1_sticks[3]);
 }
 
-/* Live port swap (Ctrl+F6): the first pad answers on console Port 2 and the
+/* Live port swap (menu, CONTROLS > Controller 1 port): the first pad answers on console Port 2 and the
  * second on Port 1 (sio_set_pads_swapped). Like moving the plugs, it is host
  * state and is not saved in a save state. It needs no second player: in a
  * one-player title the pad moves to Port 2 and Port 1 is empty. */
@@ -2278,7 +2278,7 @@ static void savestate_menu_host_pause_loop(void) {
     savestate_input_guard_arm();
 }
 
-/* Ctrl+F6: move controller 1 to console Port 2, or back. Held buttons are
+/* Move controller 1 to console Port 2, or back. Held buttons are
  * released, as after a pad reconnect. */
 static void controller_port_swap_toggle(void) {
     g_controller_ports_swapped = !g_controller_ports_swapped;
@@ -2341,12 +2341,6 @@ static bool drain_host_events() {
                 savestate_menu_toggle(key);
             }
             else if (!key_repeat &&
-                     host_keymap_match_event(HOST_KEYMAP_SWAP_CONTROLLER_PORTS,
-                                             (int)key, (int)scancode,
-                                             (int)mod)) {
-                controller_port_swap_toggle();
-            }
-            else if (!key_repeat &&
                      (host_keymap_match_event(HOST_KEYMAP_QUICK_SAVE,
                                               (int)key, (int)scancode, (int)mod) ||
                       host_keymap_match_event(HOST_KEYMAP_QUICK_LOAD,
@@ -2394,7 +2388,7 @@ static bool drain_host_events() {
                                                 (int)mod)) {
                 host_volume_adjust(-5);
             }
-            /* Fullscreen toggle: Alt+Enter or Cmd/Ctrl+F. Toggles between
+            /* Fullscreen toggle: Alt+Enter (F11 has its own handler). Toggles between
              * windowed and the CONFIGURED tri-state mode (g_fullscreen: 1
              * borderless desktop fullscreen keeping the desktop resolution
              * and letterboxing the image, or 2 exclusive fullscreen — a

@@ -60,7 +60,7 @@ static uint32_t s_prev_pressed[2];
 static int s_axis_dir;          /* stick izquierdo: -1/0/+1 para detectar flanco */
 
 /* Opcion "Hold SELECT": mantenido (solo, sin otro boton) en cualquier pantalla y con
- * cualquier jugador abre el menu F10: sirve en sticks y hitbox sin L3. El
+ * cualquier jugador abre el menu F1: sirve en sticks y hitbox sin L3. El
  * juego lo sigue recibiendo: fuera de Practice no lo usa; en Practice SELECT
  * es su reinicio de posicion (se reinicia tambien al mantenerlo). Va por
  * tiempo, no por cuadros: lo revisan los vblank de exit-dialog y de
@@ -937,7 +937,7 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);
-    /* Opciones que el menu F10 cambia en vivo. */
+    /* Opciones que el menu F1 cambia en vivo. */
     psx_mod_register_option_changed_plugin("sfex.image-position", image_position_option_changed);
     psx_mod_register_option_changed_plugin("sfex.wide-overlay", sfex_wide_option_changed);
     sfex_blood_register();               /* sangre como en JP (sfex_blood.c) */

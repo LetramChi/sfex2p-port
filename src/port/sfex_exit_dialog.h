@@ -40,7 +40,7 @@ SfexDlgResult sfex_dlg_input(SfexDlgAction a);
 /* Indicador "mantener START": dibuja en la misma imagen un recuadro con
  * HOLD START TO EXIT y una barra de progreso (0..100). No abre el dialogo. */
 void sfex_dlg_render_hold(const char* label, int percent);
-/* SELECT mantenido abre el menu F10 (sfex_port.c); lo llaman los vblank del port. */
+/* SELECT mantenido abre el menu F1 (sfex_port.c); lo llaman los vblank del port. */
 void sfex_select_hold_vblank(void);
 
 /* Imagen RGBA8 (SFEX_DLG_W x SFEX_DLG_H, filas de arriba hacia abajo). */
