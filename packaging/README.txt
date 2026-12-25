@@ -31,6 +31,13 @@ If Windows shows "Windows protected your PC", press "More info" and then
 "Run anyway" (the .exe is not signed).
 
 
+PICTURE
+-------
+The full picture is shown, as in the arcade: the PlayStation game cuts the top
+12 lines (a black band) and stretches the image about 5% taller. Here those
+lines are drawn and the proportions are the arcade ones. It is always on.
+
+
 CONTROLS
 --------
 - Game menu (options, controls, quit): F1. On the controller: the PS / Guide
