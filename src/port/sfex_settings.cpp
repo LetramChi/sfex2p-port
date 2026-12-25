@@ -72,8 +72,6 @@ const Setting kSettings[] = {
     {"disc.path", "", Text},
     {"memcard.card1", "", Text},
     {"memcard.card2", "", Text},
-    {"memcard.enable1", "true", Flag},
-    {"memcard.enable2", "true", Flag},
     /* El juego es de control digital: en modo analogo ignora todos los botones. */
     {"controller.p1_device", "keyboard", Text},
     {"controller.p1_mode", "digital", Choice, 0, 0, kModes},
