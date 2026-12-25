@@ -10,10 +10,10 @@ psxrecomp. De a una etapa, con el juego funcionando al final de cada una.
 | 3. Carga directa | Leer esos archivos sin simular el lector de CD | Hecha: archivos y musica |
 | 4. Sin BIOS | Las funciones de BIOS que el juego usa, reescritas en C | Hecha; Pablo en Windows: arranque, sonido y guardado de Director bien |
 | 5. Codigo compilado | Todo el juego en C desde el inicio, overlays incluidos | Hecha; Pablo en Windows: Director, clones y memory card bien |
-| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | En curso: controles, sonido, CD y ordenes de video hechos; siguen el dibujo con OpenGL y la base del programa |
+| 6. Controles, sonido y video propios | Reemplazar la consola imitada; el video es lo mas dificil | Hecha (25 dic 2026): el ejecutable no usa nada de psxrecomp. Falta que Pablo pruebe las ultimas tres entregas en Windows |
 | 7. Decompilacion | C legible, matching; 999 funciones conocidas en el ejecutable | |
 
-Al terminar la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
+Desde la 6 no queda psxrecomp en el juego (si en la generacion del codigo,
 hasta la 7). Netplay: el de psxrecomp depende de su consola; GekkoNet encaja
 mejor con esta meta. Pablo (23 dic 2026): primero el juego sin
 psxrecomp; el netplay se analiza cuando eso este listo. Licencia: PolyForm Noncommercial mientras quede codigo suyo.
@@ -631,6 +631,18 @@ las toma de nuevo en cada cuadro.
 - Sale la pistola (GunCon) de keybinds.ini. Si un archivo la tiene escrita, se ignora.
 - Comprobado contra la version anterior: imagen igual pixel por pixel en cinco cuadros de dos repeticiones
   (OpenGL y por CPU), y tres repeticiones que terminan en el mismo ciclo.
+
+### Paso 5: limpieza de lo que el juego no usa (25 dic 2026)
+- `sfex_host.cpp` baja de 5.567 a unas 4.000 lineas. Salen la red de psxrecomp, saltar videos, la pantalla
+  ancha interna, mouse, pistola, rebobinado, las medidas de rendimiento y la prueba de OpenGL sin ventana.
+- Sale `recomp_launcher.h` (3.400 lineas: la interfaz del launcher, con lobby, cuentas y catalogo de mods).
+  El menu F1 usaba 15 datos de ella: quedan en `src/menu/menu_data.h`.
+- El contrato entre el menu y el programa (`PsxMenuHost`) pierde los cambios de disco y las versiones.
+- Los ajustes de video son cuatro (pantalla completa, quien dibuja, resolucion, vsync) y se aplican en
+  `video_apply`.
+- Sale el modo del control de settings.toml (`controller.pN_mode`): siempre fue digital. Si esta escrito,
+  se ignora.
+- Salen las capturas PNG que pedia el depurador de psxrecomp (`sfex_png.c`).
 
 ### Arranque
 

@@ -4,7 +4,7 @@
 #ifdef __cplusplus
 #include <filesystem>
 #include <string>
-struct RecompLauncherCModProvider;
+struct MenuPages;
 
 /* Lee lo elegido (mods/state.toml). */
 void sfex_options_initialize(const std::filesystem::path& root);
@@ -13,7 +13,7 @@ void sfex_options_commit(const std::filesystem::path& disc);
 /* Las que cambian la partida, para las repeticiones. */
 const std::string& sfex_options_fingerprint();
 /* Las paginas del menu F1. */
-const RecompLauncherCModProvider* sfex_options_launcher_provider();
+const MenuPages* sfex_options_pages();
 extern "C" {
 #endif
 

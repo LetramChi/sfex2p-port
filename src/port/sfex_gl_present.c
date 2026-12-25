@@ -19,11 +19,8 @@
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
-#include "sfex_png.h"
 #pragma GCC diagnostic pop
 
-extern int  present_shot_take(char *out, int n);
-extern void present_shot_done(int ok);
 
 typedef struct Box { int x, y, w, h; } Box;   /* pixeles de la ventana; y desde arriba salvo aviso */
 
@@ -437,40 +434,12 @@ static void draw_overlays(int ww, int wh)
     psx_host_overlay_draw(ww, wh);
 }
 
-/* La ventana en RGB, primera fila arriba. El que llama libera. */
-static uint8_t *read_window(int ww, int wh)
-{
-    const size_t row = (size_t)ww * 3;
-    uint8_t *up = malloc(row * (size_t)wh), *out = malloc(row * (size_t)wh);
-    if (up && out) {
-        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, ww, wh, GL_RGB, GL_UNSIGNED_BYTE, up);
-        glPixelStorei(GL_PACK_ALIGNMENT, 4);
-        for (int y = 0; y < wh; y++) memcpy(out + (size_t)y * row, up + (size_t)(wh - 1 - y) * row, row);
-    } else {
-        free(out);
-        out = NULL;
-    }
-    free(up);
-    return out;
-}
-
 static void swap_window(void)
 {
-    char path[512];
     int ww, wh;
     window_size(&ww, &wh);
     if (ww > 0 && wh > 0) draw_overlays(ww, wh);
     host_osd_present_done();
-    if (present_shot_take(path, (int)sizeof path)) {
-        uint8_t *rgb = ww > 0 && wh > 0 ? read_window(ww, wh) : NULL;
-        FILE *f = rgb ? fopen(path, "wb") : NULL;
-        const int ok = f && png_write_rgb(f, rgb, (uint32_t)ww, (uint32_t)wh);
-        if (f) fclose(f);
-        free(rgb);
-        present_shot_done(ok);
-    }
     const Uint64 t0 = SDL_GetPerformanceCounter();
     SDL_GL_SwapWindow(s_win);
     sfex_presented();
@@ -509,7 +478,7 @@ static void keep_window(void)
 /* ------------------------------------------------------------------------ */
 /* Lo que muestra main.cpp                                                  */
 
-void gl_renderer_present_vram(int x, int y, int w, int h, int linear, int force_4_3)
+void gl_renderer_present_vram(int x, int y, int w, int h, int linear)
 {
     const SfexGlVram *V = &sfex_gl_vram;
     int ww, wh;
@@ -526,7 +495,7 @@ void gl_renderer_present_vram(int x, int y, int w, int h, int linear, int force_
     sfex_gl_frame_shown();
 
     window_size(&ww, &wh);
-    Box b = force_4_3 ? fit(ww, wh, 4, 3) : game_box(ww, wh);
+    Box b = game_box(ww, wh);
     window_begin(ww, wh);
     draw_bezel(ww, wh, b);
     /* Franja negra de arriba (el overscan): la imagen empieza mas abajo. */

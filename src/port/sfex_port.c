@@ -175,9 +175,7 @@ static int attack_button(int player, int attack)
 }
 static const PsxMenuProvider* menu_provider(void)
 {
-    const PsxMenuProvider* p = psx_menu_provider();
-    if (!p) p = recomp_ui_psx_menu_provider();
-    return p;
+    return recomp_ui_psx_menu_provider();
 }
 static int forward_to_menu(const void* event)
 {
@@ -491,16 +489,8 @@ void sfex_hooks_session_start(void) { s_hooks_bound = 0; }
 
 /* El menu F1 (src/menu), la lista de repeticiones que muestra y los pedidos de abrirlo,
  * que pueden venir de otro hilo. */
-static const PsxMenuProvider* s_provider;
 static const PsxReplayMenu*   s_replays;
 static atomic_int s_open_wanted;
-int psx_menu_set_provider(const PsxMenuProvider* p)
-{
-    if (p && p->abi_version != PSX_MENU_ABI_VERSION) return 0;
-    s_provider = p;
-    return 1;
-}
-const PsxMenuProvider* psx_menu_provider(void) { return s_provider; }
 void psx_menu_set_replay_menu(const PsxReplayMenu* m) { s_replays = m; }
 const PsxReplayMenu* psx_menu_replay_menu(void) { return s_replays; }
 void psx_menu_request_open(void) { atomic_store(&s_open_wanted, 1); }
@@ -960,7 +950,6 @@ __attribute__((constructor)) static void sfex_register(void)
     sfex_loads_register();               /* sin pantallas de carga (sfex_loads.c) */
     sfex_netbench_install();             /* SFEX_NET_BENCH=1: prueba del rollback */
     /* El menu F1 (src/menu), con los nombres de las teclas y los golpes de cada boton. */
-    psx_menu_set_provider(recomp_ui_psx_menu_provider());
     recomp_ui_psx_menu_set_hotkey_label(hotkey_label);
     recomp_ui_psx_menu_set_attack_buttons(attack_button);
 }

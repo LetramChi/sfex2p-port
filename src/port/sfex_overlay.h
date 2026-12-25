@@ -8,8 +8,8 @@
 extern "C" {
 #endif
 
-struct RecompLauncherCGameInfo;
-struct RecompLauncherCSettings;
+struct MenuInfo;
+struct MenuDevices;
 
 /* --- pausa, velocidad y dibujos encima --- */
 int  psx_host_pause_push(const char *reason);
@@ -35,56 +35,31 @@ void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int
 /* --- ajustes de video --- */
 typedef struct PsxHostVideoSettings {
     int fullscreen;
-    int frame_generation;
-    int renderer;
-    int internal_resolution;
-    int supersampling;
-    int render_thread;
-    int present_thread;
-    int supersample_milli;
-    int vsync;
+    int renderer;                       /* 0 por CPU, 1 OpenGL */
+    int internal_resolution;            /* PSX_IR_* (sfex_window.h) */
+    int vsync;                          /* 0 no, 1 si, 2 vrr, -1 adaptable */
 } PsxHostVideoSettings;
-#define PSX_HOST_VIDEO_HAS_VSYNC 1
-#define PSX_VIDEO_RESTART_RENDERER    (1u << 0)
-#define PSX_VIDEO_RESTART_RESOLUTION  (1u << 1)
-#define PSX_VIDEO_LIVE_FULLSCREEN     (1u << 0)
-#define PSX_VIDEO_LIVE_VSYNC          (1u << 8)
-#define PSX_VIDEO_LIVE_FRAME_GEN      (1u << 6)
-#define PSX_VIDEO_LIVE_RESOLUTION     (1u << 7)
-unsigned psx_host_video_live_changes(const PsxHostVideoSettings *prev,
-                                     const PsxHostVideoSettings *next);
-unsigned psx_host_video_restart_bits(const PsxHostVideoSettings *boot,
-                                     const PsxHostVideoSettings *next);
-unsigned psx_host_video_restart_bits_backend(const PsxHostVideoSettings *boot,
-                                             const PsxHostVideoSettings *next, int res_live_ok);
 
 /* --- el menu --- */
-#define PSX_MENU_ABI_VERSION 2
-#define PSX_MENU_HOST_HAS_DEFAULT_SELECTION 1
-#define PSX_MENU_HOST_HAS_SESSION 1
 enum {
     PSX_MENU_SESSION_WINDOW_SCALE = 1,
     PSX_MENU_SESSION_VOLUME = 2,
     PSX_MENU_SESSION_CONTROLLER_PORT = 3,
-    PSX_MENU_SESSION_REINSERT_DISC = 4
+    PSX_MENU_SESSION_RESTART_GAME = 5,
+    PSX_MENU_SESSION_INTERNAL_RESOLUTION = 6,
+    PSX_MENU_SESSION_PGXP = 7,
+    PSX_MENU_SESSION_CRT_FILTER = 8,
+    PSX_MENU_SESSION_ANTIALIASING = 9,
+    PSX_MENU_SESSION_SCANLINES = 10,
+    PSX_MENU_SESSION_SMOOTHING = 11,
+    PSX_MENU_SESSION_TEXTURE_FILTERING = 12,
+    PSX_MENU_SESSION_DITHERING = 14
 };
-#define PSX_MENU_HOST_HAS_LOOK_ROWS 1
-enum { PSX_MENU_SESSION_RESTART_GAME = 5,
-       PSX_MENU_SESSION_INTERNAL_RESOLUTION = 6,
-       PSX_MENU_SESSION_PGXP = 7,
-       PSX_MENU_SESSION_CRT_FILTER = 8,
-       PSX_MENU_SESSION_ANTIALIASING = 9,
-       PSX_MENU_SESSION_SCANLINES = 10,
-       PSX_MENU_SESSION_SMOOTHING = 11,
-       PSX_MENU_SESSION_TEXTURE_FILTERING = 12,
-       PSX_MENU_SESSION_DITHERING = 14 };
 #define PSX_MENU_SESSION_AT_RESTART 2
 enum {
     PSX_MENU_EXIT_QUIT = 0,
-    PSX_MENU_EXIT_TO_FRONTEND = 1,
     PSX_MENU_EXIT_RELAUNCH = 2
 };
-#define PSX_MENU_RESTART_AFTER_MATCH (1u << 31)
 typedef struct PsxReplayMenu {
     int  (*count)(void);
     int  (*label)(int index, char *out, size_t cap);
@@ -98,24 +73,17 @@ const PsxReplayMenu *psx_menu_replay_menu(void);
 void psx_menu_request_open(void);
 int psx_menu_take_open_request(void);
 typedef struct PsxMenuHost {
-    int abi_version;
     int  (*set_paused)(int paused);
     int  (*netplay_active)(void);
     void     (*video_get)(PsxHostVideoSettings *out);
-    unsigned (*video_apply)(const PsxHostVideoSettings *next);
+    int  (*video_apply)(const PsxHostVideoSettings *next);   /* 1: falta reiniciar */
     int  (*mod_set)(const char *package_id, const char *feature_id,
                     const char *option_id, const char *value);
     void (*reload_bindings)(void);
     void (*request_exit)(int how);
-    int  (*disc_count)(void);
-    int  (*disc_mounted)(void);
-    const char *(*disc_path)(int disc_1based);
-    int  (*disc_insert)(int disc_1based);
-    void     (*launcher_game_info)(struct RecompLauncherCGameInfo *out);
-    void     (*launcher_settings_get)(struct RecompLauncherCSettings *out);
-    unsigned (*launcher_settings_apply)(const struct RecompLauncherCSettings *next);
-    const char *assets_dir;
-    int default_selection;
+    void (*info)(struct MenuInfo *out);
+    void (*devices_get)(struct MenuDevices *out);
+    void (*devices_set)(const struct MenuDevices *next);
     int  (*state_slot_count)(void);
     int  (*state_available)(void);
     int  (*state_info)(int slot, long long *mtime);
@@ -128,7 +96,6 @@ typedef struct PsxMenuHost {
     const PsxReplayMenu *(*replay_menu)(void);
 } PsxMenuHost;
 typedef struct PsxMenuProvider {
-    int abi_version;
     const char *name;
     void *ctx;
     int  (*attach)(void *ctx, void *sdl_window, void *gl_context, const PsxMenuHost *host);
@@ -138,7 +105,6 @@ typedef struct PsxMenuProvider {
     void (*draw)(void *ctx, int framebuffer_w, int framebuffer_h);
     void (*detach)(void *ctx);
 } PsxMenuProvider;
-const PsxMenuProvider *psx_menu_provider(void);
 
 #ifdef __cplusplus
 }
