@@ -81,7 +81,6 @@ void psx_native_bad_entry(CPUState* cpu, uint32_t function, uint32_t pc)
 /* codigo generado */
 int g_ls_mode, g_ls_replay_active, g_psx_precise_slice;
 int psx_slice_block_impl(CPUState* cpu, uint32_t pc, uint32_t cycles, int effects) { (void)cpu; (void)pc; (void)cycles; (void)effects; return 0; }
-void psx_precise_slice_init_from_env(void) {}
 int g_psx_cps_mode = 1, g_call_unit_depth, g_exec_phase, g_precise_mode, g_insn_log_frozen;
 /* donde empieza y termina el programa; main.cpp los pone al cargarlo */
 uint32_t g_overlay_region_floor = 0x98000u, g_text_image_lo = 0xFFFFFFFFu;
@@ -104,8 +103,6 @@ int  psx_interp_report_json(char* out, int room, const PsxInterpReportInput* in)
 uint64_t psx_interp_after_entry(uint64_t total, uint64_t before, int started) { (void)total; (void)before; (void)started; return 0; }
 
 /* Los estados guardan una lectura a medias del interprete: en el codigo traducido no hay. */
-void dirty_ram_ld_delay_save(DirtyRamLoadDelay* out) { memset(out, 0, sizeof *out); }
-void dirty_ram_ld_delay_restore_from_state(const DirtyRamLoadDelay* in) { (void)in; }
 
 uint64_t    psx_segment_miss_total(void) { return 0; }
 uint32_t    psx_segment_miss_unique(void) { return 0; }
@@ -113,20 +110,8 @@ const char* psx_segment_miss_kind_name(uint32_t kind) { (void)kind; return "game
 uint32_t    psx_segment_miss_summary(uint32_t* a, uint32_t* b, uint64_t* c, uint32_t* d, uint32_t most) { (void)a; (void)b; (void)c; (void)d; (void)most; return 0; }
 
 /* cargador */
-void     overlay_loader_init(const char* dir, const char* id, uint32_t config) { (void)dir; (void)id; (void)config; }
-int      overlay_loader_native_block_add(uint32_t addr) { (void)addr; return 0; }
-unsigned overlay_loader_codegen_hash(void) { return PSX_OVERLAY_CODEGEN_HASH; }
-char*    overlay_loader_code_set_lines(unsigned* count) { if (count) *count = 0; return NULL; }
-void     overlay_loader_set_code_observer(OverlayCodeObserver fn) { (void)fn; }
-void     overlay_loader_admit_begin(void) {}
-void     overlay_loader_admit_end(void) {}
-void     overlay_loader_admit_rescan(void) {}
-int      overlay_loader_admit(const char* unit) { (void)unit; return 1; }
-int      overlay_loader_unit_present(const char* unit) { (void)unit; return 0; }
-int      overlay_loader_load_unit(const char* unit) { (void)unit; return 0; }
 int      overlay_loader_load_frozen(void) { return 0; }
 int      overlay_loader_registered_count(void) { return 0; }
-int      overlay_loader_call_unit_depth(void) { return 0; }
 uint32_t overlay_loader_get_inprogress(void) { return 0; }
 void overlay_loader_get_counters(uint32_t* loads, uint32_t* invalid, uint32_t* gone, uint64_t* native, uint64_t* interp, uint64_t* stale,
                                  uint32_t* pc, uint32_t* addr, uint32_t* size, int* regions, uint32_t* again)
@@ -137,14 +122,6 @@ void overlay_loader_get_counters(uint32_t* loads, uint32_t* invalid, uint32_t* g
     for (int i = 0; i < 3; i++) if (longs[i]) *longs[i] = 0;
     if (regions) *regions = 0;
 }
-void overlay_loader_get_ci_skip_diag(uint64_t* a, uint64_t* b, uint64_t* c, uint64_t* d, uint64_t* e, uint64_t* f)
-{
-    uint64_t* const all[] = { a, b, c, d, e, f };
-    for (int i = 0; i < 6; i++) if (all[i]) *all[i] = 0;
-}
-void overlay_loader_get_load_timing(uint64_t* total, uint64_t* most, uint64_t* last) { overlay_loader_get_ci_skip_diag(total, most, last, 0, 0, 0); }
-void overlay_loader_take_hot_native(uint32_t* pc, uint64_t* calls) { if (pc) *pc = 0; if (calls) *calls = 0; }
-void overlay_loader_get_shadow_summary(uint64_t* calls, uint64_t* wrong, uint32_t* pc) { overlay_loader_get_ci_skip_diag(calls, wrong, 0, 0, 0, 0); if (pc) *pc = 0; }
 void overlay_loader_get_miss_reasons(uint64_t* a, uint64_t* b) { memset(a, 0, PSX_INTERP_MISS_REASONS * sizeof *a); memset(b, 0, PSX_INTERP_MISS_REASONS * sizeof *b); }
 void overlay_loader_get_status(int* active, int* registered, int* regions, char* dir, int dir_room, char* id, int id_room,
                                uint32_t* checked, int most, int* written, uint32_t* crc, int* found)
@@ -157,12 +134,5 @@ void overlay_loader_get_status(int* active, int* registered, int* regions, char*
     (void)checked; (void)most;
 }
 /* informe de cuelgue de Windows (guest_cycle_profile.c) */
-uint32_t overlay_loader_native_inprogress(void) { return 0; }
-int      psx_exec_phase(void) { return 0; }
 /* compilar modulos mientras se juega */
 static const CodeProvider s_none = { .name = "none" };
-const CodeProvider* code_provider_active(void) { return &s_none; }
-void code_provider_init(const char* name, int ready) { (void)name; (void)ready; }
-int  code_provider_session_seal_interpreted(void) { return 0; }
-int  code_provider_session_end_interpreted(void) { return 1; }
-int  code_provider_session_interpreted_sealed(void) { return 0; }

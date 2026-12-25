@@ -661,20 +661,6 @@ void gl_renderer_invalidate_present(void)
     s_hold_ok = 0;
 }
 
-int gl_renderer_present_rect_dirty(int x, int y, int w, int h)
-{
-    return sfex_gl_vram.ready && w > 0 && h > 0 && sfex_gl_dirty(x, y, w, h);
-}
-void gl_renderer_present_probe_reset(void) { s_skipped = s_swapped = 0; }
-void gl_renderer_present_probe_take(uint64_t *skip, uint64_t *swap, uint64_t *marks, int *force)
-{
-    if (skip) *skip = s_skipped;
-    if (swap) *swap = s_swapped;
-    if (marks) *marks = 0;
-    if (force) *force = s_force;
-    s_skipped = s_swapped = 0;
-}
-
 /* ------------------------------------------------------------------------ */
 /* Opciones                                                                 */
 

@@ -60,7 +60,6 @@ static uint32_t task_now(CPUState* cpu)
     const uint32_t at = cpu->read_word(CURRENT);
     return at ? cpu->read_word(at) : 0;
 }
-uint32_t psx_sched_current_tcb(CPUState* cpu) { return task_now(cpu); }
 static void set_task(CPUState* cpu, uint32_t task)
 {
     const uint32_t at = cpu->read_word(CURRENT);
@@ -126,13 +125,6 @@ void psx_scheduler_resume_at(uint32_t pc)
     longjmp(s_loop, 1);
 }
 /* Lo mismo, antes de arrancar. */
-int psx_scheduler_arm_resume(uint32_t pc)
-{
-    if (!psx_is_dispatchable(pc)) return 0;
-    resume_soon(pc);
-    s_armed = 1;
-    return 1;
-}
 int psx_scheduler_can_resume_at(uint32_t pc) { return s_running && psx_is_dispatchable(pc); }
 void psx_scheduler_rfe_resume(CPUState* cpu, uint32_t pc, uint32_t task)
 {
@@ -189,20 +181,8 @@ void psx_scheduler_run(CPUState* cpu)
 }
 
 /* Salir del juego en marcha: reiniciar o volver al menu del port. */
-void psx_request_return_to_lobby(void)
-{
-    s_leave = 1;
-    if (!s_running) return;
-    s_next.why = PSX_RUN_RETURN_TO_LOBBY;
-    longjmp(s_loop, 1);
-}
 int  psx_return_to_lobby_requested(void) { return s_leave; }
-void psx_clear_return_to_lobby(void) { s_leave = 0; }
-int  psx_scheduler_top_level_resume_active(void) { return s_resumed; }
 void psx_scheduler_top_level_resume_clear(void) { s_resumed = 0; }
-void psx_scheduler_set_return_tcb(uint32_t task) { s_return_to = task; }
-uint32_t psx_scheduler_return_tcb(void) { return s_return_to; }
-void psx_hle_scheduler_set_default(int on) { (void)on; }
 int  psx_hle_scheduler_enabled(void) { return 1; }
 
 /* --- pedidos al sistema (SYSCALL) --------------------------------------------------------------- */
@@ -264,15 +244,6 @@ void psx_unknown_dispatch(CPUState* cpu, uint32_t addr, uint32_t phys)
     (void)phys;
     if (addr == 0) { cpu->pc = 0; return; }
     stop("unknown code address", addr, cpu->gpr[31]);
-}
-void psx_break(CPUState* cpu, uint32_t code, uint32_t pc) { (void)cpu; stop("BREAK", pc, code); }
-int  psx_break_enter_guest_vector(CPUState* cpu, uint32_t pc) { (void)cpu; (void)pc; return 0; }
-void psx_arith_overflow(CPUState* cpu) { stop("OVERFLOW", cpu->pc, 0); }
-void psx_unaligned_access(CPUState* cpu, uint32_t addr, uint32_t pc)
-{
-    static int told;
-    (void)cpu;
-    if (told++ < 3) sfex_logf("sfex: direccion mal alineada %08X en %08X\n", (unsigned)addr, (unsigned)pc);
 }
 void psx_break_guest_vector_stats(uint32_t out[3]) { memset(out, 0, 3 * sizeof *out); }
 void psx_changethread_in_handler_stats(uint32_t out[6]) { memset(out, 0, 6 * sizeof *out); }

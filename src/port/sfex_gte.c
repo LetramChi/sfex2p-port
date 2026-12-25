@@ -481,13 +481,5 @@ int gte_geometry_correction_lookup_probe(uint32_t word, int32_t* x16, int32_t* y
 {
     return gte_geometry_correction_lookup(word, x16, y16);
 }
-int32_t gte_nclip_exact_sign(int32_t mac0, uint32_t pc) { (void)pc; return (mac0 > 0) - (mac0 < 0); }
 /* Comparador de overlays de psxrecomp: corre dos veces lo mismo. Se va con el. */
-void gte_precision_speculative_begin(void) { pgxp_suppress_begin(); }
-void gte_precision_speculative_end(void) { pgxp_suppress_end(); }
-int  gte_replay_side_effects_begin(void) { pgxp_suppress_begin(); return 1; }
-void gte_replay_side_effects_end(void) { pgxp_suppress_end(); }
 /* Pantalla ancha y campo de vision: no se usan. */
-void gte_set_display_aspect(int num, int den) { (void)num; (void)den; }
-void gte_set_fov_scale(int num, int den) { (void)num; (void)den; }
-void gte_ws_configure_dome_sites(const uint32_t* sites, int count) { (void)sites; (void)count; }

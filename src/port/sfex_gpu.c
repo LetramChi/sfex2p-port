@@ -593,7 +593,6 @@ static int command_words(uint32_t op)
     default: return 1;
     }
 }
-int gpu_gp0_command_word_count(uint8_t op) { return command_words(op); }
 
 static void execute(void)
 {
@@ -816,21 +815,6 @@ void gpu_get_display_info(GpuDisplayInfo* out)
     out->height = out->screen_height = h > 512 ? 512 : h;
     out->screen_offset_y = (v.valid ? v.offset_y : 0) * (s_vres ? 2 : 1);
 }
-int gpu_ws_display_width(void)
-{
-    GpuDisplayInfo d;
-    gpu_get_display_info(&d);
-    return d.width ? (int)d.width : 320;
-}
-void gpu_get_crtc_debug(uint32_t* x1, uint32_t* x2, uint32_t* y1, uint32_t* y2, uint32_t* h1, uint32_t* h2)
-{
-    if (x1) *x1 = s_h1;
-    if (x2) *x2 = s_h2;
-    if (y1) *y1 = s_v1;
-    if (y2) *y2 = s_v2;
-    if (h1) *h1 = s_hres;
-    if (h2) *h2 = s_hres368;
-}
 uint32_t gpu_display_pixel_argb(const GpuDisplayInfo* d, uint32_t x, uint32_t y)
 {
     const uint32_t c = s_vram[(d->display_y + y) % VRAM_H * VRAM_W + (d->display_x + x) % VRAM_W];
@@ -838,7 +822,6 @@ uint32_t gpu_display_pixel_argb(const GpuDisplayInfo* d, uint32_t x, uint32_t y)
     return 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
 }
 const uint16_t* gpu_get_vram(void) { return s_vram; }
-uint64_t        gpu_get_gp0_count(void) { return s_words; }
 void gpu_get_gp0_stats(uint64_t* nop, uint64_t* fills, uint64_t* draw, uint64_t* env, uint64_t* copies)
 {
     *nop = s_count_nop;
@@ -862,17 +845,6 @@ void gpu_vblank_tick(void)
     if (psx_netplay_active()) s_present_pending = 1;        /* espera un punto fijo del juego */
     else s_present();
 }
-void gpu_vblank_flush_present(void)
-{
-    extern int psx_get_in_exception(void);
-    if (s_presenting || !s_present_pending || psx_get_in_exception()) return;
-    s_presenting = 1;
-    s_present_pending = 0;
-    if (s_present) s_present();
-    s_presenting = 0;
-}
-int  gpu_vblank_present_pending(void) { return s_present_pending; }
-void gpu_vblank_release_present_flush_guard(void) { s_presenting = 0; }
 void gpu_vblank_clear_deferred_present(void) { s_present_pending = s_presenting = 0; }
 
 /* --- estados guardados ---------------------------------------------------------------------------------

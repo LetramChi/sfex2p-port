@@ -459,17 +459,6 @@ static uint8_t* read_file(const char* path, size_t* len)
     *len = data ? (size_t)n : 0;
     return data;
 }
-int savestate_request_load_file_quiet(const char* path)
-{
-    char why[64] = "cannot read the file";
-    size_t len = 0;
-    uint8_t* const data = path ? read_file(path, &len) : NULL;
-    int ok = data && boot_state_check_buffer(data, len, s_kernel, s_entry, why, sizeof why);
-    if (!ok) fprintf(stderr, "savestate: cannot load '%s': %s\n", path ? path : "", why);
-    ok = ok && savestate_request_load_blob_quiet(data, len);
-    free(data);
-    return ok;
-}
 int savestate_pending(void) { return s_save != NOTHING || s_load != NOTHING; }
 /* Guardar en memoria y cargar eso mismo: la repeticion parte exactamente de ahi. */
 int savestate_request_anchor(void)
@@ -495,12 +484,6 @@ int savestate_take_anchor(uint8_t** data, size_t* len, uint8_t* cards, uint32_t*
 }
 int savestate_take_load_completed(void) { const int v = s_loaded; s_loaded = 0; return v; }
 int savestate_take_load_failed(void) { const int v = s_load_failed; s_load_failed = 0; return v; }
-void savestate_get_status(PSXSavestateStatus* out) { *out = s_status; out->pending = savestate_pending(); }
-void savestate_status_json(char* out, size_t cap)
-{
-    snprintf(out, cap, "\"generation\":%u,\"pending\":%d,\"last_ok\":%d,\"last_op\":\"%s\",\"last_slot\":%d",
-             (unsigned)s_status.generation, savestate_pending(), s_status.last_ok, s_status.last_load ? "load" : "save", s_status.last_slot);
-}
 
 /* --- archivos --------------------------------------------------------------------------------------- */
 void savestate_configure(const char* dir, uint32_t kernel, uint32_t entry, const char* folder, uint32_t unused)
@@ -687,8 +670,5 @@ void savestate_poll(CPUState* cpu, uint32_t hint)
 /* --- lo que preguntan otras partes de psxrecomp y el port no usa ----------------------------------------- */
 void boot_state_trigger_capture(const CPUState* cpu) { (void)cpu; }
 /* Un solo disco. */
-void savestate_set_disc_scope(int disc) { (void)disc; }
 int  savestate_disc_scope(void) { return 0; }
 int  savestate_slot_disc(int slot) { (void)slot; return 0; }
-void savestate_set_disc_roster(const int* discs, int n) { (void)discs; (void)n; }
-void savestate_set_cross_disc(int on) { (void)on; }

@@ -135,8 +135,3 @@ void sfex_statelog_frame(int in_fight, uint16_t pad1, uint16_t pad2)
 
 uint32_t sfex_statelog_current(void) { return s_on ? s_frame : 0u; }
 
-void sfex_statelog_close(void)
-{
-    if (s_f) { fclose(s_f); s_f = NULL; }
-    s_on = 0;
-}

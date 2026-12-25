@@ -223,7 +223,6 @@ void dma_write_masked(uint32_t addr, uint32_t value, uint32_t mask)
         else memset(&s_wait[at >> 4], 0, sizeof s_wait[0]);
     }
 }
-void dma_write(uint32_t addr, uint32_t value) { dma_write_masked(addr, value, 0xFFFFFFFFu); }
 
 /* --- tiempo --------------------------------------------------------------------------------- */
 void dma_advance(uint32_t cycles)
@@ -244,13 +243,6 @@ uint32_t dma_cycles_to_internal_event(void)
     return best;
 }
 uint32_t dma_cycles_to_irq(uint32_t i_mask) { return i_mask & 1u << 3 ? dma_cycles_to_internal_event() : NEVER; }
-uint32_t dma_cycles_to_deliverable_irq(uint32_t i_mask)
-{
-    uint32_t best = NEVER;
-    for (int ch = 0; ch < CHANNELS; ch++)
-        if (s_wait[ch].on && s_wait[ch].cycles < best && (s_irq >> (16 + ch) & s_irq >> 23 & 1u)) best = s_wait[ch].cycles;
-    return i_mask & 1u << 3 ? best : NEVER;
-}
 
 void dma_init(void)
 {
@@ -287,7 +279,6 @@ int dma_host_cdrom_write(uint32_t dest, const uint8_t* src, uint32_t bytes, int 
     g_dma_exec_depth--;
     return 1;
 }
-int dma_cdrom_transfer_active(void) { return 0; }
 
 /* --- estados ----------------------------------------------------------------------------------- */
 /* El mismo formato de dma.c: 84 (canales) + 8 + 54 (videos y lector: en cero)

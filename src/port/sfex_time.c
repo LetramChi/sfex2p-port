@@ -199,22 +199,7 @@ uint32_t psx_hr_gpu_hold_depth;
 uint64_t psx_hr_gpu_hold_implicit_services;
 uint64_t psx_hr_service_requests[PSX_HR_REQUEST_COUNT], psx_hr_service_deadlines[PSX_HR_DEADLINE_COUNT];
 void psx_advance_cycles_slow(uint32_t cycles) { psx_cycle_count += cycles; }
-void psx_event_step_conservative_env_init(void) {}
-int  psx_cycle_replay_begin(uint64_t start) { (void)start; return 0; }
-uint64_t psx_cycle_replay_end(void) { return psx_cycle_count; }
-void psx_idle_skip_set_host_writer(void (*w)(uint32_t, uint32_t)) { (void)w; }
-void psx_idle_skip_set_store_tracker(int* on, const uint32_t* a, const uint32_t* v) { (void)on; (void)a; (void)v; }
-void psx_idle_skip_set_store_counter_sites(const uint32_t* pc, int n) { (void)pc; (void)n; }
 int  psx_idle_skip_is_enabled(void) { return 0; }
-void psx_guest_cycle_scale_set(uint32_t n) { (void)n; }
-void psx_guest_cycle_scale_set_gated(int on) { (void)on; }
-void psx_guest_cycle_scale_set_ram_reader(uint32_t (*read)(uint32_t, uint32_t)) { (void)read; }
-int  psx_guest_cycle_scale_ram_gate_add(uint32_t a, uint32_t s, uint32_t m, uint32_t v) { (void)a; (void)s; (void)m; (void)v; return 0; }
-void psx_guest_cycle_scale_ram_gate_clear(void) {}
-void psx_mod_set_guest_cycle_scale_gate(int open) { (void)open; }
-void psx_guest_cycle_scale_snapshot(uint32_t out[3]) { out[0] = out[1] = out[2] = 0; }
-void psx_guest_cycle_scale_restore(const uint32_t in[3]) { (void)in; }
-uint32_t psx_guest_cycle_scale_config(void) { return 1; }
 int  psx_cycle_uncharged_begin(PsxCycleFreeze* save, uint64_t budget) { (void)save; (void)budget; return 0; }
 int  psx_cycle_uncharged_end(const PsxCycleFreeze* save) { (void)save; return 0; }
 uint64_t psx_cycle_uncharged_counted(void) { return 0; }

@@ -124,7 +124,6 @@ void sio_set_pad_connected(int slot, int connected)
     s_pad[slot].connected = !!connected;
     digital_pad_history_reset(&s_pad[slot].history, s_pad[slot].buttons);
 }
-void sio_connect_pad(int slot) { if (VALID(slot)) s_pad[slot].connected = 1; }
 int  sio_get_pad_connected(int slot) { return VALID(slot) && s_pad[slot].connected; }
 
 void sio_set_pad_config_capable(int slot, int on) { if (VALID(slot)) s_pad[slot].config = !!on; }
@@ -137,24 +136,7 @@ void sio_reset_dualshock(int slot)
     s_pad[slot].config = 1;
     sio_set_pad_analog(slot, 0, 0x80, 0x80, 0x80, 0x80);
 }
-int sio_get_resolved_digital_pad(int slot, PSXResolvedDigitalPad* out)
-{
-    if (!out || !VALID(slot) || !s_pad[slot].connected || s_pad[slot].type) return 0;
-    *out = s_pad[slot].history;
-    return 1;
-}
 void sio_set_pads_swapped(int on) { s_swapped = !!on; }
-int  sio_get_pads_swapped(void) { return s_swapped; }
-
-void sio_netplay_canonicalize_session_pads(int count)
-{
-    (void)count;                    /* siempre dos jugadores */
-    s_swapped = 0;
-    for (int i = 0; i < PADS; i++) {
-        sio_connect_pad(i);
-        sio_reset_dualshock(i);
-    }
-}
 
 /* --- estados guardados -------------------------------------------------------------
  * El mismo tamano y los mismos lugares que escribia sio.c, con el puerto en reposo:
@@ -202,17 +184,7 @@ uint32_t sio_read(uint32_t addr)
     return reg == 0 ? 0xFFu : reg == 4u ? 5u : 0u;
 }
 void     sio_write(uint32_t addr, uint32_t value) { (void)addr; (void)value; }
-void     sio_tick(int cycles) { (void)cycles; }
-void     sio_advance(uint32_t cycles) { (void)cycles; }
-uint32_t sio_cycles_to_irq(uint32_t mask) { (void)mask; return 0xFFFFFFFFu; }
 
-int      sio_card_protocol_active(void) { return 0; }
-int      sio_hold_present_for_card(void) { return 0; }
-uint32_t sio_mc_sector_count(void) { return 0; }
-void     sio_cards_replaced(void) {}
-void     sio_card_handoff_on_imask(uint32_t before, uint32_t now) { (void)before; (void)now; }
-
-uint32_t sio_get_seq(void) { return 0; }
 int      sio_get_mc_max_state(void) { return 0; }
 int      sio_get_tx_writes(void) { return 0; }
 void sio_get_freeze_diag(int* irq, int* countdown, uint16_t* stat, uint16_t* ctrl, int* card)
@@ -224,14 +196,8 @@ void sio_get_freeze_diag(int* irq, int* countdown, uint16_t* stat, uint16_t* ctr
     if (card) *card = 0;
 }
 
-void sio_set_multitap(int on) { (void)on; }
-int  sio_get_multitap(void) { return 0; }
-void sio_set_multitap_port(int port) { (void)port; }
-void sio_set_multitap_analog(int on) { (void)on; }
 int  sio_get_multitap_analog(void) { return 0; }
 int  sio_pad_on_multitap(int slot) { (void)slot; return 0; }
-void sio_set_legacy_cfg(int on) { (void)on; }
-int  sio_get_pad_config_mode(int slot) { (void)slot; return 0; }
 
 /* El juego no maneja la vibracion: usa la lectura simple del nucleo. */
 void sio_get_pad_rumble(int slot, uint8_t* small, uint8_t* large)
@@ -240,21 +206,7 @@ void sio_get_pad_rumble(int slot, uint8_t* small, uint8_t* large)
     if (small) *small = 0;
     if (large) *large = 0;
 }
-void sio_get_pad_jogcon_motor(int slot, uint8_t* command, uint8_t* strength)
-{
-    sio_get_pad_rumble(slot, command, strength);
-}
 void sio_set_pad_negcon(int slot, uint8_t a, uint8_t b, uint8_t l)
 {
     (void)slot; (void)a; (void)b; (void)l;
 }
-void sio_set_port_device(int slot, int kind) { (void)slot; (void)kind; }
-int  sio_get_port_device(int slot) { (void)slot; return SIO_DEVICE_PAD; }
-void sio_set_guncon_state(int slot, uint16_t b, uint16_t x, uint16_t y)
-{
-    (void)slot; (void)b; (void)x; (void)y;
-}
-void sio_mouse_add_motion(int slot, int dx, int dy) { (void)slot; (void)dx; (void)dy; }
-void sio_set_mouse_buttons(int slot, int left, int right) { (void)slot; (void)left; (void)right; }
-void sio_mouse_latch_press(int slot, int left, int right) { (void)slot; (void)left; (void)right; }
-void sio_mouse_clear_input(int slot) { (void)slot; }

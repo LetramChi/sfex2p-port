@@ -74,7 +74,6 @@ void sfex_dlg_open(void)
 }
 
 int sfex_dlg_is_open(void) { return s_open; }
-int sfex_dlg_selected_yes(void) { return s_yes; }
 
 SfexDlgResult sfex_dlg_input(SfexDlgAction a)
 {

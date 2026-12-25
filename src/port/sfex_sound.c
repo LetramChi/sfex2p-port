@@ -266,11 +266,6 @@ uint32_t spu_output_pop(int16_t* out, uint32_t frames)
 }
 
 /* --- la musica (sfex_cd.c) -------------------------------------------------------------- */
-void spu_cd_audio_reset(void)
-{
-    spu_catch_up();
-    s_music_at = s_music_n = 0;
-}
 void spu_cd_audio_push(const int16_t* stereo, int frames)
 {
     spu_catch_up();
@@ -346,7 +341,6 @@ uint32_t spu_dma_read(void)
     return word;
 }
 uint16_t spu_ctrl_read(void) { return s_reg[CONTROL]; }
-int      spu_irq_can_raise(void) { return 0; }
 
 /* --- estados guardados ----------------------------------------------------------------------
  * El mismo formato que escribia spu.c, con en cero lo que aqui no existe: los estados
@@ -504,4 +498,3 @@ int      spu_private_voice_volume_owned(uint64_t owner, unsigned slot, uint16_t 
     return spu_private_voice_volume(slot, left, right);
 }
 uint32_t spu_private_voice_active(void) { return 0; }
-void     spu_snapshot_part_digests(SpuSnapPartDigests* out) { if (out) memset(out, 0, sizeof(*out)); }
