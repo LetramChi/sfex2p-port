@@ -27,6 +27,8 @@
 /data/
 /prepared_disc/
 /disc/
+# Imagenes sacadas del disco (tools/imagenes/extraer.py)
+/imagenes/
 .settings/
 
 # Disc / image / memcard formats
