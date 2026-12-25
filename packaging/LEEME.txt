@@ -33,10 +33,9 @@ luego "Ejecutar de todas formas" (el .exe no esta firmado).
 
 IMAGEN
 ------
-Se ve la imagen completa, como en el arcade: el juego de PlayStation corta las
-12 lineas de arriba (una franja negra) y estira la imagen cerca de un 5 % a lo
-alto. Aca esas lineas se dibujan y las proporciones son las del arcade. Viene
-siempre asi.
+Se ve la imagen completa, como en el arcade: el juego de PlayStation deja en
+negro las 12 lineas de arriba, y aca se dibujan. La imagen va con sus
+proporciones, sin estirarla a 4:3 (quedaria un 5 % mas alta). Viene siempre asi.
 
 
 CONTROLES

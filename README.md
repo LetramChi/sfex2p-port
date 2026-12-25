@@ -31,9 +31,9 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
 
 **Imagen**
 
-- **Imagen completa, como en el arcade.** En PlayStation el juego recorta las 12 líneas de arriba y deja
-  una franja negra, y estira la imagen un 5 % a lo alto. El port dibuja esas líneas y usa las proporciones
-  del arcade. Viene siempre así.
+- **Imagen completa, como en el arcade.** En PlayStation el juego no dibuja las 12 líneas de arriba y
+  deja una franja negra. El port las dibuja. Y muestra la imagen con sus proporciones, sin estirarla a 4:3
+  (quedaría un 5 % más alta). Viene siempre así.
 - Ventana 16:9 con paneles laterales (historial de botones, personaje y victorias), o 4:3 clásica.
 - Tres estilos listos: *Faithful* (como la consola), *Best* (suave y detallado) y *Modern*, el de fábrica
   (4x, 2D nítido y 3D estable).
