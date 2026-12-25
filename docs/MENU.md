@@ -79,6 +79,9 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | ADVANCED | Low latency input, Audio buffer, Save log, Mods, Hotkeys |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 
+Al conectar o sacar un control sale "P1 controller connected" o "P1 controller disconnected" (P2 igual),
+tambien con el menu abierto. Con Notifications en IMPORTANT ONLY queda solo el de desconexion.
+
 RESUME, RESTART GAME y QUIT GAME van en la columna izquierda; las
 tres ultimas preguntan una vez ("REALLY QUIT?"). NETPLAY ira despues de REPLAYS
 cuando exista. El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,

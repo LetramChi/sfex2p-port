@@ -3290,6 +3290,27 @@ static void refresh_player_devices(void) {
     }
 }
 
+/* Se conecto o se saco un control: reparte de nuevo y avisa en pantalla por
+ * cada jugador que gano o perdio el suyo. Cambiarlo desde el menu no pasa por aqui. */
+static void pads_changed(bool removed) {
+    SDL_JoystickID before[PSX_MAX_PLAYERS];
+    for (int s = 0; s < PSX_MAX_PLAYERS; s++)
+        before[s] = g_players[s].handle ? g_players[s].instance : -1;
+    if (removed) close_controller();
+    refresh_player_devices();
+    std::string text;
+    for (int s = 0; s < PSX_MAX_PLAYERS; s++) {
+        const SDL_JoystickID now = g_players[s].handle ? g_players[s].instance : -1;
+        if (now == before[s]) continue;
+        char line[48];
+        std::snprintf(line, sizeof line, "P%d controller %s", s + 1,
+                      g_players[s].handle ? "connected" : "disconnected");
+        if (!text.empty()) text += " / ";
+        text += line;
+    }
+    if (!text.empty()) host_osd_push(text.c_str(), 3000);
+}
+
 /* Parse a [controller] device string into a player slot:
  *   "none" -> no pad; "keyboard" -> keyboard map; "mouse" -> a PS1 Mouse
  *   driven by the host pointer; otherwise an SDL GUID. */
@@ -5063,10 +5084,9 @@ static void runtime_menu_host_loop(void) {
                 shutdown_runtime();
                 std::exit(0);
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
-                refresh_player_devices();
+                pads_changed(false);
             } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED) {
-                close_controller();
-                refresh_player_devices();
+                pads_changed(true);
             } else if (ev.type == SDL_KEYDOWN) {
 
                 const SDL_Keycode key = ev.key.key;
@@ -5153,10 +5173,9 @@ static void host_pause_loop(void) {
                 shutdown_runtime();
                 std::exit(0);
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
-                refresh_player_devices();
+                pads_changed(false);
             } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED) {
-                close_controller();
-                refresh_player_devices();
+                pads_changed(true);
             }
         }
         host_pause_service();
@@ -5195,10 +5214,9 @@ static void savestate_menu_host_pause_loop(void) {
                 shutdown_runtime();
                 std::exit(0);
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
-                refresh_player_devices();
+                pads_changed(false);
             } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED) {
-                close_controller();
-                refresh_player_devices();
+                pads_changed(true);
             } else if (ev.type == SDL_KEYDOWN) {
 
                 const SDL_Keymod mod = ev.key.mod;
@@ -5267,7 +5285,7 @@ static void recover_disconnected_controllers() {
             std::fprintf(stderr, "psxrecomp input: detached controller slot=%d instance=%d; recovering\n",
                          s + 1, (int)p.instance);
         last_retry_ms = now_ms;
-        refresh_player_devices();
+        pads_changed(false);
         break;
     }
 }
@@ -5295,7 +5313,7 @@ static bool drain_host_events() {
             shutdown_runtime();
             std::exit(0);
         } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
-            refresh_player_devices();
+            pads_changed(false);
         } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED) {
             bool ours = false;
             for (int s = 0; s < PSX_MAX_PLAYERS; s++) {
@@ -5304,8 +5322,7 @@ static bool drain_host_events() {
 
             }
             if (ours) {
-                close_controller();
-                refresh_player_devices();
+                pads_changed(true);
             }
         } else if (ev.type == SDL_CONTROLLERBUTTONDOWN) {
 
