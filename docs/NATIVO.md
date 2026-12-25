@@ -203,7 +203,7 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - La identidad de ejecucion no cambia: los estados de la etapa 4 abren. Sus
   repeticiones se ven, y en la probada la RAM termina igual, pero avisan "out of
   sync": la comprobacion incluye datos internos (ciclos, cache, codigo interpretado).
-- Desde un .chd no se generan (la herramienta lee .cue): build.sh avisa.
+- Desde un .chd no se generan (la herramienta lee .cue): build.sh no lo acepta. Para jugar si sirve.
 - 24 dic 2026: un informe de Pablo mostro 1,7 millones de instrucciones interpretadas en
   14 puntos. Eran casos de `switch` a los que tambien se llega de corrido desde el caso
   anterior: el traductor los pasa por alto. tools/prueba/entradas_modulos.py los busca en

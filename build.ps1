@@ -7,7 +7,7 @@
 
   Uso (PowerShell, en la carpeta del repo):
     .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
-    (-Disc tambien acepta un .chd)
+    (-Disc no acepta un .chd: ese formato sirve solo para jugar)
 
   Opcional: -GekkoNet para compilar con el netplay en desarrollo.
 #>
