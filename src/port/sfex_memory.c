@@ -13,12 +13,14 @@
 #include "cdrom.h"
 #include "cpu_state.h"
 #include "dirty_ram_interp.h"
+#include "crc32.h"
+#include "mod_plugins.h"
 #include "sfex_code.h"
+#include "sfex_kernel.h"
 #include "dma.h"
 #include "gpu.h"
 #include "mod_memory.h"
 #include "pgxp.h"
-#include "psx_bios_image.h"
 #include "psx_cycles.h"
 #include "psx_memory.h"
 #define PSX_MEMORY_INTERNAL 1
@@ -26,7 +28,6 @@
 #include "sfex_log.h"
 #include "sio.h"
 #include "spu.h"
-#include "text_source_guard.h"
 #include "timers.h"
 
 #define RAM_BYTES   PSX_MAIN_RAM_RETAIL_BYTES
@@ -38,6 +39,7 @@
 static uint8_t s_ram[RAM_BYTES] __attribute__((aligned(16)));
 static uint8_t s_fast[FAST_BYTES] __attribute__((aligned(16)));
 uint8_t *g_psx_ram = s_ram, *g_psx_scratchpad = s_fast;
+uint32_t g_psx_ram_size = RAM_BYTES, g_psx_ram_mask = RAM_BYTES - 1u;
 uint8_t* memory_get_ram_ptr(void) { return s_ram; }
 uint8_t* memory_get_scratchpad_ptr(void) { return s_fast; }
 
@@ -135,14 +137,21 @@ int dirty_ram_text_image_registered(void) { return s_program != NULL; }
 uint32_t dirty_ram_text_note_source_image(const uint8_t* loaded, uint32_t phys, uint32_t len, const uint32_t* crc,
                                           uint32_t count, uint32_t source_phys, uint32_t source_len, uint32_t* first)
 {
-    uint32_t bits[PAGES / 32u] = { 0 };
     if (first) *first = 0;
     s_foreign = 0;
-    if (phys < RAM_BYTES)
-        s_foreign = psx_text_source_mismatch(loaded, phys, len < RAM_BYTES - phys ? len : RAM_BYTES - phys, crc, count,
-                                             source_phys, source_len, bits, PAGES / 32u, first);
-    for (uint32_t p = 0; p < PAGES; p++)
-        s_page[p] = (uint8_t)((s_page[p] & ~FOREIGN) | (bits[p >> 5] >> (p & 31u) & 1u ? FOREIGN : 0));
+    for (uint32_t p = 0; p < PAGES; p++) s_page[p] &= (uint8_t)~FOREIGN;
+    /* Una suma por pagina, la primera y la ultima incompletas. */
+    for (uint32_t i = 0, at = 0; i < count && at < source_len; i++) {
+        const uint32_t addr = source_phys + at, page = addr >> PAGE_SHIFT;
+        uint32_t n = (1u << PAGE_SHIFT) - (addr & ((1u << PAGE_SHIFT) - 1u));
+        if (n > source_len - at) n = source_len - at;
+        if (page >= PAGES) break;
+        if (phys != source_phys || at + n > len || crc32_compute(loaded + at, n) != crc[i]) {
+            s_page[page] |= FOREIGN;
+            if (!s_foreign++ && first) *first = page << PAGE_SHIFT;
+        }
+        at += n;
+    }
     return s_foreign;
 }
 
@@ -388,8 +397,31 @@ static void load_time(CPUState* cpu, uint32_t addr, uint32_t size, uint32_t reg,
 uint32_t psx_cyc_load_word_slow(CPUState* c, uint32_t addr, uint32_t reg, uint32_t uses) { load_time(c, addr, 4u, reg, uses); return psx_read_word(addr); }
 void     psx_cyc_load_word_timing_only(CPUState* c, uint32_t addr, uint32_t reg, uint32_t uses) { load_time(c, addr, 4u, reg, uses); }
 
+/* --- escribir desde el port ---------------------------------------------------------------------------- */
+int psx_mod_host_write_ram(uint32_t address, const void* data, uint32_t bytes)
+{
+    const uint8_t* p = data;
+    const uint32_t phys = address & 0x1FFFFFFFu;
+    if ((!p && bytes) || address >= 0xC0000000u || phys >= RAM_BYTES || bytes > RAM_BYTES - phys) return 0;
+    while (bytes) {
+        uint32_t word;
+        if (address & 3u || bytes < 4u) {
+            psx_host_write_byte(address++, *p++);
+            bytes--;
+            continue;
+        }
+        memcpy(&word, p, 4);
+        psx_host_write_word(address, word);
+        address += 4u;
+        p += 4;
+        bytes -= 4u;
+    }
+    return 1;
+}
+int psx_mod_dma_write_ram(uint32_t address, const void* data, uint32_t bytes, int lba) { return dma_host_cdrom_write(address, data, bytes, lba); }
+
 /* --- arranque ----------------------------------------------------------------------------------------- */
-uint32_t memory_get_bios_checksum(void) { return psx_bios_image.image_wordsum; }
+uint32_t memory_get_bios_checksum(void) { return SFEX_KERNEL_ID; }
 void memory_init(const char* bios)
 {
     (void)bios;                          /* el sistema es del port (sfex_kernel.c): no hay archivo que leer */

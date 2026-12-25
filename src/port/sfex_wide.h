@@ -38,8 +38,9 @@ void sfex_wide_feed(uint32_t player, uint32_t pressed);
 /* Registra (una vez por sesion) la captura de eventos y la capa HUD. */
 void sfex_hooks_ensure(void);
 void sfex_hooks_session_start(void);
-/* Registra el transform de pad para los primeros `players` jugadores (1 o 2). */
-void sfex_pad_transform_ensure(int players);
+/* Lo que el port le cambia a los botones de un jugador antes de que el juego los lea
+ * (activo en bajo). held: el control tal cual; word: lo que va a leer el juego. */
+void sfex_pad_filter(int player, uint16_t held, uint16_t* word);
 
 /* Aviso "Loading..." al abrir (opcion Notifications > Loading note): on lo
  * publica, el vblank del plugin de notificaciones lo apaga cuando el juego

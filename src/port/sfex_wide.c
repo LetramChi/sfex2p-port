@@ -1101,7 +1101,6 @@ void sfex_wide_activate(void)
     /* Avisos de una linea dentro de la franja inferior, si la hay
      * (patches/psxrecomp/0005). */
     psx_mod_set_osd_in_band(1);
-    sfex_pad_transform_ensure(2);
     sfex_logf("sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola",
             s_band == SFEX_BAND_INFO ? "info" : "vacia");

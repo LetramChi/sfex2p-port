@@ -176,9 +176,8 @@ static void start_play(void)
     osd(s_loop ? "Playing recording (loop)" : "Playing recording", 900);
 }
 
-/* Fuente de control de P2: una vez por cuadro. Devuelve los botones activos en
- * bajo, combinados (AND) por el runtime con un control fisico de P2. */
-static int p2_source(PSXModControllerState* st)
+/* Los botones de P2 mientras se graba o se reproduce: avanza un cuadro. */
+static uint16_t p2_step(void)
 {
     uint32_t pressed = 0;
     if (s_mode == T_REC) {
@@ -202,18 +201,21 @@ static int p2_source(PSXModControllerState* st)
         }
     }
     if (s_mode != T_IDLE) sfex_wide_feed(1, pressed);   /* historial de P2 */
-    st->buttons = ~pressed & 0xFFFFu;
-    st->lx = st->ly = st->rx = st->ry = 0x80;
-    st->analog = 0;                         /* digital */
+    return (uint16_t)~pressed;
+}
+/* El control se lee mas de una vez por cuadro; la grabacion avanza una. */
+int sfex_training_p2(uint16_t* word)
+{
+    extern uint64_t s_frame_count;
+    static uint64_t frame;
+    static uint16_t now;
+    if (!s_source_on) { frame = 0; return 0; }
+    if (frame != s_frame_count) { frame = s_frame_count; now = p2_step(); }
+    *word = now;
     return 1;
 }
 
-static void source_attach(int on)
-{
-    if (on == s_source_on) return;
-    if (psx_mod_set_controller_source(1, on ? p2_source : NULL)) s_source_on = on;
-    else if (on) sfex_logf("sfex: dummy: no se pudo tomar el puerto de P2\n");
-}
+static void source_attach(int on) { s_source_on = on; }
 
 int sfex_training_transform(int player, uint32_t stock, uint32_t host)
 {
@@ -330,7 +332,6 @@ void sfex_training_activate(void)
 
 void sfex_training_reset(void)
 {
-    if (s_source_on) psx_mod_set_controller_source(1, NULL);
     s_source_on = 0;
     s_enabled = 0;
     s_mode = T_IDLE;

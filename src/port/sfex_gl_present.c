@@ -11,14 +11,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "frame_pacing.h"
+#include "sfex_clock.h"
 #include "gpu_gl_renderer.h"
 #include "host_osd.h"
 #include "host_overlay.h"
 #include "psx_capture.h"
-#include "psx_host_menu.h"
+#include "psx_savestate_menu.h"
 #include "psx_rewind.h"
-#include "video_telemetry.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -442,7 +441,7 @@ static void draw_overlays(int ww, int wh)
         if (dh < 8) dh = h;
         draw_image(px, w, h, ww, dh, 0, wh - (int)((float)dh * psx_rewind_slide() + 0.5f), ww, wh);
     }
-    if (psx_host_menu_overlay_image(&px, &w, &h) && px) draw_image(px, w, h, ww, wh, 0, 0, ww, wh);
+    if (psx_savestate_menu_overlay_image(&px, &w, &h) && px) draw_image(px, w, h, ww, wh, 0, 0, ww, wh);
     psx_host_overlay_draw(ww, wh);
 }
 
@@ -487,6 +486,7 @@ static void swap_window(void)
     }
     const Uint64 t0 = SDL_GetPerformanceCounter();
     SDL_GL_SwapWindow(s_win);
+    sfex_presented();
     const Uint64 freq = SDL_GetPerformanceFrequency();
     const Uint64 ms = freq ? (SDL_GetPerformanceCounter() - t0) * 1000u / freq : 0;
     /* Hay controladores que se traban esperando a la pantalla (ventana tapada). */
@@ -706,7 +706,6 @@ int gl_renderer_set_bezel(const void *rgba, int w, int h)
 int psx_present_vsync_disabled(void) { return atomic_load(&s_vsync_off); }
 void psx_present_disable_vsync(void) { atomic_store(&s_vsync_off, 1); }
 uint32_t psx_present_note_slow(void) { return atomic_fetch_add(&s_slow_swaps, 1) + 1; }
-uint32_t psx_present_slow_count(void) { return atomic_load(&s_slow_swaps); }
 
 void gl_renderer_set_swap_interval(int interval)
 {

@@ -32,7 +32,7 @@
 #include <vector>
 
 extern "C" {
-int      fntrace_is_game_started(void);
+int      sfex_game_started(void);
 uint8_t  psx_read_byte(uint32_t);
 uint16_t psx_read_half(uint32_t);
 uint32_t psx_read_word(uint32_t);
@@ -710,7 +710,7 @@ int psx_mod_current_resource_path(const char* name, char* out, uint32_t size)
 }
 
 /* ---- memoria del juego ------------------------------------------------------------------------------- */
-int      psx_mod_game_started(void) { return fntrace_is_game_started(); }
+int      psx_mod_game_started(void) { return sfex_game_started(); }
 uint8_t  psx_mod_read_byte(uint32_t a) { return psx_read_byte(a); }
 uint16_t psx_mod_read_half(uint32_t a) { return psx_read_half(a); }
 uint32_t psx_mod_read_word(uint32_t a) { return psx_read_word(a); }

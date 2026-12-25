@@ -23,7 +23,6 @@
 #include "sfex_data.h"
 #include "mod_plugins.h"
 #include "psx_rewind.h"
-#include "psx_runtime_menu.h"
 #include "psx_savestate_menu.h"
 #include "sfex_training.h"
 #include "sfex_replay.h"
@@ -31,6 +30,7 @@
 #include "host_keymap.h"
 #include "psx_sdl.h"
 
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -96,7 +96,7 @@ static int other_menu_open(void)
 {
     int ss_open = 0, sel = 0, unavail = 0;
     psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
-    return ss_open || psx_runtime_menu_is_open() || menu_is_open() || psx_rewind_is_open() ||
+    return ss_open || menu_is_open() || psx_rewind_is_open() ||
            psx_host_pause_depth() > 0;
 }
 
@@ -259,7 +259,7 @@ static int replay_viewer_event(const void* event)
     if (!sfex_replay_viewer_active() || sfex_dlg_is_open() || menu_is_open()) return 0;
     int ss_open = 0, sel = 0, unavail = 0;
     psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
-    if (ss_open || psx_runtime_menu_is_open() || psx_rewind_is_open()) return 0;
+    if (ss_open || psx_rewind_is_open()) return 0;
     if (psx_host_pause_depth() != (sfex_replay_viewer_paused() ? 1 : 0)) return 0;
     const SDL_Event* e = (const SDL_Event*)event;
     int action = -1, down = 0;
@@ -460,35 +460,14 @@ static int sink_inner(const void* event)
     return 0;
 }
 
-/* Transform de pad (hilo principal, antes de que el juego lea el control):
+/* Filtro de botones (hilo principal, antes de que el juego lea el control):
  *  - START recien presionado en MODE SELECT: se lo oculta al juego y se pide
  *    abrir el dialogo en el proximo vblank (ahi se pausa).
  *  - Al cerrar el dialogo: lo que siga presionado (START, X...) se oculta
  *    hasta soltarlo, para que no le llegue al juego. */
-static unsigned s_diag_calls;
-static int s_diag_on; /* SFEX_DEBUG_INPUT=1 para ver el log de botones */
-static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out);
-static int transform_common(const PSXModPadFrame* f, PSXModPadOutput* out)
-{
-    uint32_t in_buttons = f->buttons, in_type = f->type, stock = out->buttons;
-    int r = transform_inner(f, out);
-    unsigned n = ++s_diag_calls;
-    static uint32_t s_diag_last_in = 0xFFFFFFFFu;
-    int in_changed = in_buttons != s_diag_last_in;
-    s_diag_last_in = in_buttons;
-    if (s_diag_on && (n <= 4 || n % 600 == 0 || in_changed))
-        sfex_logf("sfex: pad[%u] #%u in=0x%04x type=%u stock=0x%04x -> %s out=0x%04x type=%u"
-                " (dlg=%d req=%d latch=0x%04x escena=%u sub=%u)\n",
-                (unsigned)f->player, n, (unsigned)in_buttons, (unsigned)in_type,
-                (unsigned)stock, r ? "aplica" : "stock", (unsigned)out->buttons,
-                (unsigned)out->type, sfex_dlg_is_open(), s_open_request,
-                (unsigned)s_latch_mask[f->player & 1u],
-                (unsigned)psx_mod_read_byte(RAM_SCENE), (unsigned)psx_mod_read_byte(RAM_MENU_SUB));
-    return r;
-}
 /* SELECT + START. Devuelve lo que se le oculta al juego en esta lectura (el
  * control se lee mas de una vez por cuadro: todo va por reloj). */
-static uint32_t chord_filter(uint32_t p, uint32_t pressed, uint32_t newly, PSXModPadOutput* out)
+static uint32_t chord_filter(uint32_t p, uint32_t pressed, uint32_t newly, uint32_t* out)
 {
     const uint32_t both = PAD_START | PAD_SELECT, held = pressed & both;
     const Uint64 now = (Uint64)SDL_GetTicks();
@@ -519,20 +498,19 @@ static uint32_t chord_filter(uint32_t p, uint32_t pressed, uint32_t newly, PSXMo
         }
     }
     if (s_chord[p].tap) {
-        if (now < s_chord[p].tap_until) { out->buttons &= ~s_chord[p].tap; }
+        if (now < s_chord[p].tap_until) *out &= ~s_chord[p].tap;
         else s_chord[p].tap = 0;
     }
-    out->buttons |= hide;
+    *out |= hide;
     return hide;
 }
 
-static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
+void sfex_pad_filter(int player, uint16_t held, uint16_t* word)
 {
-    uint32_t p = f->player & 1u;
-    uint32_t pressed = ~f->buttons & PAD_ALL;
+    const uint32_t p = (uint32_t)player & 1u, pressed = ~(uint32_t)held & PAD_ALL;
+    uint32_t out = *word;
     uint32_t newly = pressed & ~s_prev_pressed[p];
     s_prev_pressed[p] = pressed;
-    int changed = 0;
 
     if (s_latch_pending[p]) {
         s_latch_mask[p] = pressed;
@@ -561,17 +539,15 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
             s_alt_enter_hold = 0;        /* el latch cae cuando se suelte START */
     }
     newly &= ~s_latch_mask[p];
-    const uint32_t hidden = chord_filter(p, pressed & ~s_latch_mask[p], newly, out);
+    const uint32_t hidden = chord_filter(p, pressed & ~s_latch_mask[p], newly, &out);
     const uint32_t tap = s_chord[p].tap;            /* toque corto entregado tarde */
-    if (hidden || tap) changed = 1;
     /* Practice: grabando al dummy, el control de P1 maneja a P2
      * (sfex_training.c) y P1 queda quieto; START sigue pausando. */
-    if (sfex_training_transform((int)p, ~out->buttons & PAD_ALL, pressed)) {
+    if (sfex_training_transform((int)p, ~out & PAD_ALL, pressed)) {
         const uint32_t keep = (pressed & PAD_START & ~(hidden | s_latch_mask[p])) | (tap & PAD_START);
         sfex_wide_feed(p, keep);
-        out->buttons = ~keep & PAD_ALL;
-        out->type = PSX_MOD_PAD_DIGITAL;
-        return 1;
+        *word = (uint16_t)(~keep & PAD_ALL);
+        return;
     }
     /* historial: lo que ve el juego (sin el START retenido) */
     sfex_wide_feed(p, (pressed & ~(s_latch_mask[p] & PAD_START) & ~hidden) | tap);
@@ -584,39 +560,10 @@ static int transform_inner(const PSXModPadFrame* f, PSXModPadOutput* out)
     }
     if (s_sel_player == (int)p && (!(pressed & PAD_SELECT) || (pressed & ~PAD_SELECT)))
         s_sel_cancel = 1;
-    /* SF EX2 Plus es un juego de control digital: si el control se presenta
-     * como DualShock (analog) el juego ignora todos los botones. Al haber un
-     * transform registrado el runtime deja de cambiar el modo por su cuenta,
-     * asi que el port fija siempre el tipo digital. */
-    if (out->type != PSX_MOD_PAD_DIGITAL) {
-        out->type = PSX_MOD_PAD_DIGITAL;
-        changed = 1;
-    }
-    if (sfex_dlg_is_open() || s_open_request) {
-        out->buttons = PAD_ALL;          /* nada presionado mientras tanto */
-        return 1;
-    }
-    if (s_latch_mask[p]) {
-        out->buttons |= s_latch_mask[p];
-        changed = 1;
-    }
-    return changed;
+    out |= s_latch_mask[p];
+    if (sfex_dlg_is_open() || s_open_request) out = PAD_ALL;    /* nada presionado mientras tanto */
+    *word = (uint16_t)out;
 }
-
-/* Se aceptan todos los tipos de control y nunca se cambia el tipo: solo se
- * tocan los botones. Si allowed_types no incluye el tipo actual del control
- * (p. ej. DualShock), el runtime descarta la salida y entrega un control
- * neutro en cada cuadro: el juego se queda sin entrada. */
-#define SFEX_ALL_PAD_TYPES (PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_DIGITAL) |   \
-                            PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_DUALSHOCK) | \
-                            PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_JOGCON) |    \
-                            PSX_MOD_PAD_TYPE_BIT(PSX_MOD_PAD_NEGCON))
-static const PSXModPadTransform s_transform = {
-    sizeof(PSXModPadTransform),
-    SFEX_ALL_PAD_TYPES,
-    PSX_MOD_PAD_DIGITAL,
-    transform_common
-};
 
 static int s_hooks_bound;
 /* Compartido por exit-dialog y wide-overlay. Se llama al activar (para dibujar
@@ -634,13 +581,22 @@ void sfex_hooks_ensure(void)
 /* La sesion nueva parte sin registros (el runtime los limpia al reiniciar). */
 void sfex_hooks_session_start(void) { s_hooks_bound = 0; }
 
-void sfex_pad_transform_ensure(int players)
+/* El menu F1 (src/menu), la lista de repeticiones que muestra y los pedidos de abrirlo,
+ * que pueden venir de otro hilo. */
+static const PsxMenuProvider* s_provider;
+static const PsxReplayMenu*   s_replays;
+static atomic_int s_open_wanted;
+int psx_menu_set_provider(const PsxMenuProvider* p)
 {
-    for (int p = 0; p < players && p < 2; p++) {
-        int ok = psx_mod_set_pad_transform((uint32_t)p, &s_transform);
-        if (!ok) sfex_logf("sfex: no se pudo registrar el transform P%d\n", p + 1);
-    }
+    if (p && p->abi_version != PSX_MENU_ABI_VERSION) return 0;
+    s_provider = p;
+    return 1;
 }
+const PsxMenuProvider* psx_menu_provider(void) { return s_provider; }
+void psx_menu_set_replay_menu(const PsxReplayMenu* m) { s_replays = m; }
+const PsxReplayMenu* psx_menu_replay_menu(void) { return s_replays; }
+void psx_menu_request_open(void) { atomic_store(&s_open_wanted, 1); }
+int  psx_menu_take_open_request(void) { return atomic_exchange(&s_open_wanted, 0); }
 
 static void open_f10_menu(void)
 {
@@ -649,7 +605,7 @@ static void open_f10_menu(void)
         if (!m->is_open(m->ctx)) m->set_open(m->ctx, 1);
         return;
     }
-    psx_runtime_menu_open();
+    host_osd_push("The menu needs OpenGL (see README)", 3000);
 }
 
 void sfex_select_hold_vblank(void)
@@ -682,7 +638,6 @@ void sfex_select_hold_vblank(void)
 static void training_activate(void)
 {
     sfex_training_activate();
-    sfex_pad_transform_ensure(1);
 }
 
 static void training_vblank(void)
@@ -705,7 +660,6 @@ static void menu_button_activate(void)
     menu_button_read();
     memset(s_chord, 0, sizeof s_chord);
     s_menu_request = 0;
-    sfex_pad_transform_ensure(2);
 }
 static int menu_button_changed(const char* option_id, const char* value)
 {
@@ -740,10 +694,7 @@ static void exit_activate(void)
     s_open_request = 0;
     s_sel_player = -1;
     s_hooks_bound = 0;
-    s_diag_on = getenv("SFEX_DEBUG_INPUT") != NULL;
     s_exit_enabled = 1;
-    sfex_pad_transform_ensure(1);
-    s_diag_calls = 0;
     sfex_logf("sfex: exit-dialog activo (Esc)\n");
 }
 

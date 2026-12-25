@@ -30,6 +30,7 @@
 #include "host_osd.h"
 #include "iso_reader.h"
 #include "psx_sha256.h"
+#include "psx_sha256_file.h"
 #include "sfex_data.h"
 extern "C" {
 #include "sfex_log.h"
@@ -414,4 +415,20 @@ extern "C" int sfex_data_copy_now(const char* root, const char* image) {
     const std::string e = c.run();
     std::printf("%s | %s\n", e.empty() ? "ok" : e.c_str(), c.summary().c_str());
     return e.empty();
+}
+
+/* La suma de un archivo entero (el disco, cuando se juega desde su imagen). */
+PsxFileHashResult psx_sha256_file(const std::filesystem::path& path, uint8_t out[32]) {
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec)) return PsxFileHashResult::OpenError;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return PsxFileHashResult::OpenError;
+    std::vector<char> part(1u << 20);
+    psx_sha256_ctx sum;
+    psx_sha256_init(&sum);
+    while (in.read(part.data(), (std::streamsize)part.size()) || in.gcount())
+        psx_sha256_update(&sum, reinterpret_cast<const uint8_t*>(part.data()), (size_t)in.gcount());
+    if (in.bad()) return PsxFileHashResult::ReadError;
+    psx_sha256_final(&sum, out);
+    return PsxFileHashResult::Ok;
 }
