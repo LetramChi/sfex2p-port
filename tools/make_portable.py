@@ -41,7 +41,7 @@ PERSONAL_NAMES = {'settings.toml', 'disc.cfg', 'bios.cfg', 'rom.cfg', 'state.tom
                   'sfex_crash.txt', 'sfex_freeze.txt'}
 PERSONAL_DIRS = {'saves', 'installed', 'disc', 'iso', 'generated', 'texture-packs'}
 # Bibliotecas de psxrecomp que este ejecutable no lleva (comprobado con nm).
-NOT_LINKED = ('OpenXR', 'TinyCC', 'json11', 'libjuice', 'libwebp')
+NOT_LINKED = ('OpenXR', 'TinyCC', 'json11', 'libjuice', 'libwebp', 'toml11')
 NEVER_SUFFIXES = {'.log', '.map', '.c', '.o', '.obj', '.a', '.gcda', '.gcno'}
 
 

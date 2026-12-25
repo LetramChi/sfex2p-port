@@ -17,20 +17,32 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "crc32.h"
-#include "dirty_ram_interp.h"
-#include "execution_profile.h"
-#include "gpu.h"
-#include "interrupts.h"
-#include "netplay_state_digest.h"
-#include "psx_cycles.h"
-#include "psx_sha256.h"
-#include "replay_frontend.h"
-#include "replay_identity.h"
-#include "replay_input_scope.h"
-#include "replay_session.h"
+#include "sfex_hash.h"
+#include "sfex_console.h"
+#include "sfex_execution.h"
+#include "sfex_record.h"
 #include "sfex_log.h"
-#include "sio.h"
+
+/* El sistema en que se grabo; en otro, el .exe es otro y no hay por que avisar. */
+static const char *replay_platform_name(void)
+{
+#if defined(__x86_64__)
+#define ARCH "-x64"
+#elif defined(__aarch64__)
+#define ARCH "-arm64"
+#else
+#define ARCH "-unknown"
+#endif
+#ifdef _WIN32
+    return "windows" ARCH;
+#elif defined __APPLE__
+    return "macos" ARCH;
+#elif defined __linux__
+    return "linux" ARCH;
+#else
+    return "unknown" ARCH;
+#endif
+}
 
 #define RAM_BYTES   0x200000u
 #define PAGES       REPLAY_FILE_RAM_PAGES

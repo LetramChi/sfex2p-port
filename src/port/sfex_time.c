@@ -11,27 +11,16 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cdrom.h"
-#include "cpu_state.h"
-#include "dma.h"
-#include "interrupts.h"
-#include "psx_cycles.h"
-#include "psx_icache.h"
-#include "psx_instr_cost.h"
-#include "psx_video_timing.h"
-#include "timers.h"
+#include "sfex_console.h"
+#include "sfex_cpu.h"
 
 #define ANY_IRQ     0xFFFFFFFFu
 #define LONGEST_GAP 16384u               /* nunca se deja pasar mas que esto */
 
-/* --- lo que suman a mano el codigo generado y los .h de psxrecomp ------------------- */
+/* --- lo que suma el codigo traducido (sfex_cpu.h) ----------------------------------- */
 uint64_t psx_cycle_count;
 uint64_t psx_next_service_cycle;         /* 0 = hay que calcularlo */
 int      psx_in_device_service;
-uint64_t g_psx_cycle_fast_limit;
-uint32_t g_psx_cyc_batch, g_psx_cyc_batch_limit;
-int      g_psx_cyc_bb_defer;
-uint32_t* g_psx_cyc_local_acc;
 
 /* La pantalla marca el paso: 60 cuadros de 263 lineas en NTSC, 50 de 314 en PAL. */
 uint32_t g_psx_vblank_cycles = PSX_VBLANK_CYCLES_NTSC, g_psx_hblank_cycles = PSX_HBLANK_CYCLES_NTSC;
@@ -76,7 +65,6 @@ void psx_devices_service_to_now(void)
 {
     const uint64_t target = psx_cycle_count;
     if (psx_in_device_service) return;
-    g_psx_cycle_fast_limit = 0;
     psx_in_device_service = 1;
     if (s_done < target) {
         psx_cycle_count = s_done;
@@ -98,20 +86,15 @@ void psx_devices_service_to_now(void)
     set_next();
     psx_in_device_service = 0;
 }
-void psx_devices_service_to_now_cause(unsigned request) { (void)request; psx_devices_service_to_now(); }
 
 /* El juego va a leer o escribir un registro de la consola. */
 void psx_devices_mmio_sync(void)
 {
-    psx_cyc_batch_flush();
     if (s_done != psx_cycle_count) psx_devices_service_to_now();
     else set_next();
 }
 
-uint64_t psx_get_cycle_count(void)
-{
-    return psx_cycle_count + g_psx_cyc_batch + (g_psx_cyc_local_acc ? *g_psx_cyc_local_acc : 0u);
-}
+uint64_t psx_get_cycle_count(void) { return psx_cycle_count; }
 
 /* --- esperas del procesador ---------------------------------------------------------------- */
 static uint32_t mult_cycles(uint32_t v)
@@ -124,12 +107,10 @@ uint32_t psx_mult_latency_u(uint32_t v) { return mult_cycles(v); }
 
 void psx_muldiv_set(CPUState* cpu, uint32_t cycles)
 {
-    psx_cyc_batch_flush();
     cpu->muldiv_ts_done = psx_cycle_count + cycles;
 }
 void psx_muldiv_stall(CPUState* cpu)
 {
-    psx_cyc_batch_flush();
     if (cpu->muldiv_ts_done <= psx_cycle_count) return;
     const uint32_t wait = (uint32_t)(cpu->muldiv_ts_done - psx_cycle_count);
     if (wait == 1u) { cpu->muldiv_ts_done--; return; }          /* a un ciclo, no espera */
@@ -149,7 +130,6 @@ uint32_t psx_gte_cmd_latency(uint32_t op)
 }
 void psx_gte_stall(CPUState* cpu)
 {
-    psx_cyc_batch_flush();
     if (cpu->gte_ts_done > psx_cycle_count) psx_advance_cycles((uint32_t)(cpu->gte_ts_done - psx_cycle_count));
 }
 void psx_gte_set(CPUState* cpu, uint32_t cycles)
@@ -159,31 +139,23 @@ void psx_gte_set(CPUState* cpu, uint32_t cycles)
 }
 void psx_gte_read(CPUState* cpu, uint32_t reg)
 {
-    psx_cyc_batch_flush();
     cpu->ld_absorb = cpu->gte_ts_done > psx_cycle_count ? (uint32_t)(cpu->gte_ts_done - psx_cycle_count) : 0u;
     if (cpu->ld_absorb) psx_advance_cycles(cpu->ld_absorb);
     cpu->ld_which_t = (uint8_t)reg;
 }
 
 /* --- arranque y estados cargados --------------------------------------------------------------- */
-static void drop_unpublished(void)
-{
-    if (g_psx_cyc_local_acc) *g_psx_cyc_local_acc = 0;
-    g_psx_cyc_local_acc = NULL;
-    g_psx_cyc_batch = g_psx_cyc_batch_limit = 0;
-    g_psx_cyc_bb_defer = 0;
-    psx_next_service_cycle = 0;
-    psx_in_device_service = 0;
-}
 void psx_cycles_reset_for_boot(void)
 {
-    drop_unpublished();
-    psx_cycle_count = s_done = g_psx_cycle_fast_limit = 0;
+    psx_next_service_cycle = 0;
+    psx_in_device_service = 0;
+    psx_cycle_count = s_done = 0;
 }
 void psx_cycles_resync_after_restore(CPUState* cpu)
 {
     extern int  g_boot_state_cpu_timing_restored;       /* el estado traia las esperas */
-    drop_unpublished();
+    psx_next_service_cycle = 0;
+    psx_in_device_service = 0;
     s_done = psx_cycle_count;
     if (cpu && !g_boot_state_cpu_timing_restored) {
         cpu->gte_ts_done = cpu->muldiv_ts_done = psx_cycle_count;
@@ -194,13 +166,6 @@ void psx_cycles_resync_after_restore(CPUState* cpu)
     }
     g_boot_state_cpu_timing_restored = 0;
 }
-
-/* --- lo que preguntan otras partes de psxrecomp y el port no usa ----------------------------------- */
-int      g_event_step_conservative, g_psx_render_pass_active;
-uint32_t g_psx_gcs_recip_q16 = 65536u, g_psx_gcs_frac;  /* procesador a velocidad normal */
-int      g_idle_skip_enabled;
-void psx_advance_cycles_slow(uint32_t cycles) { psx_cycle_count += cycles; }
-int  psx_idle_skip_is_enabled(void) { return 0; }
 
 /* --- la memoria de instrucciones del procesador --------------------------------------- */
 /* 4 KB en 256 lineas de 4 instrucciones. Lo que ya esta en ella no cuesta; si no, se trae

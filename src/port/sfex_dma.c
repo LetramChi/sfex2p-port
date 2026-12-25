@@ -13,10 +13,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "dma.h"
-#include "gpu.h"
-#include "interrupts.h"
-#include "psx_cycles.h"
+#include "sfex_console.h"
 #include "sfex_log.h"
 
 extern uint8_t* memory_get_ram_ptr(void);
@@ -25,7 +22,6 @@ extern void     psx_write_word(uint32_t addr, uint32_t value);
 extern void     dirty_ram_mark_executable_range(uint32_t addr, uint32_t bytes);
 extern void     spu_dma_write(uint32_t word);
 extern uint32_t spu_dma_read(void);
-extern uint32_t g_debug_last_store_pc;
 extern void     psx_irq_raise(uint32_t bit, uint32_t detail);
 
 #define RAM_MASK   0x001FFFFCu
@@ -50,10 +46,8 @@ static struct {
 } s_list = { .empty = 0 };
 static uint32_t s_list_max;
 
-/* Lo miran las escrituras a memoria de psxrecomp mientras se mueven datos. */
+/* Lo miran las escrituras a memoria (sfex_memory.c) mientras se mueven datos. */
 int      g_dma_exec_depth;
-int      g_dma_cur_ch = -1;
-uint32_t g_dma_cur_madr, g_dma_cur_bcr, g_dma_initiator_pc;
 
 static int      usable(int ch)       { return s_enable >> (ch * 4 + 3) & 1u; }
 static uint32_t pending(uint32_t v)  /* bit 31: hay un aviso sin atender */
@@ -119,7 +113,7 @@ static void draw_list(void)
     s_list.sent = 1;
     s_list.endless = s_list.next != LIST_END;
     psx_advance_cycles(s_list.words);        /* el juego espera a que termine */
-    psx_devices_service_to_now_cause(PSX_HR_REQUEST_GPU_HOLD);
+    psx_devices_service_to_now();
     s_ch[DRAW].address = s_list.endless ? at : LIST_END;
     done(DRAW);
 }
@@ -173,11 +167,7 @@ static void start(int ch)
     const int list = ch == DRAW && mode == 2u;
     if (!usable(ch) || (ch == ORDER && !(s_ch[ch].control & MANUAL))) return;
     s_ch[ch].control &= ~(uint32_t)MANUAL;
-    g_dma_initiator_pc = g_debug_last_store_pc;
     g_dma_exec_depth++;
-    g_dma_cur_ch = ch;
-    g_dma_cur_madr = s_ch[ch].address;
-    g_dma_cur_bcr = s_ch[ch].blocks;
     if ((ch != DRAW && ch != SOUND && ch != ORDER) || (!list && length(ch) > MAX_WORDS)) {
         static int told;
         if (told++ < 8) sfex_logf("sfex: dma: pedido que no estaba previsto (canal %d, %08X %08X %08X)\n", ch,
@@ -188,7 +178,6 @@ static void start(int ch)
     else if (ch == SOUND) sound();
     else order_table();
     g_dma_exec_depth--;
-    g_dma_cur_ch = -1;
 }
 
 /* --- registros -------------------------------------------------------------------------- */
@@ -260,21 +249,13 @@ int dma_host_cdrom_write(uint32_t dest, const uint8_t* src, uint32_t bytes, int 
     (void)lba;
     if ((dest & 3u) || (bytes & 3u) || (!src && bytes) || bytes > RAM_BYTES - to) return 0;
     if (!bytes) return 1;
-    const int ch = g_dma_cur_ch;
-    const uint32_t address = g_dma_cur_madr, blocks = g_dma_cur_bcr;
     g_dma_exec_depth++;
-    g_dma_cur_ch = FILES;
-    g_dma_cur_bcr = bytes / 4u;
     for (uint32_t i = 0; i < bytes; i += 4u) {
         uint32_t word;
         memcpy(&word, src + i, 4);
-        g_dma_cur_madr = to + i;
         psx_write_word(to + i, word);
     }
     dirty_ram_mark_executable_range(to, bytes);
-    g_dma_cur_ch = ch;
-    g_dma_cur_madr = address;
-    g_dma_cur_bcr = blocks;
     g_dma_exec_depth--;
     return 1;
 }

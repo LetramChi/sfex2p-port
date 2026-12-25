@@ -8,8 +8,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "psx_video_timing.h"
-#include "timers.h"
+#include "sfex_console.h"
 
 extern void psx_irq_raise(uint32_t bit, uint32_t detail);
 

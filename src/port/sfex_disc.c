@@ -6,7 +6,7 @@
  *
  * Los nombres cdrom_* son los que usa el resto de psxrecomp: casi todas las
  * respuestas son "no hay lectura en curso". */
-#include "cdrom.h"
+#include "sfex_console.h"
 
 #include "sfex_log.h"
 
@@ -112,6 +112,3 @@ int      cdrom_snapshot_read(const uint8_t* in, uint32_t len)
 int  cdrom_has_disc(void) { return s_image != NULL; }
 
 /* --- lo que ya no hay ------------------------------------------------------------------- */
-int      cdrom_get_speed(void) { return 1; }
-int      cdrom_get_game_speed(void) { return 1; }
-int      cdrom_get_instant_rate(void) { return 0; }

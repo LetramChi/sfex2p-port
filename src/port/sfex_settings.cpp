@@ -6,8 +6,8 @@
  * valor de fabrica de cada fila de kSettings, o esta en sfex_host.cpp. */
 #include "sfex_settings.h"
 
-#include "internal_resolution.h"
-#include "psx_path_utf8.h"
+#include "sfex_window.h"
+#include "sfex_path.h"
 #include "recomp_launcher.h"
 
 #include <cmath>
@@ -216,7 +216,7 @@ std::string sfex_settings_path(const std::filesystem::path& path, const std::fil
         const auto inside = ec || ec2 ? std::filesystem::path() : full.lexically_relative(base);
         if (!inside.empty() && *inside.begin() != "..") out = inside;
     }
-    std::string text = psx_path::utf8(out);
+    std::string text = path_utf8(out);
 #ifdef _WIN32
     for (char& c : text) if (c == '\\') c = '/';
 #endif

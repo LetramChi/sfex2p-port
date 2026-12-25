@@ -1,11 +1,5 @@
 // psx_menu_panel.cpp -- sfex2p-port: see psx_menu_panel.h.
-#if defined(__has_include)
-#if __has_include("psx_menu_host.h")
-#define RUI_PSX_HAS_MENU_HOST 1
-#endif
-#endif
 
-#if defined(RUI_PSX_HAS_MENU_HOST)
 #include "psx_menu_panel.h"
 #include "psx_menu_font.h"
 #include "psx_menu_provider_internal.h"
@@ -295,4 +289,3 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
 }
 
 }  // namespace rui_psx
-#endif  // RUI_PSX_HAS_MENU_HOST

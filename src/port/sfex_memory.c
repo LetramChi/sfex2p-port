@@ -10,27 +10,17 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cdrom.h"
-#include "cpu_state.h"
-#include "dirty_ram_interp.h"
-#include "crc32.h"
-#include "mod_plugins.h"
+#include "sfex_console.h"
+#include "sfex_cpu.h"
+#include "sfex_hash.h"
+#include "sfex_game.h"
 #include "sfex_code.h"
 #include "sfex_kernel.h"
-#include "dma.h"
-#include "gpu.h"
-#include "mod_memory.h"
 #include "sfex_exact.h"
-#include "psx_cycles.h"
-#include "psx_memory.h"
 #define PSX_MEMORY_INTERNAL 1
-#include "psx_direct_memory.h"
 #include "sfex_log.h"
-#include "sio.h"
-#include "spu.h"
-#include "timers.h"
 
-#define RAM_BYTES   PSX_MAIN_RAM_RETAIL_BYTES
+#define RAM_BYTES   PSX_MAIN_RAM_BYTES
 #define FAST_BYTES  0x400u
 #define PAGE_SHIFT  12
 #define PAGES       (RAM_BYTES >> PAGE_SHIFT)
@@ -39,7 +29,6 @@
 static uint8_t s_ram[RAM_BYTES] __attribute__((aligned(16)));
 static uint8_t s_fast[FAST_BYTES] __attribute__((aligned(16)));
 uint8_t *g_psx_ram = s_ram;
-uint32_t g_psx_ram_mask = RAM_BYTES - 1u;
 uint8_t* memory_get_ram_ptr(void) { return s_ram; }
 uint8_t* memory_get_scratchpad_ptr(void) { return s_fast; }
 
@@ -62,8 +51,7 @@ static uint8_t  s_page[PAGES];
 static uint32_t s_version[PAGES];        /* sube al escribir en ese codigo; sus variables no cuentan */
 static uint32_t s_code[RAM_BYTES / 128u]; /* que palabras son codigo: un bit cada una */
 static const uint8_t* s_program;         /* el programa, como viene en el disco */
-uint32_t g_psx_text_write_lo, g_psx_text_write_hi;
-uint32_t g_dirty_ram_code_gen = 1;
+static uint32_t g_psx_text_write_lo, g_psx_text_write_hi;
 static uint32_t s_foreign;
 static uint64_t s_refused, s_mismatches;
 static uint32_t s_mismatch[5];           /* rango, largo, direccion, byte actual, byte del disco */
@@ -77,18 +65,16 @@ static int last_page(uint32_t phys, uint32_t len, uint32_t* last)
 }
 
 /* Cada escritura en la memoria pasa por aca, antes de hacerse. */
+static int s_port_writes;           /* escribe el port, no el juego */
 static inline void note_write(uint32_t phys, uint32_t value, uint32_t size)
 {
     const uint32_t page = phys >> PAGE_SHIFT, f = s_page[page];
-    if (phys < SYSTEM_END && !(f & DIRTY)) {
-        s_page[page] |= DIRTY;
-        g_dirty_ram_code_gen++;
-    }
+    if (phys < SYSTEM_END) s_page[page] |= DIRTY;
     if (s_program && !(f & CHANGED) && phys >= g_psx_text_write_lo && phys + size <= g_psx_text_write_hi &&
         memcmp(s_program + (phys - g_psx_text_write_lo), &value, size))
         s_page[page] |= CHANGED;
     if ((f & WATCHED) && (s_code[phys >> 7] >> (phys >> 2 & 31u) & 1u)) s_version[page]++;
-    if (g_dma_exec_depth > 0 || g_host_store_depth > 0) sfex_exact_erase(phys);
+    if (g_dma_exec_depth > 0 || s_port_writes > 0) sfex_exact_erase(phys);
 }
 
 /* Se cargo codigo en este rango. */
@@ -97,7 +83,6 @@ void dirty_ram_mark_executable_range(uint32_t phys, uint32_t len)
     uint32_t last;
     if (!last_page(phys, len, &last)) return;
     for (uint32_t p = phys >> PAGE_SHIFT; p <= last; p++) s_page[p] |= DIRTY;
-    g_dirty_ram_code_gen++;
 }
 /* El juego empieza: su programa recien cargado cuenta como limpio. */
 void dirty_ram_clear_image_baseline(void)
@@ -118,7 +103,6 @@ void dirty_ram_set_bitmap_words(const uint32_t* words, uint32_t count)
 {
     for (uint32_t p = 0; p < PAGES; p++)
         s_page[p] = (uint8_t)((s_page[p] & ~DIRTY) | (p >> 5 < count ? words[p >> 5] >> (p & 31u) & 1u : 0u));
-    g_dirty_ram_code_gen++;
 }
 
 void dirty_ram_register_text_image(uint32_t phys, const uint8_t* bytes, uint32_t len)
@@ -207,13 +191,12 @@ void overlay_watch_invalidate_after_ram_restore(void)
         if (s_program && lo < hi && memcmp(s_ram + lo, s_program + (lo - g_psx_text_write_lo), hi - lo)) s_page[p] |= CHANGED;
     }
 }
-void dirty_ram_reset_for_boot(void)
+static void dirty_ram_reset_for_boot(void)
 {
     for (uint32_t p = 0; p < PAGES; p++) {
         s_page[p] &= FOREIGN | WATCHED;
         s_version[p]++;                  /* la memoria se borro entera */
     }
-    g_dirty_ram_code_gen++;
 }
 
 /* --- registros de los dispositivos -------------------------------------------------------- */
@@ -287,15 +270,12 @@ static void io_write(uint32_t addr, uint32_t value, uint32_t size)
 }
 
 /* --- leer y escribir ------------------------------------------------------------------------- */
-int g_host_store_depth;                  /* escribe el port, no el juego */
-const uint32_t* g_psx_memory_sr_ptr;
-void memory_set_sr_ptr(const uint32_t* p) { g_psx_memory_sr_ptr = p; }
 
 /* Donde esta el dato, o NULL si no es memoria. */
 static inline uint8_t* place(uint32_t addr, uint32_t phys)
 {
     if (addr >= 0xC0000000u) return NULL;
-    if (phys < PSX_MAIN_RAM_WINDOW_BYTES) return s_ram + (phys & (RAM_BYTES - 1u));
+    if (phys < 0x00800000u) return s_ram + (phys & (RAM_BYTES - 1u));
     return phys - 0x1F800000u < FAST_BYTES ? s_fast + (phys & (FAST_BYTES - 1u)) : NULL;
 }
 static uint32_t __attribute__((noinline)) read_other(uint32_t addr, uint32_t size)
@@ -340,7 +320,7 @@ static inline void write_any(uint32_t addr, uint32_t value, uint32_t size)
     if (!p) { write_other(addr, value, size); return; }
     if (addr & (size - 1u)) { write_bytes(addr, value, size); return; }
     if (p < s_ram + RAM_BYTES && p >= s_ram) note_write((uint32_t)(p - s_ram), value, size);
-    else if (g_dma_exec_depth > 0 || g_host_store_depth > 0) sfex_exact_erase(addr & 0x1FFFFFFFu);
+    else if (g_dma_exec_depth > 0 || s_port_writes > 0) sfex_exact_erase(addr & 0x1FFFFFFFu);
     memcpy(p, &value, size);
 }
 uint32_t psx_read_word(uint32_t addr) { return read_any(addr, 4u); }
@@ -349,41 +329,9 @@ uint8_t  psx_read_byte(uint32_t addr) { return (uint8_t)read_any(addr, 1u); }
 void psx_write_word(uint32_t addr, uint32_t v) { write_any(addr, v, 4u); }
 void psx_write_half(uint32_t addr, uint16_t v) { write_any(addr, v, 2u); }
 void psx_write_byte(uint32_t addr, uint8_t v) { write_any(addr, v, 1u); }
-void psx_host_write_word(uint32_t addr, uint32_t v) { g_host_store_depth++; write_any(addr, v, 4u); g_host_store_depth--; }
-void psx_host_write_half(uint32_t addr, uint16_t v) { g_host_store_depth++; write_any(addr, v, 2u); g_host_store_depth--; }
-void psx_host_write_byte(uint32_t addr, uint8_t v) { g_host_store_depth++; write_any(addr, v, 1u); g_host_store_depth--; }
-/* Mirar sin tocar nada. */
-
-/* --- lo que tarda una lectura (lo normal va dentro del codigo traducido) ----------- */
-
-static uint32_t device_wait(uint32_t phys, uint32_t size)
-{
-    if (phys < PSX_MAIN_RAM_WINDOW_BYTES) return 3u;
-    if (within(phys, SPU, 0x400)) return size == 4u ? 36u : 16u;
-    if (within(phys, CD, 0x10)) return 6u * size;
-    return within(phys, 0x1F801000u, 0x24) || within(phys, SIO, 0x20) || within(phys, 0x1F801070u, 8) ||
-           within(phys, DMA, 0x80) || within(phys, TIMERS, 0x40) || within(phys, GP0, 8) || within(phys, 0x1F801820u, 8);
-}
-static void read_time(CPUState* cpu, uint32_t phys, uint32_t size, uint32_t finish, uint32_t reg)
-{
-    cpu->read_absorb[cpu->read_absorb_which] = 0;
-    cpu->read_absorb_which = 0;
-    cpu->ld_absorb = 0;
-    if (!within(phys, 0x1F800000u, FAST_BYTES)) {
-        cpu->ld_absorb = device_wait(phys, size) + finish;
-        psx_cpu_charge((cpu->read_fudge >> 4 & 2u) + cpu->ld_absorb);
-    }
-    cpu->ld_which_t = (uint8_t)reg;
-}
-static void load_time(CPUState* cpu, uint32_t addr, uint32_t size, uint32_t reg, uint32_t uses)
-{
-    psx_cyc_base(cpu);
-    psx_cyc_deps(cpu, uses);
-    if (cpu->ld_which_t == reg) cpu->ld_which_t = 0;
-    psx_cyc_lds(cpu);
-    read_time(cpu, addr & 0x1FFFFFFFu, size, 2u, reg);
-}
-
+void psx_host_write_word(uint32_t addr, uint32_t v) { s_port_writes++; write_any(addr, v, 4u); s_port_writes--; }
+void psx_host_write_half(uint32_t addr, uint16_t v) { s_port_writes++; write_any(addr, v, 2u); s_port_writes--; }
+void psx_host_write_byte(uint32_t addr, uint8_t v) { s_port_writes++; write_any(addr, v, 1u); s_port_writes--; }
 /* --- escribir desde el port ---------------------------------------------------------------------------- */
 int psx_mod_host_write_ram(uint32_t address, const void* data, uint32_t bytes)
 {
@@ -417,13 +365,3 @@ void memory_init(const char* bios)
     s_ram_size = i_stat = i_mask = 0;
     dirty_ram_reset_for_boot();
 }
-
-/* --- lo que preguntan otras partes de psxrecomp y el port no usa ------------------------------------------- */
-/* Sin memoria aparte para mods: los del port trabajan en la del juego. */
-uint32_t psx_mod_gpu_dma_resolve_address(uint32_t addr) { return addr & (RAM_BYTES - 4u); }
-int      psx_mod_memory_begin_session(int own) { (void)own; return 1; }
-/* Sin BIOS traducida: no hay nada que comparar con su ROM. */
-/* Contadores de prueba. */
-PSXDirectMemoryStats g_psx_direct_memory_stats;
-PSXMemoryWidthStats  g_psx_memory_width_stats;
-uint64_t psx_hr_bus_callbacks[2][3];

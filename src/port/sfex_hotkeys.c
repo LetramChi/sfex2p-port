@@ -1,11 +1,11 @@
 /* sfex2p-port: teclas del programa (guardar, pantalla completa, volumen...). Vienen de
  * config.ini, seccion [KeyMap]: Accion=Ctrl+Tecla, Otra. Vacio o None = sin tecla. */
-#include "host_keymap.h"
+#include "sfex_hotkeys.h"
 
 #include <stdio.h>
 #include <string.h>
 
-#include "psx_sdl.h"
+#include "sfex_sdl.h"
 
 #define MODS (KMOD_CTRL | KMOD_ALT | KMOD_SHIFT)
 #define MAX_KEYS 4

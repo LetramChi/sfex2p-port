@@ -13,23 +13,14 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "code_provider.h"
-#include "crc32.h"
-#include "cpu_state.h"
-/* Las tablas del interprete no existen: aca abajo quedan solo los nombres. */
-#define g_dirty_ram_pc_table  undefined_pc_table
-#define g_dirty_ram_block_log undefined_block_log
-#undef g_dirty_ram_pc_table
-#undef g_dirty_ram_block_log
-#include "overlay_api.h"
-#include "overlay_loader.h"
+#include "sfex_hash.h"
+#include "sfex_cpu.h"
 #include "sfex_code.h"
 #include "sfex_log.h"
 
 #define RAM_BYTES 0x200000u
 
 extern void psx_unknown_dispatch(CPUState* cpu, uint32_t addr, uint32_t phys);
-extern int  psx_game_text_native_ok(uint32_t addr);
 extern int  psx_dispatch_game_compiled(CPUState* cpu, uint32_t addr);
 extern int  psx_overlay_dispatch(CPUState* cpu, uint32_t addr);
 extern uint8_t* memory_get_ram_ptr(void);
@@ -73,17 +64,5 @@ void psx_native_bad_entry(CPUState* cpu, uint32_t function, uint32_t pc)
     psx_unknown_dispatch(cpu, pc, pc & 0x1FFFFFFFu);
 }
 
-/* --- lo que preguntan otras partes de psxrecomp y el port no usa ---------------------------------
- * Lo que contestaban el interprete sin nada que interpretar y el cargador sin modulos
- * sueltos. Lo piden el codigo generado y sfex_host.cpp. */
-/* codigo generado */
-int g_ls_mode, g_ls_replay_active, g_psx_precise_slice;
-int psx_slice_block_impl(CPUState* cpu, uint32_t pc, uint32_t cycles, int effects) { (void)cpu; (void)pc; (void)cycles; (void)effects; return 0; }
-int g_psx_cps_mode = 1, g_call_unit_depth;
 /* donde empieza y termina el programa; main.cpp los pone al cargarlo */
 uint32_t g_overlay_region_floor = 0x98000u, g_text_image_lo = 0xFFFFFFFFu;
-
-/* Los estados guardan una lectura a medias del interprete: en el codigo traducido no hay. */
-
-/* compilar modulos mientras se juega */
-static const CodeProvider s_none = { .name = "none" };

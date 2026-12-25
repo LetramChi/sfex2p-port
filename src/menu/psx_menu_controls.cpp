@@ -8,14 +8,8 @@
 // through PsxMenuHost.launcher_settings_apply, which also saves settings.toml.
 // One page for both players (the ports' common format): Player says whose
 // device and buttons the other lines are. Every function runs with lock() held.
-#if defined(__has_include)
-#if __has_include("psx_menu_host.h")
-#define RUI_PSX_HAS_MENU_HOST 1
-#endif
-#endif
 
-#if defined(RUI_PSX_HAS_MENU_HOST) && defined(LNG_SDL3)
-#include "psx_menu_host.h"
+#include "../port/sfex_overlay.h"
 #include "recomp_launcher.h"
 #include "recomp_ui_psx_menu.h"
 #include "psx_menu_provider_internal.h"
@@ -644,30 +638,3 @@ void ctl_tick() {
 extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn fn) {
     rui_psx::ctl_set_attack_fn(fn);
 }
-
-#endif
-
-#if defined(RUI_PSX_HAS_MENU_HOST) && !defined(LNG_SDL3)
-// SDL2 hosts: no Controls pages (the provider has no SDL2 input either).
-#include "psx_menu_provider_internal.h"
-#include "psx_menu_panel.h"
-namespace rui_psx {
-bool ctl_screen() { return false; }
-void ctl_screen_draw(const PixelPen &, float, float, float) {}
-const char *ctl_screen_title() { return ""; }
-const char *ctl_screen_help() { return ""; }
-const char *ctl_screen_keys() { return ""; }
-void ctl_attach(const PsxMenuHost *, const char *) {}
-void ctl_set_attack_fn(recomp_ui_psx_attack_button_fn) {}
-void ctl_add_items(std::vector<RecompRuntimeUiItem> &, const char *(*)(const std::string &)) {}
-void ctl_on_open() {}
-void ctl_page_note(char *out, size_t cap) { if (cap) out[0] = 0; }
-int ctl_get_text(const RecompRuntimeUiItem *, char *, size_t) { return 0; }
-int ctl_action(const RecompRuntimeUiItem *) { return -1; }
-int ctl_nav(const RecompRuntimeUiItem *, int) { return 0; }
-int ctl_busy() { return 0; }
-int ctl_event(const void *) { return 0; }
-void ctl_tick() {}
-}  // namespace rui_psx
-extern "C" void recomp_ui_psx_menu_set_attack_buttons(recomp_ui_psx_attack_button_fn) {}
-#endif

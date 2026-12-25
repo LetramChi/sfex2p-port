@@ -17,9 +17,9 @@
 #include "sfex_log.h"
 #include "sfex_wide.h"
 
-#include "mod_plugins.h"
-#include "host_osd.h"
-#include "psx_sdl.h"
+#include "sfex_game.h"
+#include "sfex_osd.h"
+#include "sfex_sdl.h"
 
 #include <stdio.h>
 #include <stdlib.h>

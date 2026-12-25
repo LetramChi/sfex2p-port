@@ -20,16 +20,14 @@ void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 #include "sfex_motion.h"
 #include "sfex_replay.h"
 #include "sfex_restart.h"
-#include "sio.h"
+#include "sfex_console.h"
 #include "sfex_combo.h"
 #include "sfex_frames.h"
 #include "sfex_statelog.h"
 #include "sfex_prof.h"
 
-#include "mod_plugins.h"
-#include "psx_sdl.h"
-#include "gpu.h"
-#include "psx_netplay.h"
+#include "sfex_game.h"
+#include "sfex_sdl.h"
 
 /* stb_image ya esta compilado dentro del runtime (sfex_icon.cpp, PNG y
  * JPEG); aca solo se declara lo que se usa. */
@@ -39,7 +37,7 @@ extern "C" {
 unsigned char* stbi_load_from_memory(const unsigned char* buffer, int len, int* x,
                                      int* y, int* comp, int req_comp);
 void stbi_image_free(void* retval_from_stbi_load);
-/* patches/psxrecomp/0011: el bezel desde pixeles (sin archivo). */
+/* El bezel desde pixeles (sin archivo). */
 int psx_mod_set_bezel_pixels(const void* rgba, int w, int h);
 #ifdef __cplusplus
 }
@@ -167,11 +165,7 @@ static void widen_window(void)
     SDL_Rect r;
     int have = 0;
     /* psx_sdl.h unifica la firma: devuelve 0 si funciono (estilo SDL2). */
-#if defined(PSX_SDL3)
     have = SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(win), &r) == 0;
-#else
-    have = SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(win), &r) == 0;
-#endif
     if (have && nw > r.w * 95 / 100) {
         nw = r.w * 95 / 100;
         nh = nw * 9 / 16;
@@ -699,7 +693,7 @@ static void wins_snapshot(int save)
 
 /* --- franja inferior: linea de informacion -----------------------------------
  * Golpes y dano del ultimo combo de cada jugador (P1 a la izquierda, P2 a la
- * derecha); los avisos del runtime van al centro (patches/psxrecomp/0005).
+ * derecha); los avisos del runtime van al centro.
  * Contador de golpes del juego y vida por jugador: docs/RAM_MAP.md (bloque de
  * estado, base + 0x1798). Se limpia al empezar cada round. */
 #define STATE_COUNT  0x20u   /* golpes recibidos en el combo en curso */
@@ -1086,14 +1080,14 @@ void sfex_wide_activate(void)
     /* La capa HUD desde el primer cuadro (el aviso Loading... y el arte),
      * no recien en el primer vblank. */
     sfex_hooks_ensure();
-    /* La ventana nace 16:9 (patches/psxrecomp/0001); widen_window() queda de
+    /* La ventana nace 16:9; widen_window() queda de
      * respaldo si el runtime la abriera igual en 4:3. */
     psx_mod_set_window_aspect(16, 9);
     /* Los avisos del runtime (FPS, savestates...) van en la esquina del juego,
-     * no encima del panel P1 (patches/psxrecomp/0003). */
+     * no encima del panel P1. */
     psx_mod_set_osd_in_game(1);
     /* Avisos de una linea dentro de la franja inferior, si la hay
-     * (patches/psxrecomp/0005). */
+     *. */
     psx_mod_set_osd_in_band(1);
     sfex_logf("sfex: ventana 16:9 con overlay (historial %s, botones %s, franja %s)\n",
             s_history_on ? "si" : "no", s_style == SFEX_STYLE_ARCADE ? "arcade" : "consola",
@@ -1120,7 +1114,7 @@ void sfex_wide_restarted(void)
 
 /* --- aviso "Loading..." al abrir ------------------------------------------------
  * Como en el port de KOF XI PS2: desde que se abre la ventana (el runtime
- * presenta el bezel antes del primer cuadro, patches/psxrecomp/0011) hasta
+ * presenta el bezel antes del primer cuadro hasta
  * que el juego muestra su primera imagen (PLEASE WAIT); tope 30 s. Solo para
  * que la ventana no quede en negro mientras arranca. Lo enciende la opcion Notifications > Loading
  * note (sfex_port.c). */

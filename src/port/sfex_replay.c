@@ -2,13 +2,11 @@
 #include "sfex_replay.h"
 #include "sfex_log.h"
 
-#include "replay_session.h"
-#include "savestate.h"
-#include "psx_menu_host.h"
-#include "host_osd.h"
-#include "host_overlay.h"
-#include "mod_plugins.h"
-#include "psx_netplay.h"
+#include "sfex_record.h"
+#include "sfex_state.h"
+#include "sfex_overlay.h"
+#include "sfex_osd.h"
+#include "sfex_game.h"
 
 #include <dirent.h>
 #include <stdint.h>

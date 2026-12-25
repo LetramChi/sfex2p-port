@@ -11,20 +11,15 @@
  *   - carga: cada 120 guardados recarga el estado recien guardado (identico
  *     al actual, asi que el juego no cambia) y vuelve al planificador; mide
  *     la carga y la vuelta.
- * Ganchos: patches/psxrecomp/0012-netbench-hooks.patch (principio y fin de cuadro) y
+ * Ganchos: sfex_host.cpp (principio y fin de cuadro) y
  * sfex_state.c (el borde seguro). */
 #include "sfex_log.h"
 #include "sfex_netbench.h"
 #include "sfex_state.h"
 
-#include "boot_state.h"
-#include "cpu_state.h"
-#include "interrupts.h"
-#include "psx_cycles.h"
-#include "psx_rewind.h"
-#include "psx_scheduler.h"
-#include "savestate.h"
-#include "psx_sdl.h"
+#include "sfex_cpu.h"
+#include "sfex_console.h"
+#include "sfex_sdl.h"
 
 #include <stdint.h>
 #include <stdlib.h>

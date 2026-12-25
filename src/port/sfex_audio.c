@@ -10,10 +10,10 @@
 #include <math.h>
 #include <string.h>
 
-#include "psx_sdl.h"
-#include "host_osd.h"
+#include "sfex_sdl.h"
+#include "sfex_osd.h"
 #include "sfex_log.h"
-#include "spu.h"
+#include "sfex_console.h"
 
 #define TAPS     32
 #define HALF     (TAPS / 2)

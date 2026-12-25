@@ -16,9 +16,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "memcard.h"
-#include "psx_cycles.h"
+#include "sfex_cpu.h"
+#include "sfex_saves.h"
+#include "sfex_console.h"
 #include "sfex_input.h"
 #include "sfex_kernel.h"
 #include "sfex_log.h"
@@ -99,11 +99,11 @@ enum { AT = 1, V0, V1, A0, A1, A2, A3, T1 = 9, K0 = 26, K1, GP, SP, FP, RA };
 
 /* --- memoria ---------------------------------------------------------------- */
 static CPUState* s_cpu;
-static uint32_t rd(uint32_t a) { return s_cpu->read_word(a); }
-static void     wr(uint32_t a, uint32_t v) { s_cpu->write_word(a, v); }
-static uint8_t  rb(uint32_t a) { return s_cpu->read_byte(a); }
-static void     wb(uint32_t a, uint8_t v) { s_cpu->write_byte(a, v); }
-static void     wh(uint32_t a, uint16_t v) { s_cpu->write_half(a, v); }
+static uint32_t rd(uint32_t a) { return psx_read_word(a); }
+static void     wr(uint32_t a, uint32_t v) { psx_write_word(a, v); }
+static uint8_t  rb(uint32_t a) { return psx_read_byte(a); }
+static void     wb(uint32_t a, uint8_t v) { psx_write_byte(a, v); }
+static void     wh(uint32_t a, uint16_t v) { psx_write_half(a, v); }
 static void     spend(uint32_t cycles) { psx_advance_cycles(cycles); }
 
 /* Llama a una funcion del juego desde aqui. 0 = no volvio (cambio de rumbo: hay

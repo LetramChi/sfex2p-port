@@ -1,7 +1,7 @@
-# Street Fighter EX2 Plus (PS1, USA, SLUS-01105) - configuracion del port.
-# Los valores de [game] salen de la cabecera PS-X EXE de SLUS_011.05.
-# [prepare_disc] lo completa tools/apply_probe.py con TU disco
-# (build.ps1 lo corre solo). Ver psxrecomp/docs/config_schema.md.
+# Street Fighter EX2 Plus (PS1, USA, SLUS-01105): lo que el traductor (psxrecomp) necesita
+# saber del disco para escribir generated/. El juego compilado no lee este archivo: sus
+# ajustes estan en src/port/sfex_options.cpp y sfex_settings.cpp.
+# [prepare_disc] lo completa tools/apply_probe.py con TU disco (build.ps1 lo corre solo).
 
 [game]
 name = "Street Fighter EX2 Plus"
@@ -51,82 +51,7 @@ mod_function_entry_funcs = ["0x801CAB38", "0x80145A7C", "0x80144F98", "0x801789D
 mod_instruction_sites = ["0x80166BC4", "0x801670E4", "0x801BA050"]
 
 [runtime]
-window_title = "Street Fighter EX2 Plus"
-memcard_dir = "saves"
-# Sin BIOS: el port trae su propio nucleo (src/port/sfex_kernel.c). bios_hle es
-# otra cosa (atajos de psxrecomp sobre una BIOS) y debe quedar apagado; openbios
-# solo evita que psxrecomp pida una de Sony al generar el C.
+# Sin BIOS: el port trae su propio nucleo (src/port/sfex_kernel.c). openbios solo evita que
+# el traductor pida una de Sony.
 bios_hle = false
 openbios = true
-# Los mods marcados como ocultos (servidor de depuracion, bezel, repeticiones de
-# psxrecomp) no se ofrecen en el launcher.
-hide_hidden_mod_features = true
-# Sin animacion de arranque: no hay BIOS que la muestre.
-fast_boot = true
-# Ajustes de psxrecomp que no salen en el menu ni en Settings: el juego no los
-# usa (mouse, JogCon, analogo, videos), cambian como corre, o son tan tecnicos
-# que basta el valor de este archivo (docs/MENU.md). Si alguien los tenia
-# guardados, se ignoran.
-hidden_settings = [
-    "video.fov_scale", "video.fast_boot", "video.bios_hle", "runtime.bios_hle_keep_intro",
-    "memcard.dir", "controller.mouse_sensitivity", "controller.mouse_capture",
-    "controller.anti_deadzone", "controller.experimental_jogcon_force_feedback_invert",
-    "controller.select_shortcuts", "video.fmv_filter", "video.fmv_chroma_smoothing",
-    "video.pgxp_culling", "video.rewind", "audio.spu_hq", "video.rewind_depth", "video.rewind_interval",
-    "video.pgxp_tolerance", "video.pgxp_position_fallback", "video.pgxp_preserve_projection",
-    "video.pgxp_depth_buffer", "video.pgxp_depth_threshold", "video.pgxp_color_correction",
-    "video.pgxp_seam", "video.pgxp_cpu_mode", "video.texture_window_batching",
-    "video.accurate_blending", "video.post_shader", "video.dynamic_resolution_min", "video.dynamic_resolution",
-    "video.match_display_max_lines", "video.supersample", "video.supersample_disable_at_lines",
-]
-overlay_cache = false
-
-[video]
-renderer = "opengl"
-aspect_ratio = "4:3"
-
-# --- Preset "Moderno" (base del juego; cada jugador puede cambiarlo en el
-# launcher, pagina Display, y eso tiene prioridad). Todo es solo visual.
-# Resolucion interna 4x (960 lineas): nitido y liviano para graficos
-# integrados (Iris Xe). "display" iguala la pantalla, mas pesado.
-internal_resolution = "4x"
-# El dibujo propio no usa otro hilo: sin esas filas en el launcher.
-offer_render_pipeline = false
-resolution_reference_lines = 240
-# PGXP: texturas con perspectiva correcta (sin deformacion del suelo).
-# Correccion de geometria (vertices sin temblor), color y proyeccion con
-# perspectiva: probadas en capturas F/G y peleas, sin grietas ni costo.
-# Quedan fuera precise culling (puede cambiar la logica; nunca en netplay),
-# CPU propagation (caro, sin beneficio aqui) y depth buffer.
-perspective_texturing = true
-geometry_correction = true
-pgxp_color_correction = true
-pgxp_preserve_projection = true
-# Filtro solo en el mundo 3D probado; HUD, retratos y sprites quedan nitidos.
-texture_filtering = "stable"
-# Sin centelleo de texturas lejanas a alta resolucion.
-texture_lod = "mipmap"
-anisotropic_filtering = 4
-# Sin la trama de puntos de PS1 (en red se fija igual en ambos lados).
-dithering = "off"
-# Bordes suaves sin costo de supersampling.
-antialiasing_mode = "fxaa"
-# En monitores de 120 Hz o mas, dejar que el vsync marque el ritmo hace que el
-# juego corra al doble. Con vsync off manda el reloj interno a 59.94 Hz.
-vsync = "off"
-
-[audio]
-# Cola de audio. El valor por defecto del runtime (180 ms) hacia que el sonido
-# llegara ~10 cuadros despues de la imagen. Con 60 ms el log muestra cola de
-# ~50-60 ms y underruns=+0 en peleas (solo +1/+2 al saltar cargas aceleradas).
-# En PCs potentes 40 tambien funciona limpio (cambiar en launcher > General).
-buffer_ms = 60
-
-[controller]
-# SF EX2 Plus es un juego de control digital: en modo analog/DualShock el
-# juego ignora todos los botones. Multitap apagado para 1v1.
-default_mode = "digital"
-multitap_analog = false
-# SELECT lo usan el juego (Practice) y el menu (SELECT + START): los atajos
-# SELECT + R3 / R1 / L1 de psxrecomp parten sin asignar.
-select_shortcuts = false

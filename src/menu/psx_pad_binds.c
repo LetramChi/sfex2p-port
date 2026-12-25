@@ -77,42 +77,8 @@ void rui_psx_pad_binds_remember(const char* path, const char* guid,
     rui_pad_binds_remember(&kPsxPadSpec, path, guid, name, deadzone_pct);
 }
 
-void rui_psx_pad_binds_save_profile(const char* path, const char* guid,
-                                    const char* name, int name_custom,
-                                    int deadzone_pct) {
-    rui_pad_binds_save_profile(&kPsxPadSpec, path, guid, name, name_custom,
-                               deadzone_pct);
-}
-
-void rui_psx_pad_binds_rename(const char* path, const char* guid,
-                              const char* name) {
-    rui_pad_binds_rename(&kPsxPadSpec, path, guid, name);
-}
-
-void rui_psx_pad_binds_delete(const char* path, const char* guid) {
-    rui_pad_binds_delete(&kPsxPadSpec, path, guid);
-}
-
-int rui_psx_pad_binds_known_count(const char* path) {
-    return rui_pad_binds_known_count(&kPsxPadSpec, path);
-}
-
-int rui_psx_pad_binds_known_at(const char* path, int index,
-                               char* guid, int guid_cap,
-                               char* name, int name_cap) {
-    return rui_pad_binds_known_at(&kPsxPadSpec, path, index, guid, guid_cap,
-                                  name, name_cap);
-}
-
 void rui_psx_pad_binds_name(const char* path, const char* guid,
                             char* out, int cap) {
     rui_pad_binds_name(&kPsxPadSpec, path, guid, out, cap);
 }
 
-int rui_psx_pad_binds_name_is_custom(const char* path, const char* guid) {
-    return rui_pad_binds_name_is_custom(&kPsxPadSpec, path, guid);
-}
-
-int rui_psx_pad_binds_deadzone(const char* path, const char* guid) {
-    return rui_pad_binds_deadzone(&kPsxPadSpec, path, guid);
-}

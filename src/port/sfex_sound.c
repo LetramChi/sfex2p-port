@@ -11,9 +11,8 @@
  *
  * Se conservan los nombres spu_* porque por ahi entran las escrituras del codigo
  * traducido y los estados guardados. */
-#include "spu.h"
+#include "sfex_console.h"
 
-#include "psx_cycles.h"
 #include "sfex_gauss.h"
 #include "sfex_log.h"
 
@@ -343,7 +342,7 @@ uint32_t spu_dma_read(void)
 /* --- estados guardados ----------------------------------------------------------------------
  * El mismo formato que escribia spu.c, con en cero lo que aqui no existe: los estados
  * y repeticiones ya hechos abren. */
-#include "pst_wire.h"
+#include "sfex_wire.h"
 
 enum { SNAP_VOICE = 114, SNAP_TAIL = 64, SNAP_BASE = 512 + VOICES * SNAP_VOICE + SNAP_TAIL,
        SNAP_SIZE = SNAP_BASE + 4 };

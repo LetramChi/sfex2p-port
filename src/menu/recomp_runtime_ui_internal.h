@@ -75,10 +75,6 @@ static inline void recomp_runtime_ui_advance_status(RecompRuntimeUi *ui, float f
 
 int recomp_runtime_ui_item_enabled(const RecompRuntimeUi *ui,
                                    const RecompRuntimeUiItem *item);
-size_t recomp_runtime_ui_section_item_count(const RecompRuntimeUi *ui,
-                                            size_t section);
-const RecompRuntimeUiItem *recomp_runtime_ui_section_item(
-    const RecompRuntimeUi *ui, size_t section, size_t row);
 int recomp_runtime_ui_current_value(RecompRuntimeUi *ui,
                                     const RecompRuntimeUiItem *item,
                                     int *value);
@@ -105,9 +101,6 @@ void recomp_runtime_ui_current_text(RecompRuntimeUi *ui,
                                     const RecompRuntimeUiItem *item, char *buf,
                                     size_t buf_size);
 /* Commits an edited TEXT value; returns non-zero when accepted. */
-int recomp_runtime_ui_commit_text(RecompRuntimeUi *ui,
-                                  const RecompRuntimeUiItem *item,
-                                  const char *value);
 
 #ifdef __cplusplus
 }

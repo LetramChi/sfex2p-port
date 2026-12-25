@@ -1,13 +1,7 @@
 // psx_menu_provider_imgui.cpp -- SDL input and Dear ImGui presentation for
 // recomp-ui's psxrecomp menu provider (recomp_ui_psx_menu.h). The model and
 // its wiring to the runtime live in psx_menu_provider.cpp.
-#if defined(__has_include)
-#if __has_include("psx_menu_host.h")
-#define RUI_PSX_HAS_MENU_HOST 1
-#endif
-#endif
 
-#if defined(RUI_PSX_HAS_MENU_HOST)
 #include "psx_menu_provider_internal.h"
 #include <cstdio>
 
@@ -15,11 +9,7 @@
 #include "imgui_impl_opengl3.h"
 #include "psx_menu_panel.h"
 
-#if defined(LNG_SDL3)
 #include <SDL3/SDL.h>
-#else
-#include <SDL.h>
-#endif
 
 #include <cfloat>
 #include <cstdint>
@@ -31,8 +21,6 @@ ImGuiContext *g_ctx = nullptr;   // GL thread
 bool g_gl_ready = false;
 uint64_t g_last_ns = 0;
 
-#if defined(LNG_SDL3)
-#endif
 
 int key_input(int key) {
     switch (key) {
@@ -55,15 +43,12 @@ int sdl_event(const void *p) {
     RecompRuntimeUi *ui = model();
     if (!ui) return 0;
     const bool open = recomp_runtime_ui_is_open(ui) != 0;
-#if defined(LNG_SDL3)
     // 0013: hints follow the last device used.
     if (e.type == SDL_EVENT_KEY_DOWN) menu_note_keyboard(1);
     else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) menu_note_keyboard(0);
     else if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && (e.gaxis.value > 20000 || e.gaxis.value < -20000))
         menu_note_keyboard(0);
-#endif
     if (open && ctl_event(p)) return 1;   // 0012: capture / quick remap / test
-#if defined(LNG_SDL3)
     if (e.type == SDL_EVENT_KEY_DOWN) {
         const SDL_Keycode k = e.key.key;
         const bool ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
@@ -152,10 +137,6 @@ int sdl_event(const void *p) {
     default:
         return 0;
     }
-#else
-    (void)e; (void)open;
-    return 0;  // SDL2 hosts: drive it with recomp_ui_psx_menu_input()
-#endif
 }
 
 void draw(int w, int h) {
@@ -205,5 +186,3 @@ void release_gl() {
 }
 
 }  // namespace rui_psx
-
-#endif  // RUI_PSX_HAS_MENU_HOST

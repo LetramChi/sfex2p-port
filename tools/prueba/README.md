@@ -19,16 +19,15 @@ El video es por software: sirve para ver que funciona, no para medir velocidad.
 Cada parte que se reemplazo tiene su comparador: corre lo mismo, al azar, por el codigo original (en el
 submodulo) y por el del port. `gte/` (calculo 3D), `exacto/` (posiciones exactas, PGXP), `dibujo.c` (dibujo por
 CPU), `memoria/`, `dma/`, `sonido/`, `cd_*`. El del dibujo con OpenGL comparaba dentro del juego y salio con
-gpu_render.c; esta en la historia de git (tools/prueba/video, hasta 903d106). Los de memoria, dma y sonido
-pueden pedir funciones que ya salieron: correrlos en el commit que los agrego.
+gpu_render.c; esta en la historia de git (tools/prueba/video, hasta 903d106).
+
+Desde el 25 dic 2026 el port tiene sus propias cabeceras, y estos comparadores mezclan las dos: correrlos en
+c234895 (memoria, dma y sonido, en el commit que los agrego).
 
 ## Identidad de ejecucion
 
-Antes de subir, comparar `Street_Fighter_EX2_Plus.execution.json` con el del build
-anterior: `identity` debe ser igual. Si cambia, los savestates y repeticiones ya
-guardados dejan de abrir (paso a proposito el 23 dic 2026, al sacar la BIOS). El
-nucleo propio no entra: tiene su numero, KERNEL_ID en sfex_kernel_dispatch.c. Entran en ella, entre otros, spu.c, cdrom.c y
-psx_rewind.c de psxrecomp.
+Esta fija en `src/port/sfex_execution.h`. Si cambia, los estados y repeticiones ya guardados dejan de abrir.
+El nucleo tiene su numero aparte, KERNEL_ID en sfex_kernel_dispatch.c.
 
 ## Antes de subir
 

@@ -1,24 +1,18 @@
 /* sfex2p-port: lo poco que otros esperan de partes de la consola que este juego no usa.
- *
- * El codigo traducido incluye las funciones cortas de psxrecomp (cpu_state.h), que nombran
- * las variables de su depurador; en Windows hacen falta aunque nadie las llame. */
+ */
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "psx_rewind.h"
+#include "sfex_cpu.h"
+#include "sfex_netbench.h"
 
 /* --- para informes y para el codigo traducido --------------------------------- */
 uint64_t          s_frame_count;                 /* lo avanza el bucle principal */
 CPUState*         debug_cpu_ptr;                 /* sfex_crash.c */
-volatile uint32_t g_psx_last_fn_entry;
-volatile int      g_ds_recording;
+volatile uint32_t g_psx_last_fn_entry;           /* donde estaba el juego; sfex_crash.c */
 uint32_t          g_debug_last_store_pc;
-int               g_ram_read_watch_active, g_psx_track_last_store, g_psx_gcs_batch;
-uint32_t          g_guest_last_store_addr = 0xFFFFFFFFu, g_guest_last_store_val;
-uint64_t          g_guest_store_count;
-void debug_server_trace_write_check(uint32_t p, uint32_t o, uint32_t n, uint8_t w) { (void)p; (void)o; (void)n; (void)w; }
+int               g_psx_cps_mode;                /* lo pone generated/SLUS_011.05_dispatch.c; nadie lo mira */
 
 /* --- red ----------------------------------------------------------------------- */
 /* El juego en red viene con GekkoNet (docs/NETPLAY_GEKKONET.md). */

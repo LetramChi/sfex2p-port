@@ -33,9 +33,8 @@
 #include <system_error>
 #include <vector>
 
-#include "host_osd.h"
-#include "memcard.h"
-#include "psx_path_utf8.h"
+#include "sfex_osd.h"
+#include "sfex_path.h"
 extern "C" {
 #include "sfex_log.h"
 #include "sfex_saves.h"
@@ -100,7 +99,7 @@ bool read_all(const fs::path &p, Bytes &out) {
     return f && (size == 0 || f.read(reinterpret_cast<char *>(out.data()), (std::streamsize)size));
 }
 bool write_all(const fs::path &p, const Bytes &b) {
-    return sfex_write_file(psx_path::utf8(p).c_str(), b.data(), b.size()) != 0;
+    return sfex_write_file(path_utf8(p).c_str(), b.data(), b.size()) != 0;
 }
 
 // Un .mcs entero: entrada de primer bloque, tamano que calza, datos "SC".
@@ -211,8 +210,8 @@ void import_dropped() {
     for (fs::directory_iterator it(g_dir, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code e2;
         if (!it->is_regular_file(e2)) continue;
-        const std::string ext = lower(psx_path::utf8(it->path().extension()));
-        const std::string name = lower(psx_path::utf8(it->path().filename()));
+        const std::string ext = lower(path_utf8(it->path().extension()));
+        const std::string name = lower(path_utf8(it->path().filename()));
         bool own = false;
         for (const Known &k : kKnown) own = own || name == k.file;
         if (!own && (ext == ".mcd" || ext == ".mcr" || ext == ".mc" || ext == ".mcs"))
@@ -234,7 +233,7 @@ void import_dropped() {
     }
     for (const fs::path &p : used) {
         const bool moved = move_into(p, "imported");
-        sfex_logf("sfex: saves: importado %s%s\n", psx_path::utf8(p.filename()).c_str(),
+        sfex_logf("sfex: saves: importado %s%s\n", path_utf8(p.filename()).c_str(),
                   moved ? "" : " (no se pudo mover)");
     }
     std::snprintf(g_note, sizeof g_note, "Save data imported");

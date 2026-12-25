@@ -37,7 +37,6 @@ const struct PsxMenuProvider *recomp_ui_psx_menu_provider(void);
 
 /* For hosts and tests without SDL events: one RecompRuntimeUiInput press
  * (RECOMP_RUNTIME_UI_INPUT_TOGGLE opens/closes). Main thread. */
-void recomp_ui_psx_menu_input(int recomp_runtime_ui_input);
 
 /* sfex2p-port: names of the host's hotkeys for the menu's Hotkeys page
  * (psxrecomp host_keymap_label: action, out, cap -> out). NULL = defaults. */

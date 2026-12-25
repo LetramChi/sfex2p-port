@@ -20,9 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "gl_scale_limits.h"
-#include "gpu.h"
-#include "gpu_gl_renderer.h"
+#include "sfex_console.h"
 #include "sfex_draw.h"
 
 SfexGl gl;
@@ -1355,10 +1353,21 @@ static int make_vram(int scale, GLuint *tex, GLuint *fbo, GLuint *rb)
     return 0;
 }
 
+/* La memoria de video ampliada: 1024 x 512 por el factor, 8 bytes por pixel (color, profundidad y
+ * mascara). Tiene que caber en una textura y en lo que se le deja usar. */
 static int fit_scale(int scale)
 {
-    int why = 0;
-    return psx_gl_clamp_full_vram_scale(scale, SFEX_GL_MAX_SCALE, s_max_dim, s_budget, &why);
+    int s = scale < 1 ? 1 : scale > SFEX_GL_MAX_SCALE ? SFEX_GL_MAX_SCALE : scale;
+    while (s > 1 && ((s_max_dim > 0 && VRAM_W * s > s_max_dim) ||
+                     (s_budget && (uint64_t)VRAM_W * VRAM_H * 8u * (uint64_t)(s * s) > s_budget))) s--;
+    return s;
+}
+/* 2 GB, o PSX_GL_VRAM_BUDGET_MB; 0 = sin limite. */
+static uint64_t budget(const char *mb)
+{
+    char *end = NULL;
+    const unsigned long v = mb && *mb >= '0' && *mb <= '9' ? strtoul(mb, &end, 10) : 0;
+    return (uint64_t)(end && !*end ? v : 2048u) << 20;
 }
 
 static void use_scale(int scale)
@@ -1418,7 +1427,7 @@ int sfex_gl_core_init(void)
     s_max_dim = tex;
     if (rb < s_max_dim) s_max_dim = rb;
     if (vp[0] < s_max_dim) s_max_dim = vp[0];
-    s_budget = psx_gl_budget_bytes_from_env(getenv("PSX_GL_VRAM_BUDGET_MB"));
+    s_budget = budget(getenv("PSX_GL_VRAM_BUDGET_MB"));
 
     char *fs = malloc(strlen(DRAW_FS_1) + strlen(DRAW_FS_2) + 1);
     if (!fs) return 0;

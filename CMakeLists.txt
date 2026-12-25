@@ -8,17 +8,6 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 
 # --- Lo que tiene que estar antes ------------------------------------------------------
-# Los parches sobre psxrecomp se aplican al configurar: asi un "cmake --build" despues de
-# git pull los toma. tools/apply_patches.py no toca nada si ya estan puestos.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_patches.py"
-                WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" RESULT_VARIABLE _failed)
-if(_failed)
-    message(FATAL_ERROR "The patches in patches/ could not be applied (see above)")
-endif()
-file(GLOB _patches "${CMAKE_CURRENT_SOURCE_DIR}/patches/*/*.patch")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_patches})
-
 # El juego traducido a C desde el disco (build.sh). Los nombres dependen del disco.
 file(GLOB SFEX_GAME CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/generated/SLUS_011.05_*.c"
@@ -59,7 +48,7 @@ set(CHDR_VERIFY_BLOCK_CRC ON CACHE BOOL "" FORCE)
 set(CHDR_WANT_TESTS OFF CACHE BOOL "" FORCE)
 set(CHDR_FLAC_BACKEND drflac CACHE STRING "" FORCE)
 FetchContent_Declare(psx_libchdr
-    URL "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp/third_party/libchdr-6cde5348eb118da3baf94f75a69577a005a484fd.tar.gz"
+    URL "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/libchdr/libchdr-6cde5348eb118da3baf94f75a69577a005a484fd.tar.gz"
     URL_HASH SHA256=a222b1f1c842f988c2aad51e5f56ba94a423ed87ccab71f1abdb757caa7444f5
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(SDL3 psx_libchdr)
@@ -86,7 +75,7 @@ set(SFEX_PORT
     sfex_hotkeys.c sfex_image.cpp sfex_hud_gl.c sfex_icon.cpp sfex_input.c sfex_irq.c sfex_jp_stage.c
     sfex_jp_voice.c sfex_kernel.c sfex_kernel_dispatch.c sfex_keybinds.c sfex_loads.c
     sfex_log.c sfex_memory.c sfex_motion.c sfex_netbench.c sfex_options.cpp sfex_osd.c
-    sfex_overlay.c sfex_pads.cpp sfex_panel.c sfex_port.c sfex_practice_stage.c sfex_prof.c
+    sfex_overlay.c sfex_pads.cpp sfex_panel.c sfex_png.c sfex_port.c sfex_practice_stage.c sfex_prof.c
     sfex_record.c sfex_replay.c sfex_restart.c sfex_saves.cpp sfex_settings.cpp
     sfex_setup.cpp sfex_slim.c sfex_soft.c sfex_sound.c sfex_state.c sfex_statelog.c
     sfex_threads.c sfex_time.c sfex_timers.c sfex_training.c sfex_wide.c)
@@ -108,31 +97,12 @@ set_target_properties(sfex2plus PROPERTIES OUTPUT_NAME Street_Fighter_EX2_Plus)
 
 # --- Opciones --------------------------------------------------------------------------
 target_include_directories(sfex2plus PRIVATE
-    src/menu src/third_party/imgui src/third_party/imgui/backends
-    psxrecomp/runtime/include psxrecomp/recompiler/include psxrecomp/recompiler/src
-    psxrecomp/recompiler/lib/fmt/include psxrecomp/recompiler/lib/toml11
-    psxrecomp/external/shared-cores/mips-recomp-core/include
-    psxrecomp/external/shared-cores/recomp-audio-core/include
-    psxrecomp/external/shared-cores/recomp-diagnostics-core/include
-    psxrecomp/external/shared-cores/recomp-image-core/include
-    psxrecomp/external/shared-cores/recomp-input-core/include
-    psxrecomp/external/shared-cores/recomp-mod-core/include
-    psxrecomp/external/shared-cores/recomp-persistence-core/include
-    psxrecomp/external/shared-cores/recomp-presentation-core/include)
+    src/game src/port src/menu src/third_party/imgui src/third_party/imgui/backends)
 target_compile_definitions(sfex2plus PRIVATE
-    PSX_WINDOW_TITLE="Street Fighter EX2 Plus"
-    # La identidad de estados y repeticiones: fija, para que los guardados sigan abriendo.
-    PSX_EXECUTION_PROFILE_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_execution.h"
-    SDL_MAIN_HANDLED PSX_SDL3=1 LNG_SDL3=1 FMT_HEADER_ONLY=1
-    RECOMP_LAUNCHER RECOMP_UI_ENABLE_MODS=1        # el menu y los avisos en pantalla
-    PSX_MAX_PLAYERS=2 PSX_MEMCARD_SLOTS=2 PSX_EXPECTED_BIOS_STEM=""
-    # Como se comporta el codigo traducido: parte de lo que hace que una repeticion sea exacta.
-    PSX_ENABLE_BLOCK_CYCLES=1 PSX_NATIVE_CPU_SPANS=1 PSX_NATIVE_STATIC_CALLS=0
-    PSX_NATIVE_TAIL_CHAINS=0 PSX_DIRECT_GUEST_MEMORY=0 PSX_NATIVE_PRECISION_SLICES=0
-    PSX_PGXP_DATAFLOW=0 PSX_PGXP_DEMAND_REGIONS=0 PSX_PGXP_OPERATIONS=0
-    # Sin servidor de depuracion ni historiales.
-    PSX_NO_DEBUG_TOOLS=1 PSX_HAS_TCP_DEBUG=0 PSX_HAS_DIAGNOSTIC_RINGS=0
-    PSX_NATIVE_HOST_PACING=1 PSX_MOD_DEVELOPER_CHANNEL=1 PSX_MOD_SESSION_RESOURCES=0
+    SDL_MAIN_HANDLED RECOMP_LAUNCHER RECOMP_UI_ENABLE_MODS=1
+    # Lo que eligio este port de lo que ofrece el traductor (src/port/sfex_cpu.h): contar el tiempo
+    # por tramos y sin depurador. Es parte de lo que hace que una repeticion sea exacta.
+    PSX_ENABLE_BLOCK_CYCLES=1 PSX_NATIVE_CPU_SPANS=1 PSX_NO_DEBUG_TOOLS=1
     $<$<BOOL:${WIN32}>:NOMINMAX>)
 # Los decimales, iguales en todos los compiladores: si no, una repeticion se separa.
 target_compile_options(sfex2plus PRIVATE -ffp-contract=off)
@@ -142,10 +112,6 @@ target_link_libraries(sfex2plus PRIVATE SDL3::SDL3 chdr-static ZLIB::ZLIB OpenGL
 set_property(SOURCE src/port/sfex_host.cpp src/menu/psx_menu_controls.cpp
                     src/third_party/imgui/backends/imgui_impl_sdl3.cpp APPEND PROPERTY COMPILE_OPTIONS
     -DSFEX_PADS_REPLACE -include "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_pads.h")
-# sfex_host.cpp usa cabeceras que psxrecomp guarda junto a sus fuentes.
-set_property(SOURCE src/port/sfex_host.cpp APPEND PROPERTY COMPILE_OPTIONS
-    -iquote "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp/runtime/src")
-
 # De que version es el ejecutable, para los informes de fallo.
 execute_process(COMMAND git log -1 --format=%h\ %cs WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     OUTPUT_VARIABLE _build OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)

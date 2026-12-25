@@ -3,7 +3,7 @@
  * Al arrancar se guarda en memoria el juego recien encendido, y reiniciar es
  * volver a ese momento: la misma ventana, sin relanzar el programa. Si hay un
  * ajuste que solo se lee al abrir el juego, psxrecomp relanza como antes
- * (patches/psxrecomp/0027). */
+ *. */
 #ifndef SFEX_RESTART_H
 #define SFEX_RESTART_H
 #ifdef __cplusplus

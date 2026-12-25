@@ -1,21 +1,11 @@
 # Mantenimiento de los submodulos y sus parches
 
-El port usa psxrecomp oficial como submodulo (recomp-ui salio el 24 dic 2026; lo que se
-usaba de el esta en src/menu/). Lo propio va en
-`patches/<submodulo>/*.patch`, un parche por tema:
-
-| Submodulo | Parche | Tema |
-|---|---|---|
-| psxrecomp | 0001-presentation-osd | ventana 16:9, imagen desplazada, avisos en la franja |
-| psxrecomp | 0002-player-settings | filas de Settings del menu F1, ajuste port_log |
-| psxrecomp | 0003-rollback-tools | ganchos netbench y selfcheck del rollback |
-| psxrecomp | 0004-windows-relaunch | Restart game sin dejar la ventana vieja (Windows) |
-| psxrecomp | 0005 a 0025 | uno por uno en patches/psxrecomp/README.md |
+psxrecomp es un submodulo y solo traduce el juego a C. Lo propio sobre el va en `patches/psxrecomp/*.patch`;
+hoy es un solo parche, al traductor (ver patches/psxrecomp/README.md).
 
 ## Como se aplican
 
-`tools/apply_patches.py` lo corre `build.sh` (paso 1-2) y CMake al
-configurar. Guarda un sello con el commit fijado del submodulo y el hash de la
+`tools/apply_patches.py` lo corre `build.sh` (paso 1-2). Guarda un sello con el commit fijado del submodulo y el hash de la
 serie. Si coinciden, no toca nada. Si cambio cualquiera de los dos, vuelve los
 archivos del submodulo a su commit, borra solo los archivos que crean los
 parches y aplica la serie entera. Si un parche no calza, deja el submodulo
@@ -57,13 +47,8 @@ Cosas que revisar en cada actualizacion:
   psxrecomp: compararlo con el que genere la version nueva.
 - Claves de `game.toml` que upstream haya retirado
   (`recompiler/src/config_loader.cpp`).
-- Ids de ajustes del launcher que use el preset Modern
-  (`recompiler/src/player_settings.h`): el launcher y el menu los nombran.
-  En #1120 los paquetes `image-filtering`, `internal-resolution` y
-  `crt-filter` pasaron a `psx.runtime.settings`.
-- APIs `psx_mod_*` que usa `src/port/`.
-- La lista de fuentes de `CMakeLists.txt` (`SFEX_PSXRECOMP`, `SFEX_CORES`): si un archivo cambio de
-  nombre o pide otro nuevo.
+- Lo que pide el codigo generado (`src/port/sfex_cpu.h`): si una version nueva usa otra funcion o macro,
+  no compila o avisa "implicit declaration".
 
 ## Actualizacion del 9 dic 2026
 

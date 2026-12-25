@@ -9,7 +9,7 @@
 
 #include "sfex_clock.h"
 
-#include "psx_sdl.h"
+#include "sfex_sdl.h"
 #ifdef _WIN32
 #include <windows.h>
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION

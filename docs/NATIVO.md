@@ -211,8 +211,7 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
   y ST00.OVL (16 bytes). Van en aot/overlays.json (`dispatch_entries`, `entries`). En las
   pruebas, 0 instrucciones interpretadas. El ejecutable del juego no tenia faltantes.
 - Una repeticion anterior a esto termina igual, pero la cache simulada difiere un momento:
-  el veredicto ya no mira esa parte si la memoria y el ciclo final calzan
-  (patches/psxrecomp/0028).
+  el veredicto ya no mira esa parte si la memoria y el ciclo final calzan.
 - Lo que falta para no depender de psxrecomp al correr es la etapa 6.
 
 ## Etapa 6: controles, sonido y video (en curso)
@@ -618,7 +617,20 @@ las toma de nuevo en cada cuadro.
 - En la presentacion salen las peliculas de 24 bits, la pantalla ancha propia de psxrecomp y las vistas por
   jugador en red. Salen tambien mas de 120 funciones de relleno que solo pedian los archivos que ya no estan;
   lo que queda esta en `sfex_slim.c`.
-- Queda de psxrecomp: las cabeceras (runtime/include), libchdr, y el traductor con sus parches.
+
+### Paso 5: las cabeceras (25 dic 2026)
+- **El ejecutable ya no usa nada de psxrecomp al compilar**: ni fuentes, ni cabeceras, ni bibliotecas. De unas
+  117 cabeceras se pasa a 15 nuevas y cortas en `src/port/`, solo con lo que este juego usa.
+- `src/game/` tiene los tres nombres que pide el codigo traducido; los tres llevan a `src/port/sfex_cpu.h`:
+  la CPU, leer y escribir memoria, sumar tiempo. Sin depurador ni modos que aca no se usaban, el ejecutable
+  de Linux baja de 101 a 80 MB (con sus simbolos).
+- libchdr viene en `src/third_party/libchdr`. psxrecomp queda como herramienta: traduce el disco a C, y nada mas.
+- De 29 parches queda uno, el del traductor, y `game.toml` solo tiene lo que el traductor lee. Con eso los 375
+  archivos C salen iguales, byte por byte.
+- El paquete baja a 12 archivos (sale la licencia de toml11, que ya no se usa).
+- Sale la pistola (GunCon) de keybinds.ini. Si un archivo la tiene escrita, se ignora.
+- Comprobado contra la version anterior: imagen igual pixel por pixel en cinco cuadros de dos repeticiones
+  (OpenGL y por CPU), y tres repeticiones que terminan en el mismo ciclo.
 
 ### Arranque
 

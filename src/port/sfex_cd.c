@@ -24,12 +24,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cpu_state.h"
-#include "mod_plugins.h"
+#include "sfex_cpu.h"
+#include "sfex_game.h"
 #include "sfex_cd.h"
 #include "sfex_loads.h"
 #include "sfex_log.h"
-#include "spu.h"
+#include "sfex_console.h"
 
 #define FN_CD_TASK   0x80144F98u
 #define CD_STATE     0x801D0E2Cu

@@ -61,17 +61,6 @@ static unsigned s_psx_kb_seen_players = 0;
 static int s_host_players = 0;
 static SDL_Scancode s_host_defaults[PSX_BINDS_MAX_PLAYERS][LNG_PSX_PAD_BUTTON_COUNT];
 
-void rui_psx_binds_host_defaults(const int* scancodes, int players) {
-    s_host_players = scancodes && players > 0 && players <= PSX_BINDS_MAX_PLAYERS ? players : 0;
-    for (int p = 0; p < s_host_players; ++p)
-        for (int b = 0; b < LNG_PSX_PAD_BUTTON_COUNT; ++b) {
-            int sc = scancodes[p * LNG_PSX_PAD_BUTTON_COUNT + b];
-            s_host_defaults[p][b] = sc > 0 && sc < 512
-                ? (SDL_Scancode)sc : SDL_SCANCODE_UNKNOWN;
-        }
-    s_psx_binds_init = 0;
-}
-
 /* Mouse-button pseudo-scancodes, mirroring psx_keybinds.c exactly: values
  * sit above SDL keyboard scancode space so they flow through the same
  * bind/save/load machinery as ordinary scancodes. INI names Mouse1..5. */
@@ -320,23 +309,6 @@ void rui_psx_binds_init(const char* path) {
     s_psx_binds_init = 1;
 }
 
-int rui_psx_binds_check_saved(const char* path) {
-    /* Missing/partial writes cannot inherit the expected values by accident. */
-    PsxKbMap saved, saved_alt;
-    for (int p = 0; p < PSX_BINDS_MAX_PLAYERS; ++p)
-        for (int b = 0; b < LNG_PSX_PAD_BUTTON_COUNT; ++b) {
-            saved[p][b] = (SDL_Scancode)-1;
-            saved_alt[p][b] = SDL_SCANCODE_UNKNOWN;
-        }
-    int hits = psx_kb_parse_ini(path, saved, saved_alt, NULL);
-    int players = s_host_players ? s_host_players : PSX_BINDS_MAX_PLAYERS;
-    int ok = hits > 0;
-    for (int p = 0; p < players; ++p)
-        for (int b = 0; b < LNG_PSX_PAD_BUTTON_COUNT; ++b)
-            if (s_psx_binds[p][b] != saved[p][b]) ok = 0;
-    return ok;
-}
-
 int rui_psx_binds_get(const char* path, int player, int b) {
     if (!s_psx_binds_init) rui_psx_binds_init(path);
     if (player < 0 || player >= PSX_BINDS_MAX_PLAYERS || b < 0 || b >= LNG_PSX_PAD_BUTTON_COUNT)
@@ -376,25 +348,6 @@ int rui_psx_binds_get_slot(const char* path, int player, int b, int slot) {
     return (int)s_psx_binds_alt[player][b];
 }
 
-void rui_psx_binds_set_slot(const char* path, int player, int b, int slot, int scancode) {
-    if (slot != 1) { rui_psx_binds_set(path, player, b, scancode); return; }
-    if (player < 0 || player >= PSX_BINDS_MAX_PLAYERS ||
-        b < 0 || b >= LNG_PSX_PAD_BUTTON_COUNT) return;
-    if (!s_psx_binds_init) rui_psx_binds_init(path);
-    psx_kb_take_key(player, b, 1, (SDL_Scancode)scancode);
-    s_psx_binds_alt[player][b] = (SDL_Scancode)scancode;
-    psx_kb_write_ini(path);
-}
-
-/* Save Profile (keyboard source): flush the whole in-memory map to
- * keybinds.ini. Every rebind already persists on capture, so this is a
- * confirm-and-flush -- it exists so the keyboard panel offers the same
- * explicit "my layout is committed" action the gamepad panel does. */
-void rui_psx_binds_save(const char* path) {
-    if (!s_psx_binds_init) rui_psx_binds_init(path);
-    psx_kb_write_ini(path);
-}
-
 /* Load Profile: take one player's keyboard map from another keybinds.ini.
  * The source section is [player<N>] for this player, else [player1], so a
  * profile saved as Player 1 loads onto any player. Keys the section omits
@@ -415,44 +368,6 @@ static int psx_kb_read_profile_row(const char* src, int player,
     return native_hits != 0 && from >= 0;
 }
 
-int rui_psx_binds_load_profile(const char* path, int player, const char* src) {
-    if (!src || !src[0] || player < 0 || player >= PSX_BINDS_MAX_PLAYERS) return 0;
-    if (!s_psx_binds_init) rui_psx_binds_init(path);
-    SDL_Scancode row[LNG_PSX_PAD_BUTTON_COUNT], row_alt[LNG_PSX_PAD_BUTTON_COUNT];
-    if (!psx_kb_read_profile_row(src, player, row, row_alt)) return 0;
-    memcpy(s_psx_binds[player], row, sizeof(row));
-    memcpy(s_psx_binds_alt[player], row_alt, sizeof(row_alt));
-    psx_kb_write_ini(path);
-    return 1;
-}
-
-/* A profile file: one player's keys as a [player1] section, so that it loads
- * onto any player and is the same text a keybinds.ini holds. */
-int rui_psx_binds_save_profile(const char* path, int player, const char* dst) {
-    if (!dst || !dst[0] || player < 0 || player >= PSX_BINDS_MAX_PLAYERS) return 0;
-    if (!s_psx_binds_init) rui_psx_binds_init(path);
-    FILE* f = fopen(dst, "w");
-    if (!f) return 0;
-    fprintf(f,
-        "# Keyboard profile: one player's keys (keyboard -> DualShock).\n"
-        "# The file name is the profile's name. Values are SDL key names, which\n"
-        "# name a key by its place on the keyboard; \"None\" leaves an input\n"
-        "# unbound; a second name after a comma is the alternate key.\n\n"
-        "[player1]\n");
-    psx_kb_write_player_keys(f, player);
-    const int failed = ferror(f);
-    return fclose(f) == 0 && !failed;
-}
-
-int rui_psx_binds_matches_profile(const char* path, int player, const char* src) {
-    if (!src || !src[0] || player < 0 || player >= PSX_BINDS_MAX_PLAYERS) return 0;
-    if (!s_psx_binds_init) rui_psx_binds_init(path);
-    SDL_Scancode row[LNG_PSX_PAD_BUTTON_COUNT], row_alt[LNG_PSX_PAD_BUTTON_COUNT];
-    if (!psx_kb_read_profile_row(src, player, row, row_alt)) return 0;
-    return memcmp(row, s_psx_binds[player], sizeof(row)) == 0 &&
-           memcmp(row_alt, s_psx_binds_alt[player], sizeof(row_alt)) == 0;
-}
-
 int rui_psx_binds_default_key(int player, int b, int slot) {
     if (player < 0 || player >= PSX_BINDS_MAX_PLAYERS ||
         b < 0 || b >= LNG_PSX_PAD_BUTTON_COUNT) return SDL_SCANCODE_UNKNOWN;
@@ -461,20 +376,3 @@ int rui_psx_binds_default_key(int player, int b, int slot) {
     return (int)(slot == 1 ? row_alt[b] : row[b]);
 }
 
-/* Compares with what Reset puts there: the host's defaults when it has
- * supplied them, else the built-in map. */
-int rui_psx_binds_is_default(const char* path, int player) {
-    if (player < 0 || player >= PSX_BINDS_MAX_PLAYERS) return 0;
-    if (!s_psx_binds_init) rui_psx_binds_init(path);
-    SDL_Scancode row[LNG_PSX_PAD_BUTTON_COUNT], row_alt[LNG_PSX_PAD_BUTTON_COUNT];
-    psx_kb_default_row(player, row, row_alt);
-    return memcmp(s_psx_binds[player], row, sizeof(row)) == 0 &&
-           memcmp(s_psx_binds_alt[player], row_alt, sizeof(row_alt)) == 0;
-}
-
-void rui_psx_binds_reset(const char* path, int player) {
-    if (player < 0 || player >= PSX_BINDS_MAX_PLAYERS) return;
-    if (!s_psx_binds_init) rui_psx_binds_init(path);
-    psx_kb_default_row(player, s_psx_binds[player], s_psx_binds_alt[player]);
-    psx_kb_write_ini(path);
-}

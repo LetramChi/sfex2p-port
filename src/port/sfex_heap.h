@@ -10,7 +10,7 @@
 #define SFEX_HEAP_H
 #include <stdint.h>
 
-#include "mod_plugins.h"
+#include "sfex_game.h"
 
 #define SFEX_HEAP_INIT   0x801446ECu     /* vaciar (game.toml mod_function_entry_funcs) */
 #define SFEX_HEAP_ALLOC  0x801449C0u     /* a0 bytes -> direccion o 0 */

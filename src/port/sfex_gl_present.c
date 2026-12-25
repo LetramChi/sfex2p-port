@@ -12,16 +12,14 @@
 #include <string.h>
 
 #include "sfex_clock.h"
-#include "gpu_gl_renderer.h"
-#include "host_osd.h"
-#include "host_overlay.h"
-#include "psx_capture.h"
-#include "psx_savestate_menu.h"
-#include "psx_rewind.h"
+#include "sfex_draw.h"
+#include "sfex_osd.h"
+#include "sfex_overlay.h"
+#include "sfex_netbench.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
-#include "../../psxrecomp/runtime/src/png_write.h"
+#include "sfex_png.h"
 #pragma GCC diagnostic pop
 
 extern int  present_shot_take(char *out, int n);

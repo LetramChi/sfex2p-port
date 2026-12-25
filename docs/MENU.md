@@ -162,8 +162,8 @@ reproduce. La duracion va a la derecha, como el valor de una opcion.
 ## Restart game en la misma ventana (24 dic 2026)
 
 - Al arrancar se guarda en memoria el juego recien encendido (315 KB) y RESTART GAME
-  vuelve a ese momento: mismo proceso, misma ventana, sin espera (src/port/sfex_restart.c;
-  patches/psxrecomp/0027). Antes guarda el progreso pendiente,
+  vuelve a ese momento: mismo proceso, misma ventana, sin espera (src/port/sfex_restart.c).
+  Antes guarda el progreso pendiente,
   cierra la repeticion en curso, y despues vuelve a cargar el progreso.
 - Se relanza el programa (la ventana se cierra y se abre) solo si hay un cambio marcado
   RESTART, al estar viendo una repeticion, o si el juego se abrio desde una repeticion o un

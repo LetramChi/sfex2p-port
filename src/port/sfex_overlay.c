@@ -1,6 +1,6 @@
 /* sfex2p-port: lo que va encima del juego: pausa, paso de a un cuadro, velocidad, quien
  * dibuja y quien recibe las teclas antes que el juego. Y volver a abrir el ejecutable. */
-#include "host_overlay.h"
+#include "sfex_overlay.h"
 
 #include <stdio.h>
 #include <stdlib.h>

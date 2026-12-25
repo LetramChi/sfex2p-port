@@ -12,8 +12,8 @@
  *     esta cargado, comparando antes todas las palabras. */
 #include <stdint.h>
 
-#include "cpu_state.h"
-#include "mod_plugins.h"
+#include "sfex_cpu.h"
+#include "sfex_game.h"
 #include "sfex_log.h"
 #include "sfex_replay.h"
 

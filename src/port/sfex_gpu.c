@@ -9,20 +9,32 @@
  *
  * Se conservan los nombres gpu_* porque por ahi entran las escrituras del codigo
  * traducido, los estados guardados y la presentacion en pantalla. */
-#include "gpu.h"
+#include "sfex_console.h"
 
-#include "display_scanout.h"
-#include "gpu_primitive_reject.h"
-#include "interrupts.h"
-#include "mod_plugins.h"
+#include "sfex_game.h"
 #include "sfex_draw.h"
 #include "sfex_exact.h"
 #include "sfex_options.h"
-#include "psx_board_config.h"
-#include "psx_video_timing.h"
 #include "sfex_log.h"
 
 #include <string.h>
+
+/* El chip no dibuja lo que mide mas de 1023 x 511. */
+static int too_big(const int32_t* x, const int32_t* y, int n)
+{
+    int32_t x0 = x[0], x1 = x0, y0 = y[0], y1 = y0;
+    for (int i = 1; i < n; i++) {
+        if (x[i] < x0) x0 = x[i];
+        if (x[i] > x1) x1 = x[i];
+        if (y[i] < y0) y0 = y[i];
+        if (y[i] > y1) y1 = y[i];
+    }
+    return x1 - x0 > 1023 || y1 - y0 > 511;
+}
+static int line_too_big(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+{
+    return too_big((int32_t[]){ x0, x1 }, (int32_t[]){ y0, y1 }, 2);
+}
 
 #define NO_ADDR   0xFFFFFFFFu
 #define VRAM_W    1024u
@@ -30,7 +42,6 @@
 #define FULL_QUAD 256               /* ancho minimo de una franja que se sube */
 
 extern int      gl_renderer_pgxp_render_wanted(void);
-extern uint32_t psx_mod_gpu_dma_resolve_address(uint32_t address);
 
 enum { IDLE, COLLECTING, UPLOAD, POLYLINE, POLYLINE_SHADED };
 
@@ -278,15 +289,15 @@ static void polygon(uint32_t op)
         const uint32_t clut = s_cmd[2] >> 16, word = s_cmd[2 + stride] >> 16;
         clut_x = (uint16_t)((clut & 0x3F) * 16);
         clut_y = (uint16_t)(clut >> 6 & (VRAM_H - 1));
-        tpage = (uint16_t)(word & PSX_GPU_TPAGE_MASK);
+        tpage = (uint16_t)(word & 0x1FF);
         s_page_x = word & 15;                       /* queda para los rectangulos que sigan */
         s_page_y = word >> 4 & 1;
         s_blend = word >> 5 & 3;
         s_page_depth = word >> 7 & 3;
     }
     /* El chip descarta los triangulos demasiado grandes. */
-    const int skip_a = psx_gpu_triangle_oversize(px, py, 0, 1, 2);
-    const int skip_b = !quad || psx_gpu_triangle_oversize(px, py, 2, 1, 3);
+    const int skip_a = too_big(px, py, 3);
+    const int skip_b = !quad || too_big(px + 1, py + 1, 3);
     if (skip_a && skip_b) return;
 
     if (quad && !textured && !shaded && v[0].x == v[2].x && v[1].x == v[3].x && v[0].y == v[1].y &&
@@ -370,7 +381,7 @@ static void line(uint32_t op)
     const int shaded = op >> 4 & 1;
     const uint32_t to = s_cmd[shaded ? 3 : 2];
     int32_t x0 = signed11(s_cmd[1]), y0 = signed11(s_cmd[1] >> 16), x1 = signed11(to), y1 = signed11(to >> 16);
-    if (psx_gpu_line_oversize(x0, y0, x1, y1)) return;
+    if (line_too_big(x0, y0, x1, y1)) return;
     x0 += s_off_x;
     x1 += s_off_x;
     y0 += s_off_y;
@@ -388,7 +399,7 @@ static void polyline(uint32_t word)
     const int32_t x = signed11(word) + s_off_x, y = signed11(word >> 16) + s_off_y;
     if (s_state == POLYLINE) {
         if (s_line_step >= 2 && end) { s_state = IDLE; return; }
-        if (s_line_step && !psx_gpu_line_oversize(s_line_x, s_line_y, x, y))
+        if (s_line_step && !line_too_big(s_line_x, s_line_y, x, y))
             sfex_draw->line(s_line_x, s_line_y, s_line_color, x, y, s_line_color, 0);
         if (s_line_step < 2) s_line_step++;
     } else if (s_line_step & 1) {
@@ -397,7 +408,7 @@ static void polyline(uint32_t word)
         s_line_step = 2;
         return;
     } else {
-        if (s_line_step && !psx_gpu_line_oversize(s_line_x, s_line_y, x, y))
+        if (s_line_step && !line_too_big(s_line_x, s_line_y, x, y))
             sfex_draw->line(s_line_x, s_line_y, s_line_prev_color, x, y, s_line_color, 1);
         s_line_prev_color = s_line_color;
         s_line_step = s_line_step ? 3 : 1;
@@ -603,13 +614,13 @@ void gpu_write_gp0(uint32_t word)
 void gpu_submit_gp0_node(uint32_t addr, uint32_t count, const uint32_t* words)
 {
     for (uint32_t at = 0; at < count;) {
-        const uint32_t from = psx_mod_gpu_dma_resolve_address(addr + 4u + at * 4u);
+        const uint32_t from = (addr + 4u + at * 4u) & 0x1FFFFCu;
         const int n = s_state == IDLE ? command_words(words[at] >> 24) : 0;
         if (n > 0 && (uint32_t)n <= count - at) {
             memcpy(s_cmd, words + at, (size_t)n * 4u);
             s_words += (uint32_t)n;
             s_addr = from;
-            s_next_addr = psx_mod_gpu_dma_resolve_address(addr + 4u + (at + (uint32_t)n - 1u) * 4u);
+            s_next_addr = (addr + 4u + (at + (uint32_t)n - 1u) * 4u) & 0x1FFFFCu;
             s_have = s_need = n;
             execute();
             at += (uint32_t)n;
@@ -754,16 +765,19 @@ void gpu_get_display_info(GpuDisplayInfo* out)
         w = ((s_h2 - s_h1) / clock + 2u) & ~3u;
         if (!w) w = 4;
     }
-    const PsxDisplayVerticalLayout v = psx_display_vertical_layout(s_pal != 0, s_v1, s_v2);
-    uint32_t h = psx_display_source_height(v, 240u);
-    if (s_vres) h = psx_display_interlaced_rows(h, 1);
+    /* Las lineas pedidas que caen dentro de la pantalla, y cuanto se corren del centro. */
+    const int first = s_pal ? 20 : 16, last = s_pal ? 308 : 256, middle = s_pal ? 0xA3 : 0x88;
+    const int y1 = (int)s_v1 < first ? first : (int)s_v1 > last ? last : (int)s_v1;
+    const int y2 = (int)s_v2 < first ? first : (int)s_v2 > last ? last : (int)s_v2;
+    uint32_t h = s_v2 <= s_v1 ? 240u : y2 > y1 ? (uint32_t)(y2 - y1) : 0u;
+    if (s_vres) h *= 2u;
     memset(out, 0, sizeof(*out));
     out->display_x = s_show_x;
     out->display_y = s_show_y;
     out->disabled = (int)s_off;
     out->width = w > 640 ? 640 : w;
-    out->height = out->screen_height = h > 512 ? 512 : h;
-    out->screen_offset_y = (v.valid ? v.offset_y : 0) * (s_vres ? 2 : 1);
+    out->height = h > 512 ? 512 : h;
+    out->screen_offset_y = (s_v2 > s_v1 && y2 > y1 ? (y1 + y2 - middle * 2) / 2 : 0) * (s_vres ? 2 : 1);
 }
 uint32_t gpu_display_pixel_argb(const GpuDisplayInfo* d, uint32_t x, uint32_t y)
 {
@@ -799,7 +813,8 @@ void gpu_vblank_clear_deferred_present(void) { s_present_pending = s_presenting 
 
 /* --- estados guardados ---------------------------------------------------------------------------------
  * El mismo formato que escribia gpu.c; `skip` es lo que aqui no existe. */
-#include "pst_wire.h"
+
+#include "sfex_wire.h"
 
 typedef struct Wire { PstW w; PstR r; int reading; } Wire;
 
