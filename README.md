@@ -29,8 +29,10 @@ El juego en red todavía no está. Vendrá con [GekkoNet](https://github.com/Hea
 
 **Imagen**
 
+- **Imagen completa, como en el arcade.** En PlayStation el juego recorta las 12 líneas de arriba y deja
+  una franja negra, y estira la imagen un 5 % a lo alto. El port dibuja esas líneas y usa las proporciones
+  del arcade. Viene siempre así.
 - Ventana 16:9 con paneles laterales (historial de botones, personaje y victorias), o 4:3 clásica.
-  La pelea mantiene las proporciones del arcade.
 - Resolución interna alta, corrección de texturas y vértices (PGXP), suavizado y filtros CRT.
 - Las opciones están en el menú F1, con el juego abierto.
 

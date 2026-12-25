@@ -31,6 +31,14 @@ Si Windows muestra "Windows protegio su PC", presiona "Mas informacion" y
 luego "Ejecutar de todas formas" (el .exe no esta firmado).
 
 
+IMAGEN
+------
+Se ve la imagen completa, como en el arcade: el juego de PlayStation corta las
+12 lineas de arriba (una franja negra) y estira la imagen cerca de un 5 % a lo
+alto. Aca esas lineas se dibujan y las proporciones son las del arcade. Viene
+siempre asi.
+
+
 CONTROLES
 ---------
 - Menu del juego (opciones, controles, salir): F1. En el control: el boton PS /
