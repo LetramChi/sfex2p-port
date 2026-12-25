@@ -29,7 +29,6 @@ ROOT = Path(__file__).resolve().parent.parent
 FRAMEWORK = ROOT / 'psxrecomp'
 
 PRODUCT = 'SFEX2Plus'
-TARGET = 'psx-runtime'
 
 # Lo mismo que rechaza el empaquetador oficial, mas lo propio del port.
 DISC_SUFFIXES = {'.cue', '.iso', '.img', '.chd', '.ccd', '.sub', '.mds', '.mdf',
@@ -73,8 +72,7 @@ def git(*args):
 
 
 def find_exe(build):
-    name_file = build / ('psxrecomp_exe_name-%s.txt' % TARGET)
-    stem = name_file.read_text().strip() if name_file.is_file() else 'Street_Fighter_EX2_Plus'
+    stem = 'Street_Fighter_EX2_Plus'
     for cand in (build / (stem + '.exe'), build / stem):
         if cand.is_file():
             return cand
@@ -86,11 +84,11 @@ def stage_payload(build, stage, version, commit):
     windows = exe.suffix.lower() == '.exe'
     copy(exe, stage / exe.name)
     if windows:
-        dlls = sorted(build.glob('*.dll'))
-        if not dlls:
-            die('no hay DLL junto al .exe: corre tools/copy_dlls.sh antes')
-        for dll in dlls:
-            copy(dll, stage / dll.name)
+        # Solo las que el .exe pide: en la carpeta puede quedar alguna de un build anterior.
+        wanted = exe.read_bytes().lower()
+        for dll in sorted(build.glob('*.dll')):
+            if dll.name.lower().encode('ascii') + b'\0' in wanted:
+                copy(dll, stage / dll.name)
     # La identidad de estados y repeticiones es la fija del port, no la que calcula
     # psxrecomp en su .execution.json: ese archivo no va en el paquete.
     header = (ROOT / 'src/port/sfex_execution.h').read_text(encoding='utf-8')

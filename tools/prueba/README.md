@@ -22,8 +22,8 @@ guardados dejan de abrir (paso a proposito el 23 dic 2026, al sacar la BIOS). El
 nucleo propio no entra: tiene su numero, KERNEL_ID en sfex_kernel_dispatch.c. Entran en ella, entre otros, spu.c, cdrom.c y
 psx_rewind.c de psxrecomp.
 
-## Al quitar archivos de psxrecomp
+## Antes de subir
 
-`python3 tools/prueba/win_simbolos.py <build> <carpeta>` compila el runtime con
-MinGW y avisa si codigo solo de Windows usaba algo quitado: en Linux no se nota
-(paso con guest_cycle_profile.c, que alimenta el informe de cuelgues).
+Compilar y enlazar tambien para Windows: hay codigo que solo existe ahi. Desde Linux, con MinGW:
+`cmake -S . -B wb -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/psxrecomp/cmake/toolchain-mingw-w64.cmake`
+y `ninja -C wb`.

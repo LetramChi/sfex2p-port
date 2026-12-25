@@ -62,6 +62,8 @@ Cosas que revisar en cada actualizacion:
   En #1120 los paquetes `image-filtering`, `internal-resolution` y
   `crt-filter` pasaron a `psx.runtime.settings`.
 - APIs `psx_mod_*` que usa `src/port/`.
+- La lista de fuentes de `CMakeLists.txt` (`SFEX_PSXRECOMP`, `SFEX_CORES`): si un archivo cambio de
+  nombre o pide otro nuevo.
 
 ## Actualizacion del 9 dic 2026
 

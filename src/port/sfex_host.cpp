@@ -224,23 +224,11 @@ extern "C" uint32_t g_guest_last_store_addr, g_guest_last_store_val;
 #include <unistd.h>
 #endif
 
-#ifndef PSX_DEFAULT_BIOS_PATH
-/* Compile-time fallback name only — not an implicit player choice.
- * Runtime default with no explicit pick is bios/openbios.bin (see
- * resolve_bios_for_runtime / docs/BIOS_SELECTION.md). */
-#define PSX_DEFAULT_BIOS_PATH "bios/SCPH1001.BIN"
-#endif
 #ifndef PSX_BUNDLED_BIOS_PATH
 #define PSX_BUNDLED_BIOS_PATH "bios/openbios.bin"
 #endif
-#ifndef PSX_DEFAULT_GAME_CONFIG_PATH
-#define PSX_DEFAULT_GAME_CONFIG_PATH ""
-#endif
 #ifndef PSX_WINDOW_TITLE
 #define PSX_WINDOW_TITLE "Street Fighter EX2 Plus"
-#endif
-#ifndef DEFAULT_DEBUG_PORT
-#error DEFAULT_DEBUG_PORT must be defined by the runtime target.
 #endif
 
 extern "C" uint64_t gte_get_exec_count(void);

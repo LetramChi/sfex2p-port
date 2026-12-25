@@ -7,7 +7,7 @@
   leyendo el `.cue`.
 - **Windows**: [MSYS2](https://www.msys2.org) en `C:\msys64`. El script instala lo demás
   (compilador, cmake, ninja, python y git). Si MSYS2 está en otra carpeta: `-Msys "D:\msys64"`.
-- **Linux**: compilador de C y C++, cmake, ninja, python 3 y git.
+- **Linux**: compilador de C y C++, cmake 3.28 o más nuevo, ninja, python 3, git, zlib y OpenGL.
 - Conexión a internet la primera vez, para los submódulos y bibliotecas.
 
 ## Compilar
@@ -51,7 +51,7 @@ git pull
 ## Paquete para testers
 
 `dist/SFEX2Plus/` y `dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip`, con su `.sha256`. Trae el
-`.exe`, sus DLL, el arte, las licencias, `LEEME.txt` y `README.txt` (plantillas en `packaging/`).
+`.exe` (no necesita ninguna DLL aparte), las licencias, `LEEME.txt` y `README.txt` (plantillas en `packaging/`).
 La versión sale del archivo `VERSION`.
 
 No lleva disco, guardados, ajustes personales ni logs: si `tools/make_portable.py` encuentra alguno, se
