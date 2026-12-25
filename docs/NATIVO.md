@@ -107,7 +107,6 @@ depuracion e historiales, compilador de overlays, realidad virtual, video de PS1
 - psxrecomp armaba el port en modo desarrollo: anotaba cada escritura de memoria
   del juego en historiales de cientos de MB. Ahora PSX_HAS_TCP_DEBUG y
   PSX_HAS_DIAGNOSTIC_RINGS van en 0. En pelea, en Linux: de 748 a 344 MB.
-- A cambio, psx_crash.txt y los informes de cuelgue traen menos detalle.
 - MDEC: ni el ejecutable ni los overlays tocan 0x1F801820/4. Su seccion en
   savestates y repeticiones se conserva byte por byte: un estado de la version
   anterior abre y sigue.
@@ -341,7 +340,7 @@ se ejecutan 12.400. No entraron en la medicion el launcher, ver una repeticion n
   escena, resolucion automatica, distancia de dibujo, texturas/textos/archivos de mods,
   capturas de prueba y medidores. Lo que el resto les pide esta en sfex_slim_more.c.
 - Se quedan a proposito: crash_trace.c y freeze_heartbeat.c (informes si el juego se cae
-  o se cuelga, utiles mientras se cambia lo que sigue), program_set_lock.c (que dos
+  o se cuelga; el 25 dic los reemplazo sfex_crash.c), program_set_lock.c (que dos
   copias no escriban las mismas partidas guardadas).
 - La identidad de ejecucion no cambia: estados y repeticiones siguen abriendo.
 
@@ -531,7 +530,24 @@ las toma de nuevo en cada cuadro.
   vez. Se recorta en el orden final.
 - Pruebas contra el ejecutable anterior: settings.toml viejo con todo cambiado (mismo registro, mismas
   paginas, mismos valores guardados), repeticiones, estados, primer arranque.
-- Siguiente parte: los informes de fallos.
+
+**Parte 5: los informes de fallo son del port (25 dic 2026)**
+
+- `src/port/sfex_crash.c` (unas 370 lineas) reemplaza crash_trace, freeze_heartbeat, freeze_dump_policy,
+  starvation_ring, start_refusal y execution_counts, unas 3.250 lineas. Con esto termina el paso 4.
+- **Jugando no se escribe nada en el disco.** Antes, en Windows, psx_freeze_heartbeat.json se escribia de
+  nuevo 10 veces por segundo, y al cerrar se armaba siempre psx_last_run_report.json.
+- Si el juego se cae queda `sfex_crash.txt`; si no avanza por 6 segundos, `sfex_freeze.txt`, que se borra
+  si despues sigue. Son texto corto: que paso, version, cuadro, registros del juego, los ultimos
+  mensajes y las llamadas del programa. No llevan la carpeta del jugador.
+- Las llamadas van como `archivo+posicion`. Para ponerles nombre hace falta el .map de ese mismo build:
+  la base del .exe es 0x140000000, asi que se busca 0x140000000 + posicion.
+- El motivo de un cierre normal y el de un arranque que no pudo seguir van a sfex_port.log.
+- Sale PSX_EXECUTION_COUNTS: el codigo traducido sumaba instrucciones en unos 190.000 lugares, solo para
+  ese informe. El ejecutable baja 2 MB; en velocidad no se nota.
+- Pruebas: caida, desborde de pila, abort, error interno, cuelgue que sigue, cuelgue que no, y pausa, en
+  Linux y en Windows con wine. El desborde de pila solo en Linux: wine no lo avisa a los programas.
+- Quedan de psxrecomp, sin contar bibliotecas, 48 archivos y unas 13.200 lineas (eran 53 y 16.300). Sigue el paso 5, el orden final.
 
 ### Arranque
 

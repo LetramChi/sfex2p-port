@@ -185,16 +185,6 @@ uint32_t sio_read(uint32_t addr)
 }
 void     sio_write(uint32_t addr, uint32_t value) { (void)addr; (void)value; }
 
-int      sio_get_mc_max_state(void) { return 0; }
-int      sio_get_tx_writes(void) { return 0; }
-void sio_get_freeze_diag(int* irq, int* countdown, uint16_t* stat, uint16_t* ctrl, int* card)
-{
-    if (irq) *irq = 0;
-    if (countdown) *countdown = 0;
-    if (stat) *stat = 5;
-    if (ctrl) *ctrl = 0;
-    if (card) *card = 0;
-}
 
 int  sio_get_multitap_analog(void) { return 0; }
 int  sio_pad_on_multitap(int slot) { (void)slot; return 0; }

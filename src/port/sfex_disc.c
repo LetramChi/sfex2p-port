@@ -120,12 +120,6 @@ void        debug_force_cd_reinsert(void) {}
 /* --- lo que ya no hay ------------------------------------------------------------------- */
 int      cdrom_load_in_progress(void) { return 0; }
 int      cdrom_data_read_active(void) { return 0; }
-void     cdrom_silent_read_stats(uint32_t* starts, uint32_t* silent, uint32_t* longest)
-{
-    if (starts) *starts = 0;
-    if (silent) *silent = 0;
-    if (longest) *longest = 0;
-}
 int      cdrom_get_delivered_lba(void) { return -1; }
 int      cdrom_get_stream_start_lba(void) { return -1; }
 uint64_t cdrom_get_stream_generation(void) { return 0; }

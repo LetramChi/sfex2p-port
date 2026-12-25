@@ -64,19 +64,11 @@ int               g_event_hook_armed = 0;
 int               g_ram_read_watch_active = 0;
 volatile uint32_t g_psx_last_fn_entry = 0;
 volatile uint32_t g_psx_last_block = 0;
-uint32_t          g_psx_recent_fn[64];
-uint32_t          g_psx_recent_fn_i = 0;
-uint32_t          g_psx_recursion_func = 0;
 CPUState*         debug_cpu_ptr = NULL;          /* informes de cierre */
 
 void debug_server_set_cpu(CPUState* cpu) { debug_cpu_ptr = cpu; }
 
-void debug_server_poll(void)
-{
-    /* El vigilante de cuelgues cuenta con este latido. */
-    extern void starvation_watchdog_heartbeat(void);
-    starvation_watchdog_heartbeat();
-}
+void debug_server_poll(void) {}
 
 void debug_server_get_status(int* listening, int* port, int* error)
 {
@@ -95,29 +87,6 @@ int debug_server_get_input_override(void) { return -1; }
 int debug_server_get_input_override_port2(void) { return -1; }
 int debug_server_get_host_pad(uint16_t* b, uint8_t st[4], uint8_t* lt, uint8_t* rt)
 { (void)b; (void)st; (void)lt; (void)rt; return 0; }
-
-/* Lo que piden los informes de cierre y de cuelgue. */
-typedef struct { uint64_t seq; uint32_t addr, phys, ra, a0, a1, frame; } UnknownDispatchEntry;
-UnknownDispatchEntry crash_trace_unknown_get(uint64_t seq)
-{ UnknownDispatchEntry e; (void)seq; memset(&e, 0, sizeof e); return e; }
-uint64_t crash_trace_unknown_seq_get(void) { return 0; }
-uint32_t crash_trace_dispatch_ring_get(int idx) { (void)idx; return 0; }
-uint64_t crash_trace_dispatch_seq_get(void) { return 0; }
-int ce_profile_json(char* out, int cap) { return out && cap > 2 ? snprintf(out, (size_t)cap, "{}") : 0; }
-#define NO_HISTORY(name) void name(FILE* f, uint32_t n) { (void)n; if (f) fputs("[]", f); }
-NO_HISTORY(debug_server_freeze_dump_wtrace_all_json)
-NO_HISTORY(debug_server_freeze_dump_wtrace_json)
-NO_HISTORY(debug_server_freeze_dump_frame_history_json)
-NO_HISTORY(debug_server_freeze_dump_sio_pc_json)
-NO_HISTORY(debug_server_freeze_dump_thread_trace_json)
-NO_HISTORY(debug_server_freeze_dump_restore_trace_json)
-NO_HISTORY(debug_server_freeze_dump_fn_entry_json)
-NO_HISTORY(debug_server_freeze_dump_dirty_block_json)
-
-/* --- compilador de overlays ----------------------------------------------- */
-/* game.toml nunca lo configuro (overlay_autocompile_cmd): respondia lo mismo. */
-int  autocompile_report_json(char* out, int cap) { return out && cap > 2 ? snprintf(out, (size_t)cap, "{}") : 0; }
-const char* autocompile_degraded_reason(void) { return NULL; }
 
 /* --- captura de overlays --------------------------------------------------- */
 /* overlay_cache = false en game.toml: ya estaba apagada. */
@@ -206,9 +175,3 @@ int mdec_snapshot_read(const uint8_t* p, uint32_t len)
     memset(s_md + MD_AGE, 0xFF, 8);
     return 1;
 }
-
-/* Perfil del juego (guest_cycle_profile.c): freeze_heartbeat.c lo pregunta en Windows. */
-#include "guest_cycle_profile.h"
-uint64_t guest_cycle_profile_total(void) { return 0; }
-uint64_t guest_cycle_profile_oldest(void) { return 0; }
-int guest_cycle_profile_get(uint64_t seq, GcpSample *out) { return 0; }

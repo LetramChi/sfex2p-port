@@ -147,6 +147,7 @@ psxrecomp_add_game_runtime(psx-runtime
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_loads.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_statelog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_log.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_crash.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_netbench.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_prof.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_gl.c"
@@ -242,10 +243,19 @@ set(SFEX_SLIM_OUT
     runtime/src/mod_function_replacements.c runtime/src/func_override.c
     runtime/src/mod_immediate.c runtime/src/mod_internal_resolution.c
     # los ajustes: sfex_settings.cpp.
-    recompiler/src/config_loader.cpp runtime/src/host_enhancements.c)
+    recompiler/src/config_loader.cpp runtime/src/host_enhancements.c
+    # los informes de fallo: sfex_crash.c.
+    runtime/src/crash_trace.c runtime/src/freeze_heartbeat.c runtime/src/freeze_dump_policy.c
+    runtime/src/starvation_ring.c runtime/src/start_refusal.c runtime/src/execution_counts.c)
 # La identidad de estados y repeticiones es del port, no de los fuentes de psxrecomp.
 get_target_property(_sfex_defs psx-runtime COMPILE_DEFINITIONS)
 list(FILTER _sfex_defs EXCLUDE REGEX "^PSX_EXECUTION_PROFILE_CONFIG=")
+# Contaba las instrucciones del juego para el informe de psxrecomp: una suma por cada
+# tramo del codigo traducido, en unos 190.000 lugares.
+if(NOT "PSX_EXECUTION_COUNTS=1" IN_LIST _sfex_defs)
+    message(FATAL_ERROR "PSX_EXECUTION_COUNTS=1 ya no esta en psxrecomp")
+endif()
+list(REMOVE_ITEM _sfex_defs "PSX_EXECUTION_COUNTS=1")
 list(APPEND _sfex_defs
     "PSX_EXECUTION_PROFILE_CONFIG=\"${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_execution.h\"")
 set_property(TARGET psx-runtime PROPERTY COMPILE_DEFINITIONS "${_sfex_defs}")
@@ -274,6 +284,15 @@ set_target_properties(psx-runtime PROPERTIES SOURCES "${_sfex_sources}")
 # sfex_host.cpp usa cabeceras que psxrecomp guarda junto a sus fuentes.
 set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_host.cpp" APPEND PROPERTY
     COMPILE_OPTIONS -iquote "${PSXRECOMP_ROOT}/runtime/src")
+
+# De que version es el ejecutable, para los informes de fallo.
+execute_process(COMMAND git log -1 --format=%h\ %cs WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE _sfex_build OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT _sfex_build)
+    set(_sfex_build "unknown")
+endif()
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_crash.c" APPEND PROPERTY
+    COMPILE_DEFINITIONS "SFEX_BUILD=\"${_sfex_build}\"")
 
 # Controles en un hilo aparte (src/port/sfex_pads.h): los fuentes que los leen
 # durante el juego usan la copia en vez de SDL.

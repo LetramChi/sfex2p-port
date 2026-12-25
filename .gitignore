@@ -80,6 +80,8 @@ psx_crash.txt
 psx_last_run_report.json
 psx_screenshot.bmp
 psx_freeze_heartbeat.json
+sfex_crash.txt
+sfex_freeze.txt
 .psxrecomp_last_generate
 .psxrecomp_write_probe
 starvation_dump.jsonl

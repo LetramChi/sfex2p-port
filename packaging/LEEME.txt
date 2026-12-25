@@ -105,7 +105,8 @@ Envia:
 1. Que estabas haciendo y que paso (modo de juego, personajes, momento).
 2. Una captura o video si puedes.
 3. Los archivos sfex_port.log y sfex_port.old.log de esta carpeta.
-   Si el juego se cerro solo, tambien psx_crash.txt si aparece.
+   Si el juego se cerro solo, tambien sfex_crash.txt; si dejo de
+   responder, sfex_freeze.txt.
 
 
 ----------------------------------------------------------

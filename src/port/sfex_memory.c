@@ -174,11 +174,6 @@ int dirty_ram_text_native_ok_ranges(const uint32_t* ranges, uint32_t count) { re
 /* Para el informe de cierre. */
 uint64_t dirty_ram_text_native_blocked(void) { return s_refused; }
 uint32_t dirty_ram_text_diverged_pages(void) { return 0; }
-void dirty_ram_text_exact_mismatch_stats(uint64_t* count, uint32_t out[5])
-{
-    if (count) *count = s_mismatches;
-    if (out) memcpy(out, s_mismatch, sizeof s_mismatch);
-}
 int dirty_ram_text_image_range(uint32_t* lo, uint32_t* hi)
 {
     if (lo) *lo = g_psx_text_write_lo;
@@ -223,7 +218,6 @@ void dirty_ram_reset_for_boot(void)
 
 /* --- registros de los dispositivos -------------------------------------------------------- */
 uint32_t i_stat, i_mask;                 /* avisos pendientes y permitidos */
-uint64_t g_vblank_ack_count;
 static uint32_t s_control[16], s_ram_size, s_cache;     /* se guardan y se devuelven, nada mas */
 
 /* Registros que son un simple numero de 32 bits. */
@@ -270,9 +264,8 @@ static void io_write(uint32_t addr, uint32_t value, uint32_t size)
     psx_devices_mmio_sync();
     if ((plain = plain_register(addr)) != NULL) {
         if (plain == &i_stat) {                          /* escribir 0 en un aviso lo da por atendido */
-            const uint32_t before = i_stat, off = mask & 0x7FFu;
+            const uint32_t off = mask & 0x7FFu;
             i_stat = (i_stat & ~off) | (i_stat & lane & off);
-            g_vblank_ack_count += before & ~i_stat & 1u;
         } else {
             *plain = (*plain & ~mask) | lane;
             if (plain == &i_mask) i_mask &= 0x7FFu;
@@ -414,10 +407,6 @@ uint32_t psx_mod_gpu_dma_resolve_address(uint32_t addr) { return addr & (RAM_BYT
 uint32_t psx_gpu_packet_key(uint32_t addr) { return addr & (RAM_BYTES - 4u); }
 int      psx_mod_memory_begin_session(int own) { (void)own; return 1; }
 /* Sin BIOS traducida: no hay nada que comparar con su ROM. */
-int      psx_kernel_bless_state(void) { return 0; }
-void     psx_kernel_bless_stats(uint64_t out[8]) { memset(out, 0, 8 * sizeof *out); }
-void     psx_kernel_bless_paranoid_stats(uint64_t out[5]) { memset(out, 0, 5 * sizeof *out); }
-int      psx_kernel_bless_table_fits(uint32_t* entries, uint32_t* room) { if (entries) *entries = 0; if (room) *room = 0; return 1; }
 /* Contadores de prueba. */
 PSXDirectMemoryStats g_psx_direct_memory_stats;
 PSXMemoryWidthStats  g_psx_memory_width_stats;

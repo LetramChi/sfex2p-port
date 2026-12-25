@@ -21,7 +21,6 @@
 
 #define ANY_IRQ     0xFFFFFFFFu
 #define LONGEST_GAP 16384u               /* nunca se deja pasar mas que esto */
-#define PULSE       65536u
 
 /* --- lo que suman a mano el codigo generado y los .h de psxrecomp ------------------- */
 uint64_t psx_cycle_count;
@@ -33,8 +32,6 @@ int      g_psx_cyc_bb_defer;
 uint32_t* g_psx_cyc_local_acc;
 
 static uint64_t s_done;                  /* hasta aca estan al dia los dispositivos */
-static uint64_t s_next_pulse;
-extern void starvation_watchdog_check(void);
 
 /* --- dispositivos ---------------------------------------------------------------------- */
 static uint32_t next_event(void)
@@ -84,10 +81,6 @@ void psx_devices_service_to_now(void)
     }
     set_next();
     psx_in_device_service = 0;
-    if (target >= s_next_pulse) {
-        s_next_pulse = target + PULSE;
-        starvation_watchdog_check();
-    }
 }
 void psx_devices_service_to_now_cause(unsigned request) { (void)request; psx_devices_service_to_now(); }
 
@@ -169,7 +162,7 @@ static void drop_unpublished(void)
 void psx_cycles_reset_for_boot(void)
 {
     drop_unpublished();
-    psx_cycle_count = s_done = s_next_pulse = g_psx_cycle_fast_limit = 0;
+    psx_cycle_count = s_done = g_psx_cycle_fast_limit = 0;
 }
 void psx_cycles_resync_after_restore(CPUState* cpu)
 {
