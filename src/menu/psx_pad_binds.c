@@ -35,7 +35,7 @@ static const char* const kPsxPadDefaults[LNG_PSX_PAD_BUTTON_COUNT] = {
 static const char* const kPsxLegacyProbe[] = { "ls_", "rs_", 0 };
 
 static const char kPsxSeed[] =
-    "; PSXRecomp input mapping. PSX buttons are active when any listed\n"
+    "; Street Fighter EX2 Plus - controller buttons. PSX buttons are active when any listed\n"
     "; source is pressed. Per-device overrides live in [mapping.<guid>].\n"
     "; [gamepads] lists previously used pads (guid = display name).\n\n"
     "[controller]\n"

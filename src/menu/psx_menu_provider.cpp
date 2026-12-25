@@ -1326,7 +1326,7 @@ void p_detach(void *) {
 const char *assets_dir() { return g_host && g_host->assets_dir ? g_host->assets_dir : nullptr; }
 namespace {
 const PsxMenuProvider g_provider = {
-    PSX_MENU_ABI_VERSION, "recomp-ui", nullptr,
+    PSX_MENU_ABI_VERSION, "sfex", nullptr,
     p_attach, p_event, p_is_open, p_set_open, p_draw, p_detach,
 };
 

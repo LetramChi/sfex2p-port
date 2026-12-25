@@ -41,6 +41,8 @@ PERSONAL_NAMES = {'settings.toml', 'disc.cfg', 'bios.cfg', 'rom.cfg', 'state.tom
                   'psx_freeze_heartbeat.json', 'sfex_profile.txt',
                   'sfex_crash.txt', 'sfex_freeze.txt'}
 PERSONAL_DIRS = {'saves', 'installed', 'disc', 'iso', 'generated', 'texture-packs'}
+# Bibliotecas de psxrecomp que este ejecutable no lleva (comprobado con nm).
+NOT_LINKED = ('OpenXR', 'TinyCC', 'json11', 'libjuice', 'libwebp')
 NEVER_SUFFIXES = {'.log', '.map', '.c', '.o', '.obj', '.a', '.gcda', '.gcno'}
 
 
@@ -95,20 +97,10 @@ def stage_payload(build, stage, version, commit):
     identity = re.search(r'PSX_EXECUTION_ID "([0-9a-f]{64})"', header).group(1)
     if identity.encode('ascii') not in exe.read_bytes():
         die('el ejecutable no lleva la identidad de src/port/sfex_execution.h (compila de nuevo)')
-    for name in ('psx_game_version.txt',):
-        if not (build / name).is_file():
-            die('falta %s junto al ejecutable' % name)
-        copy(build / name, stage / name)
-
-    # Solo el icono: un build anterior pudo dejar ahi las imagenes del launcher.
-    if (build / 'assets/psxrecomp.png').is_file():
-        copy(build / 'assets/psxrecomp.png', stage / 'assets/psxrecomp.png')
-    if (build / 'overlay_toolchain').is_dir():
-        shutil.copytree(build / 'overlay_toolchain', stage / 'overlay_toolchain')
 
     lic = stage / 'licenses'
     for f in sorted((FRAMEWORK / 'runtime/licenses').iterdir()):
-        if f.is_file():
+        if f.is_file() and not f.name.startswith(NOT_LINKED):
             copy(f, lic / f.name)
     copy(FRAMEWORK / 'LICENSE', lic / 'psxrecomp-LICENSE')   # marca de raiz propia
     copy(FRAMEWORK / 'PERMISSIONS.md', lic / 'psxrecomp-PERMISSIONS.md')

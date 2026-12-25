@@ -108,6 +108,7 @@ falta está en [docs/NATIVO.md](docs/NATIVO.md).
 | `src/menu/` | El menú F1 y los archivos de controles |
 | `src/net/`, `tests/net/` | Base del juego en red y su prueba (en pausa) |
 | `aot/`, `seeds/`, `symbols.toml`, `game.toml` | Lo que necesita el traductor |
+| `assets/` | El ícono |
 | `patches/` | Cambios propios sobre psxrecomp |
 | `packaging/` | Textos del paquete para testers |
 | `tools/` | Paquete, imágenes, pruebas e investigación del juego |
