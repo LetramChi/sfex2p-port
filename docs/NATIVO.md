@@ -494,8 +494,25 @@ las toma de nuevo en cada cuadro.
   no aceleraban nada. El catalogo queda solo con sfex.port.
 - Pruebas contra el ejecutable anterior: tres repeticiones en sincronia, estados viejos, menu
   F1 igual en todas sus paginas, remapeo, reinicio, primer arranque, Esc, visor y TAKE OVER.
-- Siguientes partes: los mods (mod_runtime, mod_packages), los ajustes (config_loader) y los
-  informes de fallos.
+
+**Parte 3: las opciones son del port (24 dic 2026)**
+
+- `src/port/sfex_options.cpp` (unas 750 lineas) reemplaza el sistema de mods de psxrecomp:
+  mod_runtime, mod_packages, iso_reader_c, legacy_player_settings, los reemplazos de funciones,
+  los "sitios inmediatos" y la biblioteca recomp-mod-core, unas 13.500 lineas que servian para
+  instalar, comprobar y mezclar paquetes. Aqui habia uno solo, el nuestro.
+- La lista de opciones, con sus textos, esta en ese archivo (`features()`). Ya no hay
+  `mods/preloaded` ni `mods/bundled`, y el paquete para testers no los lleva.
+- Lo elegido sigue en `mods/state.toml`, con el mismo formato: nadie pierde sus opciones. Un valor
+  que no existe se ignora; antes el juego no arrancaba.
+- El orden en que se activan las funciones es el de la lista y no hay que cambiarlo: las
+  repeticiones grabadas dependen de el.
+- Salen las funciones Fast loading y Fast CD drive, que ya no hacian nada, y las conversiones de
+  ajustes de versiones de principios de diciembre.
+- Pruebas contra el ejecutable anterior: cuatro repeticiones en sincronia, estados viejos, todas las
+  paginas de F1 iguales pixel a pixel, mismas opciones guardadas partiendo de las de fabrica y de
+  otras cambiadas, y cambios en vivo.
+- Siguientes partes: los ajustes (config_loader) y los informes de fallos.
 
 ### Arranque
 

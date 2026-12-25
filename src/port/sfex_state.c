@@ -25,7 +25,6 @@
 #include "dirty_ram_interp.h"
 #include "execution_profile.h"
 #include "fntrace.h"
-#include "func_override.h"
 #include "gpu.h"
 #include "gpu_render.h"
 #include "interrupts.h"
@@ -368,9 +367,9 @@ int boot_state_load_buffer_checked(const uint8_t* file, size_t len, uint32_t ker
 }
 
 /* --- pedidos ------------------------------------------------------------------------------------- */
-static char s_root[512], s_dir[528], s_scope[71];
+static char s_root[512], s_dir[528];
 static uint32_t s_kernel, s_entry;
-static int s_ready, s_blocked, s_scope_ok = 1;
+static int s_ready, s_blocked;
 
 enum { NOTHING = -1, MEMORY = -2 };      /* que hay pedido: una ranura, un estado en memoria o nada */
 static int s_save = NOTHING, s_load = NOTHING;
@@ -408,7 +407,7 @@ void savestate_set_title_blocked(int blocked) { if ((s_blocked = blocked != 0)) 
 
 static int allowed(int load, int slot)
 {
-    const char* why = !s_scope_ok ? "Save states require a verified content plan" : s_blocked ? "Save states are unavailable in this game mode"
+    const char* why = s_blocked ? "Save states are unavailable in this game mode"
                     : !s_ready ? "Save states are not available yet" : NULL;
     if (s_anchor.saving || s_anchor.loading) return 0;
     if (why) psx_frontend_on_savestate_refused(load, slot, why);
@@ -513,24 +512,13 @@ void savestate_configure(const char* dir, uint32_t kernel, uint32_t entry, const
 const char* savestate_root_dir(void) { return s_root; }
 void savestate_bios_token_for_image(const char* id, int own, char* out, size_t cap) { (void)id; (void)own; snprintf(out, cap, "states"); }
 /* Con archivos del juego cambiados (mods de contenido) los estados llevan su firma en el nombre. */
-int savestate_set_content_scope(const char* sign)
-{
-    char scope[sizeof s_scope] = "";
-    const size_t n = sign ? strlen(sign) : 0;
-    const int ok = !n || (n == 64 && strspn(sign, "0123456789abcdef") == 64);
-    if (ok && n) snprintf(scope, sizeof scope, "_mods_%s", sign);
-    if (ok != s_scope_ok || strcmp(scope, s_scope)) cancel();
-    s_scope_ok = ok;
-    strcpy(s_scope, scope);
-    return ok;
-}
 static int slot_file(int slot, const char* kind, char* out, size_t cap)
 {
     char name[16];
-    if (!s_ready || !s_scope_ok || slot < 0 || slot > SAVESTATE_QUICK_SLOT) return 0;
+    if (!s_ready || slot < 0 || slot > SAVESTATE_QUICK_SLOT) return 0;
     if (slot == SAVESTATE_QUICK_SLOT) snprintf(name, sizeof name, "quick");
     else snprintf(name, sizeof name, "slot%02d", slot);
-    return snprintf(out, cap, "%s/state_%08X%s_%s.%s", s_dir, (unsigned)s_entry, s_scope, name, kind) < (int)cap;
+    return snprintf(out, cap, "%s/state_%08X_%s.%s", s_dir, (unsigned)s_entry, name, kind) < (int)cap;
 }
 int savestate_slot_path(int slot, char* out, size_t cap) { return slot_file(slot, "pst", out, cap); }
 int savestate_slot_mtime(int slot, int64_t* when)
@@ -650,7 +638,7 @@ static void load_now(CPUState* cpu)
 void savestate_poll(CPUState* cpu, uint32_t hint)
 {
     if (!g_psx_savestate_pending) return;
-    if (psx_mod_function_entry_active() || psx_snapshot_host_call_depth() || func_override_active()) return;
+    if (psx_mod_function_entry_active() || psx_snapshot_host_call_depth()) return;
     const uint32_t pc = can_resume(hint) ? hint : can_resume(cpu->pc) ? cpu->pc : 0u;
     if (s_save != NOTHING) {
         if (pc) save_now(cpu, pc);

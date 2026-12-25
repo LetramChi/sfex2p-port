@@ -30,8 +30,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FRAMEWORK = ROOT / 'psxrecomp'
-sys.path.insert(0, str(FRAMEWORK / 'tools'))
-import release_stage  # noqa: E402  (stage_mods, stage_execution)
 
 PRODUCT = 'SFEX2Plus'
 TARGET = 'psx-runtime'
@@ -109,18 +107,6 @@ def stage_payload(build, stage, version, commit):
         copy(build / 'assets/psxrecomp.png', stage / 'assets/psxrecomp.png')
     if (build / 'overlay_toolchain').is_dir():
         shutil.copytree(build / 'overlay_toolchain', stage / 'overlay_toolchain')
-
-    # Catalogo de mods tal como lo declaro el build, sin installed/ ni state.toml.
-    release_stage.stage_mods(str(build), str(stage), runtime_target=TARGET)
-    # El runtime lee el valor por defecto de una opcion booleana como texto:
-    # sin comillas no lo ve y la opcion sale apagada.
-    for toml in sorted((stage / 'mods').rglob('manifest.toml')):
-        for block in toml.read_text(encoding='utf-8').split('[[')[1:]:
-            if block.startswith('option]]') and 'type = "boolean"' in block and \
-                    ('default = true' in block or 'default = false' in block):
-                die('%s: una opcion booleana necesita default entre comillas' % toml)
-    # Volcados y reemplazos de texturas son de cada maquina (salen del disco).
-    shutil.rmtree(stage / 'mods/texture-packs', ignore_errors=True)
 
     lic = stage / 'licenses'
     for f in sorted((FRAMEWORK / 'runtime/licenses').iterdir()):

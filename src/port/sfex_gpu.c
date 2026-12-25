@@ -19,7 +19,7 @@
 #include "gpu_render.h"
 #include "interrupts.h"
 #include "mod_plugins.h"
-#include "mod_runtime.h"
+#include "sfex_options.h"
 #include "pgxp.h"
 #include "psx_board_config.h"
 #include "psx_video_timing.h"
@@ -839,7 +839,7 @@ void gpu_vblank_tick(void)
     extern int psx_netplay_active(void);
     s_line ^= 1u;
     if (s_interlace) s_field = s_line ^ 1u;
-    mod_runtime_on_vblank();
+    sfex_options_vblank();
     psx_irq_raise(0, 0);
     if (!s_present) return;
     if (psx_netplay_active()) s_present_pending = 1;        /* espera un punto fijo del juego */

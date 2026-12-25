@@ -60,18 +60,6 @@ set(PSXRECOMP_NO_BIOS ON)
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
-# This project's own mod catalog. The FRAMEWORK stages it -- together with its
-# builtin psx.* packages -- into <exe-dir>/mods/bundled, and refuses to
-# configure if a catalog exists here but is not declared. Shared Internal
-# Resolution is included even with a builtin allowlist, enabled at 4x on fresh
-# profiles, with 1x..32x choices; do not supply a title-local copy of that id.
-# Never copy the catalog by hand: five titles did, and framework 4cc04be3's rename of the staged
-# directory broke all five silently (bead beads-eio.3.101).
-set(PSX_PRELOADED_MODS "${CMAKE_CURRENT_SOURCE_DIR}/mods/preloaded")
-if(NOT IS_DIRECTORY "${PSX_PRELOADED_MODS}")
-    set(PSX_PRELOADED_MODS "NONE")
-endif()
-
 # El menu F1 y sus controles (de recomp-ui; src/menu/LICENSE) e imgui.
 set(SFEX_MENU_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/menu")
 set(SFEX_IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/imgui")
@@ -94,7 +82,7 @@ set(SFEX_MENU_SOURCES
     "${SFEX_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp")
 
 psxrecomp_add_game_runtime(psx-runtime
-    PRELOADED_MODS_DIR "${PSX_PRELOADED_MODS}"
+    PRELOADED_MODS_DIR NONE    # las opciones estan en src/port/sfex_options.cpp
     ENABLE_SETUP_WIZARD
     WINDOW_TITLE "Street Fighter EX2 Plus"
     DEFAULT_GAME_CONFIG_PATH "game.toml"
@@ -115,9 +103,9 @@ psxrecomp_add_game_runtime(psx-runtime
     # aot/overlays.json dice cuales y donde se cargan; los genera build.sh.
     GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays_static.c"
     CODEGEN_SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/codegen_setup.c"
-    # Codigo propio del port (paquete mods/preloaded/packages/sfex.port):
-    # salida con confirmacion, cargas rapidas.
+    # Codigo propio del port.
     EXTRAS_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_options.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_port.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_exit_dialog.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_hud_gl.c"
@@ -246,7 +234,12 @@ set(SFEX_SLIM_OUT
     runtime/src/netplay_snap_ring.c runtime/src/netplay_input_hist.c
     runtime/src/netplay_bios_settle.c runtime/src/netplay_lan_version.c
     runtime/src/netplay_ice_hub.c runtime/src/host_session_nonce.c
-    runtime/src/psx_selfcheck.c)
+    runtime/src/psx_selfcheck.c
+    # las opciones: sfex_options.cpp.
+    runtime/src/mod_runtime.cpp runtime/src/mod_packages.cpp runtime/src/legacy_player_settings.cpp
+    runtime/src/iso_reader_c.cpp runtime/src/mod_builtin_bezel.c runtime/src/mod_builtin_speed.c
+    runtime/src/mod_function_replacements.c runtime/src/func_override.c
+    runtime/src/mod_immediate.c runtime/src/mod_internal_resolution.c)
 # La identidad de estados y repeticiones es del port, no de los fuentes de psxrecomp.
 get_target_property(_sfex_defs psx-runtime COMPILE_DEFINITIONS)
 list(FILTER _sfex_defs EXCLUDE REGEX "^PSX_EXECUTION_PROFILE_CONFIG=")

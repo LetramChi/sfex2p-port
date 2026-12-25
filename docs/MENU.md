@@ -8,7 +8,7 @@ un panel lateral con pestanas (8 dic 2026).
 Codigo, en `src/menu/`: `psx_menu_panel.cpp`
 (dibujo y mouse), `psx_menu_font.h` (letra de 5 x 8 pixeles, propia de los
 ports), `psx_menu_provider.cpp` (opciones y navegacion), `psx_menu_controls.cpp`
-(controles). Prueba fuera del juego: `tools/menu_test`.
+(controles).
 
 ## Medidas
 
@@ -104,20 +104,18 @@ launcher, y un valor guardado antes se ignora (vale el del juego).
   (los paneles y la imagen necesitan OpenGL).
 - `[controller] select_shortcuts = false`: SELECT + R3 / R1 / L1 parten sin
   asignar (SELECT es del juego y del menu). Se pueden asignar en config.ini.
-- Mods ocultos: TCP Debug Server, Bezel Artwork, Playable Replays.
 - Los cambios de disco solo aparecen en juegos de varios discos.
 
 ## De fabrica (22 dic 2026)
 
 Decision de Pablo: vienen siempre activas, sin opcion en el menu ni en el
-launcher. `built_in = true` en `mods/preloaded/packages/sfex.port/1.0.0/manifest.toml`
-(patch psxrecomp 0019); lo que el jugador tuviera guardado se ignora.
+launcher. En `src/port/sfex_options.cpp`, `fixed` (la funcion entera) u opcion sin
+nombre (fija); lo que el jugador tuviera guardado se ignora.
 
-- Skip loading screens, Fast loading (x8), Auto save and load.
+- Skip loading screens, Auto save and load.
 - Full picture, Arcade proportions.
 - Sangre de la version japonesa, Tiger Genocide, escenario y clones de Shadowgeist.
 - Loading note, Exit confirmation.
-- Fast CD drive, al reves: siempre apagado.
 
 Para que una vuelva a ser opcion, quitar su linea `built_in`; con
 `default_enabled = false` ademas queda apagada (buscar una falla). PGXP sigue

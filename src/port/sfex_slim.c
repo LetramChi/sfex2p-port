@@ -133,38 +133,11 @@ void parity_trace_record(parity_kind_t k, uint32_t pc, uint32_t ra, uint32_t sp,
                          parity_read_word_fn rd, void* ctx)
 { (void)k; (void)pc; (void)ra; (void)sp; (void)t; (void)rd; (void)ctx; }
 
-uint64_t host_span_begin(void) { return 0; }
-void host_span_end(HostSpanKind k, uint64_t t0, uint32_t a) { (void)k; (void)t0; (void)a; }
-
 /* --- realidad virtual ------------------------------------------------------ */
 
 /* --- texturas HD ----------------------------------------------------------- */
-int gpu_hd_textures_configure(const char* root, int on, int dump, char* error, size_t cap)
-{
-    (void)root;
-    if (!on && !dump) return 1;
-    if (error && cap) snprintf(error, cap, "HD textures are not part of this build.");
-    return 0;
-}
-int gpu_hd_textures_validate_install(const char* input, const char* game_id, char* resolved,
-                                     size_t rcap, char* message, size_t cap)
-{
-    (void)input; (void)game_id;
-    if (resolved && rcap) resolved[0] = 0;
-    if (message && cap) snprintf(message, cap, "HD textures are not part of this build.");
-    return 0;
-}
-void gpu_hd_textures_shutdown(void) {}
-int  gpu_hd_textures_reload(char* error, size_t cap) { if (error && cap) error[0] = 0; return 0; }
-void gpu_hd_textures_set_dump_enabled(int on) { (void)on; }
 int  gpu_hd_textures_dump_enabled(void) { return 0; }
 int  gpu_hd_textures_active(void) { return 0; }
-void gpu_hd_textures_get_diag(GpuHdTextureDiag* out)
-{
-    if (!out) return;
-    memset(out, 0, sizeof *out);
-    out->root = out->diagnostic = "";
-}
 void gpu_hd_textures_observe_draw(uint16_t tp, uint16_t cx, uint16_t cy, const int l[4], uint32_t w, int s)
 { (void)tp; (void)cx; (void)cy; (void)l; (void)w; (void)s; }
 void gpu_hd_textures_set_vram(const uint16_t* v) { (void)v; }
