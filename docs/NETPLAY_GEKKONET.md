@@ -116,8 +116,12 @@ PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cu
   cuadros pasan de 20 ms, y ~55 pausas de unos 320 ms cada una lo suben.
 - **Pausas desde USB.** En Windows el registro se escribia letra por letra (2.175 escrituras para 33
   lineas); ahora lo escribe otro hilo, en bloques (19). Y el .exe (70 MB de codigo) se leia recien
-  al usarse: ahora se lee entero al abrir. Falta confirmar en el Acer que eran esas. El informe
-  lista cada pausa con su cuadro y su causa.
+  al usarse: ahora se lee entero al abrir. No eran esas: LC-LAPTOP desde
+  el mismo tipo de pendrive da lo mismo (desde C: va limpio), con pausas de ~330 ms cada ~144 cuadros
+  y siempre en el cuadro en vivo. No hay lecturas ni escrituras del juego en ese momento, tampoco con
+  progreso guardado. Sospecha: Windows suelta el codigo del .exe y lo vuelve a traer del pendrive. El
+  .exe sale marcado para copiarse entero a memoria desde un medio extraible (tools/run_from_memory.py),
+  y el informe agrega las paginas traidas en cada pausa y en que codigo estaba el juego. Por confirmar.
 
 ### Escenarios
 

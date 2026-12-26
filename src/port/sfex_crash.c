@@ -22,6 +22,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <psapi.h>
 #include <io.h>
 #include <sys/stat.h>
 #else
@@ -73,7 +74,7 @@ static void line(int f, const char* fmt, ...)
 
 /* Una direccion del programa como archivo+posicion: sirve aunque Windows lo cargue
  * cada vez en otro lugar, y se busca en el .map del build. */
-static void call_line(int f, int i, void* at)
+static const char* place(void* at, uintptr_t* offset)
 {
     const char* name = "?";
     uintptr_t base = 0;
@@ -90,8 +91,17 @@ static void call_line(int f, int i, void* at)
 #endif
     /* Solo el nombre: el informe se comparte, y la carpeta dice quien es el jugador. */
     for (const char* p = name; *p; p++) if (*p == '/' || *p == '\\') name = p + 1;
-    line(f, "  %2d  %s+0x%llX\n", i, name, (unsigned long long)((uintptr_t)at - base));
+    *offset = (uintptr_t)at - base;
+    return name;
 }
+static void call_line(int f, int i, void* at)
+{
+    uintptr_t offset;
+    const char* const name = place(at, &offset);
+    line(f, "  %2d  %s+0x%llX\n", i, name, (unsigned long long)offset);
+}
+
+static const char* place(void* at, uintptr_t* offset);
 
 static int begin(const char* path, const char* what)
 {
@@ -350,6 +360,59 @@ static int SDLCALL watch(void* unused)
             freeze_report();
         }
     }
+}
+
+/* --- pausas cortas, solo con --rollback-test / --rollback-stress --------------------------------- */
+enum { PAUSES = 6, SHOWN = 12 };
+static void*      s_stall[PAUSES][MAX_CALLS];
+static int        s_stall_n[PAUSES];
+static uint64_t   s_stall_frame[PAUSES];
+static atomic_int s_stalls;
+
+static int SDLCALL stall_watch(void* unused)
+{
+    uint64_t seen = 0, since = SDL_GetTicks();
+    int told = 1;
+    (void)unused;
+    while (atomic_load(&s_stalls) < PAUSES) {
+        SDL_Delay(10);
+        const uint64_t frame = s_frame_count, now = SDL_GetTicks();
+        if (frame != seen) { seen = frame; since = now; told = 0; continue; }
+        if (told || now - since < 100u || now - since > 2000u) continue;
+        const int i = atomic_load(&s_stalls);
+        told = 1;
+        s_stall_frame[i] = frame;
+        s_stall_n[i] = stack_of_main(s_stall[i]);
+        atomic_store(&s_stalls, i + 1);
+    }
+    return 0;
+}
+void sfex_stall_watch(void)
+{
+    SDL_Thread* const t = SDL_CreateThread(stall_watch, "sfex_stall", NULL);
+    if (t) SDL_DetachThread(t);
+}
+void sfex_stall_write(FILE* f)
+{
+    for (int i = 0, n = atomic_load(&s_stalls); i < n; i++) {
+        fprintf(f, "  donde estaba en una pausa (cuadro %llu):", (unsigned long long)s_stall_frame[i]);
+        for (int c = 0; c < s_stall_n[i] && c < SHOWN; c++) {
+            uintptr_t offset;
+            const char* const name = place(s_stall[i][c], &offset);
+            fprintf(f, " %s+%llX", strcmp(name, "Street_Fighter_EX2_Plus.exe") ? name : "exe", (unsigned long long)offset);
+        }
+        fputc('\n', f);
+    }
+}
+/* Paginas que hubo que traer o reponer desde que abrio el juego. */
+uint32_t sfex_page_faults(void)
+{
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS m = { .cb = sizeof m };
+    return K32GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m) ? m.PageFaultCount : 0;
+#else
+    return 0;
+#endif
 }
 
 void sfex_crash_watch(void)

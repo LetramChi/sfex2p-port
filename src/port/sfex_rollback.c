@@ -12,6 +12,7 @@
 #include "sfex_rollback.h"
 
 #include "sfex_console.h"
+#include "sfex_crash.h"
 #include "sfex_cpu.h"
 #include "sfex_draw.h"
 #include "sfex_input.h"
@@ -304,20 +305,22 @@ static int differs(const Moment* m, const CPUState* cpu, uint32_t frame)
 /* Las peores, en orden de cuadro: si dos corridas de la misma pelea paran en los mismos, es el
  * juego; si no, el PC. */
 enum { WORST = 60 };
-typedef struct { uint32_t frame; double ms, disc, show, fetch, slept; uint32_t puts; float save; double back; } Pause;
+typedef struct { uint32_t frame; double ms, disc, show, fetch, slept; uint32_t puts, faults; float save; double back; } Pause;
 static Pause  s_worst[WORST];
 static double s_back_last;
+static uint32_t s_faults_at;
 static int by_frame(const void* a, const void* b) { const Pause *x = a, *y = b; return (x->frame > y->frame) - (x->frame < y->frame); }
 static void write_worst(FILE* f)
 {
     qsort(s_worst, WORST, sizeof *s_worst, by_frame);
-    fputs("  pausas (cuadro: ms [de eso: d disco, m mostrar, t traer, e espera, v volver atras; s subidas]):", f);
+    fputs("  pausas (cuadro: ms [de eso: d disco, m mostrar, t traer, e espera, v volver atras; s subidas; p paginas de memoria traidas]):", f);
     for (int i = 0, n = 0; i < WORST; i++) {
         const Pause* const p = &s_worst[i];
         if (p->ms <= 0) continue;
-        fprintf(f, "%s%u: %.0f [d%.0f m%.0f t%.0f e%.0f v%.0f s%u]", n++ % 5 ? "  " : "\n    ", p->frame, p->ms, p->disc, p->show, p->fetch, p->slept, p->back + p->save, p->puts);
+        fprintf(f, "%s%u: %.0f [d%.0f m%.0f t%.0f e%.0f v%.0f s%u p%u]", n++ % 5 ? "  " : "\n    ", p->frame, p->ms, p->disc, p->show, p->fetch, p->slept, p->back + p->save, p->puts, p->faults);
     }
     fputs("\n", f);
+    sfex_stall_write(f);
 }
 static void note_disc(double frame)
 {
@@ -333,13 +336,15 @@ static void note_disc(double frame)
         s_fetch_pauses += fetch > frame / 2;
         s_show_pauses += show > frame / 2;
     }
+    const uint32_t faults = sfex_page_faults();
     if (frame > 50.0) {
         int at = 0;
         for (int i = 1; i < WORST; i++) if (s_worst[i].ms < s_worst[at].ms) at = i;
         if (frame > s_worst[at].ms)
-            s_worst[at] = (Pause){ s_frames, frame, ms, show, fetch, slept, s_live_puts - s_puts_seen, (float)(s_save_last), s_back_last };
+            s_worst[at] = (Pause){ s_frames, frame, ms, show, fetch, slept, s_live_puts - s_puts_seen, faults - s_faults_at, (float)(s_save_last), s_back_last };
     }
     s_puts_seen = s_live_puts;
+    s_faults_at = faults;
     s_pauses += frame > 50.0;
     s_disc_pauses += frame > 50.0 && ms > frame / 2;
 }
@@ -423,7 +428,7 @@ void sfex_rollback_frame_end(void)
     static uint64_t s_drawn;
     uint64_t nop, fill, draw, env, copy;
     if (!s_back || g_sfex_resimulating) return;
-    if (sfex_replay_playing() && !s_replay) { s_replay = 1; start_over(); }      /* antes solo hubo menus */
+    if (replay_session_state() == REPLAY_PLAYING && !s_replay) { s_replay = 1; start_over(); sfex_stall_watch(); }      /* antes solo hubo menus */
     if (s_due) { s_no_edge++; s_history = 0; }
     if (s_t_frame) { const double ms = ms_since(s_t_frame); add(&s_whole, ms); s_slow += ms > 20.0; note_disc(ms); }
     s_t_frame = s_t_edge = clock_now();
