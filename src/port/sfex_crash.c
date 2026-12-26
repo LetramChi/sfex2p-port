@@ -225,6 +225,7 @@ static void crash_report(const char* what, void* context)
 #endif
     stack_lines(f, s_calls, stack_here(s_calls));
     close(f);
+    sfex_log_flush();
 }
 
 void psx_fatal_halt(const char* reason)
@@ -365,4 +366,5 @@ void sfex_closing(const char* why)
 {
     if (atomic_exchange(&s_why_closing, why)) return;
     sfex_logf("sfex: closing: %s\n", why);
+    sfex_log_flush();
 }

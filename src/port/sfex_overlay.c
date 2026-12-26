@@ -1,5 +1,6 @@
 /* sfex2p-port: lo que va encima del juego: pausa, paso de a un cuadro, velocidad, quien
  * dibuja y quien recibe las teclas antes que el juego. Y volver a abrir el ejecutable. */
+#include "sfex_log.h"
 #include "sfex_overlay.h"
 
 #include <stdio.h>
@@ -50,6 +51,7 @@ void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int
         /* Son opciones y rutas a un archivo: nunca llevan comillas ni terminan en barra. */
         at += (size_t)swprintf(line + at, 32768 - at, L" \"%ls\"", arg);
     }
+    sfex_log_flush();
     fflush(NULL);
     if (!CreateProcessW(exe, line, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) return;
     CloseHandle(pi.hThread);
@@ -69,6 +71,7 @@ void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int
     exe[n > 0 ? n : 0] = 0;
     memcpy(all, argv, (size_t)argc * sizeof *all);
     for (int i = 0; i < extra_n; i++) all[argc + i] = (char*)extra[i];
+    sfex_log_flush();
     fflush(NULL);
     execv(n > 0 ? exe : argv[0], all);
     free(all);

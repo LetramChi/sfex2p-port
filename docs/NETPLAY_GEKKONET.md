@@ -111,10 +111,13 @@ PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cu
 - En MAXI-NTBK hubo pausas sueltas de 0,5 a 5,5 s. No son del rollback (volver y repetir no pasa
   de 122 ms). La musica y los archivos se leian del disco durante la pelea: ahora se lee todo por adelantado.
 - Acer (LAPTOP-VALELUZ, i5-1135G7, Iris Xe, desde USB, con corriente): 6,8 / 10,2 / 13,4 / 16,4 ms
-  con rollback 1 / 3 / 5 / 7, y 0 diferencias. El disco ya no frena (max 6,8 ms). El cuadro completo
-  dura 18,7 ms (~53 fps) con cualquier rollback, y hay ~55 pausas de mas de 50 ms por corrida: por
-  confirmar si es la tarjeta a 4x. El informe ahora dice cuanto toma mostrar, cuanto se durmio y
-  en que cuadros cayo cada pausa (subida, traer de la tarjeta, mostrar).
+  con rollback 1 / 3 / 5 / 7, y 0 diferencias. El disco ya no frena (max 6,8 ms). Con resolucion
+  interna 2x da lo mismo que con 4x: no es la tarjeta. El promedio de 18,7 ms engana: ~70 de 8.834
+  cuadros pasan de 20 ms, y ~55 pausas de unos 320 ms cada una lo suben.
+- **Pausas desde USB.** En Windows el registro se escribia letra por letra (2.175 escrituras para 33
+  lineas); ahora lo escribe otro hilo, en bloques (19). Y el .exe (70 MB de codigo) se leia recien
+  al usarse: ahora se lee entero al abrir. Falta confirmar en el Acer que eran esas. El informe
+  lista cada pausa con su cuadro y su causa.
 
 ### Escenarios
 

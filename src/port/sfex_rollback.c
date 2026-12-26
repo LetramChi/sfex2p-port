@@ -301,6 +301,24 @@ static int differs(const Moment* m, const CPUState* cpu, uint32_t frame)
     return bad;
 }
 
+/* Las peores, en orden de cuadro: si dos corridas de la misma pelea paran en los mismos, es el
+ * juego; si no, el PC. */
+enum { WORST = 60 };
+typedef struct { uint32_t frame; double ms, disc, show, fetch, slept; uint32_t puts; float save; double back; } Pause;
+static Pause  s_worst[WORST];
+static double s_back_last;
+static int by_frame(const void* a, const void* b) { const Pause *x = a, *y = b; return (x->frame > y->frame) - (x->frame < y->frame); }
+static void write_worst(FILE* f)
+{
+    qsort(s_worst, WORST, sizeof *s_worst, by_frame);
+    fputs("  pausas (cuadro: ms [de eso: d disco, m mostrar, t traer, e espera, v volver atras; s subidas]):", f);
+    for (int i = 0, n = 0; i < WORST; i++) {
+        const Pause* const p = &s_worst[i];
+        if (p->ms <= 0) continue;
+        fprintf(f, "%s%u: %.0f [d%.0f m%.0f t%.0f e%.0f v%.0f s%u]", n++ % 5 ? "  " : "\n    ", p->frame, p->ms, p->disc, p->show, p->fetch, p->slept, p->back + p->save, p->puts);
+    }
+    fputs("\n", f);
+}
 static void note_disc(double frame)
 {
     const double ms = g_sfex_disc_ms - s_disc_at;
@@ -314,6 +332,12 @@ static void note_disc(double frame)
         s_put_pauses += s_live_puts != s_puts_seen;
         s_fetch_pauses += fetch > frame / 2;
         s_show_pauses += show > frame / 2;
+    }
+    if (frame > 50.0) {
+        int at = 0;
+        for (int i = 1; i < WORST; i++) if (s_worst[i].ms < s_worst[at].ms) at = i;
+        if (frame > s_worst[at].ms)
+            s_worst[at] = (Pause){ s_frames, frame, ms, show, fetch, slept, s_live_puts - s_puts_seen, (float)(s_save_last), s_back_last };
     }
     s_puts_seen = s_live_puts;
     s_pauses += frame > 50.0;
@@ -330,6 +354,7 @@ static const char* power(void)
 }
 static void start_over(void)
 {
+    memset(s_worst, 0, sizeof s_worst);
     s_disc_at = g_sfex_disc_ms;
     s_disc_sum = s_disc_most = 0;
     s_pauses = s_disc_pauses = s_put_pauses = s_fetch_pauses = s_show_pauses = 0;
@@ -362,7 +387,7 @@ void sfex_rollback_report(void)
              mean(&s_show), s_show.most, mean(&s_fetch), s_fetch.most, mean(&s_slept), s_put_pauses, s_fetch_pauses, s_show_pauses, power());
     sfex_logf("%s", text);
     FILE* const f = fopen("rollback-result.txt", "a");
-    if (f) { fputs(text, f); fclose(f); }
+    if (f) { fputs(text, f); if (s_pauses) write_worst(f); fclose(f); }
     start_over();
 }
 
@@ -482,7 +507,7 @@ static void poll(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t))
     const int last = !s_left;
     if (!last && s_every) { save(moment(s_now), &at); return; }        /* como en la red */
     if (last || !s_every) {
-        if (last) add(&s_total, ms_since(s_t_total));
+        if (last) add(&s_total, s_back_last = ms_since(s_t_total));
         const uint64_t t1 = clock_now();
         if (differs(moment(s_now), &at, s_now)) s_bad++;
         s_check += ms_since(t1);
