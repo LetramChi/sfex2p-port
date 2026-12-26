@@ -78,13 +78,18 @@ typedef int (*BootStateResumeAccept)(uint32_t pc);
 int boot_state_load_buffer_checked(const uint8_t* file, size_t file_len,
                                    uint32_t bios_checksum, uint32_t entry_pc, CPUState* cpu, BootStateResumeAccept accept);
 
-/* sfex_netbench.c: medir guardar y cargar en el mismo punto donde se haria de verdad. */
+/* Un estado sin la memoria del juego, la de video ni la de sonido (sfex_rollback.c). */
+int  sfex_state_rest_save(const CPUState* cpu, uint8_t** data, size_t* cap, size_t* len);
+int  sfex_state_rest_load(const uint8_t* data, size_t len, CPUState* cpu);
+void sfex_state_rest_diff(const uint8_t* a, size_t a_len, const uint8_t* b, size_t b_len, char* out, size_t room);
+
+/* Trabajo en el punto donde se guarda o se carga (sfex_rollback.c). */
 typedef struct {
     int  (*due)(void);
     void (*poll)(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t));
 } SfexStateProbe;
 extern const SfexStateProbe* g_sfex_state_probe;
-void sfex_state_wake(void);              /* hay algo que medir */
+void sfex_state_wake(void);              /* hay algo que hacer ahi */
 
 #ifdef __cplusplus
 }

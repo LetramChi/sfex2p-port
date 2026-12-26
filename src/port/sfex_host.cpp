@@ -22,7 +22,7 @@
 #include "sfex_kernel.h"
 #include "sfex_keybinds.h"
 #include "sfex_log.h"
-#include "sfex_netbench.h"
+#include "sfex_rollback.h"
 #include "sfex_options.h"
 #include "sfex_osd.h"
 #include "sfex_overlay.h"
@@ -262,7 +262,6 @@ static void present_session_reset(void) {
         SDL_SetWindowTitle(sdl_window, s_fps_base_title.c_str());
     s_fps_base_title.clear();
     s_next_frame = 0;
-    gpu_vblank_clear_deferred_present();
 }
 
 static void fps_telemetry_toggle(void) {
@@ -1040,6 +1039,7 @@ extern "C" void psx_mod_set_closing_callback(void (*callback)(void)) { s_mod_clo
 static void shutdown_runtime(void) {
     if (s_replay_terminal_boundary)
         replay_session_checkpoint_at_boundary();
+    sfex_rollback_report();
     replay_frontend_shutdown();   /* puts the player's settings and cards back */
     if (s_mod_closing) s_mod_closing();   /* sfex2p-port */
     memcard_flush_all();
@@ -1048,15 +1048,6 @@ static void shutdown_runtime(void) {
 }
 
 /* ---- PSX_LIVE_FILE live commands (live_commands.h); OFF unless the env var is set ---- */
-
-static void runtime_perf_frame_begin() { if (g_psx_netbench && g_psx_netbench->frame_begin) g_psx_netbench->frame_begin(); }
-
-static void runtime_perf_frame_end() { if (g_psx_netbench && g_psx_netbench->frame_end) g_psx_netbench->frame_end(); }
-
-class RuntimePerfFrameScope {
-public:
-    ~RuntimePerfFrameScope() { runtime_perf_frame_end(); }
-};
 
 /* PS1 digital pad button bits (active-low: 0=pressed, 1=released).
  * Bit 0 = SELECT, Bit 1 = L3, Bit 2 = R3, Bit 3 = START,
@@ -2537,6 +2528,7 @@ static void replay_live_p1(uint16_t *buttons, uint8_t sticks[4]) {
 static void replay_exit(int status, const char *origin) {
     std::fflush(stdout);
     sfex_closing(origin);
+    sfex_rollback_report();
     std::exit(status);
 }
 
@@ -2552,7 +2544,7 @@ static void replay_frame_boundary(void) {
         c.verdict_path = g_replay_cli_verdict;
         c.record_path = nullptr;
         c.record_boot = (replay_recording_requested());
-        c.exit_at_end = false;
+        c.exit_at_end = sfex_rollback_testing() != 0;
         c.fast_play = g_replay_cli_fast;
         c.record_at = -1;
         c.record_frames = 0;
@@ -2618,9 +2610,6 @@ static void present_frame(void) {
     psx_scheduler_top_level_resume_clear();
 
     s_frame_count++;
-
-    runtime_perf_frame_begin();
-    RuntimePerfFrameScope runtime_perf_frame_scope;
 
     if (s_fps_on) {
         const Uint64 now = SDL_GetPerformanceCounter();
@@ -3382,6 +3371,9 @@ int main(int argc, char** argv) {
             g_replay_cli_path = argv[++i];
         } else if (std::strcmp(argv[i], "--replay-verdict") == 0 && i + 1 < argc) {
             g_replay_cli_verdict = argv[++i];
+        } else if ((std::strcmp(argv[i], "--rollback-test") == 0 || std::strcmp(argv[i], "--rollback-stress") == 0) && i + 1 < argc) {
+            const int every = argv[i][11] == 's';
+            sfex_rollback_test(std::atoi(argv[++i]), every);
         } else if (std::strcmp(argv[i], "--replay-fast") == 0) {
             g_replay_cli_fast = true;
         } else if (std::strcmp(argv[i], "--disc") == 0 && i + 1 < argc) {
@@ -3963,7 +3955,6 @@ int main(int argc, char** argv) {
 
     {
         savestate_configure(memcard_dir.string().c_str(), SFEX_KERNEL_ID, kExeEntry, "states", 0);
-        if (g_psx_netbench) g_psx_netbench->configure(SFEX_KERNEL_ID, kExeEntry);
     }
 
     s_replay_cpu = &cpu;

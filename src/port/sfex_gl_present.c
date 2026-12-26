@@ -4,6 +4,7 @@
  * scanlines si se piden), efectos (bloom, antialiasing), capa del port (panel,
  * dialogos), textos y barras del programa, menu de F1 y por ultimo el cambio de
  * imagen. Si nada cambio desde el cuadro anterior no se hace nada. */
+#include "sfex_log.h"
 #include "sfex_gl.h"
 
 #include <stdatomic.h>
@@ -15,7 +16,6 @@
 #include "sfex_draw.h"
 #include "sfex_osd.h"
 #include "sfex_overlay.h"
-#include "sfex_netbench.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -654,7 +654,7 @@ int gl_renderer_init_context(SDL_Window *win)
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     s_ctx = SDL_GL_CreateContext(win);
     if (!s_ctx || SDL_GL_MakeCurrent(win, s_ctx) != 0) {
-        fprintf(stdout, "[VIDEO] OpenGL is not available: %s\n", SDL_GetError());
+        sfex_logf("[VIDEO] OpenGL is not available: %s\n", SDL_GetError());
         if (s_ctx) SDL_GL_DeleteContext(s_ctx);
         s_ctx = NULL;
         return 0;
@@ -671,7 +671,7 @@ int gl_renderer_init_context(SDL_Window *win)
         ok = s_quad_prog != 0;
     }
     if (!ok) {
-        fprintf(stdout, "[VIDEO] OpenGL could not start; drawing with the CPU\n");
+        sfex_logf("[VIDEO] OpenGL could not start; drawing with the CPU\n");
         memset(&sfex_gl_vram, 0, sizeof sfex_gl_vram);
         SDL_GL_DeleteContext(s_ctx);
         s_ctx = NULL;
@@ -680,7 +680,7 @@ int gl_renderer_init_context(SDL_Window *win)
     gl.UseProgram(s_quad_prog);
     gl.Uniform1i(q.tex, 0);
     gl.UseProgram(0);
-    fprintf(stdout, "[VIDEO] OpenGL %s, %s, internal resolution x%d\n", (const char *)glGetString(GL_VERSION),
+    sfex_logf("[VIDEO] OpenGL %s, %s, internal resolution x%d\n", (const char *)glGetString(GL_VERSION),
             (const char *)glGetString(GL_RENDERER), sfex_gl_vram.scale);
     return 1;
 }

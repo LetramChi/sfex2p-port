@@ -11,6 +11,7 @@
  *
  * Se conservan los nombres spu_* porque por ahi entran las escrituras del codigo
  * traducido y los estados guardados. */
+#include "sfex_rollback.h"
 #include "sfex_console.h"
 
 #include "sfex_gauss.h"
@@ -225,7 +226,7 @@ void spu_catch_up(void)
     if (!owed || busy) return;
     busy = 1;
     s_clock += owed * SAMPLE_CYC;
-    const int keep = !(s_muted && s_muted());
+    const int keep = !g_sfex_resimulating && !(s_muted && s_muted());
     while (owed) {
         const uint32_t n = owed > CHUNK ? CHUNK : (uint32_t)owed;
         render(n, keep);
@@ -427,7 +428,7 @@ int spu_snapshot_read(const uint8_t* in, uint32_t len)
     const uint64_t now = psx_get_cycle_count();
     phase %= SAMPLE_CYC;
     s_clock = now > phase ? now - phase : now;
-    spu_output_flush();
+    if (!g_sfex_resimulating) spu_output_flush();   /* lo que ya sono no cambia */
     return 1;
 }
 

@@ -96,11 +96,12 @@ static void block_part(Out* o, uint32_t tag, uint32_t n, void (*write)(uint8_t*)
     if (p) write(p);
 }
 
-static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry)
+/* big: tambien la memoria del juego, la de video y la de sonido. */
+static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry, int big)
 {
     psx_devices_service_to_now();
     spu_catch_up();
-    const uint32_t head[9] = { BOOT_STATE_MAGIC, 15u, kernel, entry, TRANSLATOR, 0x29u, 18u, 20u, PSX_EXECUTION_COOKIE };
+    const uint32_t head[9] = { BOOT_STATE_MAGIC, 15u, kernel, entry, TRANSLATOR, 0x29u, 18u, big ? 20u : 17u, PSX_EXECUTION_COOKIE };
     uint8_t* p = room(o, HEADER);
     if (p) memcpy(p, head, HEADER);
 
@@ -117,7 +118,7 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry)
         w[67 + 31] = zeros;
         memcpy(p, w, CPU_BYTES);
     }
-    block_from(o, BS_SEC_RAM, memory_get_ram_ptr(), RAM_BYTES);
+    if (big) block_from(o, BS_SEC_RAM, memory_get_ram_ptr(), RAM_BYTES);
     block_from(o, BS_SEC_SPAD, memory_get_scratchpad_ptr(), FAST_BYTES);
     const uint32_t irq[3] = { i_stat, i_mask, interrupts_get_cycles_since_vblank() };
     block_from(o, BS_SEC_IRQ, irq, sizeof irq);
@@ -131,13 +132,13 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry)
     block_from(o, BS_SEC_CLOCK, &psx_cycle_count, 8);
     block_part(o, BS_SEC_GPU, gpu_snapshot_bytes(), gpu_snapshot_write);
     /* Las filas de video se copian de a 16 bits y un bloque puede caer en direccion impar. */
-    if ((p = block(o, BS_SEC_VRAM, VRAM_BYTES))) {
+    if (big && (p = block(o, BS_SEC_VRAM, VRAM_BYTES))) {
         static uint16_t picture[VRAM_BYTES / 2u];
         sfex_draw->get_all(picture);
         memcpy(p, picture, VRAM_BYTES);
     }
     block_part(o, BS_SEC_SPU, spu_snapshot_bytes(), spu_snapshot_write);
-    block_from(o, BS_SEC_SPURAM, spu_get_ram_ptr(), spu_get_ram_bytes());
+    if (big) block_from(o, BS_SEC_SPURAM, spu_get_ram_ptr(), spu_get_ram_bytes());
     block_part(o, BS_SEC_CDROM, cdrom_snapshot_bytes(), cdrom_snapshot_write);
     block_part(o, BS_SEC_DMA, dma_snapshot_bytes(), dma_snapshot_write);
     block_part(o, BS_SEC_SIO, sio_snapshot_bytes(), sio_snapshot_write);
@@ -194,18 +195,18 @@ static int packed_state(const CPUState* cpu, uint32_t kernel, uint32_t entry, Ou
     Out raw = { 0 };
     raw.data = (uint8_t*)malloc(raw.cap = 4u * 1024u * 1024u);
     raw.failed = !raw.data;
-    const int ok = capture(&raw, cpu, kernel, entry) && pack(&raw, o);
+    const int ok = capture(&raw, cpu, kernel, entry, 1) && pack(&raw, o);
     free(raw.data);
     if (ok) return 1;
     free(o->data);
     memset(o, 0, sizeof *o);
     return 0;
 }
-/* Sin comprimir, reusando la memoria de la vez anterior (sfex_netbench.c). */
+/* Sin comprimir, reusando la memoria de la vez anterior. */
 int boot_state_capture_raw(const CPUState* cpu, uint32_t kernel, uint32_t entry, uint8_t** data, size_t* cap, size_t* len)
 {
     Out o = { *data, 0, *cap, 0 };
-    const int ok = capture(&o, cpu, kernel, entry);
+    const int ok = capture(&o, cpu, kernel, entry, 1);
     *data = o.data;
     *cap = o.cap;
     *len = ok ? o.len : 0;
@@ -255,7 +256,7 @@ static int part_ok(uint32_t tag, const uint8_t* p, uint32_t n)
     default:                return 1;                    /* de otra epoca: se pasa por alto */
     }
 }
-static int open_parts(const uint8_t* file, size_t len, Part part[32])
+static int open_parts(const uint8_t* file, size_t len, Part part[32], int big)
 {
     size_t at = HEADER;
     uint32_t count;
@@ -284,7 +285,8 @@ static int open_parts(const uint8_t* file, size_t len, Part part[32])
         if (!part_ok(h[0], s->p, s->len)) return 0;
     }
     /* Todos menos tres: sin ellos el juego sigue igual, solo cambia algun tiempo. */
-    for (uint32_t tag = BS_SEC_CPU; tag <= BS_SEC_MDEC; tag++) if (!part[tag].p) return 0;
+    for (uint32_t tag = BS_SEC_CPU; tag <= BS_SEC_MDEC; tag++)
+        if (!part[tag].p && (big || (tag != BS_SEC_RAM && tag != BS_SEC_VRAM && tag != BS_SEC_SPURAM))) return 0;
     return part[BS_SEC_GAME_START].p && part[BS_SEC_CPU_EXEC].p;
 }
 static int apply(const Part part[32], CPUState* cpu)
@@ -298,7 +300,7 @@ static int apply(const Part part[32], CPUState* cpu)
     memcpy(cpu->gte_data, w + 67, 128);
     memcpy(cpu->gte_ctrl, w + 99, 128);
     gte_canonicalize_cpu_state(cpu);
-    memcpy(memory_get_ram_ptr(), part[BS_SEC_RAM].p, RAM_BYTES);
+    if (part[BS_SEC_RAM].p) memcpy(memory_get_ram_ptr(), part[BS_SEC_RAM].p, RAM_BYTES);
     memcpy(memory_get_scratchpad_ptr(), part[BS_SEC_SPAD].p, FAST_BYTES);
     memcpy(w, part[BS_SEC_IRQ].p, 12);
     i_stat = w[0];
@@ -314,11 +316,13 @@ static int apply(const Part part[32], CPUState* cpu)
     }
     memcpy(&psx_cycle_count, part[BS_SEC_CLOCK].p, 8);
     int ok = gpu_snapshot_read(P(BS_SEC_GPU));
-    static uint16_t picture[VRAM_BYTES / 2u];
-    memcpy(picture, part[BS_SEC_VRAM].p, VRAM_BYTES);
-    sfex_draw->put(0, 0, 1024, 512, picture);
+    if (part[BS_SEC_VRAM].p) {
+        static uint16_t picture[VRAM_BYTES / 2u];
+        memcpy(picture, part[BS_SEC_VRAM].p, VRAM_BYTES);
+        sfex_draw->put(0, 0, 1024, 512, picture);
+    }
     ok = ok && spu_snapshot_read(P(BS_SEC_SPU));
-    memcpy(spu_get_ram_ptr(), part[BS_SEC_SPURAM].p, part[BS_SEC_SPURAM].len);
+    if (part[BS_SEC_SPURAM].p) memcpy(spu_get_ram_ptr(), part[BS_SEC_SPURAM].p, part[BS_SEC_SPURAM].len);
     ok = ok && cdrom_snapshot_read(P(BS_SEC_CDROM)) && dma_snapshot_read(P(BS_SEC_DMA)) &&
          sio_snapshot_read(P(BS_SEC_SIO)) && mdec_snapshot_read(P(BS_SEC_MDEC));
     if (part[BS_SEC_ICACHE].p) memcpy(g_psx_icache_tv, part[BS_SEC_ICACHE].p, sizeof g_psx_icache_tv);
@@ -337,7 +341,7 @@ static int apply(const Part part[32], CPUState* cpu)
         memcpy(&cpu->ld_absorb, p + 44, 4);
         g_boot_state_cpu_timing_restored = 1;
     }
-    overlay_watch_invalidate_after_ram_restore();
+    if (part[BS_SEC_RAM].p) overlay_watch_invalidate_after_ram_restore();
     return ok;
 #undef P
 }
@@ -350,11 +354,45 @@ int boot_state_load_buffer_checked(const uint8_t* file, size_t len, uint32_t ker
         sfex_logf("sfex: estado: no se puede abrir (%s)\n", why);
         return 0;
     }
-    int ok = open_parts(file, len, part);
+    int ok = open_parts(file, len, part, 1);
     if (!ok) sfex_logf("sfex: estado: archivo danado\n");
     ok = ok && apply(part, cpu) && (!accept || accept(cpu->pc));
     for (int i = 0; i < 32; i++) free(part[i].own);
     return ok;
+}
+
+/* --- lo que no son paginas de memoria (sfex_rollback.c) ----------------------------------------- */
+int sfex_state_rest_save(const CPUState* cpu, uint8_t** data, size_t* cap, size_t* len)
+{
+    Out o = { *data, 0, *cap, 0 };
+    const int ok = capture(&o, cpu, 0, 0, 0);
+    *data = o.data;
+    *cap = o.cap;
+    *len = ok ? o.len : 0;
+    return ok;
+}
+int sfex_state_rest_load(const uint8_t* data, size_t len, CPUState* cpu)
+{
+    Part part[32] = { { 0 } };
+    return len > HEADER && open_parts(data, len, part, 0) && apply(part, cpu);
+}
+void sfex_state_rest_diff(const uint8_t* a, size_t a_len, const uint8_t* b, size_t b_len, char* out, size_t room_)
+{
+    static const char* const names[32] = { [BS_SEC_CPU] = "procesador", [BS_SEC_SPAD] = "scratchpad", [BS_SEC_IRQ] = "interrupciones",
+        [BS_SEC_TIMER] = "timers", [BS_SEC_CLOCK] = "reloj", [BS_SEC_GPU] = "video", [BS_SEC_SPU] = "sonido", [BS_SEC_CDROM] = "cd",
+        [BS_SEC_DMA] = "dma", [BS_SEC_SIO] = "controles", [BS_SEC_MDEC] = "mdec", [BS_SEC_DIRTY] = "paginas", [BS_SEC_SPUCD] = "musica",
+        [BS_SEC_CPUTIM] = "esperas", [BS_SEC_ICACHE] = "icache" };
+    Part x[32] = { { 0 } }, y[32] = { { 0 } };
+    size_t n = 0;
+    out[0] = 0;
+    if (!open_parts(a, a_len, x, 0) || !open_parts(b, b_len, y, 0)) { snprintf(out, room_, " bloques"); return; }
+    for (int i = 0; i < 32; i++) {
+        if (x[i].len == y[i].len && (!x[i].len || !memcmp(x[i].p, y[i].p, x[i].len))) continue;
+        uint32_t at = 0;
+        while (at < x[i].len && at < y[i].len && x[i].p[at] == y[i].p[at]) at++;
+        n += (size_t)snprintf(out + n, n < room_ ? room_ - n : 0, " %s+%u", names[i] ? names[i] : "?", (unsigned)at);
+        if (n >= room_) return;
+    }
 }
 
 /* --- pedidos ------------------------------------------------------------------------------------- */

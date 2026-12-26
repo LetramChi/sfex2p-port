@@ -12,6 +12,7 @@
  *    propio archivo (sfex_port.c, sfex_blood.c...).
  *  - Lo que rige en la partida (`run`) se fija al arrancar; el menu cambia lo elegido
  *    (`pick`) y, si la funcion lo admite, tambien lo que rige. */
+#include "sfex_rollback.h"
 #include "sfex_cpu.h"
 #include "sfex_image.h"
 #include "sfex_game.h"
@@ -287,6 +288,7 @@ struct Plugin {
     std::string id;
     void (*activate)(void) = nullptr;
     void (*vblank)(void) = nullptr;
+    bool host = false;              // lo de cada cuadro no toca el juego: no se repite
     void (*reset)(void) = nullptr;
     void (*state_loaded)(void) = nullptr;
     PSXModOptionChangedCallback changed = nullptr;
@@ -481,7 +483,7 @@ void sfex_options_activate(void)
 void sfex_options_vblank(void)
 {
     for (Plugin* p : s_active)
-        if (p->vblank) invoke(p, nullptr, false, [&] { p->vblank(); return false; });
+        if (p->vblank && !(p->host && g_sfex_resimulating)) invoke(p, nullptr, false, [&] { p->vblank(); return false; });
 }
 void sfex_options_state_loaded(void)
 {
@@ -492,6 +494,7 @@ void sfex_options_state_loaded(void)
 /* ---- enganches: registro ------------------------------------------------------------------- */
 int psx_mod_register_activation_plugin(const char* id, void (*f)(void))    { plugin(id)->activate = f; return 1; }
 int psx_mod_register_vblank_plugin(const char* id, void (*f)(void))        { plugin(id)->vblank = f; return 1; }
+int psx_mod_register_host_vblank_plugin(const char* id, void (*f)(void))   { plugin(id)->host = true; return psx_mod_register_vblank_plugin(id, f); }
 int psx_mod_register_session_reset_plugin(const char* id, void (*f)(void)) { plugin(id)->reset = f; return 1; }
 int psx_mod_register_savestate_plugin(const char* id, void (*f)(void))     { plugin(id)->state_loaded = f; return 1; }
 int psx_mod_register_option_changed_plugin(const char* id, PSXModOptionChangedCallback f)

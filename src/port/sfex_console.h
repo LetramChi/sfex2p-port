@@ -96,7 +96,6 @@ void gpu_set_reveal_top_rows(int top_a, int top_b, int height, int rows);
 void gpu_set_whole_page_rects(int on);
 typedef void (*gpu_vblank_cb)(void);
 void gpu_set_vblank_callback(gpu_vblank_cb cb);
-void gpu_vblank_clear_deferred_present(void);
 void gpu_submit_gp0_node(uint32_t addr, uint32_t count, const uint32_t *words);
 
 /* --- sonido (sfex_sound.c) --- */

@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "sfex_rollback.h"
 #include "sfex_cpu.h"
 #include "sfex_exact.h"
 #include "sfex_log.h"
@@ -366,5 +367,5 @@ void gte_canonicalize_cpu_state(struct CPUState* cpu)
         if (is_signed_ctrl(i)) cpu->gte_ctrl[i] = s16(cpu->gte_ctrl[i]);
     }
     mirrors(cpu);
-    sfex_exact_forget();
+    if (!g_sfex_resimulating) sfex_exact_forget();      /* unos cuadros atras sigue sirviendo */
 }

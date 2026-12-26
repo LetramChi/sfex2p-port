@@ -13,6 +13,7 @@
 
 #include "sfex_game.h"
 #include "sfex_draw.h"
+#include "sfex_rollback.h"
 #include "sfex_exact.h"
 #include "sfex_options.h"
 #include "sfex_log.h"
@@ -85,7 +86,6 @@ static uint32_t s_show_a, s_show_b, s_show_h, s_show_rows;
 static int      s_whole_pages;
 
 static gpu_vblank_cb s_present;
-static int      s_present_pending, s_presenting;
 
 static uint16_t rgb15(uint32_t c)
 {
@@ -800,16 +800,16 @@ void gpu_set_vblank_callback(gpu_vblank_cb present) { s_present = present; }
 
 void gpu_vblank_tick(void)
 {
-    extern int psx_netplay_active(void);
     s_line ^= 1u;
     if (s_interlace) s_field = s_line ^ 1u;
     sfex_options_vblank();
     psx_irq_raise(0, 0);
     if (!s_present) return;
-    if (psx_netplay_active()) s_present_pending = 1;        /* espera un punto fijo del juego */
-    else s_present();
+    sfex_rollback_frame_begin();
+    if (g_sfex_resimulating) return;                        /* sin imagen ni teclado: ya pasaron */
+    s_present();
+    sfex_rollback_frame_end();
 }
-void gpu_vblank_clear_deferred_present(void) { s_present_pending = s_presenting = 0; }
 
 /* --- estados guardados ---------------------------------------------------------------------------------
  * El mismo formato que escribia gpu.c; `skip` es lo que aqui no existe. */

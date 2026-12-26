@@ -21,6 +21,9 @@ int psx_mod_register_session_reset_plugin(const char* id,
                                           PSXModActivationCallback callback);
 int psx_mod_register_vblank_plugin(const char* id,
                                    PSXModVBlankCallback callback);
+/* Igual, para lo que no toca el juego: no se repite al re-simular (sfex_rollback.h). */
+int psx_mod_register_host_vblank_plugin(const char* id,
+                                        PSXModVBlankCallback callback);
 int psx_mod_register_savestate_plugin(const char* id,
                                       PSXModActivationCallback callback);
 int psx_mod_register_function_entry_plugin(
