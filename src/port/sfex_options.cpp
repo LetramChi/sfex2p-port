@@ -13,6 +13,9 @@
  *  - Lo que rige en la partida (`run`) se fija al arrancar; el menu cambia lo elegido
  *    (`pick`) y, si la funcion lo admite, tambien lo que rige. */
 #include "sfex_rollback.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "sfex_cpu.h"
 #include "sfex_image.h"
 #include "sfex_log.h"
@@ -682,8 +685,30 @@ public:
     }
 private:
     void finish() { stop_ = true; if (thread_.joinable()) thread_.join(); }
+    /* El codigo del juego son 70 MB y Windows lo trae del .exe recien cuando se usa: desde un
+     * pendrive, un super que sale por primera vez frena. Se toca una vez cada pagina. */
+    void program()
+    {
+#ifdef _WIN32
+        const auto* const base = (const uint8_t*)GetModuleHandleW(nullptr);
+        const auto* const nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+        const IMAGE_SECTION_HEADER* s = IMAGE_FIRST_SECTION(nt);
+        const auto began = std::chrono::steady_clock::now();
+        size_t pages = 0;
+        for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++s) {
+            if (!(s->Characteristics & IMAGE_SCN_MEM_READ) || (s->Characteristics & IMAGE_SCN_MEM_DISCARDABLE) || !s->SizeOfRawData) continue;
+            for (uint32_t at = 0; at < s->Misc.VirtualSize && !stop_; at += 4096, ++pages) {
+                (void)*(const volatile uint8_t*)(base + s->VirtualAddress + at);
+                if (pages % 1024 == 1023) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        }
+        if (!stop_) sfex_logf("sfex: programa leido por adelantado: %u MB en %.1f s\n", (unsigned)(pages >> 8),
+                              std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+#endif
+    }
     void run(const std::filesystem::path& path)
     {
+        program();
         namespace fs = std::filesystem;
         const auto began = std::chrono::steady_clock::now();
         std::error_code ec;

@@ -16,7 +16,7 @@ call :run --rollback-stress 3
 call :run --rollback-stress 5
 call :run --rollback-stress 7
 call :run --rollback-test 7
-findstr /c:"OpenGL" sfex_port.log >> rollback-result.txt
+findstr /c:"OpenGL" /c:"adelantado" sfex_port.log >> rollback-result.txt
 type rollback-result.txt
 echo.
 echo Done: send rollback-result.txt

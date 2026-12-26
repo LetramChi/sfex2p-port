@@ -38,6 +38,64 @@ static int setting_on(const char* base)
     return on;
 }
 
+/* Quien escribe es otro hilo: en un pendrive cada escritura puede tomar decenas de ms y el juego
+ * no la espera. Lo pendiente sale entero en una sola escritura. */
+enum { WAITING = 1 << 16 };
+static char             s_wait[WAITING];
+static size_t           s_wait_n;
+static int              s_writing;            /* el hilo tiene algo a medio escribir */
+static SDL_Mutex*       s_lock;
+static SDL_Condition*   s_more;
+
+static int SDLCALL writer(void* unused)
+{
+    static char now[WAITING];
+    (void)unused;
+    for (;;) {
+        SDL_LockMutex(s_lock);
+        while (!s_wait_n) SDL_WaitCondition(s_more, s_lock);
+        const size_t n = s_wait_n;
+        memcpy(now, s_wait, n);
+        s_wait_n = 0;
+        s_writing = 1;
+        SDL_UnlockMutex(s_lock);
+        fwrite(now, 1, n, s_log);
+        fflush(s_log);                          /* el log se lee con el juego abierto */
+        SDL_LockMutex(s_lock);
+        s_writing = 0;
+        SDL_UnlockMutex(s_lock);
+    }
+}
+static void start_writer(void)
+{
+    s_lock = SDL_CreateMutex();
+    s_more = SDL_CreateCondition();
+    SDL_Thread* const t = s_lock && s_more ? SDL_CreateThread(writer, "sfex_log", NULL) : NULL;
+    if (t) SDL_DetachThread(t);
+    else s_state = -1;
+}
+static void queue(const char* text, size_t n)
+{
+    SDL_LockMutex(s_lock);
+    if (n <= WAITING - s_wait_n) {              /* si no cabe se pierde: antes que frenar el juego */
+        memcpy(s_wait + s_wait_n, text, n);
+        s_wait_n += n;
+        SDL_SignalCondition(s_more);
+    }
+    SDL_UnlockMutex(s_lock);
+}
+void sfex_log_flush(void)
+{
+    if (s_state != 1) return;
+    for (int i = 0; i < 1500; i++) {            /* un disco trabado no impide cerrar */
+        SDL_LockMutex(s_lock);
+        const int left = s_wait_n || s_writing;
+        SDL_UnlockMutex(s_lock);
+        if (!left) return;
+        SDL_Delay(1);
+    }
+}
+
 static void open_log(void)
 {
     const char* base = SDL_GetBasePath();
@@ -50,8 +108,8 @@ static void open_log(void)
         rename(path, old);
         s_log = fopen(path, "w");
         if (s_log) {
-            setvbuf(s_log, NULL, _IONBF, 0);   /* nada se pierde si se cierra de golpe */
             s_state = 1;
+            start_writer();
         }
     }
 }
@@ -63,20 +121,17 @@ const char* sfex_log_last(int back) { return s_last[(s_last_at - 1u - (unsigned)
 
 void sfex_logf(const char* fmt, ...)
 {
+    char text[2400];
     va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    if (n < 0) return;
+    if (n >= (int)sizeof text) n = (int)sizeof text - 1;
     char* const kept = s_last[s_last_at++ % SFEX_LOG_KEPT];
-    va_start(ap, fmt);
-    vsnprintf(kept, sizeof s_last[0], fmt, ap);
-    va_end(ap);
+    snprintf(kept, sizeof s_last[0], "%s", text);
     kept[strcspn(kept, "\r\n")] = 0;
-    va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
-    va_end(ap);
+    fwrite(text, 1, (size_t)n, stderr);
     if (s_state == 0) open_log();
-    if (s_log) {
-        va_start(ap, fmt);
-        vfprintf(s_log, fmt, ap);
-        va_end(ap);
-        fflush(s_log);   /* el log se lee con el juego abierto */
-    }
+    if (s_state == 1) queue(text, (size_t)n);
 }

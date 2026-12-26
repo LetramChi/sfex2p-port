@@ -17,6 +17,8 @@ extern "C" {
 __attribute__((format(printf, 1, 2)))
 #endif
 void sfex_logf(const char* fmt, ...);
+/* Lo escribe otro hilo; antes de cerrar o de un informe de fallo, esperar a que termine. */
+void sfex_log_flush(void);
 
 /* Los ultimos mensajes, para los informes de fallo: 0 es el mas nuevo. */
 #define SFEX_LOG_KEPT 32        /* potencia de 2 */
