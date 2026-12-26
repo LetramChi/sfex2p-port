@@ -6,6 +6,7 @@
  * valor de fabrica de cada fila de kSettings, o esta en sfex_host.cpp. */
 #include "sfex_settings.h"
 
+#include "sfex_card.h"
 #include "sfex_window.h"
 #include "sfex_path.h"
 #include "../menu/menu_data.h"
@@ -43,6 +44,13 @@ const Setting kSettings[] = {
      "Reads the controller again right before each frame, so buttons answer sooner."},
     {"video.internal_resolution", "4x", Choice, 0, 0, kScales, "Display", "Internal resolution", "",
      "1x is native; 4x is used until you choose. Hardware and memory limits may reduce the effective scale."},
+    /* sfex_card.h. Fuera de Windows no se ofrece. */
+#ifdef _WIN32
+    {"video.gpu", "auto", Choice, 0, 0, "auto,integrated,dedicated", "Display", "Graphics card", "",
+     "For laptops with two graphics cards. Auto lets Windows choose. Close the game and open it again to apply."},
+#else
+    {"video.gpu", "auto", Choice, 0, 0, "auto,integrated,dedicated"},
+#endif
     {"video.antialiasing_mode", "fxaa", Choice, 0, 0, "off,fxaa,fxaa_hq", "Display", "Post-process antialiasing"},
     {"video.bloom", "0", Number, 0, 2, "", "Display", "Bloom strength (0-2)"},
     {"video.texture_lod", "mipmap", Choice, 0, 0, "off,mipmap", "Display", "Texture mipmaps"},
@@ -284,6 +292,8 @@ int menu_choice(const char* package, const char* page, const char* id, int index
     if (!std::strcmp(id, "video.internal_resolution")) {
         if (value == "default") label = "Game default";
         for (const auto& preset : k_psx_ir_presets) if (value == preset.id) label = preset.label;
+    } else if (!std::strcmp(id, "video.gpu")) {
+        label = value == "auto" ? "Auto" : value == "integrated" ? "Integrated (saves battery)" : "Dedicated (performance)";
     } else if (!std::strcmp(id, "video.texture_filtering")) {
         label = value == "nearest" ? "Nearest" : value == "bilinear" ? "Bilinear"
               : value == "stable" ? "Stable 3D (OpenGL)" : "xBR";
@@ -311,6 +321,7 @@ int sfex_settings_menu_set(const char* package, const char* id, const char* valu
     SfexSettings now = SfexSettings::load(s_file);      /* pudo cambiar por otra parte del menu */
     if (!value || !now.set(id, value)) return 0;
     if (!now.save(s_file)) return 0;
+    if (!std::strcmp(id, "video.gpu")) sfex_card_set(value);
     s_values = now;
     return 1;
 }
