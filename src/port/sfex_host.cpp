@@ -2785,8 +2785,10 @@ static void present_frame(void) {
     s_disabled_frame_presented = false;
     s_force_present_after_load = false;
     if (g_gl_active) {
+        const uint64_t began = SDL_GetPerformanceCounter();
         gl_renderer_present_vram((int)di.display_x, (int)di.display_y, (int)di.width, (int)di.height,
                                  g_video_aa ? 1 : 0);
+        g_sfex_show_ms += (double)(SDL_GetPerformanceCounter() - began) * 1000.0 / (double)SDL_GetPerformanceFrequency();
         return;
     }
 

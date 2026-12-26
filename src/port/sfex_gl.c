@@ -12,6 +12,8 @@
  *
  * Los programas de la GPU siguen el modelo de muestreo de gpu_gl_renderer.c de
  * psxrecomp (la imagen es la misma, ver tools/prueba/video/). */
+#include "sfex_rollback.h"
+#include "sfex_sdl.h"
 #include "sfex_gl.h"
 
 #include <math.h>
@@ -788,9 +790,11 @@ static void pack_if_used(int page_x, int page_y, int fmt, int clut_x, int clut_y
 }
 
 /* Lo dibujado por la GPU, a la memoria del juego. */
+double g_sfex_fetch_ms, g_sfex_show_ms;
 static void read_back(void)
 {
     if (!V.ready || !s_read.set) return;
+    const uint64_t began = SDL_GetPerformanceCounter();
     sfex_gl_flush();
     pack();
     gl.BindFramebuffer(GL_READ_FRAMEBUFFER, s_raw_fbo);
@@ -800,6 +804,7 @@ static void read_back(void)
     glPixelStorei(GL_PACK_ROW_LENGTH, 0);
     gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     s_read.set = 0;
+    g_sfex_fetch_ms += (double)(SDL_GetPerformanceCounter() - began) * 1000.0 / (double)SDL_GetPerformanceFrequency();
 }
 
 /* ------------------------------------------------------------------------ */

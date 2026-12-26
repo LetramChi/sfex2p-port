@@ -110,7 +110,11 @@ PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cu
   el informe ahora anota bateria, pausas y esperas al disco.
 - En MAXI-NTBK hubo pausas sueltas de 0,5 a 5,5 s. No son del rollback (volver y repetir no pasa
   de 122 ms). La musica y los archivos se leian del disco durante la pelea: ahora se lee todo por adelantado.
-- **Falta un PC con video integrado.**
+- Acer (LAPTOP-VALELUZ, i5-1135G7, Iris Xe, desde USB, con corriente): 6,8 / 10,2 / 13,4 / 16,4 ms
+  con rollback 1 / 3 / 5 / 7, y 0 diferencias. El disco ya no frena (max 6,8 ms). El cuadro completo
+  dura 18,7 ms (~53 fps) con cualquier rollback, y hay ~55 pausas de mas de 50 ms por corrida: por
+  confirmar si es la tarjeta a 4x. El informe ahora dice cuanto toma mostrar, cuanto se durmio y
+  en que cuadros cayo cada pausa (subida, traer de la tarjeta, mostrar).
 
 ### Escenarios
 

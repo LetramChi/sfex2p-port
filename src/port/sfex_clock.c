@@ -48,6 +48,7 @@ void sfex_sleep_us(unsigned us)
  * cuadros de atraso (una pausa, una carga) se empieza de nuevo desde ahora. */
 #define CATCH_UP 12u
 
+double g_sfex_slept_ms;
 void sfex_pace(uint64_t* next, double period_ms)
 {
     const uint64_t freq = SDL_GetPerformanceFrequency();
@@ -62,11 +63,13 @@ void sfex_pace(uint64_t* next, double period_ms)
     if (now >= until) return;
     if (until - now > period) until = now + period;     /* nunca mas de un cuadro */
     /* Dormir hasta 0,2 ms antes; lo que falta, mirando el reloj. */
+    const uint64_t began = now;
     while (now < until) {
         const double us = (double)(until - now) * 1e6 / (double)freq;
         if (us > 300.0) sfex_sleep_us((unsigned)us - 200u);
         now = SDL_GetPerformanceCounter();
     }
+    g_sfex_slept_ms += (double)(now - began) * 1000.0 / (double)freq;
 }
 
 /* --- cada cuanto se muestra ---------------------------------------------------------- */

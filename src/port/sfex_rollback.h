@@ -11,6 +11,10 @@
 extern "C" {
 #endif
 enum { SFEX_ROLLBACK_MOST = 15 };
+/* Para saber de donde sale una pausa: lo que se durmio esperando el cuadro siguiente
+ * (sfex_clock.c), lo que tomo mostrar la imagen (sfex_host.cpp) y lo que tomo traer de la tarjeta
+ * lo dibujado (sfex_gl.c). Suman; quien informa mira la diferencia. */
+extern double g_sfex_slept_ms, g_sfex_show_ms, g_sfex_fetch_ms;
 extern double g_sfex_disc_ms;                   /* lo que se espero al disco (sfex_options.cpp) */
 extern int g_sfex_resimulating;                 /* jugando de nuevo: sin imagen, sonido ni avisos */
 void sfex_rollback_test(int frames, int every_frame);
