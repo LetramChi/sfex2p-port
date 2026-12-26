@@ -287,7 +287,8 @@ void dyn_build(const MenuPages *mods) {
             std::string section = base;
             if (player) {
                 std::string d = o.description;
-                d = d.empty() ? "Applies when the game restarts." : "Applies when the game restarts. " + d;
+                if (std::strcmp(o.id, "video.gpu"))
+                    d = d.empty() ? "Applies when the game restarts." : "Applies when the game restarts. " + d;
                 std::snprintf(o.description, sizeof o.description, "%s", d.c_str());
                 // A heading with a single row (Rewind) needs no folder.
                 int same = 0;
@@ -475,7 +476,9 @@ bool replaced_by_settings_row(const RecompRuntimeUiItem &it) {
                       !std::strcmp(it.key, "graphics.renderer"));
 }
 void dyn_status(const DynRow &r, int live) {
-    if (r.player) status("Saved. Applies the next time the game starts (Restart game).");
+    // Windows picks the graphics card when the program opens: Restart game is not enough.
+    if (r.opt == "video.gpu") status("Saved. Close the game and open it again to apply.");
+    else if (r.player) status("Saved. Applies the next time the game starts (Restart game).");
     else if (r.type == -1) status("Saved. Applies the next time the game starts.");
     else if (live) status("Applied.");
     else status("Saved. Applies the next time the game starts.");

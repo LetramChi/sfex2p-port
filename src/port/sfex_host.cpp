@@ -22,6 +22,7 @@
 #include "sfex_kernel.h"
 #include "sfex_keybinds.h"
 #include "sfex_log.h"
+#include "sfex_card.h"
 #include "sfex_rollback.h"
 #include "sfex_options.h"
 #include "sfex_osd.h"
@@ -3433,6 +3434,12 @@ int main(int argc, char** argv) {
     const std::filesystem::path settings_path = exe_dir_from_argv(argv[0]) / "settings.toml";
     g_overlay_settings_path = settings_path;
     const SfexSettings us = SfexSettings::load(settings_path);
+    /* La tarjeta de video se elige al abrir el programa: si recien ahora quedo escrita (ajustes
+     * copiados de otro PC), se abre de nuevo y este proceso solo espera. */
+    if (!us.is("video.gpu", "auto") && sfex_card_set(us.text("video.gpu").c_str())) {
+        const int code = sfex_card_reopen();
+        if (code >= 0) return code;
+    }
     apply_picture_settings(us);
     host_volume_set(us.number("audio.volume"));
     g_fullscreen = us.number("video.fullscreen");

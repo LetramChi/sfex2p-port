@@ -76,7 +76,7 @@ set(SFEX_PORT
     sfex_jp_voice.c sfex_kernel.c sfex_kernel_dispatch.c sfex_keybinds.c sfex_loads.c
     sfex_log.c sfex_memory.c sfex_motion.c sfex_options.cpp sfex_osd.c
     sfex_overlay.c sfex_pads.cpp sfex_panel.c sfex_port.c sfex_practice_stage.c sfex_prof.c
-    sfex_record.c sfex_replay.c sfex_restart.c sfex_rollback.c sfex_saves.cpp sfex_settings.cpp
+    sfex_record.c sfex_replay.c sfex_card.cpp sfex_restart.c sfex_rollback.c sfex_saves.cpp sfex_settings.cpp
     sfex_setup.cpp sfex_slim.c sfex_soft.c sfex_sound.c sfex_state.c sfex_statelog.c
     sfex_threads.c sfex_time.c sfex_timers.c sfex_training.c sfex_wide.c)
 list(TRANSFORM SFEX_PORT PREPEND "src/port/")
@@ -134,7 +134,7 @@ if(MINGW)
     target_sources(sfex2plus PRIVATE $<TARGET_OBJECTS:sfex_rc>)
     # Los modulos traducidos pasan el limite de secciones de un .obj corriente.
     target_compile_options(sfex2plus PRIVATE -Wa,-mbig-obj)
-    target_link_libraries(sfex2plus PRIVATE bcrypt comdlg32 shell32 winpthread)
+    target_link_libraries(sfex2plus PRIVATE advapi32 bcrypt comdlg32 shell32 winpthread)
     target_link_options(sfex2plus PRIVATE -static -Wl,--stack,67108864
         $<$<CONFIG:Release>:-mwindows>                            # sin ventana de consola
         # Para poner nombre a las direcciones de sfex_crash.txt y del perfil (sfex_prof.c).

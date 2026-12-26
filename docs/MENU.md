@@ -70,7 +70,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 
 | Pestana | Que tiene |
 |---|---|
-| VIDEO | Imagen del runtime (Display, preset, filtros, correccion de perspectiva y geometria); despues Window (16:9 / 4:3) y arte lateral |
+| VIDEO | Imagen del runtime (Display, preset, filtros, correccion de perspectiva y geometria); Graphics card (solo Windows: Auto / Integrated / Dedicated, vale al cerrar y abrir el juego; sfex_card.h); despues Window (16:9 / 4:3) y arte lateral |
 | ON-SCREEN INFO | Input history, Button style, Hits and damage, Notifications |
 | TRAINING | Frame meter, Practice: record dummy (+ Max recording), Practice stage |
 | GAME | Everything unlocked, Secret challengers |
