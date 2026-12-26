@@ -9,7 +9,7 @@ echo You are the guest (P2). Start the host first.
 if defined IP echo Press Enter to use the last address: %IP%
 set "NEW="
 set /p "NEW=Host address: "
-if defined NEW set "IP=%NEW%"
+if not "%NEW%"=="" set "IP=%NEW%"
 if not defined IP echo No address. & pause & exit /b 1
 >netplay-ip.txt echo %IP%
 start "" Street_Fighter_EX2_Plus.exe --no-launcher --net-join %IP% %*
