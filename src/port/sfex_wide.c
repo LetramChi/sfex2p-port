@@ -915,7 +915,6 @@ static void update_band(void)
 /* --- plugin ----------------------------------------------------------------- */
 /* Con el juego en red (GekkoNet) habra cuadros que se simulan otra vez: los paneles, la franja,
  * el medidor, los wins y el log son del cuadro en vivo; si avanzaran aqui contarian dos veces. */
-static int resimulating(void) { return 0; }
 
 /* Duracion de los super (sfex_motion.h): las direcciones se pasan a relativas
  * (mirando a la derecha si esta a la izquierda del rival; x en estructura +
@@ -959,8 +958,8 @@ void sfex_wide_vblank(void)
     sfex_select_hold_vblank();   /* SELECT mantenido: menu F1 (sfex_port.c) */
     sfex_wide_note_vblank();
     sfex_restart_vblank();
-    sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), resimulating());
-    if (!s_enabled || resimulating()) return;
+    sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), 0);
+    if (!s_enabled) return;
     sfex_hooks_ensure();
     if (!s_classic && !s_resized) {
         unsigned n = sfex_hud_present_count();

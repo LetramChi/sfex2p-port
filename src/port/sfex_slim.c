@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "sfex_cpu.h"
-#include "sfex_netbench.h"
 
 /* --- para informes y para el codigo traducido --------------------------------- */
 uint64_t          s_frame_count;                 /* lo avanza el bucle principal */
@@ -17,7 +16,6 @@ int               g_psx_cps_mode;                /* lo pone generated/SLUS_011.0
 /* --- red ----------------------------------------------------------------------- */
 /* El juego en red viene con GekkoNet (docs/NETPLAY_GEKKONET.md). */
 int psx_netplay_active(void) { return 0; }
-const PsxNetbenchHooks* g_psx_netbench;          /* sfex_netbench.c, solo con SFEX_NET_BENCH=1 */
 
 /* --- video de la consola (MDEC) --------------------------------------------- */
 /* El chip en reposo. Su seccion en savestates, repeticiones y comprobaciones de

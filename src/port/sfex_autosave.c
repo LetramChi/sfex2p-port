@@ -410,7 +410,7 @@ void sfex_autosave_register(void)
     psx_mod_register_activation_plugin(id, activate);
     psx_mod_register_session_reset_plugin(id, reset);
     psx_mod_register_savestate_plugin(id, state_loaded);
-    psx_mod_register_vblank_plugin(id, vblank);
+    psx_mod_register_host_vblank_plugin(id, vblank);
     if (!psx_mod_register_function_entry_plugin(id, FN_LOAD_FILE, boot_load_entry))
         sfex_logf("sfex: carga automatica: no se pudo registrar\n");
 }

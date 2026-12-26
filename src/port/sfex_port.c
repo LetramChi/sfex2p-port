@@ -12,7 +12,6 @@
  * Todo con APIs publicas de psxrecomp (mod_plugins.h, host_overlay.h).
  */
 #include "sfex_log.h"
-#include "sfex_netbench.h"
 #include "sfex_exit_dialog.h"
 #include "sfex_panel.h"
 #include "sfex_hud_gl.h"
@@ -913,29 +912,29 @@ __attribute__((constructor)) static void sfex_register(void)
 {
     psx_mod_register_activation_plugin("sfex.exit-dialog", exit_activate);
     psx_mod_register_session_reset_plugin("sfex.exit-dialog", exit_reset);
-    psx_mod_register_vblank_plugin("sfex.exit-dialog", exit_vblank);
+    psx_mod_register_host_vblank_plugin("sfex.exit-dialog", exit_vblank);
     psx_mod_register_activation_plugin("sfex.menu-button", menu_button_activate);
-    psx_mod_register_vblank_plugin("sfex.menu-button", menu_button_vblank);
+    psx_mod_register_host_vblank_plugin("sfex.menu-button", menu_button_vblank);
     psx_mod_register_option_changed_plugin("sfex.menu-button", menu_button_changed);
     psx_mod_register_activation_plugin("sfex.notifications", notifications_activate);
     psx_mod_register_session_reset_plugin("sfex.notifications", notifications_reset);
     psx_mod_register_option_changed_plugin("sfex.notifications", notifications_option_changed);
-    psx_mod_register_vblank_plugin("sfex.notifications", sfex_wide_note_vblank);
+    psx_mod_register_host_vblank_plugin("sfex.notifications", sfex_wide_note_vblank);
     psx_mod_register_activation_plugin("sfex.unlock-all", unlock_activate);
     psx_mod_register_vblank_plugin("sfex.unlock-all", unlock_vblank);
     psx_mod_register_activation_plugin("sfex.secret-challengers", challengers_activate);
     psx_mod_register_vblank_plugin("sfex.secret-challengers", challengers_vblank);
     psx_mod_register_activation_plugin("sfex.image-position", image_position_activate);
-    psx_mod_register_vblank_plugin("sfex.image-position", image_position_vblank);
+    psx_mod_register_host_vblank_plugin("sfex.image-position", image_position_vblank);
     psx_mod_register_activation_plugin("sfex.dummy-record", training_activate);
-    psx_mod_register_vblank_plugin("sfex.dummy-record", training_vblank);
+    psx_mod_register_host_vblank_plugin("sfex.dummy-record", training_vblank);
     psx_mod_register_session_reset_plugin("sfex.dummy-record", sfex_training_reset);
     psx_mod_register_option_changed_plugin("sfex.dummy-record", sfex_training_option_changed);
     psx_mod_register_activation_plugin("sfex.fight-replays", sfex_replay_init);
     psx_mod_register_session_reset_plugin("sfex.fight-replays", sfex_replay_reset);
     psx_mod_register_option_changed_plugin("sfex.fight-replays", sfex_replay_option_changed);
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
-    psx_mod_register_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
+    psx_mod_register_host_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);
     /* Opciones que el menu F1 cambia en vivo. */
     psx_mod_register_option_changed_plugin("sfex.image-position", image_position_option_changed);
@@ -948,7 +947,6 @@ __attribute__((constructor)) static void sfex_register(void)
     sfex_director_register();            /* 7 guardados de Director (sfex_director.c) */
     sfex_autosave_register();            /* guardado automatico (sfex_autosave.c) */
     sfex_loads_register();               /* sin pantallas de carga (sfex_loads.c) */
-    sfex_netbench_install();             /* SFEX_NET_BENCH=1: prueba del rollback */
     /* El menu F1 (src/menu), con los nombres de las teclas y los golpes de cada boton. */
     recomp_ui_psx_menu_set_hotkey_label(hotkey_label);
     recomp_ui_psx_menu_set_attack_buttons(attack_button);

@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "sfex_rollback.h"
 #include "sfex_cpu.h"
 #include "sfex_console.h"
 #include "sfex_game.h"
@@ -55,7 +56,7 @@ void interrupts_service_scheduled_events(void)
         psx_vblank_consume_edge(&s_frame);
         psx_irq_raise(IRQ_VBLANK, 0);
         gpu_vblank_tick();
-        if (s_sound) s_sound();
+        if (s_sound && !g_sfex_resimulating) s_sound();
     }
 }
 void     interrupts_advance_cycles(uint32_t cycles) { s_frame += cycles; interrupts_service_scheduled_events(); }
@@ -233,7 +234,6 @@ void interrupts_resync_after_restore(void)
     const uint64_t rest = s_rest_until, sio = s_sio_cycle;
     const uint32_t seq = s_sio_seq;
     forget();
-    gpu_vblank_clear_deferred_present();
     if (s_kept) { s_rest_until = rest; s_sio_cycle = sio; s_sio_seq = seq; }
     s_kept = 0;
 }

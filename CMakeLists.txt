@@ -74,9 +74,9 @@ set(SFEX_PORT
     sfex_gl_present.c sfex_gpu.c sfex_gte.c sfex_hash.c sfex_host.cpp
     sfex_hotkeys.c sfex_image.cpp sfex_hud_gl.c sfex_icon.cpp sfex_input.c sfex_irq.c sfex_jp_stage.c
     sfex_jp_voice.c sfex_kernel.c sfex_kernel_dispatch.c sfex_keybinds.c sfex_loads.c
-    sfex_log.c sfex_memory.c sfex_motion.c sfex_netbench.c sfex_options.cpp sfex_osd.c
+    sfex_log.c sfex_memory.c sfex_motion.c sfex_options.cpp sfex_osd.c
     sfex_overlay.c sfex_pads.cpp sfex_panel.c sfex_port.c sfex_practice_stage.c sfex_prof.c
-    sfex_record.c sfex_replay.c sfex_restart.c sfex_saves.cpp sfex_settings.cpp
+    sfex_record.c sfex_replay.c sfex_restart.c sfex_rollback.c sfex_saves.cpp sfex_settings.cpp
     sfex_setup.cpp sfex_slim.c sfex_soft.c sfex_sound.c sfex_state.c sfex_statelog.c
     sfex_threads.c sfex_time.c sfex_timers.c sfex_training.c sfex_wide.c)
 list(TRANSFORM SFEX_PORT PREPEND "src/port/")

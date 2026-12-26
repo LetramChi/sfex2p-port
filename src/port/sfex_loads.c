@@ -117,5 +117,5 @@ void sfex_loads_register(void)
     static const char* const id = "sfex.no-loading";
     psx_mod_register_activation_plugin(id, activate);
     psx_mod_register_savestate_plugin(id, state_loaded);
-    psx_mod_register_vblank_plugin(id, vblank);
+    psx_mod_register_host_vblank_plugin(id, vblank);
 }
