@@ -141,13 +141,20 @@ if(MINGW)
         "-Wl,-Map=${CMAKE_BINARY_DIR}/Street_Fighter_EX2_Plus.map")
 endif()
 
-# --- Juego en red con GekkoNet, en pausa (docs/NETPLAY_GEKKONET.md) ----------------------
-option(SFEX_GEKKONET "Compilar la base del juego en red" OFF)
-if(SFEX_GEKKONET)
-    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-    add_subdirectory(third_party/GekkoNet/GekkoLib gekkonet EXCLUDE_FROM_ALL)
-    target_sources(sfex2plus PRIVATE src/net/sfex_gekko.c src/net/sfex_psx_bridge.c)
-    target_include_directories(sfex2plus PRIVATE src/net)
-    target_link_libraries(sfex2plus PRIVATE GekkoNet)
-    target_compile_definitions(sfex2plus PRIVATE SFEX_GEKKONET=1)
+# --- Juego en red con GekkoNet (docs/NETPLAY_GEKKONET.md) ------------------------------
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(NO_ASIO_BUILD ON CACHE BOOL "" FORCE)                          # el puerto lo maneja sfex_link.c
+add_subdirectory(third_party/GekkoNet/GekkoLib gekkonet EXCLUDE_FROM_ALL)
+target_sources(sfex2plus PRIVATE src/net/sfex_link.c src/net/sfex_net.c)
+target_include_directories(sfex2plus PRIVATE src/net src/port)
+target_link_libraries(sfex2plus PRIVATE GekkoNet)
+if(WIN32)
+    target_link_libraries(sfex2plus PRIVATE ws2_32)
 endif()
+# Los dos PC tienen que correr la misma version del port.
+execute_process(COMMAND git rev-parse --short=10 HEAD WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE SFEX_REV OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT SFEX_REV)
+    set(SFEX_REV "dev")
+endif()
+set_source_files_properties(src/net/sfex_net.c PROPERTIES COMPILE_DEFINITIONS "SFEX_NET_BUILD=\"${SFEX_REV}\"")

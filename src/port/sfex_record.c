@@ -338,6 +338,35 @@ static uint8_t* load_file(const char* path, size_t* len)
     return d;
 }
 
+const char* replay_file_inputs(const char* path, ReplayInputs* out)
+{
+    static Tape t;
+    ReplayIdentity id;
+    int old_kernel = 1;
+    size_t len;
+    uint8_t* const d = load_file(path, &len);
+    const char* error = d ? read_tape(d, len, &t, &id, &old_kernel) : "cannot open the file";
+    free(d);
+    if (!error && old_kernel) error = "it was recorded with an older version";
+    if (!error && !t.p2) error = "it has no P2 buttons";
+    if (error) { drop(&t); return error; }
+    memset(out, 0, sizeof *out);
+    out->p1 = (uint16_t*)malloc(t.frames * 4u);
+    if (!out->p1) { drop(&t); return "out of memory"; }
+    out->p2 = out->p1 + t.frames;
+    for (uint32_t i = 0; i < t.frames; i++) { out->p1[i] = t.p1[i].buttons; out->p2[i] = t.p2[i].buttons; }
+    out->frames = t.frames;
+    out->mask = t.mask;
+    out->state = t.start;
+    out->state_len = t.start_len;
+    out->cards = t.cards;
+    memcpy(out->end_sha256, t.end.ram_sha256, 32);
+    out->end_cycle = t.end.cycle;
+    t.start = t.cards = NULL;
+    drop(&t);
+    return NULL;
+}
+
 /* --- de que juego es ------------------------------------------------------------------------------ */
 static char s_serial[REPLAY_FILE_TEXT], s_disc[4096];
 static ReplayContentHasher s_hash;

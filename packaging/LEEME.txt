@@ -38,6 +38,17 @@ negro las 12 lineas de arriba, y aca se dibujan. La imagen va con sus
 proporciones, sin estirarla a 4:3 (quedaria un 5 % mas alta). Viene siempre asi.
 
 
+JUEGO EN RED (PRIMERA PRUEBA)
+-----------------------------
+Dos PC en la misma red, con esta misma version y el mismo disco.
+Antes, abre el juego normalmente una vez en cada PC.
+1. Anfitrion (jugador 1): ejecuta netplay-host.bat. Muestra la IP del PC.
+2. Invitado (jugador 2): ejecuta netplay-join.bat y escribe esa IP.
+3. El anfitrion entra a MODE SELECT y ahi empieza la partida.
+Si el Firewall de Windows pregunta, permite el acceso en redes privadas
+(puerto UDP 7845). Si algo falla, envia sfex_port.log de los dos PC.
+
+
 CONTROLES
 ---------
 - Menu del juego (opciones, controles, salir): F1. En el control: el boton PS /

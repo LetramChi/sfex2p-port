@@ -58,6 +58,17 @@ static inline uint32_t replay_file_card_count(uint32_t mask)
     return (mask & 1u) + ((mask >> 1) & 1u);
 }
 
+/* Lo que hay en un .psxrpl, para la prueba del juego en red. NULL o que tiene de malo. */
+typedef struct {
+    uint32_t frames, mask;
+    uint16_t *p1, *p2;
+    uint8_t *state, *cards;
+    size_t state_len;
+    uint8_t end_sha256[32];
+    uint64_t end_cycle;
+} ReplayInputs;
+const char* replay_file_inputs(const char* path, ReplayInputs* out);
+
 /* --- contra que se grabo --- */
 void replay_identity_set_product(const char *disc_serial, const char *disc_path, const char *bios_path);
 int replay_identity_current(ReplayIdentity *id, int call_hle, int boot_skip, char *why, size_t why_size);

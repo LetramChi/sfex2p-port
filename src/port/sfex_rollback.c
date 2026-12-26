@@ -18,6 +18,7 @@
 #include "sfex_input.h"
 #include "sfex_kernel.h"
 #include "sfex_log.h"
+#include "../net/sfex_net.h"
 #include "sfex_record.h"
 #include "sfex_replay.h"
 #include "sfex_sdl.h"
@@ -41,6 +42,7 @@ int g_sfex_resimulating;
 #define COPIES    (PAGES * (SLOTS + 1))
 
 static uint8_t (*s_copy)[PAGE];
+static uint32_t s_sum[COPIES];            /* de cada copia, para comparar con el otro PC */
 static uint8_t  s_uses[COPIES];
 static uint16_t s_free[COPIES];
 static uint32_t s_free_n;
@@ -65,6 +67,12 @@ static int ready(void)
     for (uint32_t i = 0; s_copy && i < COPIES; i++) s_free[s_free_n++] = (uint16_t)i;
     return s_copy != NULL;
 }
+static uint32_t sum_page(const uint8_t* p)
+{
+    uint64_t h = 0x9E3779B97F4A7C15ull, w;
+    for (uint32_t i = 0; i < PAGE; i += 8) { memcpy(&w, p + i, 8); h = (h ^ w) * 0xFF51AFD7ED558CCDull; h ^= h >> 32; }
+    return (uint32_t)h;
+}
 static void drop(uint16_t copy) { if (!--s_uses[copy]) s_free[s_free_n++] = copy; }
 
 /* Devuelve cuantas paginas copio, o -1. */
@@ -82,6 +90,7 @@ static int save(Moment* m, const CPUState* cpu)
         if (!same) {
             c = s_free[--s_free_n];
             memcpy(s_copy[c], now, PAGE);
+            if (p < TEX_PAGE) s_sum[c] = sum_page(now);
             copied++;
         }
         s_uses[c]++;
@@ -231,6 +240,31 @@ static void drawing(int on)
         memcpy(&s_shown[y][a], &s_tex[y][a], (size_t)(b - a) * 2u);
         s_video.late++;
     }
+}
+
+/* --- lo que usa el juego en red (src/net/sfex_net.c) ----------------------------------------------- */
+int sfex_moment_save(uint32_t slot, const CPUState* cpu, unsigned* sum)
+{
+    Moment* const m = &s_moment[slot % SLOTS];
+    uint32_t h = 0;
+    follow_video();
+    if (save(m, cpu) < 0) return 0;
+    for (uint32_t p = 0; p < TEX_PAGE; p++) h = (h ^ s_sum[m->page[p]]) * 16777619u;
+    *sum = h;
+    return 1;
+}
+int sfex_moment_load(uint32_t slot, CPUState* cpu)
+{
+    g_sfex_resimulating = 1;
+    if (!load(&s_moment[slot % SLOTS], cpu)) { g_sfex_resimulating = 0; return 0; }
+    drawing(0);
+    return 1;
+}
+void sfex_moment_live(void)
+{
+    if (!g_sfex_resimulating) return;
+    g_sfex_resimulating = 0;
+    drawing(1);
 }
 
 /* --- la prueba ----------------------------------------------------------------------------------- */
@@ -398,6 +432,7 @@ void sfex_rollback_report(void)
 
 void sfex_rollback_frame_begin(void)
 {
+    if (sfex_net_on()) { if (g_sfex_resimulating) sfex_net_tick(); return; }
     if (!s_back) return;
     if (g_sfex_resimulating) {            /* aca no hay programa: solo los botones */
         add(&s_sim, ms_since(s_t_sim) - s_spent);
@@ -427,6 +462,7 @@ void sfex_rollback_frame_end(void)
     static int s_replay;
     static uint64_t s_drawn;
     uint64_t nop, fill, draw, env, copy;
+    if (sfex_net_on()) { sfex_net_tick(); return; }
     if (!s_back || g_sfex_resimulating) return;
     if (replay_session_state() == REPLAY_PLAYING && !s_replay) { s_replay = 1; start_over(); sfex_stall_watch(); }      /* antes solo hubo menus */
     if (s_due) { s_no_edge++; s_history = 0; }

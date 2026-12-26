@@ -24,6 +24,7 @@
 #include "sfex_log.h"
 #include "sfex_card.h"
 #include "sfex_rollback.h"
+#include "../net/sfex_net.h"
 #include "sfex_options.h"
 #include "sfex_osd.h"
 #include "sfex_overlay.h"
@@ -1041,6 +1042,7 @@ static void shutdown_runtime(void) {
     if (s_replay_terminal_boundary)
         replay_session_checkpoint_at_boundary();
     sfex_rollback_report();
+    sfex_net_stop(nullptr);
     replay_frontend_shutdown();   /* puts the player's settings and cards back */
     if (s_mod_closing) s_mod_closing();   /* sfex2p-port */
     memcard_flush_all();
@@ -1556,6 +1558,7 @@ static void update_controller_rumble(void) {
 
 /* El juego solo entiende el control digital: todos se presentan asi. */
 static void connect_pad(int s) {
+    if (psx_netplay_active()) return;    /* en red los dos lados ven siempre dos controles */
     sio_set_pad_connected(s, g_players[s].kind != 0);
     sio_set_pad_config_capable(s, 0);
     sio_set_pad_type(s, SIO_PAD_DIGITAL, 0x80, 0x80, 0x80, 0x80);
@@ -1870,7 +1873,14 @@ static void controller_port_swap_sync(void) {
     sio_set_pads_swapped(g_controller_ports_swapped);
 }
 
+/* En red, el jugador de este PC usa su control 1, sea P1 o P2 en la partida. */
+extern "C" uint16_t sfex_host_local_pad(void) {
+    uint16_t word;
+    return !g_headless && capture_pad(0, &word) ? word : (uint16_t)0xFFFFu;
+}
+
 static void sample_pad_into_sio(void) {
+    if (psx_netplay_active()) return;    /* los pone sfex_net.c */
     controller_port_swap_sync();
     if (replay_session_owns_p1()) { apply_replay_p1_to_sio(); return; }
     if (g_headless) {
@@ -1975,6 +1985,7 @@ static void savestate_menu_move(int delta) {
 }
 
 static int savestate_submit_slot(int slot, int save) {
+    if (sfex_net_on()) { host_osd_push("Save states are off in netplay", 1800); return 0; }
     if (!save && !savestate_slot_exists(slot)) {
         char msg[32];
         if (slot == SAVESTATE_QUICK_SLOT)
@@ -2398,6 +2409,8 @@ static bool drain_host_events() {
 }
 
 static const char *g_replay_cli_path = nullptr;
+static SfexNetConfig s_net = { nullptr, 0, 2, 6, nullptr };
+static bool s_net_wanted;
 /* sfex2p-port: this start loads a replay or a save state of its own. */
 extern "C" int psx_starts_from_file(void) {
     return g_replay_cli_path != nullptr;
@@ -2538,6 +2551,7 @@ extern "C" void replay_host_set_fast_forward(int enabled) { g_manual_turbo_latch
 extern "C" void replay_host_exit(int status, const char *origin) { replay_exit(status, origin); }
 
 static void replay_frame_boundary(void) {
+    if (s_net_wanted && psx_mod_game_started()) { s_net_wanted = false; sfex_net_start(&s_net); }
     if (!replay_frontend_configured()) {
         ReplayFrontendConfig c{};
         c.record_boot_anchor = 0;
@@ -2570,6 +2584,25 @@ static void replay_record_sampled_input(void) {
     }
     sio_get_pad_sticks(0, sticks);
     replay_frontend_observe(sio_get_pad_buttons_slot(0), sticks);
+}
+
+/* Esperando al rival: la ventana sigue viva, el juego no avanza. */
+extern "C" void sfex_host_net_wait(unsigned waited_ms) {
+    static uint64_t last;
+    const uint64_t now = SDL_GetTicks();
+    SDL_Delay(1);
+    if (g_headless || now - last < 16u) return;
+    last = now;
+    drain_host_events();
+    if (waited_ms > 500u) {              /* que se vea por que esta quieto */
+        host_osd_push("Netplay: waiting for the other player", 300);
+        present_paused();
+    }
+    sfex_crash_pause(1);                 /* no es que el juego se haya trabado */
+    sfex_crash_pause(0);
+}
+extern "C" int sfex_host_at_mode_select(void) {
+    return psx_mod_read_byte(0x801DDEBDu) == 4 && psx_mod_read_byte(0x800D0553u) == 0;    /* docs/RAM_MAP.md */
 }
 
 /* sfex2p-port: see host_overlay.h. */
@@ -2663,7 +2696,7 @@ static void present_frame(void) {
         fast_forward_toggle_poll_buttons();
         if (savestate_menu_open)
             savestate_menu_host_pause_loop();
-        if (psx_host_pause_depth() > 0)
+        if (psx_host_pause_depth() > 0 && !psx_netplay_active())
             host_pause_loop();
         if (!host_slow_hold()) return;
     }
@@ -2687,8 +2720,8 @@ static void present_frame(void) {
         const bool kb_turbo = host_hotkey_input_focused() &&
             host_keymap_down(HOST_KEYMAP_TURBO, host_keys, (int)SDL_GetModState()) &&
             !steam_desktop_echo_guard();
-        manual_turbo_requested = g_manual_turbo_latched || (!g_fast_forward_toggle_mode &&
-            (kb_turbo || hotkey_shortcut_down(g_hotkey_pad_fast_forward)));
+        manual_turbo_requested = !psx_netplay_active() && (g_manual_turbo_latched || (!g_fast_forward_toggle_mode &&
+            (kb_turbo || hotkey_shortcut_down(g_hotkey_pad_fast_forward))));
     }
 
     /* En camara lenta o rapida, sin sonido. */
@@ -2732,7 +2765,7 @@ static void present_frame(void) {
 
     {
         if (!manual_turbo_active && present_should_wall_pace()) {
-            sfex_pace(&s_next_frame, g_frame_period_ms);
+            sfex_pace(&s_next_frame, g_frame_period_ms * sfex_net_pace());
         }
 
         if (g_low_latency_input) {
@@ -2943,7 +2976,7 @@ int mh_video_apply(const PsxHostVideoSettings* next) {
 struct OvlModSet { std::string p, f, o, v; };
 std::vector<OvlModSet> g_ovl_mod_posts;
 int mh_mod_set(const char* p, const char* f, const char* o, const char* v) {
-    if (!p || !f || !v) return 0;
+    if (!p || !f || !v || psx_netplay_active()) return 0;    /* cambian el juego: en red, los dos iguales */
     std::lock_guard<std::mutex> lk(g_ovl_mu);
     g_ovl_mod_posts.push_back({p, f, o ? o : "", v});
     return o ? psx_mod_option_live_capable(p, f) : 0;
@@ -3377,6 +3410,19 @@ int main(int argc, char** argv) {
         } else if ((std::strcmp(argv[i], "--rollback-test") == 0 || std::strcmp(argv[i], "--rollback-stress") == 0) && i + 1 < argc) {
             const int every = argv[i][11] == 's';
             sfex_rollback_test(std::atoi(argv[++i]), every);
+        } else if (std::strcmp(argv[i], "--net-host") == 0) {
+            s_net_wanted = true;
+        } else if (std::strcmp(argv[i], "--net-join") == 0 && i + 1 < argc) {
+            s_net_wanted = true;
+            s_net.peer = argv[++i];
+        } else if (std::strcmp(argv[i], "--net-port") == 0 && i + 1 < argc) {
+            s_net.port = (uint16_t)std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--net-delay") == 0 && i + 1 < argc) {
+            s_net.delay = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--net-rollback") == 0 && i + 1 < argc) {
+            s_net.rollback = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--net-tape") == 0 && i + 1 < argc) {
+            s_net.tape = argv[++i];
         } else if (std::strcmp(argv[i], "--rollback-stage") == 0 && i + 1 < argc) {
             const int stage = std::atoi(argv[++i]);
             if (stage >= 1 && stage <= 19) sfex_test_stage = stage;
