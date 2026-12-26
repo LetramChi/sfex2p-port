@@ -2409,7 +2409,7 @@ static bool drain_host_events() {
 }
 
 static const char *g_replay_cli_path = nullptr;
-static SfexNetConfig s_net = { nullptr, 0, 2, 6, nullptr };
+static SfexNetConfig s_net = { nullptr, 0, 1, 6, nullptr };
 static bool s_net_wanted;
 /* sfex2p-port: this start loads a replay or a save state of its own. */
 extern "C" int psx_starts_from_file(void) {

@@ -41,6 +41,12 @@ static int s_save, s_load, s_replaying;  /* cuadros pedidos; el que empieza ya s
 static unsigned* s_sum_to;
 static uint32_t s_frames, s_waits, s_reported;
 static int s_most_back;
+enum { PLAYED = 64 };
+static uint16_t s_played[PLAYED][2];     /* con que se jugo cada cuadro; volver atras lo corrige */
+static uint32_t s_told_hands[2];
+static uint64_t s_t_frame;               /* para el informe: cuanto duro cada cuadro */
+static double s_t_sum, s_t_most;
+static uint32_t s_t_count, s_t_slow;
 
 typedef struct { int type, frame, again; uint16_t hands[2]; unsigned *sum, *len; } Event;
 static Event s_event[EVENTS];
@@ -72,7 +78,7 @@ int sfex_net_start(const SfexNetConfig* c)
     }
     if (!sfex_link_open(c->peer, c->port ? c->port : SFEX_NET_PORT, id)) { say(sfex_link_error(), 5000); sfex_link_close(); return 0; }
     s_is_host = !c->peer;
-    s_delay = c->delay < 1 ? 1 : c->delay > 8 ? 8 : c->delay;
+    s_delay = c->delay < 0 ? 0 : c->delay > 8 ? 8 : c->delay;
     s_rollback = c->rollback < 1 ? 1 : c->rollback > 8 ? 8 : c->rollback;
     s_phase = FINDING;
     s_mash = getenv("SFEX_NET_MASH") ? atoi(getenv("SFEX_NET_MASH")) : 0;
@@ -90,6 +96,10 @@ static void report(void)
     gekko_rollback_stats(s_session, &r);
     sfex_logf("red: %u cuadros, ping %.0f ms (varia %.0f), %u vueltas de %.1f cuadros (max %d), %u esperas, adelante %.1f\n",
               s_frames, n.avg_ping, n.jitter, r.total_count, r.avg_frames, s_most_back, s_waits, gekko_frames_ahead(s_session));
+    if (s_t_count)
+        sfex_logf("red: %.2f ms por cuadro (max %.0f), %u de %u pasaron de 20 ms\n", s_t_sum / s_t_count, s_t_most, s_t_slow, s_t_count);
+    s_t_sum = s_t_most = 0;
+    s_t_count = s_t_slow = 0;
     s_reported = s_frames;
 }
 void sfex_net_stop(const char* why)
@@ -170,6 +180,10 @@ static void begin(void)
     s_save = s_load = NOTHING;
     s_at = s_count = s_added = s_replaying = s_most_back = 0;
     s_frames = s_waits = s_reported = 0;
+    s_told_hands[0] = s_told_hands[1] = 0;
+    s_t_frame = 0;
+    s_t_sum = s_t_most = 0;
+    s_t_count = s_t_slow = 0;
     s_tape_ok = -1;
     s_phase = PLAYING;
     g_sfex_state_probe = &k_probe;
@@ -318,6 +332,28 @@ static int ask(void)                     /* 0 = la partida se termino */
 }
 static void give(void) { for (int p = 0; p < 2; p++) { sio_set_pad_state_slot(p, s_hands[p]); sio_set_pad_sticks(p, 0x80, 0x80, 0x80, 0x80); } }
 
+int sfex_net_next_hands(int player, uint16_t* pressed)
+{
+    const uint32_t behind = player == s_handle ? 0u : (uint32_t)s_rollback + 1u;
+    uint32_t* const at = &s_told_hands[player];
+    if (*at + PLAYED < s_frames) *at = s_frames - PLAYED;
+    if (s_phase != PLAYING || *at + behind >= s_frames) return 0;
+    *pressed = (uint16_t)~s_played[(*at)++ % PLAYED][player];
+    return 1;
+}
+static void time_frame(void)
+{
+    const uint64_t now = SDL_GetPerformanceCounter();
+    if (s_t_frame) {
+        const double ms = (double)(now - s_t_frame) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+        s_t_sum += ms;
+        s_t_count++;
+        s_t_slow += ms > 20.0;
+        if (ms > s_t_most) s_t_most = ms;
+    }
+    s_t_frame = now;
+}
+
 static void playing(void)
 {
     uint64_t waiting = 0;
@@ -336,6 +372,8 @@ static void playing(void)
                 s_hands[0] = v->hands[0];
                 s_hands[1] = v->hands[1];
                 s_replaying = v->again;
+                memcpy(s_played[(uint32_t)v->frame % PLAYED], s_hands, sizeof s_hands);
+                if (!v->again) time_frame();
                 s_frames = (uint32_t)v->frame + 1u;
                 give();
                 if (s_save != NOTHING || s_load != NOTHING || g_sfex_resimulating) sfex_state_wake();
