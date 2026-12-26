@@ -114,14 +114,12 @@ PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cu
   con rollback 1 / 3 / 5 / 7, y 0 diferencias. El disco ya no frena (max 6,8 ms). Con resolucion
   interna 2x da lo mismo que con 4x: no es la tarjeta. El promedio de 18,7 ms engana: ~70 de 8.834
   cuadros pasan de 20 ms, y ~55 pausas de unos 320 ms cada una lo suben.
-- **Pausas desde USB.** En Windows el registro se escribia letra por letra (2.175 escrituras para 33
-  lineas); ahora lo escribe otro hilo, en bloques (19). Y el .exe (70 MB de codigo) se leia recien
-  al usarse: ahora se lee entero al abrir. No eran esas: LC-LAPTOP desde
-  el mismo tipo de pendrive da lo mismo (desde C: va limpio), con pausas de ~330 ms cada ~144 cuadros
-  y siempre en el cuadro en vivo. No hay lecturas ni escrituras del juego en ese momento, tampoco con
-  progreso guardado. Sospecha: Windows suelta el codigo del .exe y lo vuelve a traer del pendrive. El
-  .exe sale marcado para copiarse entero a memoria desde un medio extraible (tools/run_from_memory.py),
-  y el informe agrega las paginas traidas en cada pausa y en que codigo estaba el juego. Por confirmar.
+- **Pausas desde USB** (~330 ms cada ~144 cuadros, solo desde el pendrive). Las 30 capturas de "donde
+  estaba" caen en el mismo sitio: el registro de estado (`sfex_statelog.c`), que escribe
+  `sfex_state_log.bin` en cada cuadro de pelea y se encendia con un archivo `sfex_state_log.on` junto
+  al exe. Ahora solo se enciende con la variable SFEX_STATE_LOG=1. Por confirmar con una corrida mas.
+- De paso, `sfex_port.log` lo escribe otro hilo en bloques (en Windows salia letra por letra) y el
+  .exe y el disco se leen enteros al abrir.
 
 ### Escenarios
 

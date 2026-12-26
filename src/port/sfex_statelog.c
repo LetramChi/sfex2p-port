@@ -1,6 +1,7 @@
 /* sfex_statelog.c - registro cuadro a cuadro del estado de ambos jugadores,
  * para investigar el medidor de cuadros (docs/RAM_MAP.md). Solo se activa con
- * la variable de entorno SFEX_STATE_LOG=1; escribe sfex_state_log.bin junto
+ * la variable de entorno SFEX_STATE_LOG=1 (un archivo olvidado junto al exe lo
+ * dejaba escribiendo en cada pelea, y desde un pendrive eso frena); escribe sfex_state_log.bin junto
  * al exe y solo durante las peleas.
  *
  * Formato (little endian):
@@ -51,19 +52,6 @@ static uint8_t s_buf[6 + TOTAL_LEN * 3 + 16];
 static void put16(uint8_t* p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static void put32(uint8_t* p, uint32_t v) { put16(p, (uint16_t)v); put16(p + 2, (uint16_t)(v >> 16)); }
 
-/* Archivo vacio "sfex_state_log.on" junto al ejecutable: activa el registro
- * sin variable de entorno (que no llega si el juego se abre con doble clic). */
-static int marker_present(void)
-{
-    const char* base = SDL_GetBasePath();
-    char path[1024];
-    snprintf(path, sizeof(path), "%ssfex_state_log.on", base ? base : "");
-    FILE* f = fopen(path, "rb");
-    if (!f) return 0;
-    fclose(f);
-    return 1;
-}
-
 static int open_log(void)
 {
     const char* base = SDL_GetBasePath();
@@ -93,7 +81,6 @@ void sfex_statelog_frame(int in_fight, uint16_t pad1, uint16_t pad2)
         s_checked = 1;
         const char* e = getenv("SFEX_STATE_LOG");
         s_on = e && e[0] && strcmp(e, "0") != 0;
-        if (!s_on) s_on = marker_present();   /* sfex_state_log.on junto al exe */
         if (s_on) s_on = open_log();
     }
     if (!s_on) return;
