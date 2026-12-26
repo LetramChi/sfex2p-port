@@ -3374,6 +3374,9 @@ int main(int argc, char** argv) {
         } else if ((std::strcmp(argv[i], "--rollback-test") == 0 || std::strcmp(argv[i], "--rollback-stress") == 0) && i + 1 < argc) {
             const int every = argv[i][11] == 's';
             sfex_rollback_test(std::atoi(argv[++i]), every);
+        } else if (std::strcmp(argv[i], "--rollback-stage") == 0 && i + 1 < argc) {
+            const int stage = std::atoi(argv[++i]);
+            if (stage >= 1 && stage <= 19) sfex_test_stage = stage;
         } else if (std::strcmp(argv[i], "--replay-fast") == 0) {
             g_replay_cli_fast = true;
         } else if (std::strcmp(argv[i], "--disc") == 0 && i + 1 < argc) {
