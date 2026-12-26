@@ -12,7 +12,6 @@ cd "$(dirname "$0")"
 
 DISC="${1:-}"
 BUILD_DIR="${BUILD_DIR:-build-release}"
-GEKKONET="${SFEX_GEKKONET:-OFF}"
 
 die() { echo "error: $*" >&2; exit 1; }
 [ -n "$DISC" ] && [ -f "$DISC" ] || die "missing disc: pass the .cue as the first argument"
@@ -45,8 +44,7 @@ echo "== 4/6 generar el C del juego (tarda varios minutos la primera vez)"
     --config game.toml --project-root . --disc "$DISC"
 
 echo "== 5/6 compilar"
-cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DSFEX_GEKKONET="$GEKKONET"
+cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_DIR" --target sfex2plus
 
 # De builds anteriores al 25 dic 2026 (con las instrucciones de psxrecomp): ya no sirven.
@@ -55,6 +53,7 @@ rm -rf "$BUILD_DIR"/CMakeFiles/psx-runtime* "$BUILD_DIR/shared-cores" "$BUILD_DI
 
 # Windows: copiar las DLL de MinGW (zlib, libstdc++, etc.) junto al .exe
 bash tools/copy_dlls.sh "$BUILD_DIR"
+case "$(uname -s)" in MINGW*|MSYS*) cp tools/netplay-*.bat "$BUILD_DIR/";; esac
 
 echo "== 6/6 paquete portable para testers"
 "$PY" tools/make_portable.py "$BUILD_DIR" --out-dir dist

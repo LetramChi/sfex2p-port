@@ -38,6 +38,17 @@ top 12 lines black, and here they are drawn. The image keeps its own
 proportions instead of being stretched to 4:3 (about 5% taller). Always on.
 
 
+NETPLAY (EARLY TEST)
+--------------------
+Two PCs on the same network, with this same version and the same disc.
+Open the game normally once on each PC before trying it.
+1. Host (player 1): run netplay-host.bat. It shows the address of the PC.
+2. Guest (player 2): run netplay-join.bat and type that address.
+3. The host goes to MODE SELECT and the match starts there.
+If Windows Firewall asks, allow access on private networks (UDP port 7845).
+If something goes wrong, send sfex_port.log from both PCs.
+
+
 CONTROLS
 --------
 - Game menu (options, controls, quit): F1. On the controller: the PS / Guide

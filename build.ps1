@@ -9,12 +9,10 @@
     .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
     (-Disc no acepta un .chd: ese formato sirve solo para jugar)
 
-  Opcional: -GekkoNet para compilar con el netplay en desarrollo.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Disc,
-    [string]$Msys = "C:\msys64",
-    [switch]$GekkoNet
+    [string]$Msys = "C:\msys64"
 )
 $ErrorActionPreference = "Stop"
 
@@ -51,9 +49,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $repo = To-Posix $PSScriptRoot
 $discP = To-Posix $Disc
-$gk = if ($GekkoNet) { "ON" } else { "OFF" }
 
 # La toolchain de MinGW64 va primero en PATH (ver psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md)
-$cmd = "export PATH=/mingw64/bin:`$PATH; export SFEX_GEKKONET=$gk; cd '$repo' && ./build.sh '$discP'"
+$cmd = "export PATH=/mingw64/bin:`$PATH; cd '$repo' && ./build.sh '$discP'"
 & $bash -lc $cmd
 exit $LASTEXITCODE

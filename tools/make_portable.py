@@ -89,6 +89,8 @@ def stage_payload(build, stage, version, commit):
         for dll in sorted(build.glob('*.dll')):
             if dll.name.lower().encode('ascii') + b'\0' in wanted:
                 copy(dll, stage / dll.name)
+        for bat in ('netplay-host.bat', 'netplay-join.bat'):
+            copy(ROOT / 'tools' / bat, stage / bat)
     # La identidad de estados y repeticiones es la fija del port, no la que calcula
     # psxrecomp en su .execution.json: ese archivo no va en el paquete.
     header = (ROOT / 'src/port/sfex_execution.h').read_text(encoding='utf-8')
@@ -106,6 +108,7 @@ def stage_payload(build, stage, version, commit):
         copy(FRAMEWORK / 'THIRD_PARTY_ATTRIBUTION.md', lic / 'psxrecomp-THIRD_PARTY_ATTRIBUTION.md')
     copy(ROOT / 'src/menu/LICENSE', lic / 'recomp-ui-LICENSE')
     copy(ROOT / 'src/third_party/imgui/LICENSE.txt', lic / 'imgui-LICENSE')
+    copy(ROOT / 'third_party/GekkoNet/LICENSE', lic / 'GekkoNet-LICENSE')
     # El nucleo propio (src/port/sfex_kernel.c) se hizo mirando OpenBIOS (MIT).
     copy(FRAMEWORK / 'bios/OpenBIOS.LICENSE', lic / 'OpenBIOS-LICENSE')
 

@@ -1,55 +1,59 @@
 # Netplay con GekkoNet
 
-> **Estado (26 dic 2026):** el rollback del juego ya funciona y se mide; falta conectarlo con
-> GekkoNet. Todavia no hay partidas en red.
+> **Estado (26 dic 2026):** se juega entre dos PC conociendo la IP (red local o puerto abierto).
+> Falta la pagina del menu y conectarse por codigo.
 
-## Por que GekkoNet y no recomp-net
+Codigo propio en `src/net/`; GekkoNet decide que cuadros volver y repetir. Del netplay de psxrecomp
+no se usa nada.
 
-psxrecomp trae su propio netplay (recomp-net + lobby). Este port usa
-GekkoNet para reutilizar lo hecho en el port de KOF XI: codigos de partida
-con el worker de Cloudflare, conexion directa sin VPN, modo arcade estilo
-Fightcade, delay ajustable en partida, espectadores y repeticiones.
-`PSX_NETPLAY` queda apagado; GekkoNet se activa con `SFEX_GEKKONET=ON`.
+## Como se juega hoy
 
-## Como encaja
+Los dos PC con el mismo ejecutable y el mismo disco.
 
-GekkoNet entrega por cada update una lista de eventos:
+1. Anfitrion (P1): `netplay-host.bat`. Muestra la IP del PC.
+2. Invitado (P2): `netplay-join.bat`, y escribe esa IP.
+3. El anfitrion entra a MODE SELECT. Ahi los dos quedan en el mismo punto y empieza.
 
-```
-[Load f] [Advance f] [Save f+1] [Advance f+1] ... [Advance live]
-```
+| Opcion | |
+|---|---|
+| `--net-host` | Espera al otro jugador; es P1 |
+| `--net-join IP[:puerto]` | Se conecta al anfitrion; es P2 |
+| `--net-port N` | Puerto UDP (7845) |
+| `--net-delay N` | Cuadros de delay propio, 1 a 8 (2) |
+| `--net-rollback N` | Cuadros que se adivinan como maximo, 1 a 8 (6) |
 
-El juego es codigo nativo que corre solo hasta el siguiente
-vblank. Por eso `sfex_net_frame()` (src/net/sfex_gekko.c):
+Las opciones se pueden agregar al final de los .bat. Con el juego en red no hay pausa, avance rapido
+ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y el juego sigue solo.
 
-1. Si la cola esta vacia: atiende la red, lee el control local, se lo da a
-   GekkoNet y encola los eventos del update.
-2. Consume eventos en orden: `Save` serializa el estado, `Load` pide
-   restaurarlo, y al llegar a un `Advance` fija los botones de ambos
-   jugadores y devuelve 1 para que corra ese cuadro.
-3. En el siguiente vblank sigue con la misma cola.
+## Como funciona
 
-Un `Load` se aplica en el siguiente borde seguro y el runtime vuelve a
-despachar desde el PC guardado; los botones fijados viven en el host, asi
-que sobreviven a la restauracion.
+- `sfex_link.c`: un solo puerto UDP. Primero un saludo propio que compara version del port, disco y
+  opciones que escriben en la memoria del juego; si difieren, el invitado ve por que no. Despues manda
+  el estado inicial en trozos (~1,4 MB), y desde ahi los paquetes son de GekkoNet.
+- `sfex_net.c`: el anfitrion guarda en MODE SELECT, manda sus ajustes, memory cards y estado, y los
+  dos lo cargan. Al terminar, cada uno recupera sus ajustes y sus memory cards.
+- En cada cuadro GekkoNet da una lista (volver a tal cuadro, avanzar con tales botones, guardar).
+  Avanzar es dejar correr el juego hasta el proximo fin de cuadro; guardar y volver se hacen en el
+  primer punto entre dos bloques de codigo.
+- El que va adelantado corre hasta 3 % mas lento, para que los dos adivinen parecido.
+- Los dos comparan la suma de la memoria; si difiere, la partida se corta y queda en `sfex_port.log`.
 
-## Prueba del adaptador (ya pasa)
+## Pruebas de la red
 
-`tests/net/fake_bridge_test.c` reemplaza el runtime por un juego
-determinista diminuto con el mismo contrato. Dos procesos por UDP local, con
-botones distintos y ritmo distinto:
+- `--net-tape pelea.psxrpl`: cada lado juega las manos de su jugador en esa repeticion, y al final la
+  memoria y el reloj tienen que ser los de la repeticion.
+- `SFEX_NET_MASH=9000`: botones al azar por esos cuadros, desde MODE SELECT.
+- `SFEX_NET_LAG`, `SFEX_NET_JITTER` (ms) y `SFEX_NET_LOSS` (%): red mala simulada.
 
-```bash
-G=third_party/GekkoNet/GekkoLib
-cmake -S $G -B /tmp/gk -G Ninja && cmake --build /tmp/gk
-gcc -O2 -DGEKKONET_STATIC -I$G/include tests/net/fake_bridge_test.c \
-    src/net/sfex_gekko.c /tmp/gk/libGekkoNet_STATIC.a -lstdc++ -lpthread -o /tmp/fbt
-/tmp/fbt host 7001 127.0.0.1:7002 1200 & /tmp/fbt guest 7002 127.0.0.1:7001 1200
-```
+Resultados (26 dic 2026, dos copias en un PC):
 
-Resultado (5 dic 2026, 3 corridas): el hash del estado en un cuadro
-confirmado coincide en los dos procesos, con unos 400 rollbacks por corrida
-en el anfitrion y sin desync.
+| Prueba | Resultado |
+|---|---|
+| Dos peleas grabadas, sin lag y con 40 ms de ida, 15 de variacion y 3 % de perdida | iguales a la repeticion |
+| Ejecutable de Windows (Wine) contra el de Linux | igual a la repeticion |
+| 9.000 cuadros al azar, menus, cargas y peleas, con 30 ms, 20 de variacion y 2 % | sin diferencias; 539 vueltas atras de hasta 7 cuadros |
+| El otro se cierra de golpe | aviso en pantalla y el juego sigue |
+| Versiones distintas | rechazado con mensaje |
 
 ## Volver atras y jugar de nuevo (hecho, 26 dic 2026)
 
@@ -117,7 +121,8 @@ PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cu
 - **Pausas desde USB** (~330 ms cada ~144 cuadros, solo desde el pendrive). Las 30 capturas de "donde
   estaba" caen en el mismo sitio: el registro de estado (`sfex_statelog.c`), que escribe
   `sfex_state_log.bin` en cada cuadro de pelea y se encendia con un archivo `sfex_state_log.on` junto
-  al exe. Ahora solo se enciende con la variable SFEX_STATE_LOG=1. Por confirmar con una corrida mas.
+  al exe. Ahora solo se enciende con la variable SFEX_STATE_LOG=1. Confirmado: desde el pendrive,
+  16,69 ms por cuadro en todas las pruebas y sin esas pausas.
 - De paso, `sfex_port.log` lo escribe otro hilo en bloques (en Windows salia letra por letra) y el
   .exe y el disco se leen enteros al abrir.
 
@@ -131,27 +136,10 @@ PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cu
 - El tiempo de re-simular cambia mas entre dos corridas del mismo escenario (14: 1,21 y 1,65 ms)
   que entre escenarios: pesan mas los personajes y los supers.
 
-## Lo que hay que cuidar al conectar la red
+## Lo que falta
 
-- GekkoNet: subir el delay local en plena partida pierde botones (visto en KOF XI; el arreglo
-  son 2 lineas en `GekkoLib/src/input.cpp`). Revisar nuestra copia.
-- Los dos parten del mismo estado, el mismo disco y la misma build, con las mismas opciones de
-  las que escriben en la memoria del juego.
-- Las cargas de disco avanzan por cuadros del juego y no por reloj; probar con carga rapida.
-
-## Inicio de una partida online (idea acordada, 10 dic 2026)
-
-Con rollback los dos juegos deben partir del mismo estado exacto. Plan:
-
-1. La primera vez que el juego llega a MODE SELECT, el port guarda ese
-   estado por su cuenta (uno por build, en `saves/netplay/`). No se incluye
-   un estado fijo en el paquete: los savestates dependen de la build.
-2. Al conectarse, el anfitrion carga ese estado y se lo envia al invitado
-   (~2 MB). Los dos parten en MODE SELECT en el mismo cuadro y desde ahi
-   corre GekkoNet.
-3. Roles: anfitrion = P1 (maneja MODE SELECT y los menus), invitado = P2
-   (elige personaje en VERSUS y pelea). Si el juego deja que P2 mueva
-   MODE SELECT, se filtran sus botones fuera de la seleccion y la pelea.
-4. Mismos requisitos que las repeticiones: la misma build y el mismo dump;
-   si no coinciden se avisa antes de conectar. El estado lleva todo
-   desbloqueado. Cada pelea online queda grabada (repeticiones con P2).
+- Pagina NETPLAY en el menu, con la IP o un codigo de partida (sin cuenta).
+- Cambiar el delay en plena partida. GekkoNet pierde botones al subirlo (visto en KOF XI; el arreglo
+  son 2 lineas en `GekkoLib/src/input.cpp`): hoy el delay queda fijo al empezar.
+- Grabar las peleas en red, y espectadores.
+- Que P2 no mueva MODE SELECT, si el juego se lo permite.

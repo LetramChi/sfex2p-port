@@ -109,3 +109,4 @@ starvation_dump.jsonl
 /sfex_*.txt
 /sfex_*.log
 /sfex_state_log.bin
+netplay-ip.txt

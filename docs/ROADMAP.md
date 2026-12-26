@@ -17,11 +17,9 @@ Al 25 dic 2026. El detalle de lo hecho esta en [NATIVO.md](NATIVO.md); el plan a
 
 ## Lo que sigue
 
-1. **Juego en red con GekkoNet** (rollback). Hay una base probada con un juego falso
-   ([NETPLAY_GEKKONET.md](NETPLAY_GEKKONET.md)); el rollback del juego ya funciona;
-   falta conectar los dos y medir en cada PC.
-   - Partida desde un estado en MODE SELECT, con el anfitrion como P1.
-   - Conexion por codigo de partida, sin cuenta. Prueba en LAN primero.
+1. **Juego en red con GekkoNet** (rollback). Ya se juega entre dos PC por IP, desde MODE SELECT y con el
+   anfitrion como P1 ([NETPLAY_GEKKONET.md](NETPLAY_GEKKONET.md)). Falta:
+   - Pagina NETPLAY en el menu y conexion por codigo de partida, sin cuenta.
    - Modo arcade estilo Fightcade, delay ajustable y aviso de desconexion.
    - Espectadores, despues.
 2. **Repeticiones con controles a la vista**: barra de tiempo, retroceder y saltar. Hoy son teclas sin

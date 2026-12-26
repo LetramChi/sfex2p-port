@@ -13,10 +13,6 @@ volatile uint32_t g_psx_last_fn_entry;           /* donde estaba el juego; sfex_
 uint32_t          g_debug_last_store_pc;
 int               g_psx_cps_mode;                /* lo pone generated/SLUS_011.05_dispatch.c; nadie lo mira */
 
-/* --- red ----------------------------------------------------------------------- */
-/* El juego en red viene con GekkoNet (docs/NETPLAY_GEKKONET.md). */
-int psx_netplay_active(void) { return 0; }
-
 /* --- video de la consola (MDEC) --------------------------------------------- */
 /* El chip en reposo. Su seccion en savestates, repeticiones y comprobaciones de
  * red se conserva igual, byte por byte: los archivos anteriores siguen sirviendo

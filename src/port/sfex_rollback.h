@@ -7,6 +7,7 @@
  *                        Sin --replay mide la demo del titulo y cierra */
 #ifndef SFEX_ROLLBACK_H
 #define SFEX_ROLLBACK_H
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -24,6 +25,14 @@ int  sfex_rollback_testing(void);
 void sfex_rollback_frame_begin(void);           /* termino un cuadro; empieza lo del programa */
 void sfex_rollback_frame_end(void);             /* el juego sigue, con botones nuevos */
 void sfex_rollback_report(void);
+
+/* Para el juego en red: guardar y volver a un cuadro, solo entre dos bloques de codigo. Hay lugar
+ * para los ultimos SFEX_ROLLBACK_MOST + 2. sum: igual en dos PC que van iguales. */
+struct CPUState;
+int  sfex_moment_save(uint32_t slot, const struct CPUState* cpu, unsigned* sum);
+int  sfex_moment_load(uint32_t slot, struct CPUState* cpu);     /* queda repitiendo, sin imagen ni sonido */
+void sfex_moment_live(void);                                    /* deja de repetir */
+
 #ifdef __cplusplus
 }
 #endif
