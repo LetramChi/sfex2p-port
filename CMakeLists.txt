@@ -139,10 +139,6 @@ if(MINGW)
         $<$<CONFIG:Release>:-mwindows>                            # sin ventana de consola
         # Para poner nombre a las direcciones de sfex_crash.txt y del perfil (sfex_prof.c).
         "-Wl,-Map=${CMAKE_BINARY_DIR}/Street_Fighter_EX2_Plus.map")
-    # Desde un pendrive, el programa entero a memoria al abrir.
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    add_custom_command(TARGET sfex2plus POST_BUILD COMMAND
-        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_from_memory.py" "$<TARGET_FILE:sfex2plus>" VERBATIM)
 endif()
 
 # --- Juego en red con GekkoNet, en pausa (docs/NETPLAY_GEKKONET.md) ----------------------
