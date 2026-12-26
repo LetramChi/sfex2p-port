@@ -95,8 +95,32 @@ PC de desarrollo (2 nucleos, sin tarjeta de video, dibujo por CPU), tres peleas:
 
 Antes (psxrecomp, dic 2026): guardar 3,3-3,5 ms y 6-9 ms por cuadro re-simulado.
 
-**Falta medir en los dos PC de Pablo**, sobre todo el Acer: de ahi salen el delay y el tope de
-rollback de cada uno.
+PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cuadro, de 16,7 ms:
+
+| Rollback en todos los cuadros | LC-LAPTOP (Ryzen, RTX 3070 Ti) | MAXI-NTBK (Ryzen, RTX 3060) | MAXI-NTBK, desde pendrive |
+|---|---|---|---|
+| 1 | 3,9 ms | 6,1 ms | 8,3 ms |
+| 3 | 5,8 ms | 6,9 ms | 9,6 ms |
+| 5 | 8,2 ms | 8,6 ms | 11,6 ms |
+| 7 | 10,6 ms | 11,1 ms | 13,9 ms |
+
+- 0 diferencias en las 15 corridas.
+- La corrida lenta fue con el juego en un pendrive USB (D:): quedo en ~52 fps aunque el trabajo
+  cabia, y el juego base costo el triple. En una de las dos corridas el equipo partio con bateria;
+  el informe ahora anota bateria, pausas y esperas al disco.
+- En MAXI-NTBK hubo pausas sueltas de 0,5 a 5,5 s. No son del rollback (volver y repetir no pasa
+  de 122 ms). La musica y los archivos se leian del disco durante la pelea: ahora se lee todo por adelantado.
+- **Falta un PC con video integrado.**
+
+### Escenarios
+
+`--rollback-stage N` (1 a 19, orden de Director), sin `--replay`: espera la demo del titulo
+(Dhalsim contra Blanka), pone ese escenario, mide 1.500 cuadros y cierra.
+
+- 0 diferencias en los 19.
+- Dibujos por cuadro: de 814 (9 y 19) a 874 (15). Le siguen 16 (864), 12 y 18 (855).
+- El tiempo de re-simular cambia mas entre dos corridas del mismo escenario (14: 1,21 y 1,65 ms)
+  que entre escenarios: pesan mas los personajes y los supers.
 
 ## Lo que hay que cuidar al conectar la red
 

@@ -31,6 +31,7 @@
 #include "sfex_record.h"
 #include "sfex_heap.h"
 #include "sfex_log.h"
+#include "sfex_rollback.h"
 
 #define RAM_MODE        0x801EEAB0u
 #define MODE_PRACTICE   5u
@@ -67,6 +68,7 @@ static const uint8_t k_stage[19] = {
 enum { PICK_ORIGINAL = 0, PICK_RANDOM = -1 };
 static int s_pick;                    /* 0, -1 o 1..19 */
 static uint32_t s_rand;
+int sfex_test_stage;                  /* --rollback-stage: 1..19, en cualquier pelea */
 
 extern int sfex_jp_stage_active(void);    /* sfex_jp_stage.c */
 
@@ -113,6 +115,12 @@ static int practice(void) { return psx_mod_read_byte(RAM_MODE) == MODE_PRACTICE;
 static void lights_entry(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
+    if (sfex_test_stage && psx_mod_read_byte(RAM_STAGE)) {      /* 0: la presentacion */
+        psx_mod_write_byte(RAM_STAGE, k_stage[sfex_test_stage - 1]);
+        sfex_logf("rollback: escenario %d (0x%02X)\n", sfex_test_stage, k_stage[sfex_test_stage - 1]);
+        sfex_rollback_fight();
+        return;
+    }
     if (s_pick == PICK_ORIGINAL || !from(cpu, RET_LIGHTS) || !practice()) return;
     if (psx_mod_read_byte(RAM_STAGE) != STAGE_PRACTICE) return;
     if (replay_session_state() == REPLAY_PLAYING) return;

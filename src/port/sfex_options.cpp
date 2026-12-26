@@ -15,13 +15,16 @@
 #include "sfex_rollback.h"
 #include "sfex_cpu.h"
 #include "sfex_image.h"
+#include "sfex_log.h"
 #include "sfex_game.h"
 #include "sfex_options.h"
 #include "sfex_path.h"
 #include "../menu/menu_data.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -29,6 +32,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 extern "C" {
@@ -662,11 +666,63 @@ void     psx_mod_write_code_word(uint32_t a, uint32_t v)
 }
 
 /* ---- archivos del juego -------------------------------------------------------------------------------- */
+/* El juego lee musica y archivos en plena pelea: desde un pendrive o un disco dormido cada lectura
+ * lo frena. Al abrir el disco se lee todo una vez, aparte, y queda en la memoria que Windows usa
+ * para archivos. */
+}  // extern "C"
+namespace {
+class ReadAhead {
+public:
+    ~ReadAhead() { finish(); }
+    void start(const std::filesystem::path& path)
+    {
+        finish();
+        stop_ = false;
+        thread_ = std::thread([this, path] { run(path); });
+    }
+private:
+    void finish() { stop_ = true; if (thread_.joinable()) thread_.join(); }
+    void run(const std::filesystem::path& path)
+    {
+        namespace fs = std::filesystem;
+        const auto began = std::chrono::steady_clock::now();
+        std::error_code ec;
+        std::vector<fs::path> all;
+        if (path.extension() == ".map") {
+            for (fs::recursive_directory_iterator it(path.parent_path(), ec), end; !ec && it != end; it.increment(ec))
+                if (it->is_regular_file(ec)) all.push_back(it->path());
+        } else all.push_back(sfex_image_data(path));
+        std::vector<char> part(1u << 20);
+        uint64_t bytes = 0;
+        for (const fs::path& p : all) {
+            std::ifstream in(p, std::ios::binary);
+            while (!stop_ && in) {
+                in.read(part.data(), (std::streamsize)part.size());
+                bytes += (uint64_t)in.gcount();
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));   /* primero, el juego */
+            }
+        }
+        if (!stop_) sfex_logf("sfex: disco leido por adelantado: %u MB en %.1f s\n", (unsigned)(bytes >> 20),
+                              std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+    }
+    std::thread thread_;
+    std::atomic<bool> stop_{false};
+};
+ReadAhead s_ahead;
+/* Lo que el juego espero al disco (sfex_rollback.c lo informa). */
+struct DiscClock {
+    std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now();
+    ~DiscClock() { g_sfex_disc_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
+};
+}  // namespace
+extern "C" {
+double g_sfex_disc_ms;
 void* iso_open(const char* path)
 {
     auto* disc = new SfexImage();
     if (!disc->open(path).empty()) { delete disc; return nullptr; }
     s_early.close();
+    s_ahead.start(path);
     return s_mounted = disc;
 }
 void iso_close(void* disc)
@@ -674,7 +730,7 @@ void iso_close(void* disc)
     if (disc == s_mounted) s_mounted = nullptr;
     delete static_cast<SfexImage*>(disc);
 }
-int iso_mounted_read_raw(uint32_t lba, uint8_t* out) { return s_mounted && s_mounted->raw(lba, out); }
+int iso_mounted_read_raw(uint32_t lba, uint8_t* out) { DiscClock c; return s_mounted && s_mounted->raw(lba, out); }
 
 int psx_mod_disc_file_extent(const char* path, uint32_t* lba, uint32_t* size)
 {
@@ -689,6 +745,7 @@ int psx_mod_disc_file_extent(const char* path, uint32_t* lba, uint32_t* size)
 int psx_mod_read_disc_file(const char* path, void* out, uint32_t room, uint32_t* size)
 {
     SfexImage::File f;
+    DiscClock clock;
     *size = 0;
     if (!psx_mod_disc_file_extent(path, &f.lba, &f.bytes)) return 0;
     if (out && (room < f.bytes || !files()->read(f, (uint8_t*)out))) return 0;

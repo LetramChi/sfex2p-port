@@ -17,6 +17,7 @@
 #include "sfex_input.h"
 #include "sfex_kernel.h"
 #include "sfex_log.h"
+#include "sfex_record.h"
 #include "sfex_replay.h"
 #include "sfex_sdl.h"
 #include "sfex_state.h"
@@ -247,7 +248,11 @@ static uint32_t s_tests, s_bad, s_logged;
 
 typedef struct { double sum, most; uint32_t n; } Time;
 static Time     s_game, s_whole, s_work, s_save, s_load, s_resume, s_sim, s_edge, s_total;
+static uint64_t s_polygons;               /* incluye los que se repiten sin dibujar */
 static uint64_t s_pages, s_t_edge, s_t_sim, s_t_total, s_t_frame, s_t_resume;
+static double   s_disc_at, s_disc_most;
+static uint32_t s_pauses, s_disc_pauses;  /* cuadros de mas de 50 ms; los que esperaban al disco */
+static double   s_disc_sum;
 static double   s_save_last, s_check, s_spent;                  /* de la medicion misma: no cuenta */
 static uint32_t s_frames, s_no_edge, s_slow, s_rest_len;
 
@@ -292,29 +297,52 @@ static int differs(const Moment* m, const CPUState* cpu, uint32_t frame)
     return bad;
 }
 
+static void note_disc(double frame)
+{
+    const double ms = g_sfex_disc_ms - s_disc_at;
+    s_disc_at = g_sfex_disc_ms;
+    s_disc_sum += ms;
+    if (ms > s_disc_most) s_disc_most = ms;
+    s_pauses += frame > 50.0;
+    s_disc_pauses += frame > 50.0 && ms > frame / 2;
+}
+static const char* power(void)
+{
+    int percent = -1;
+    static char text[40];
+    const SDL_PowerState state = SDL_GetPowerInfo(NULL, &percent);
+    if (state != SDL_POWERSTATE_ON_BATTERY) return "con corriente";
+    snprintf(text, sizeof text, "con BATERIA (%d%%)", percent);
+    return text;
+}
 static void start_over(void)
 {
+    s_disc_at = g_sfex_disc_ms;
+    s_disc_sum = s_disc_most = 0;
+    s_pauses = s_disc_pauses = 0;
     s_game = s_whole = s_work = s_save = s_load = s_resume = s_sim = s_edge = s_total = (Time){ 0 };
     memset(&s_video, 0, sizeof s_video);
-    s_pages = 0;
+    s_pages = s_polygons = 0;
     s_tests = s_bad = s_frames = s_no_edge = s_slow = 0;
 }
 /* Al registro y, agregado al final, a rollback-result.txt al lado del ejecutable. */
 void sfex_rollback_report(void)
 {
     if (!s_back || !s_frames) return;
-    char text[1400];
+    char text[1700];
     snprintf(text, sizeof text,
-             "rollback %d%s: %u cuadros, %u vueltas, %u distintas, %u sin punto para guardar\n"
+             "rollback %d%s, escenario %d: %u cuadros, %u vueltas, %u distintas, %u sin punto para guardar\n"
              "  trabajo por cuadro %.2f ms (max %.1f) | cuadro completo %.2f ms (max %.1f), %u de mas de 20 ms\n"
              "  juego %.2f ms (max %.1f) | vuelta completa %.2f ms (max %.1f) | re-simular un cuadro %.2f ms (max %.1f)\n"
              "  guardar %.3f ms (max %.2f), %.0f paginas + %u KB | volver %.3f ms (max %.2f)\n"
-             "  al re-simular: %u cuadros, %u subidas, %u copias, %u filas repuestas, %u dibujos sobre texturas\n",
-             s_back, s_every ? " en todos los cuadros" : " cada tanto", s_frames, s_tests, s_bad, s_no_edge,
+             "  al re-simular: %u cuadros, %u subidas, %u copias, %u filas repuestas, %u dibujos sobre texturas\n"
+             "  dibujos por cuadro: %.0f | pausas de mas de 50 ms: %u, por el disco: %u | disco: %.0f ms en total, max %.1f | %s\n",
+             s_back, s_every ? " en todos los cuadros" : " cada tanto", sfex_test_stage, s_frames, s_tests, s_bad, s_no_edge,
              mean(&s_work), s_work.most, mean(&s_whole), s_whole.most, s_slow,
              mean(&s_game), s_game.most, mean(&s_total), s_total.most, mean(&s_sim), s_sim.most,
              mean(&s_save), s_save.most, s_save.n ? (double)s_pages / s_save.n : 0.0, s_rest_len / 1024u, mean(&s_load), s_load.most,
-             s_video.frames, s_video.puts, s_video.copies, s_video.late, s_video.odd);
+             s_video.frames, s_video.puts, s_video.copies, s_video.late, s_video.odd,
+             (double)s_polygons / (s_frames + s_video.frames), s_pauses, s_disc_pauses, s_disc_sum, s_disc_most, power());
     sfex_logf("%s", text);
     FILE* const f = fopen("rollback-result.txt", "a");
     if (f) { fputs(text, f); fclose(f); }
@@ -346,19 +374,36 @@ void sfex_rollback_frame_begin(void)
     }
     s_spent = s_check = 0;
 }
+static void demo_frame(void);
 void sfex_rollback_frame_end(void)
 {
     static int s_replay;
+    static uint64_t s_drawn;
+    uint64_t nop, fill, draw, env, copy;
     if (!s_back || g_sfex_resimulating) return;
     if (sfex_replay_playing() && !s_replay) { s_replay = 1; start_over(); }      /* antes solo hubo menus */
     if (s_due) { s_no_edge++; s_history = 0; }
-    if (s_t_frame) { const double ms = ms_since(s_t_frame); add(&s_whole, ms); s_slow += ms > 20.0; }
+    if (s_t_frame) { const double ms = ms_since(s_t_frame); add(&s_whole, ms); s_slow += ms > 20.0; note_disc(ms); }
     s_t_frame = s_t_edge = clock_now();
     s_now++;
     read_pads(&s_pads[s_now % SLOTS]);
     s_due = 1;
     sfex_state_wake();
     s_frames++;
+    demo_frame();
+    gpu_get_gp0_stats(&nop, &fill, &draw, &env, &copy);
+    s_polygons += draw - s_drawn;
+    s_drawn = draw;
+}
+
+static int s_demo;                        /* cuadros que faltan de la demo: 600 de carga y 1500 medidos */
+void sfex_rollback_fight(void) { if (!s_demo && !sfex_replay_playing()) s_demo = 2100; }
+static void demo_frame(void)
+{
+    if (!s_demo) return;
+    s_demo--;
+    if (s_demo == 1500) start_over();
+    if (!s_demo) replay_host_exit(0, "rollback-stage");
 }
 
 static int due(void) { return s_due || s_t_resume; }
