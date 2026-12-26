@@ -9,7 +9,7 @@ extern "C" {
 typedef struct SfexNetConfig {
     const char* peer;          /* NULL = anfitrion (P1); "ip" o "ip:puerto" = invitado (P2) */
     uint16_t port;
-    int delay;                 /* cuadros entre apretar y que el juego lo use, 1..8 */
+    int delay;                 /* cuadros entre apretar y que el juego lo use, 0..8 */
     int rollback;              /* cuantos cuadros se puede adelantar al rival, 1..8 */
     const char* tape;          /* prueba: jugar con los botones de una repeticion y comparar el final */
 } SfexNetConfig;
@@ -20,6 +20,9 @@ void   sfex_net_stop(const char* why);         /* why: aviso en pantalla, o NULL
 int    sfex_net_on(void);                      /* conectando o jugando */
 int    psx_netplay_active(void);               /* jugando */
 void   sfex_net_tick(void);                    /* termino un cuadro (sfex_rollback.c) */
+/* Botones ya jugados de un lado (apretado = 1), de a un cuadro y en orden, para los paneles.
+ * Los del rival salen unos cuadros despues, cuando ya no pueden cambiar. 0 = no hay mas. */
+int    sfex_net_next_hands(int player, uint16_t* pressed);
 double sfex_net_pace(void);                    /* por cuanto alargar el cuadro, si se va adelante */
 
 uint16_t sfex_host_local_pad(void);            /* sfex_host.cpp: los botones del jugador de este PC */

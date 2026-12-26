@@ -19,7 +19,7 @@ Los dos PC con el mismo ejecutable y el mismo disco.
 | `--net-host` | Espera al otro jugador; es P1 |
 | `--net-join IP[:puerto]` | Se conecta al anfitrion; es P2 |
 | `--net-port N` | Puerto UDP (7845) |
-| `--net-delay N` | Cuadros de delay propio, 1 a 8 (2) |
+| `--net-delay N` | Cuadros de delay propio, 0 a 8 (1; cada cuadro son 17 ms) |
 | `--net-rollback N` | Cuadros que se adivinan como maximo, 1 a 8 (6) |
 
 Las opciones se pueden agregar al final de los .bat. Con el juego en red no hay pausa, avance rapido
@@ -36,6 +36,8 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
   Avanzar es dejar correr el juego hasta el proximo fin de cuadro; guardar y volver se hacen en el
   primer punto entre dos bloques de codigo.
 - El que va adelantado corre hasta 3 % mas lento, para que los dos adivinen parecido.
+- Los paneles muestran los botones que uso la partida: los propios al momento y los del rival
+  `rollback + 1` cuadros despues, cuando ya no pueden cambiar.
 - Los dos comparan la suma de la memoria; si difiere, la partida se corta y queda en `sfex_port.log`.
 
 ## Pruebas de la red
@@ -135,6 +137,18 @@ PC de Pablo, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cu
 - Dibujos por cuadro: de 814 (9 y 19) a 874 (15). Le siguen 16 (864), 12 y 18 (855).
 - El tiempo de re-simular cambia mas entre dos corridas del mismo escenario (14: 1,21 y 1,65 ms)
   que entre escenarios: pesan mas los personajes y los supers.
+
+### En dos PC de verdad
+
+26 dic 2026, LC-LAPTOP (anfitrion) y Acer (invitado), los dos por wifi, delay 2, 20.925 cuadros:
+
+| | LC-LAPTOP | Acer |
+|---|---|---|
+| Ping | 17 a 28 ms | 17 a 33 ms |
+| Esperas al rival | 0 | solo en los primeros 1.800 cuadros |
+| Vueltas atras | 0 (el invitado casi no apreto botones) | 4, de 2,5 cuadros (max 5) |
+
+Sin diferencias. Se sentia pesado: con esa red sobra margen, y el delay de fabrica bajo a 1.
 
 ## Lo que falta
 

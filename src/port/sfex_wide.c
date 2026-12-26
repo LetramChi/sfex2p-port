@@ -28,6 +28,7 @@ void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 
 #include "sfex_game.h"
 #include "sfex_sdl.h"
+#include "../net/sfex_net.h"
 
 /* stb_image ya esta compilado dentro del runtime (sfex_icon.cpp, PNG y
  * JPEG); aca solo se declara lo que se usa. */
@@ -78,7 +79,7 @@ int sfex_wide_band_mode(void) { return s_enabled ? s_band : SFEX_BAND_EMPTY; }
 
 void sfex_wide_feed(uint32_t player, uint32_t pressed)
 {
-    if (player < 2) s_pressed[player] = pressed;
+    if (player < 2 && !psx_netplay_active()) s_pressed[player] = pressed;   /* en red: sfex_net_next_hands */
 }
 
 /* --- arte lateral ------------------------------------------------------------
@@ -925,20 +926,24 @@ static int16_t player_x(uint32_t base)
     return (int16_t)(psx_mod_read_byte(base + PLAYER_X) |
                      psx_mod_read_byte(base + PLAYER_X + 1) << 8);
 }
-static void update_motion(void)
+static void update_motion(int p)
 {
     if (!chars_valid()) return;
     int16_t x1 = player_x(RAM_PLAYER_P1), x2 = player_x(RAM_PLAYER_P2);
-    for (int p = 0; p < 2; p++) {
-        int right = p ? x2 < x1 : x1 < x2;
-        uint8_t rel = sfex_motion_relative(sfex_pad_dir(s_pressed[p]), right);
-        uint16_t atk = (uint16_t)(sfex_pad_buttons(s_pressed[p]) &
-                                  ~(SFEX_BTN_START | SFEX_BTN_SELECT));
-        if (sfex_motion_step(&s_motion[p], rel, atk)) {
-            sfex_panel_set_motion(p, s_motion[p].frames);
-            s_hist[p].version++;                          /* redibujar el panel */
-        }
+    int right = p ? x2 < x1 : x1 < x2;
+    uint8_t rel = sfex_motion_relative(sfex_pad_dir(s_pressed[p]), right);
+    uint16_t atk = (uint16_t)(sfex_pad_buttons(s_pressed[p]) &
+                              ~(SFEX_BTN_START | SFEX_BTN_SELECT));
+    if (sfex_motion_step(&s_motion[p], rel, atk)) {
+        sfex_panel_set_motion(p, s_motion[p].frames);
+        s_hist[p].version++;                              /* redibujar el panel */
     }
+}
+
+static void note_hands(int p)
+{
+    if (s_booted) sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
+    update_motion(p);
 }
 
 /* Pausa larga entre dos cuadros, para saber si el juego se congelo. */
@@ -978,10 +983,11 @@ void sfex_wide_vblank(void)
         for (int p = 0; p < 2; p++) s_pressed[p] = (uint16_t)~sio_get_pad_buttons_slot(p);
     /* El historial parte en el titulo: durante el arranque no hay nada que
      * mirar y el contador de cuadros en neutro solo confunde. */
-    if (s_booted)
-        for (int p = 0; p < 2; p++)
-            sfex_hist_push(&s_hist[p], sfex_pad_dir(s_pressed[p]), sfex_pad_buttons(s_pressed[p]));
-    update_motion();
+    for (int p = 0; p < 2; p++) {
+        uint16_t hands;
+        if (!psx_netplay_active()) note_hands(p);
+        else while (sfex_net_next_hands(p, &hands)) { s_pressed[p] = hands; note_hands(p); }  /* en red: lo que uso la partida */
+    }
     update_wins();
     {
         SfexReplayFrame rf;
