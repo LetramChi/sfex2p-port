@@ -2409,7 +2409,7 @@ static bool drain_host_events() {
 }
 
 static const char *g_replay_cli_path = nullptr;
-static SfexNetConfig s_net = { nullptr, 0, 1, 6, nullptr };
+static SfexNetConfig s_net = { nullptr, 0, -1, 6, nullptr };
 static bool s_net_wanted;
 /* sfex2p-port: this start loads a replay or a save state of its own. */
 extern "C" int psx_starts_from_file(void) {
@@ -2630,7 +2630,102 @@ static bool host_slow_hold(void) {
     return true;
 }
 
+/* La imagen del cuadro que el juego acaba de terminar. */
+static void show_frame(void) {
+    if (s_host_hold_image > 0) {
+        s_host_hold_image--;
+        return;
+    }
+
+    /* ---- Display from our VRAM ---- */
+    GpuDisplayInfo di;
+    gpu_get_display_info(&di);
+    if (s_force_present_after_load && g_gl_active)
+        gl_renderer_flush_cpu_uploads();
+    if (di.disabled || di.width == 0 || di.height == 0) {
+        /* After savestate load, always restage once even if we blanked
+         * earlier in the session -- otherwise the window keeps a stale
+         * pre-load frame while vblanks (and FPS) keep advancing. */
+        if (!s_disabled_frame_presented || s_force_present_after_load) {
+            s_disabled_frame_presented = true;
+            s_force_present_after_load = false;
+            if (g_gl_active) {
+                gl_renderer_present_blank();
+            } else {
+                if (!sdl_renderer && ensure_sw_sdl_present() != 0)
+                    return;
+                if (sdl_renderer) {
+                    SDL_SetRenderDrawColor(sdl_renderer, 0, 0, 0, 255);
+                    SDL_RenderClear(sdl_renderer);
+                    host_osd_draw_sdl(sdl_renderer);
+                    software_present_with_telemetry(sdl_renderer);
+                }
+            }
+        }
+        return;
+    }
+    s_disabled_frame_presented = false;
+    s_force_present_after_load = false;
+    if (g_gl_active) {
+        const uint64_t began = SDL_GetPerformanceCounter();
+        gl_renderer_present_vram((int)di.display_x, (int)di.display_y, (int)di.width, (int)di.height,
+                                 g_video_aa ? 1 : 0);
+        g_sfex_show_ms += (double)(SDL_GetPerformanceCounter() - began) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+        return;
+    }
+
+    /* Drawn by the CPU: one texture the size of the picture, stretched to the window. */
+    const int tex_scale = g_video_scale;
+    const int src_w = (int)di.width * tex_scale, src_h = (int)di.height * tex_scale;
+    if ((!sdl_renderer || !sdl_texture) && ensure_sw_sdl_present() != 0) return;
+    if (!ensure_sdl_pixel_buf_capacity((size_t)src_w * (size_t)src_h) ||
+        ensure_sdl_present_texture(src_w, src_h) != 0) return;
+    {
+    sfex_soft_picture(sdl_pixel_buf, src_w * (int)sizeof(uint32_t),
+                      (int)di.display_x, (int)di.display_y, (int)di.width, (int)di.height);
+    SDL_Rect src = { 0, 0, src_w, src_h };
+    SDL_UpdateTexture(sdl_texture, &src, sdl_pixel_buf, src_w * (int)sizeof(uint32_t));
+    /* One black row below, or linear sampling blends the bottom edge with old texels. */
+    if (src_h < sdl_texture_height) {
+        const std::vector<uint32_t> black((size_t)src_w, 0xFF000000u);
+        SDL_Rect pad = { 0, src_h, src_w, 1 };
+        SDL_UpdateTexture(sdl_texture, &pad, black.data(), src_w * (int)sizeof(uint32_t));
+    }
+    SDL_Rect dst = { 0, 0, g_logical_w, 480 * tex_scale };
+    SDL_SetRenderDrawColor(sdl_renderer, 0, 0, 0, 255);
+    SDL_RenderClear(sdl_renderer);
+    SDL_RenderCopy(sdl_renderer, sdl_texture, &src, &dst);
+    host_osd_draw_sdl(sdl_renderer);
+    s_sw_hold_src = src;
+    s_sw_hold_dst = dst;
+    s_sw_hold_valid = 1;
+
+    /* Vsync self-heal. PRESENTVSYNC is only armed when driver vsync owns
+     * cadence; the wall-clock pacer otherwise holds 59.94 Hz. Under some
+     * driver states (observed: NVIDIA GL with the swap queue wedged)
+     * SwapBuffers blocks ~1.5 s per present, dragging the whole
+     * emulation to ~0.7 fps for minutes (freeze dump 1781045865:
+     * 8/8 main-thread samples inside wglSwapBuffers). If presents
+     * block pathologically several times in a row, drop driver vsync
+     * for the rest of the session; wall-clock pacing takes over. */
+    {
+        const Uint64 t0 = SDL_GetPerformanceCounter();
+        software_present_with_telemetry(sdl_renderer);
+        const Uint64 t1 = SDL_GetPerformanceCounter();
+        const Uint64 freq = SDL_GetPerformanceFrequency();
+        const Uint64 present_ms = (t1 >= t0 && freq) ? ((t1 - t0) * 1000u) / freq : 0;
+        if (!psx_present_vsync_disabled() && present_ms > 250) {
+            if (psx_present_note_slow() >= 3 &&
+                SDL_RenderSetVSync(sdl_renderer, 0) == 0) {
+                psx_present_disable_vsync();
+            }
+        }
+    }
+    }
+}
+
 static void present_frame(void) {
+    sfex_lag_frame();
     ++s_host_vblank_serial;
     /* The guest just finished the previous input frame. A clean quit during
      * this host boundary can keep its exact terminal state until new input. */
@@ -2764,6 +2859,9 @@ static void present_frame(void) {
     }
 
     {
+        /* Primero la imagen y despues la espera: lo que se apreto se ve apenas esta calculado, no un
+         * cuadro despues. Con "Low latency input" apagado, al reves (cuadros mas parejos). */
+        if (g_low_latency_input) { show_frame(); sfex_lag_shown(); }
         if (!manual_turbo_active && present_should_wall_pace()) {
             sfex_pace(&s_next_frame, g_frame_period_ms * sfex_net_pace());
         }
@@ -2781,98 +2879,10 @@ static void present_frame(void) {
                                               sio_get_pad_buttons_slot(1), s2);
             }
         }
+        sfex_lag_read();
+        if (!g_low_latency_input) { show_frame(); sfex_lag_shown(); }
     }
 
-    if (s_host_hold_image > 0) {
-        s_host_hold_image--;
-        return;
-    }
-
-    /* ---- Display from our VRAM ---- */
-    GpuDisplayInfo di;
-    gpu_get_display_info(&di);
-    if (s_force_present_after_load && g_gl_active)
-        gl_renderer_flush_cpu_uploads();
-    if (di.disabled || di.width == 0 || di.height == 0) {
-        /* After savestate load, always restage once even if we blanked
-         * earlier in the session -- otherwise the window keeps a stale
-         * pre-load frame while vblanks (and FPS) keep advancing. */
-        if (!s_disabled_frame_presented || s_force_present_after_load) {
-            s_disabled_frame_presented = true;
-            s_force_present_after_load = false;
-            if (g_gl_active) {
-                gl_renderer_present_blank();
-            } else {
-                if (!sdl_renderer && ensure_sw_sdl_present() != 0)
-                    return;
-                if (sdl_renderer) {
-                    SDL_SetRenderDrawColor(sdl_renderer, 0, 0, 0, 255);
-                    SDL_RenderClear(sdl_renderer);
-                    host_osd_draw_sdl(sdl_renderer);
-                    software_present_with_telemetry(sdl_renderer);
-                }
-            }
-        }
-        return;
-    }
-    s_disabled_frame_presented = false;
-    s_force_present_after_load = false;
-    if (g_gl_active) {
-        const uint64_t began = SDL_GetPerformanceCounter();
-        gl_renderer_present_vram((int)di.display_x, (int)di.display_y, (int)di.width, (int)di.height,
-                                 g_video_aa ? 1 : 0);
-        g_sfex_show_ms += (double)(SDL_GetPerformanceCounter() - began) * 1000.0 / (double)SDL_GetPerformanceFrequency();
-        return;
-    }
-
-    /* Drawn by the CPU: one texture the size of the picture, stretched to the window. */
-    const int tex_scale = g_video_scale;
-    const int src_w = (int)di.width * tex_scale, src_h = (int)di.height * tex_scale;
-    if ((!sdl_renderer || !sdl_texture) && ensure_sw_sdl_present() != 0) return;
-    if (!ensure_sdl_pixel_buf_capacity((size_t)src_w * (size_t)src_h) ||
-        ensure_sdl_present_texture(src_w, src_h) != 0) return;
-    {
-    sfex_soft_picture(sdl_pixel_buf, src_w * (int)sizeof(uint32_t),
-                      (int)di.display_x, (int)di.display_y, (int)di.width, (int)di.height);
-    SDL_Rect src = { 0, 0, src_w, src_h };
-    SDL_UpdateTexture(sdl_texture, &src, sdl_pixel_buf, src_w * (int)sizeof(uint32_t));
-    /* One black row below, or linear sampling blends the bottom edge with old texels. */
-    if (src_h < sdl_texture_height) {
-        const std::vector<uint32_t> black((size_t)src_w, 0xFF000000u);
-        SDL_Rect pad = { 0, src_h, src_w, 1 };
-        SDL_UpdateTexture(sdl_texture, &pad, black.data(), src_w * (int)sizeof(uint32_t));
-    }
-    SDL_Rect dst = { 0, 0, g_logical_w, 480 * tex_scale };
-    SDL_SetRenderDrawColor(sdl_renderer, 0, 0, 0, 255);
-    SDL_RenderClear(sdl_renderer);
-    SDL_RenderCopy(sdl_renderer, sdl_texture, &src, &dst);
-    host_osd_draw_sdl(sdl_renderer);
-    s_sw_hold_src = src;
-    s_sw_hold_dst = dst;
-    s_sw_hold_valid = 1;
-
-    /* Vsync self-heal. PRESENTVSYNC is only armed when driver vsync owns
-     * cadence; the wall-clock pacer otherwise holds 59.94 Hz. Under some
-     * driver states (observed: NVIDIA GL with the swap queue wedged)
-     * SwapBuffers blocks ~1.5 s per present, dragging the whole
-     * emulation to ~0.7 fps for minutes (freeze dump 1781045865:
-     * 8/8 main-thread samples inside wglSwapBuffers). If presents
-     * block pathologically several times in a row, drop driver vsync
-     * for the rest of the session; wall-clock pacing takes over. */
-    {
-        const Uint64 t0 = SDL_GetPerformanceCounter();
-        software_present_with_telemetry(sdl_renderer);
-        const Uint64 t1 = SDL_GetPerformanceCounter();
-        const Uint64 freq = SDL_GetPerformanceFrequency();
-        const Uint64 present_ms = (t1 >= t0 && freq) ? ((t1 - t0) * 1000u) / freq : 0;
-        if (!psx_present_vsync_disabled() && present_ms > 250) {
-            if (psx_present_note_slow() >= 3 &&
-                SDL_RenderSetVSync(sdl_renderer, 0) == 0) {
-                psx_present_disable_vsync();
-            }
-        }
-    }
-    }
 }
 
 /* ---- Live video apply (host_overlay.h P4) ------------------------------- */

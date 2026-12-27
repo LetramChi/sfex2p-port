@@ -5,6 +5,7 @@
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
+#include "sfex_clock.h"
 #include "sfex_crash.h"
 
 #include <fcntl.h>
@@ -428,6 +429,8 @@ void sfex_crash_pause(int paused) { atomic_store(&s_paused, paused != 0); }
 void sfex_closing(const char* why)
 {
     if (atomic_exchange(&s_why_closing, why)) return;
+    double lag, most;
+    if (sfex_lag_take(&lag, &most)) sfex_logf("sfex: del control a la imagen %.1f ms (max %.0f)\n", lag, most);
     sfex_logf("sfex: closing: %s\n", why);
     sfex_log_flush();
 }

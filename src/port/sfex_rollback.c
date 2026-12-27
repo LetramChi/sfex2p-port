@@ -210,6 +210,7 @@ static void quiet_tex_rect(int x, int y, int w, int h, int a, int b, int c, int 
 { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)i; (void)r; s_video.odd += touches_tex(x, y, x + w - 1, y + h - 1); }
 static void quiet_line(int a, int b, uint16_t c, int d, int e, uint16_t f, int s) { (void)c; (void)f; (void)s; s_video.odd += touches_tex(a < d ? a : d, b < e ? b : e, a > d ? a : d, b > e ? b : e); }
 
+static uint16_t quiet_read(int x, int y) { return in_picture(x, y) ? s_real->read(x, y) : s_tex[y & 511][x & 1023]; }   /* la tarjeta va adelantada */
 static void follow_video(void)            /* desde ahora se anota lo que sube el juego */
 {
     if (s_real) return;
@@ -220,6 +221,7 @@ static void follow_video(void)            /* desde ahora se anota lo que sube el
     s_live.set_area = set_area; s_live.set_semi = set_semi; s_live.set_mask = set_mask;
     s_quiet = s_live;
     s_live.fill = live_fill; s_live.copy = live_copy; s_live.put = live_put; s_live.rect = live_rect;
+    s_quiet.read = quiet_read;
     s_quiet.fill = quiet_fill; s_quiet.copy = quiet_copy; s_quiet.put = quiet_put;
     s_quiet.triangle = quiet_triangle; s_quiet.tex_triangle = quiet_tex_triangle;
     s_quiet.rect = quiet_rect; s_quiet.tex_rect = quiet_tex_rect; s_quiet.line = quiet_line;

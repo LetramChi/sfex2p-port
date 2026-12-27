@@ -34,7 +34,7 @@ typedef int SOCKET;
 #include "sfex_log.h"
 #include "sfex_sdl.h"
 
-enum { VERSION = 1, HELLO = 1, REFUSE, WELCOME, PIECE, GOT };
+enum { VERSION = 1, HELLO = 1, REFUSE, WELCOME, PIECE, GOT, PING, PONG };
 enum { HEAD = 5, PIECE_BYTES = 1100, BATCH = 48, PACKET = 2048, MOST_BLOCK = 32 << 20 };
 #define HELLO_EVERY 200u
 #define AGAIN_AFTER 40u
@@ -78,6 +78,9 @@ static void send_own(int type, const void* a, size_t an, const void* b, size_t b
     if (bn) memcpy(p + HEAD + an, b, bn);
     send_raw(p, (int)(HEAD + an + bn));
 }
+enum { PINGS = 32, PING_EVERY = 50, PING_WAIT = 2000 };
+static int s_ping[PINGS], s_pings;
+static uint64_t s_ping_at, s_ready_at;
 static int is_own(const uint8_t* p, int n) { return n >= HEAD && !memcmp(p, "SFXN", 4); }
 
 static uint32_t pieces(void) { return (s_len + PIECE_BYTES - 1u) / PIECE_BYTES; }
@@ -143,7 +146,24 @@ static void own(const uint8_t* p, int n, const struct sockaddr_in* from)
         uint32_t got;
         memcpy(&got, d, 4);
         if (s_block && got <= pieces() && got > s_acked) { s_acked = got; s_ack_at = SDL_GetTicks(); }
+    } else if (!s_is_host && type == PING && n == 4) {
+        send_own(PONG, d, 4, NULL, 0);
+    } else if (s_is_host && type == PONG && n == 4) {
+        uint32_t sent;
+        memcpy(&sent, d, 4);
+        s_ping[s_pings++ % PINGS] = (int)((uint32_t)SDL_GetTicks() - sent);
     }
+}
+
+int sfex_link_ping(void)
+{
+    int v[PINGS];
+    const int n = s_pings < PINGS ? s_pings : PINGS;
+    if (!n) return -1;
+    memcpy(v, s_ping, sizeof v);
+    for (int i = 1; i < n; i++)
+        for (int k = i; k > 0 && v[k - 1] > v[k]; k--) { const int t = v[k]; v[k] = v[k - 1]; v[k - 1] = t; }
+    return v[n / 2];
 }
 
 /* Lee lo que llego. Lo propio se atiende aca; lo de GekkoNet va a `other`. */
@@ -251,7 +271,8 @@ void sfex_link_close(void)
     s_block = s_seen = NULL;
     s_len = s_acked = s_next = s_have = 0;
     s_have_peer = s_ready = s_failed = 0;
-    s_hello_at = 0;
+    s_hello_at = s_ping_at = s_ready_at = 0;
+    s_pings = 0;
 }
 
 static void push_pieces(void)
@@ -274,7 +295,16 @@ int sfex_link_poll(void)
         s_hello_at = SDL_GetTicks();
         send_own(HELLO, &version, 4, s_id, strlen(s_id) + 1u);
     }
+    if (s_is_host && s_ready && SDL_GetTicks() - s_ping_at >= PING_EVERY) {
+        const uint32_t now = (uint32_t)SDL_GetTicks();
+        s_ping_at = SDL_GetTicks();
+        send_own(PING, &now, 4, NULL, 0);
+    }
     push_pieces();
+    if (s_is_host && s_ready && s_pings < 8) {           /* medio segundo, para saber el ping */
+        if (!s_ready_at) s_ready_at = SDL_GetTicks();
+        if (SDL_GetTicks() - s_ready_at < PING_WAIT) return 0;
+    }
     return s_ready;
 }
 

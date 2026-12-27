@@ -19,7 +19,7 @@ Los dos PC con el mismo ejecutable y el mismo disco.
 | `--net-host` | Espera al otro jugador; es P1 |
 | `--net-join IP[:puerto]` | Se conecta al anfitrion; es P2 |
 | `--net-port N` | Puerto UDP (7845) |
-| `--net-delay N` | Cuadros de delay propio, 0 a 8 (1; cada cuadro son 17 ms) |
+| `--net-delay N` | Cuadros de delay propio, 0 a 8 (cada uno son 17 ms). Sin esto lo elige el anfitrion segun el ping, para los dos |
 | `--net-rollback N` | Cuadros que se adivinan como maximo, 1 a 8 (6) |
 
 Las opciones se pueden agregar al final de los .bat. Con el juego en red no hay pausa, avance rapido
@@ -35,7 +35,14 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
 - En cada cuadro GekkoNet da una lista (volver a tal cuadro, avanzar con tales botones, guardar).
   Avanzar es dejar correr el juego hasta el proximo fin de cuadro; guardar y volver se hacen en el
   primer punto entre dos bloques de codigo.
-- El que va adelantado corre hasta 3 % mas lento, para que los dos adivinen parecido.
+- El que va adelantado corre hasta 3 % mas lento, para que los dos adivinen parecido. Corrige desde
+  0,15 cuadros: con 0,75 los dos quedaban a mas de un cuadro y uno solo hacia todos los rollbacks.
+- **Delay automatico**: el anfitrion mide el ping medio segundo antes de empezar. Hasta 45 ms (medidos;
+  leer una vez por cuadro suma unos 16), delay 0; hasta 100, 1; hasta 160, 2; mas, 3.
+- **La foto de la pantalla de VS**: antes de cada pelea el juego lee la pantalla (512 x 240) a su memoria,
+  le prende el bit 15 y la vuelve a subir. Si eso caia en un cuadro rehecho sin dibujar, la foto era otra
+  y los dos PC quedaban distintos. En red el juego recibe una marca, igual en los dos, y al subirla cada
+  PC pone su foto (`shot_*` en sfex_gpu.c).
 - Los paneles muestran los botones que uso la partida: los propios al momento y los del rival
   `rollback + 1` cuadros despues, cuando ya no pueden cambiar.
 - Los dos comparan la suma de la memoria; si difiere, la partida se corta y queda en `sfex_port.log`.
@@ -54,6 +61,8 @@ Resultados (26 dic 2026, dos copias en un PC):
 | Dos peleas grabadas, sin lag y con 40 ms de ida, 15 de variacion y 3 % de perdida | iguales a la repeticion |
 | Ejecutable de Windows (Wine) contra el de Linux | igual a la repeticion |
 | 9.000 cuadros al azar, menus, cargas y peleas, con 30 ms, 20 de variacion y 2 % | sin diferencias; 539 vueltas atras de hasta 7 cuadros |
+| 14.000 cuadros al azar, con 45 ms, 25 de variacion y 3 %, delay 1 | sin diferencias; unas 1.800 vueltas de 3,3 cuadros en cada lado |
+| OpenGL contra Software, entrando a una pelea | sin diferencias |
 | El otro se cierra de golpe | aviso en pantalla y el juego sigue |
 | Versiones distintas | rechazado con mensaje |
 
@@ -149,6 +158,18 @@ PC de LetramChi, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo po
 | Vueltas atras | 0 (el invitado casi no apreto botones) | 4, de 2,5 cuadros (max 5) |
 
 Sin diferencias. Se sentia pesado: con esa red sobra margen, y el delay de fabrica bajo a 1.
+
+Segunda partida, delay 1, 26.795 cuadros y 3 peleas: 60 FPS en los dos, 6 y 7 cuadros sobre 20 ms, 1 vuelta
+atras en Laptop A y 669 de un cuadro en el Acer. Seguia sintiendose mas pesado que sin red.
+
+## Del control a la imagen
+
+Cada cuadro se calculaba, se esperaba su turno y recien ahi se mostraba. Ahora se muestra apenas esta
+listo y se espera despues, con y sin red (ADVANCED > Low latency input; apagado, vuelve lo anterior). El
+log dice cuanto pasa entre leer el control y mostrar el cuadro que lo uso. En el PC de desarrollo, sin
+tarjeta de video: 49 ms antes y 31 despues; con resolucion 1x y en red, 11 a 12 ms.
+
+El juego tarda ademas lo suyo en reaccionar. Adelantarlo (run-ahead) queda para despues de medirlo.
 
 ## Lo que falta
 

@@ -41,7 +41,7 @@ const Setting kSettings[] = {
      * doble: apagado, manda el reloj interno a 59.94 Hz. */
     {"video.vsync", "off", Choice, 0, 0, "off,on,adaptive,vrr"},
     {"video.low_latency_input", "true", Flag, 0, 0, "", "General", "Low latency input", "",
-     "Reads the controller again right before each frame, so buttons answer sooner."},
+     "Reads the controller as late as possible and shows each frame as soon as it is ready."},
     {"video.internal_resolution", "4x", Choice, 0, 0, kScales, "Display", "Internal resolution", "",
      "1x is native; 4x is used until you choose. Hardware and memory limits may reduce the effective scale."},
     /* sfex_card.h. Fuera de Windows no se ofrece. */

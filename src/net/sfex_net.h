@@ -9,7 +9,7 @@ extern "C" {
 typedef struct SfexNetConfig {
     const char* peer;          /* NULL = anfitrion (P1); "ip" o "ip:puerto" = invitado (P2) */
     uint16_t port;
-    int delay;                 /* cuadros entre apretar y que el juego lo use, 0..8 */
+    int delay;                 /* cuadros entre apretar y que el juego lo use, 0..8; -1 = segun el ping */
     int rollback;              /* cuantos cuadros se puede adelantar al rival, 1..8 */
     const char* tape;          /* prueba: jugar con los botones de una repeticion y comparar el final */
 } SfexNetConfig;

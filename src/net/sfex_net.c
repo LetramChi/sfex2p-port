@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "sfex_clock.h"
 #include "sfex_console.h"
 #include "sfex_game.h"
 #include "sfex_hash.h"
@@ -28,7 +29,7 @@
 #include "sfex_state.h"
 
 enum { OFF, FINDING, AT_MENU, SAVING, SENDING, RECEIVING, LOADING, PLAYING };
-enum { CARD = 128 * 1024, HEAD_BYTES = 4 + REPLAY_FILE_SETTINGS_MAX, EVENTS = 64, NOTHING = -100 };
+enum { CARD = 128 * 1024, HEAD_BYTES = 4 + REPLAY_FILE_SETTINGS_MAX, EVENTS = 64, NOTHING = -100, AUTO = -1 };
 #define TIMEOUT_MS 12000u
 
 static int s_phase, s_is_host, s_delay, s_rollback, s_told;
@@ -78,7 +79,7 @@ int sfex_net_start(const SfexNetConfig* c)
     }
     if (!sfex_link_open(c->peer, c->port ? c->port : SFEX_NET_PORT, id)) { say(sfex_link_error(), 5000); sfex_link_close(); return 0; }
     s_is_host = !c->peer;
-    s_delay = c->delay < 0 ? 0 : c->delay > 8 ? 8 : c->delay;
+    s_delay = c->delay < 0 ? AUTO : c->delay > 8 ? 8 : c->delay;
     s_rollback = c->rollback < 1 ? 1 : c->rollback > 8 ? 8 : c->rollback;
     s_phase = FINDING;
     s_mash = getenv("SFEX_NET_MASH") ? atoi(getenv("SFEX_NET_MASH")) : 0;
@@ -98,6 +99,9 @@ static void report(void)
               s_frames, n.avg_ping, n.jitter, r.total_count, r.avg_frames, s_most_back, s_waits, gekko_frames_ahead(s_session));
     if (s_t_count)
         sfex_logf("red: %.2f ms por cuadro (max %.0f), %u de %u pasaron de 20 ms\n", s_t_sum / s_t_count, s_t_most, s_t_slow, s_t_count);
+    double lag, most;
+    if (sfex_lag_take(&lag, &most))
+        sfex_logf("red: del control a la imagen %.1f ms (max %.0f), mas %d cuadros de delay\n", lag, most, s_delay);
     s_t_sum = s_t_most = 0;
     s_t_count = s_t_slow = 0;
     s_reported = s_frames;
@@ -126,10 +130,17 @@ void sfex_net_stop(const char* why)
 }
 
 /* --- antes de jugar -------------------------------------------------------------------------------- */
+/* El ping se mide una vez por cuadro en cada lado: trae unos 16 ms de mas. Hasta un cuadro de ida no
+ * hace falta delay; de ahi, uno mas por cada ~50 ms, y el resto lo cubre volver atras. */
+static int delay_for(int ping) { return ping < 0 ? 1 : ping <= 45 ? 0 : ping <= 100 ? 1 : ping <= 160 ? 2 : 3; }
+
 static int pack(uint8_t* state, size_t len, const uint8_t* cards, uint32_t mask)
 {
     s_start_len = HEAD_BYTES + 2u * CARD + len;
     s_start = calloc(1, s_start_len);
+    const int ping = sfex_link_ping();
+    mask |= (uint32_t)delay_for(ping) << 8;                  /* para los dos, salvo quien eligio el suyo */
+    sfex_logf("red: ping antes de empezar %d ms, delay sugerido %d\n", ping, delay_for(ping));
     if (s_start) {
         memcpy(s_start, &mask, 4);
         replay_host_settings_capture((char*)s_start + 4, REPLAY_FILE_SETTINGS_MAX);
@@ -144,6 +155,7 @@ static void enter(void)
     uint32_t mask;
     if (s_start_len <= HEAD_BYTES + 2u * CARD) { sfex_net_stop("Netplay: the starting state is damaged"); return; }
     memcpy(&mask, s_start, 4);
+    if (s_delay == AUTO) s_delay = (int)(mask >> 8 & 7u);
     s_start[HEAD_BYTES - 1] = 0;
     s_phase = LOADING;
     replay_host_settings_apply((const char*)s_start + 4, differs, sizeof differs);
@@ -157,6 +169,8 @@ static const SfexStateProbe k_probe = { due, at_edge };
 
 static void begin(void)
 {
+    double skip[2];
+    sfex_lag_take(&skip[0], &skip[1]);                       /* el informe es solo de la partida */
     GekkoConfig c = { 0 };
     GekkoNetAddress peer = { (void*)sfex_link_peer(), (unsigned)strlen(sfex_link_peer()) };
     c.num_players = 2;
@@ -187,7 +201,9 @@ static void begin(void)
     s_tape_ok = -1;
     s_phase = PLAYING;
     g_sfex_state_probe = &k_probe;
-    say(s_is_host ? "Netplay: connected, you are P1" : "Netplay: connected, you are P2", 3500);
+    char text[80];
+    snprintf(text, sizeof text, "Netplay: connected, you are P%d (delay %d)", s_is_host ? 1 : 2, s_delay);
+    say(text, 3500);
 }
 
 static void playing(void);
@@ -403,7 +419,7 @@ double sfex_net_pace(void)
 {
     if (s_phase != PLAYING) return 1.0;
     const double ahead = gekko_frames_ahead(s_session);
-    return ahead < 0.75 ? 1.0 : ahead > 4.0 ? 1.03 : 1.0 + ahead * 0.0075;
+    return ahead < 0.15 ? 1.0 : ahead > 3.0 ? 1.03 : 1.0 + ahead * 0.01;
 }
 
 /* El primer punto entre dos bloques despues de un fin de cuadro. */

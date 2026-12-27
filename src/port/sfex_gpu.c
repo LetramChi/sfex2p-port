@@ -9,6 +9,7 @@
  *
  * Se conservan los nombres gpu_* porque por ahi entran las escrituras del codigo
  * traducido, los estados guardados y la presentacion en pantalla. */
+#include "../net/sfex_net.h"
 #include "sfex_console.h"
 
 #include "sfex_game.h"
@@ -447,6 +448,35 @@ static void area(uint16_t* x, uint16_t* y, uint16_t* w, uint16_t* h)
     *w = (uint16_t)(s_cmd[2] & 0x3FF ? s_cmd[2] & 0x3FF : VRAM_W);
     *h = (uint16_t)(s_cmd[2] >> 16 & (VRAM_H - 1) ? s_cmd[2] >> 16 & (VRAM_H - 1) : VRAM_H);
 }
+/* En red. Antes de cada pelea el juego se guarda una foto de la pantalla (la de VS) y despues la vuelve
+ * a subir. Esos pixeles quedarian en su memoria, que tiene que ser igual en los dos PC, y dependen de
+ * la tarjeta y de si el cuadro se dibujo o se rehizo sin imagen. Entonces recibe una marca, cada par de
+ * pixeles dice de donde salio, y al subirla se cambia por la foto de este PC (el juego le prende el bit
+ * 15 a cada pixel: se respeta). */
+enum { SHOT_W = 512, SHOT_H = 480 };
+static uint16_t s_shot[SHOT_H][SHOT_W];
+static int in_shot(int x, int y) { return x < SHOT_W && y < SHOT_H; }
+static uint16_t shot_mark(int x, int y) { return (uint16_t)(x & 1 ? 0x5A00 | x >> 1 : 0x2400 | y); }
+static void shot_take(int x, int y, int w, int h)
+{
+    for (int r = y; r < y + h && r < SHOT_H; r++)
+        for (int c = x; c < x + w && c < SHOT_W; c++) s_shot[r][c] = sfex_draw->read(c, r);
+}
+static int shot_give(uint16_t* p, int n)                  /* una fila que sube el juego */
+{
+    int given = 0;
+    for (int i = 0; i + 1 < n; ) {
+        const int y = p[i] & 0x1FF, x = (p[i + 1] & 0xFF) * 2;
+        int run = 0;                                      /* cuantos seguidos: una textura puede parecerse en dos */
+        while (i + run + 1 < n && x + run < SHOT_W && y < SHOT_H && 
+               (p[i + run] & 0x7FFF) == shot_mark(0, y) && (p[i + run + 1] & 0x7FFF) == shot_mark(x + run + 1, y)) run += 2;
+        if (run < 16) run = 0;
+        for (int k = 0; k < run; k++) p[i + k] = s_shot[y][x + k] | (p[i + k] & 0x8000);
+        given += run;
+        i += run ? run : 2;
+    }
+    return given;
+}
 static void upload_begin(void)
 {
     area(&s_up_x, &s_up_y, &s_up_w, &s_up_h);
@@ -459,6 +489,13 @@ static void upload_end(void)
     for (uint32_t r = 0; r < s_up_h; r++)
         for (uint32_t c = 0; c < s_up_w; c++)
             s_up_pixels[r * s_up_w + c] = s_vram[((s_up_y + r) % VRAM_H) * VRAM_W + (s_up_x + c) % VRAM_W];
+    if (psx_netplay_active()) {
+        int given = 0;
+        for (uint32_t r = 0; r < s_up_h; r++) given += shot_give(s_up_pixels + r * s_up_w, s_up_w);
+        for (uint32_t r = 0; given && r < s_up_h; r++)
+            for (uint32_t c = 0; c < s_up_w; c++)
+                s_vram[((s_up_y + r) % VRAM_H) * VRAM_W + (s_up_x + c) % VRAM_W] = s_up_pixels[r * s_up_w + c];
+    }
     sfex_draw->put(s_up_x, s_up_y, s_up_w, s_up_h, s_up_pixels);
     s_state = IDLE;
     s_up_left = 0;
@@ -484,14 +521,15 @@ static void read_begin(void)
     area(&s_rd_x, &s_rd_y, &s_rd_w, &s_rd_h);
     s_rd_col = s_rd_row = 0;
     s_rd_active = 1;
+    if (psx_netplay_active()) shot_take(s_rd_x, s_rd_y, s_rd_w, s_rd_h);
 }
 uint32_t gpu_read_gpuread(void)
 {
     uint32_t word = 0;
     if (!s_rd_active) return s_answer;
     for (int i = 0; i < 2; i++) {
-        word |= (uint32_t)sfex_draw->read((s_rd_x + s_rd_col) % (int)VRAM_W, (s_rd_y + s_rd_row) % (int)VRAM_H)
-                << (i * 16);
+        const int x = (s_rd_x + s_rd_col) % (int)VRAM_W, y = (s_rd_y + s_rd_row) % (int)VRAM_H;
+        word |= (uint32_t)(psx_netplay_active() && in_shot(x, y) ? shot_mark(x, y) : sfex_draw->read(x, y)) << (i * 16);
         if (++s_rd_col == s_rd_w) {
             if (s_rd_row + 1 == s_rd_h) s_rd_active = 0;
             else { s_rd_row++; s_rd_col = 0; }

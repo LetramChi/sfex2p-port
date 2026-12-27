@@ -8,6 +8,11 @@ extern "C" {
 void sfex_sleep_us(unsigned us);
 /* Espera a *next y lo corre un periodo. *next = 0: empezar desde ahora. */
 void sfex_pace(uint64_t* next, double period_ms);
+/* Cuanto pasa entre leer los controles y mostrar el cuadro que los uso. */
+void sfex_lag_frame(void);              /* el juego termino un cuadro */
+void sfex_lag_read(void);               /* se leyeron los controles del siguiente */
+void sfex_lag_shown(void);              /* se mostro el que termino */
+int  sfex_lag_take(double* mean_ms, double* most_ms);   /* desde la ultima vez; 0 = sin datos */
 void sfex_presented(void);              /* se acaba de mostrar un cuadro */
 void sfex_present_rate(double* fps, unsigned* hitches, unsigned* worst_ms);
 /* Pantallas que traban el juego al sincronizar: a la tercera se apaga (sfex_gl_present.c). */

@@ -24,6 +24,7 @@ void sfex_link_send(const uint8_t* data, size_t len);
 int  sfex_link_sent(void);
 int  sfex_link_received(uint8_t** data, size_t* len);   /* el bloque es de quien lo pide (free) */
 int  sfex_link_percent(void);
+int  sfex_link_ping(void);              /* anfitrion: ms de ida y vuelta, el del medio; -1 = sin datos */
 
 /* Para GekkoNet: struct GekkoNetAdapter*, y la direccion del rival. */
 void* sfex_link_adapter(void);

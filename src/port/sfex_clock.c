@@ -72,6 +72,32 @@ void sfex_pace(uint64_t* next, double period_ms)
     g_sfex_slept_ms += (double)(now - began) * 1000.0 / (double)freq;
 }
 
+/* --- del control a la imagen ---------------------------------------------------------- */
+static uint64_t s_read_at, s_used_at;
+static double s_lag_sum, s_lag_most;
+static unsigned s_lag_count;
+
+void sfex_lag_frame(void) { s_used_at = s_read_at; }
+void sfex_lag_read(void) { s_read_at = SDL_GetPerformanceCounter(); }
+void sfex_lag_shown(void)
+{
+    if (!s_used_at) return;
+    const double ms = (double)(SDL_GetPerformanceCounter() - s_used_at) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+    if (ms > 200.0) return;                              /* una pausa */
+    s_lag_sum += ms;
+    s_lag_count++;
+    if (ms > s_lag_most) s_lag_most = ms;
+}
+int sfex_lag_take(double* mean_ms, double* most_ms)
+{
+    if (!s_lag_count) return 0;
+    *mean_ms = s_lag_sum / s_lag_count;
+    *most_ms = s_lag_most;
+    s_lag_sum = s_lag_most = 0;
+    s_lag_count = 0;
+    return 1;
+}
+
 /* --- cada cuanto se muestra ---------------------------------------------------------- */
 /* Escribe el hilo que muestra; lee el del juego, una vez por segundo. */
 #define SHOWN 1024u
