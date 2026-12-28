@@ -84,7 +84,7 @@ list(TRANSFORM SFEX_PORT PREPEND "src/port/")
 # El menu F1 y sus controles (de recomp-ui; src/menu/LICENSE) y la biblioteca que lo dibuja.
 set(SFEX_MENU
     src/menu/psx_menu_provider.cpp src/menu/psx_menu_provider_imgui.cpp
-    src/menu/psx_menu_controls.cpp src/menu/psx_menu_panel.cpp
+    src/menu/psx_menu_controls.cpp src/menu/psx_menu_panel.cpp src/menu/psx_menu_netplay.cpp
     src/menu/recomp_runtime_ui.c src/menu/recomp_runtime_settings.c
     src/menu/psx_binds.c src/menu/psx_pad_binds.c src/menu/pad_binds.c src/menu/launcher_ini.c)
 set(SFEX_IMGUI
@@ -145,7 +145,8 @@ endif()
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(NO_ASIO_BUILD ON CACHE BOOL "" FORCE)                          # el puerto lo maneja sfex_link.c
 add_subdirectory(third_party/GekkoNet/GekkoLib gekkonet EXCLUDE_FROM_ALL)
-target_sources(sfex2plus PRIVATE src/net/sfex_link.c src/net/sfex_net.c)
+target_sources(sfex2plus PRIVATE src/net/sfex_link.c src/net/sfex_net.c
+    src/net/room/line.c src/net/room/meet.c src/net/room/room.c)       # los mismos de KOF XI United
 target_include_directories(sfex2plus PRIVATE src/net src/port)
 target_link_libraries(sfex2plus PRIVATE GekkoNet)
 if(WIN32)
@@ -157,4 +158,4 @@ execute_process(COMMAND git rev-parse --short=10 HEAD WORKING_DIRECTORY "${CMAKE
 if(NOT SFEX_REV)
     set(SFEX_REV "dev")
 endif()
-set_source_files_properties(src/net/sfex_net.c PROPERTIES COMPILE_DEFINITIONS "SFEX_NET_BUILD=\"${SFEX_REV}\"")
+set_source_files_properties(src/net/sfex_net.c src/net/room/room.c PROPERTIES COMPILE_DEFINITIONS "SFEX_NET_BUILD=\"${SFEX_REV}\"")

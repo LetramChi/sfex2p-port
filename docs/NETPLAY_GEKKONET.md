@@ -1,23 +1,27 @@
 # Netplay con GekkoNet
 
-> **Estado (26 dic 2026):** se juega entre dos PC conociendo la IP (red local o puerto abierto).
-> Falta la pagina del menu y conectarse por codigo.
+> **Estado (28 dic 2026):** se juega por internet con un codigo de 6 letras, sin IP ni abrir puertos.
+> Probado aqui con dos casas simuladas; falta entre dos casas de verdad.
 
 Codigo propio en `src/net/`; GekkoNet decide que cuadros volver y repetir. Del netplay de psxrecomp
 no se usa nada.
 
-## Como se juega hoy
+## Como se juega
 
-Los dos PC con el mismo ejecutable y el mismo disco.
+Los dos PC con la misma version, el mismo disco y las mismas opciones en F1 > GAME.
 
-1. Anfitrion (P1): `netplay-host.bat`. Muestra la IP del PC.
-2. Invitado (P2): `netplay-join.bat`, y escribe esa IP.
-3. El anfitrion entra a MODE SELECT. Ahi los dos quedan en el mismo punto y empieza.
+1. Uno abre **F1 > NETPLAY > Create room**. Es P1. El codigo queda copiado: se lo manda al otro.
+2. El otro, **Join with a code**. Es P2. En la misma casa la sala aparece sola: basta aceptar.
+3. A los 3 segundos empieza en MODE SELECT, que maneja P1. Si P1 aun no habia pasado por ahi con la sala
+   abierta, el juego le pide ir.
+
+Por IP, sin servidor, siguen `netplay-host.bat` y `netplay-join.bat`, o:
 
 | Opcion | |
 |---|---|
 | `--net-host` | Espera al otro jugador; es P1 |
 | `--net-join IP[:puerto]` | Se conecta al anfitrion; es P2 |
+| `--net-room host`, `--net-room CODIGO` | Lo mismo que el menu: abrir una sala o entrar |
 | `--net-port N` | Puerto UDP (7845) |
 | `--net-delay N` | Cuadros de delay propio, 0 a 8 (cada uno son 17 ms). Sin esto lo elige el anfitrion segun el ping, para los dos |
 | `--net-rollback N` | Cuadros que se adivinan como maximo, 1 a 8 (6) |
@@ -27,9 +31,14 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
 
 ## Como funciona
 
-- `sfex_link.c`: un solo puerto UDP. Primero un saludo propio que compara version del port, disco y
-  opciones que escriben en la memoria del juego; si difieren, el invitado ve por que no. Despues manda
-  el estado inicial en trozos (~1,4 MB), y desde ahi los paquetes son de GekkoNet.
+- `room/`: la sala. Son los archivos de KOF XI United (`docs/netplay.md` de kofxi-dev explica por que son
+  asi) y deberian seguir iguales en los dos; lo propio de este juego esta en `room/release.h`.
+  `meet.c` pregunta como se ve este PC desde afuera (STUN) y le da esas direcciones al servidor de codigos;
+  los dos llaman a la vez y cada router deja entrar la respuesta. El servidor es
+  `kofxi-match.kofxi.workers.dev`, el mismo de los otros ports: solo presenta a los jugadores.
+- `sfex_link.c`: sigue por el mismo puerto y con la clave que hizo la sala (todo cerrado; por IP, abierto).
+  Un saludo compara version, disco y opciones que escriben en la memoria del juego, y dice cual difiere.
+  Despues manda el estado inicial comprimido (~1 MB) a la velocidad que aguante la subida de esa casa.
 - `sfex_net.c`: el anfitrion guarda en MODE SELECT, manda sus ajustes, memory cards y estado, y los
   dos lo cargan. Al terminar, cada uno recupera sus ajustes y sus memory cards.
 - En cada cuadro GekkoNet da una lista (volver a tal cuadro, avanzar con tales botones, guardar).
@@ -38,7 +47,7 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
 - El que va adelantado corre hasta 3 % mas lento, para que los dos adivinen parecido. Corrige desde
   0,15 cuadros: con 0,75 los dos quedaban a mas de un cuadro y uno solo hacia todos los rollbacks.
 - **Delay automatico**: el anfitrion mide el ping medio segundo antes de empezar. Hasta 45 ms (medidos;
-  leer una vez por cuadro suma unos 16), delay 0; hasta 100, 1; hasta 160, 2; mas, 3.
+  leer una vez por cuadro suma unos 16), delay 0; hasta 100, 1; hasta 160, 2; hasta 230, 3; hasta 280, 4; mas, 5.
 - **La foto de la pantalla de VS**: antes de cada pelea el juego lee la pantalla (512 x 240) a su memoria,
   le prende el bit 15 y la vuelve a subir. Si eso caia en un cuadro rehecho sin dibujar, la foto era otra
   y los dos PC quedaban distintos. En red el juego recibe una marca, igual en los dos, y al subirla cada
@@ -53,6 +62,21 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
   memoria y el reloj tienen que ser los de la repeticion.
 - `SFEX_NET_MASH=9000`: botones al azar por esos cuadros, desde MODE SELECT.
 - `SFEX_NET_LAG`, `SFEX_NET_JITTER` (ms) y `SFEX_NET_LOSS` (%): red mala simulada.
+
+- `SFEX_NET_UPLOAD` (KB/s): subida de la casa, con la cola de un router.
+- `tools/nettest/up.sh cone cone`: dos casas con sus routers en un Linux; `strict`, un router estricto.
+  `SFEX_MATCH_SERVER` y `SFEX_STUN` apuntan a los servidores de prueba.
+
+Por internet (28 dic 2026, dos casas simuladas y el servidor de codigos de verdad corriendo ahi):
+
+| Prueba | Resultado |
+|---|---|
+| Codigo, 170 ms de ping, 2 % de perdida, subida de 600 KB/s, 4.000 cuadros | conecta; sin diferencias, 60 FPS |
+| 330 ms, 3 %, 250 KB/s, 3.000 cuadros | conecta; sin diferencias, 60 FPS de promedio con 1 cuadro de cada 5 sobre 20 ms |
+| Linux contra Windows (Wine) | conecta; sin diferencias |
+| Misma casa, sin internet | conecta |
+| Codigo que no existe | lo dice |
+| Un router estricto | no conecta; lo dice a los 25 s |
 
 Resultados (26 dic 2026, dos copias en un PC):
 
@@ -173,7 +197,7 @@ El juego tarda ademas lo suyo en reaccionar. Adelantarlo (run-ahead) queda para 
 
 ## Lo que falta
 
-- Pagina NETPLAY en el menu, con la IP o un codigo de partida (sin cuenta).
+- Routers estrictos (internet movil, algunas empresas): abrir el puerto solo (UPnP, NAT-PMP) o un relevo.
 - Cambiar el delay en plena partida. GekkoNet pierde botones al subirlo (visto en KOF XI; el arreglo
   son 2 lineas en `GekkoLib/src/input.cpp`): hoy el delay queda fijo al empezar.
 - Grabar las peleas en red, y espectadores.

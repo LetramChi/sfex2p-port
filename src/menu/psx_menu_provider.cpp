@@ -183,7 +183,7 @@ bool flat_port_feature(const MenuFeature &f) {
 }
 // sfex2p-port: the port's features in the tabs every port uses (the KOF XI
 // PS2 port's layout): MAIN, VIDEO, ON-SCREEN INFO, TRAINING, GAME, CONTROLS,
-// SYSTEM, ADVANCED, then this port's REPLAYS (and NETPLAY later).
+// SYSTEM, ADVANCED, then this port's REPLAYS and NETPLAY.
 const char *port_feature_tab(const MenuFeature &f) {
     const char *id = f.id;
     if (!std::strcmp(id, "exit-dialog")) return "SYSTEM";
@@ -523,6 +523,7 @@ const char *replay_time(const RecompRuntimeUiItem *item);
 int cb_get_text(void *, const RecompRuntimeUiItem *item, char *buf, size_t size) {
     if (!buf || !size) return 0;
     if (item && item->key && !std::strncmp(item->key, "ctl.", 4)) return ctl_get_text(item, buf, size);
+    if (net_get_text(item, buf, size)) return 1;
     if (replay_fight(item)) { std::snprintf(buf, size, "%s", replay_time(item)); return 1; }
     if (item && item->key && !std::strncmp(item->key, "hotkey.", 7)) return hotkey_text(item, buf, size);
     DynRow *r = dyn_of(item);
@@ -826,6 +827,7 @@ void add_replay_rows() {
 int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
     if (DynRow *r = dyn_of(item)) return dyn_get(*r, out);
     if (is(item, kPresetKey)) { *out = preset_current(); return 1; }
+    if (net_get(item, out)) return 1;
     if (const int s = session_of(item)) return has_session() ? g_host->session_get(s, out) : 0;
     if (is(item, RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) *out = g_video.fullscreen;
     else if (is(item, "graphics.renderer")) *out = g_video.renderer;
@@ -839,6 +841,7 @@ int cb_get(void *, const RecompRuntimeUiItem *item, int *out) {
 int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
     if (DynRow *r = dyn_of(item)) return dyn_set(*r, v);
     if (is(item, kPresetKey)) return preset_apply(v);
+    if (net_set(item, v)) return 1;
     if (const int s = session_of(item)) {
         const int rc = has_session() ? g_host->session_set(s, v) : 0;
         if (rc == PSX_MENU_SESSION_AT_RESTART) {
@@ -874,12 +877,13 @@ int cb_set(void *, const RecompRuntimeUiItem *item, int v) {
     return 1;
 }
 
-void close_menu() { menu_remember_spot(); recomp_runtime_ui_close(g_ui); }
+void close_menu() { net_on_close(); menu_remember_spot(); recomp_runtime_ui_close(g_ui); }
 
 int restart_pending();
 int cb_action(void *, const RecompRuntimeUiItem *item) {
     if (!g_host) return 0;
     if (const int c = ctl_action(item); c >= 0) return c;   // 0012: Controls rows
+    if (net_action(item) >= 0) return 0;
     if (is(item, "system.restart_game")) {
         if (!has_session() || !g_host->session_enabled(PSX_MENU_SESSION_RESTART_GAME)) {
             status("Restart is unavailable online.");
@@ -953,6 +957,7 @@ bool dummy_option_off(const DynRow &r) {
 int cb_enabled(void *, const RecompRuntimeUiItem *item) {
     if (const DynRow *r = dyn_of(item))
         return !netplay() && !side_panel_option_off(*r) && !dummy_option_off(*r);
+    if (const int n = net_enabled(item); n >= 0) return n;
     if (const int s = session_of(item)) return has_session() && g_host->session_enabled(s);
     if (replay_row(item) >= 0)
         return !replay_playing() && g_rp_page * kReplayRows + replay_row(item) < replay_count();
@@ -1039,6 +1044,8 @@ int p_attach(void *, void *, void *, const PsxMenuHost *host) {
     dyn_build(info.pages);
     add_hotkey_rows();                   // System > Hotkeys
     add_replay_rows();                   // sfex2p-port: Replays tab
+    net_attach(host);
+    net_add_items(g_all_items);          // sfex2p-port: Netplay tab
     cfg.menu.callbacks.get_text = cb_get_text;
     cfg.menu.callbacks.set_text = cb_set_text;
     cfg.extra_items = g_all_items.data();
@@ -1149,6 +1156,13 @@ void input(int in) {
     nav(in, 0);
 }
 void menu_status(const char *text) { status(text); }
+void menu_close() { if (g_ui && recomp_runtime_ui_is_open(g_ui)) close_menu(); }
+void menu_unpause() {
+    if (g_paused && g_host && g_host->set_paused) g_host->set_paused(0);
+    g_paused = false;
+    std::snprintf(g_subtitle_base, sizeof g_subtitle_base, "%s", "");
+    refresh_subtitle();
+}
 void menu_remember_spot() {
     if (!g_ui || !recomp_runtime_ui_is_open(g_ui)) return;
     g_spot.valid = true;
@@ -1183,6 +1197,7 @@ const struct { const char *section, *help; } kCategoryHelp[] = {
     {"SYSTEM", "Sound, pause and closing the game."},
     {"ADVANCED", "Latency, sound buffer, log, threads, mods and keyboard shortcuts."},
     {"REPLAYS", "The fights saved by themselves, to watch them again."},
+    {"NETPLAY", "Play with someone in this house or in any country: one creates a room, the other writes its code."},
 };
 const RecompRuntimeUiItem *find_item(const char *key) {
     for (size_t i = 0; g_ui && g_ui->owned_items && i < g_ui->config.item_count; ++i)
@@ -1285,14 +1300,14 @@ int menu_left_index() { return g_left_line; }
 bool menu_focus_right() { return g_right; }
 
 void menu_pick_left(int line, int how) {
-    if (ctl_busy() || how < 0) { if (how < 0) nav(RECOMP_RUNTIME_UI_INPUT_BACK, 0); return; }
+    if ((ctl_busy() || net_busy()) || how < 0) { if (how < 0) nav(RECOMP_RUNTIME_UI_INPUT_BACK, 0); return; }
     g_right = false;
     const bool same = line == g_left_line;
     if (!same) select_left(line);
     if (how > 0) run_left(line);
 }
 void menu_pick_row(size_t row, int how) {
-    if (ctl_busy()) return;
+    if ((ctl_busy() || net_busy())) return;
     if (how == 0 && !g_right) return;    // crossing the options does not enter them
     if (row >= recomp_runtime_ui_page_entry_count(g_ui)) return;
     RecompRuntimeUiRowView v;
@@ -1307,7 +1322,7 @@ void menu_pick_row(size_t row, int how) {
 
 void nav(int in, int repeat) {
     if (!g_ui) return;
-    if (ctl_busy()) return;   // 0012: a capture or a Controls screen owns the input
+    if ((ctl_busy() || net_busy())) return;   // 0012: a capture or a Controls screen owns the input
     if (!recomp_runtime_ui_is_open(g_ui)) {
         recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
         return;
@@ -1362,7 +1377,7 @@ void nav(int in, int repeat) {
     recomp_runtime_ui_handle_input(g_ui, (RecompRuntimeUiInput)in, 1, repeat);
 }
 void step_section(int delta) {
-    if (ctl_busy()) return;
+    if ((ctl_busy() || net_busy())) return;
     if (!g_ui || !recomp_runtime_ui_is_open(g_ui) || g_ui->editing_text) return;
     const auto l = left_lines();
     std::vector<size_t> cats;

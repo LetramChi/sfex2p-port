@@ -2409,7 +2409,7 @@ static bool drain_host_events() {
 }
 
 static const char *g_replay_cli_path = nullptr;
-static SfexNetConfig s_net = { nullptr, 0, -1, 6, nullptr };
+static SfexNetConfig s_net = { SFEX_NET_DIRECT, nullptr, nullptr, nullptr, 0, -1, 6, nullptr };
 static bool s_net_wanted;
 /* sfex2p-port: this start loads a replay or a save state of its own. */
 extern "C" int psx_starts_from_file(void) {
@@ -2550,8 +2550,15 @@ extern "C" int replay_host_fast_forward(void) { return g_manual_turbo_latched; }
 extern "C" void replay_host_set_fast_forward(int enabled) { g_manual_turbo_latched = enabled; }
 extern "C" void replay_host_exit(int status, const char *origin) { replay_exit(status, origin); }
 
+static std::string net_player_name(void);
 static void replay_frame_boundary(void) {
-    if (s_net_wanted && psx_mod_game_started()) { s_net_wanted = false; sfex_net_start(&s_net); }
+    if (s_net_wanted && psx_mod_game_started()) {
+        static std::string name;
+        s_net_wanted = false;
+        name = net_player_name();
+        s_net.name = name.c_str();
+        sfex_net_start(&s_net);
+    }
     if (!replay_frontend_configured()) {
         ReplayFrontendConfig c{};
         c.record_boot_anchor = 0;
@@ -2601,6 +2608,8 @@ extern "C" void sfex_host_net_wait(unsigned waited_ms) {
     sfex_crash_pause(1);                 /* no es que el juego se haya trabado */
     sfex_crash_pause(0);
 }
+/* El menu: se puede abrir una sala o buscar una? */
+extern "C" int sfex_net_can_start(void) { return psx_mod_game_started() && replay_session_state() != REPLAY_PLAYING; }
 extern "C" int sfex_host_at_mode_select(void) {
     return psx_mod_read_byte(0x801DDEBDu) == 4 && psx_mod_read_byte(0x800D0553u) == 0;    /* docs/RAM_MAP.md */
 }
@@ -2772,6 +2781,11 @@ static void present_frame(void) {
                 char osd[96];
                     snprintf(osd, sizeof(osd), "Game %.0f FPS  %.2fx",
                              fps, speed);
+                const size_t used = strlen(osd);
+                if (used + 3 < sizeof osd && sfex_net_on()) {
+                    osd[used] = osd[used + 1] = ' ';
+                    if (!sfex_net_status(osd + used + 2, sizeof osd - used - 2)) osd[used] = 0;
+                }
                 host_osd_set_status(osd);
             }
             std::fprintf(stderr, "[FPS] game: %.1f fps (%.2fx) | frames: %llu\n",
@@ -2968,7 +2982,7 @@ std::string g_ovl_argv0, g_ovl_name, g_ovl_keybinds;
 bool ovl_open(void) { return g_ovl && g_ovl->is_open && g_ovl->is_open(g_ovl->ctx); }
 
 int mh_set_paused(int paused) {
-    if (paused && psx_netplay_active()) return 0;
+    if (paused && sfex_net_on()) return 0;
     g_ovl_pause_wanted = paused ? 1 : 0;
     return 1;
 }
@@ -3187,6 +3201,8 @@ const PsxMenuHost g_menu_host = {
 int ovl_sink(const void* ev, void*) { return g_ovl && g_ovl->event ? g_ovl->event(g_ovl->ctx, ev) : 0; }
 void ovl_draw(int w, int h, void*) { if (g_ovl && g_ovl->draw) g_ovl->draw(g_ovl->ctx, w, h); }
 }  // namespace
+
+static std::string net_player_name(void) { return SfexSettings::load(g_overlay_settings_path).text("netplay.name"); }
 
 /* Main thread, once per GL context (windowed OpenGL only). */
 #include "recomp_ui_psx_menu.h"
@@ -3425,6 +3441,10 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--net-join") == 0 && i + 1 < argc) {
             s_net_wanted = true;
             s_net.peer = argv[++i];
+        } else if (std::strcmp(argv[i], "--net-room") == 0 && i + 1 < argc) {
+            s_net_wanted = true;
+            s_net.code = argv[++i];
+            s_net.room = std::strcmp(s_net.code, "host") ? SFEX_NET_JOIN : SFEX_NET_CREATE;
         } else if (std::strcmp(argv[i], "--net-port") == 0 && i + 1 < argc) {
             s_net.port = (uint16_t)std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--net-delay") == 0 && i + 1 < argc) {

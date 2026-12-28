@@ -43,6 +43,20 @@ int  ctl_busy();                                    // capture, quick remap or t
 int  ctl_event(const void *sdl_event);              // 1: consumed
 void ctl_tick();                                    // per drawn frame
 void ctl_page_note(char *out, size_t cap);          // "Player 1 - Keyboard"
+// The NETPLAY tab (psx_menu_netplay.cpp).
+void net_attach(const PsxMenuHost *host);
+void net_add_items(std::vector<RecompRuntimeUiItem> &items);
+void net_tick(RecompRuntimeUi *ui);                 // per drawn frame
+int  net_get_text(const RecompRuntimeUiItem *item, char *buf, size_t size);  // 0: not ours
+int  net_get(const RecompRuntimeUiItem *item, int *out);
+int  net_set(const RecompRuntimeUiItem *item, int v);
+int  net_enabled(const RecompRuntimeUiItem *item);  // -1: not ours
+int  net_action(const RecompRuntimeUiItem *item);   // -1: not ours
+int  net_busy();                                    // a code or a name is being written
+int  net_event(const void *sdl_event);              // 1: consumed
+void net_on_close();
+void menu_close();
+void menu_unpause();                                // the game goes on behind the menu
 // The replay list (psx_menu_provider.cpp): "Page 1 / 3", "" without pages;
 // and whether a row is one of its fights.
 void replay_page_note(char *out, size_t cap);

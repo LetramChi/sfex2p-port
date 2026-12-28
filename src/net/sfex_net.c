@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <zlib.h>
 
 #include "sfex_clock.h"
 #include "sfex_console.h"
@@ -27,8 +28,9 @@
 #include "sfex_rollback.h"
 #include "sfex_sdl.h"
 #include "sfex_state.h"
+#include "room/room.h"
 
-enum { OFF, FINDING, AT_MENU, SAVING, SENDING, RECEIVING, LOADING, PLAYING };
+enum { OFF, ROOM_OPEN, FINDING, AT_MENU, SENDING, RECEIVING, LOADING, PLAYING };
 enum { CARD = 128 * 1024, HEAD_BYTES = 4 + REPLAY_FILE_SETTINGS_MAX, EVENTS = 64, NOTHING = -100, AUTO = -1 };
 #define TIMEOUT_MS 12000u
 
@@ -41,7 +43,7 @@ static uint16_t s_hands[2];              /* los botones del cuadro que empieza (
 static int s_save, s_load, s_replaying;  /* cuadros pedidos; el que empieza ya se jugo antes */
 static unsigned* s_sum_to;
 static uint32_t s_frames, s_waits, s_reported;
-static int s_most_back;
+static int s_most_back, s_lately;       /* el rollback mas largo: de la partida, y desde que se mostro */
 enum { PLAYED = 64 };
 static uint16_t s_played[PLAYED][2];     /* con que se jugo cada cuadro; volver atras lo corrige */
 static uint32_t s_told_hands[2];
@@ -56,37 +58,77 @@ static int s_at, s_count;
 static ReplayInputs s_tape;              /* --net-tape */
 static int s_added, s_tape_ok = -1;
 static int s_mash;                       /* SFEX_NET_MASH */
+static int s_leave;                      /* sfex_net_leave */
+static int s_from_room, s_met;           /* con sala; ya se aviso que hay rival */
+static char s_code[8], s_name[32], s_rival[32], s_last[96];
+static uint8_t* s_menu;                  /* anfitrion: el estado en MODE SELECT, tomado mientras espera */
+static size_t s_menu_len;
+static uint8_t s_menu_cards[2 * CARD];
+static uint32_t s_menu_mask;
+static int s_menu_asked;
 
 int sfex_net_on(void) { return s_phase != OFF; }
 int psx_netplay_active(void) { return s_phase == PLAYING; }
 
 static void say(const char* text, int ms) { host_osd_push(text, ms); sfex_logf("red: %s\n", text); }
 
-int sfex_net_start(const SfexNetConfig* c)
+/* Lo que tiene que ser igual en los dos: version, ejecucion, disco y opciones que cambian el juego. */
+static int identity(char* id, size_t cap)
 {
-    char id[SFEX_LINK_TEXT], why[128] = "", settings[REPLAY_FILE_SETTINGS_MAX + 1], disc[17];
+    char why[128] = "", settings[REPLAY_FILE_SETTINGS_MAX + 1], disc[17];
     ReplayIdentity me;
-    if (s_phase != OFF) return 0;
     if (!replay_host_identity(&me, why, sizeof why)) { say(why, 4000); return 0; }
     for (int i = 0; i < 8; i++) snprintf(disc + i * 2, 3, "%02x", me.disc_digest[i]);
     replay_host_settings_capture(settings, sizeof settings);
     const char* mods = strstr(settings, "mods=");
     mods = mods ? mods + 5 : "";
-    snprintf(id, sizeof id, "%s %.12s %s %.*s", SFEX_NET_BUILD, me.build, disc, (int)strcspn(mods, "\n"), mods);
+    snprintf(id, cap, "%s %.12s %s %.*s", SFEX_NET_BUILD, me.build, disc, (int)strcspn(mods, "\n"), mods);
+    return 1;
+}
+static void room_log(const char* line) { sfex_logf("red: %s\n", line); }
+
+int sfex_net_start(const SfexNetConfig* c)
+{
+    char id[SFEX_LINK_TEXT];
+    if (s_phase != OFF) return 0;
+    if (!identity(id, sizeof id)) return 0;
+    s_last[0] = s_rival[0] = s_code[0] = 0;
+    s_delay = c->delay < 0 ? AUTO : c->delay > 8 ? 8 : c->delay;
+    s_rollback = c->rollback < 1 ? 1 : c->rollback > 8 ? 8 : c->rollback;
+    s_mash = getenv("SFEX_NET_MASH") ? atoi(getenv("SFEX_NET_MASH")) : 0;
+    s_told = s_met = 0;
+    s_from_room = c->room != SFEX_NET_DIRECT;
+    memset(&s_tape, 0, sizeof s_tape);
+    if (s_from_room) {
+        snprintf(s_name, sizeof s_name, "%s", c->name && *c->name ? c->name : "Player");
+        room_note = room_log;
+        s_is_host = c->room == SFEX_NET_CREATE;
+        if (!(s_is_host ? room_create(s_name, 0) : room_look())) { say(room_wrong(), 5000); snprintf(s_last, sizeof s_last, "%s", room_wrong()); return 0; }
+        s_phase = ROOM_OPEN;
+        sfex_logf("red: %s, delay %d, rollback %d\n  %s\n", s_is_host ? "sala nueva" : "buscando sala", s_delay, s_rollback, id);
+        if (!s_is_host && c->code) sfex_net_call(c->code);
+        return 1;
+    }
     if (c->tape) {
         const char* const bad = replay_file_inputs(c->tape, &s_tape);
         if (bad) { sfex_logf("red: %s: %s\n", c->tape, bad); return 0; }
     }
     if (!sfex_link_open(c->peer, c->port ? c->port : SFEX_NET_PORT, id)) { say(sfex_link_error(), 5000); sfex_link_close(); return 0; }
     s_is_host = !c->peer;
-    s_delay = c->delay < 0 ? AUTO : c->delay > 8 ? 8 : c->delay;
-    s_rollback = c->rollback < 1 ? 1 : c->rollback > 8 ? 8 : c->rollback;
     s_phase = FINDING;
-    s_mash = getenv("SFEX_NET_MASH") ? atoi(getenv("SFEX_NET_MASH")) : 0;
-    s_told = 0;
     sfex_logf("red: %s, puerto %u, delay %d, rollback %d\n  %s\n", s_is_host ? "anfitrion" : "invitado",
               c->port ? c->port : SFEX_NET_PORT, s_delay, s_rollback, id);
     say(s_is_host ? "Netplay: waiting for the other player" : "Netplay: looking for the host", 6000);
+    return 1;
+}
+int sfex_net_call(const char* code)
+{
+    char c[ROOM_CODE + 1];
+    int n = 0;
+    for (; code && *code && n < ROOM_CODE; code++) if (room_letter(*code)) c[n++] = room_letter(*code);
+    c[n] = 0;
+    if (s_phase != ROOM_OPEN || s_is_host || n != ROOM_CODE || !room_call(c, s_name)) return 0;
+    snprintf(s_code, sizeof s_code, "%s", c);
     return 1;
 }
 static void report(void)
@@ -109,6 +151,7 @@ static void report(void)
 void sfex_net_stop(const char* why)
 {
     if (s_phase == OFF) return;
+    if (s_phase == ROOM_OPEN) room_close();
     if (s_session) {
         report();
         gekko_disconnect_actor(s_session, s_handle);         /* avisa que se va */
@@ -122,9 +165,13 @@ void sfex_net_stop(const char* why)
     }
     s_phase = OFF;
     g_sfex_state_probe = NULL;
-    s_at = s_count = 0;
+    s_at = s_count = s_leave = 0;
     free(s_start);
     s_start = NULL;
+    free(s_menu);
+    s_menu = NULL;
+    s_menu_asked = 0;
+    snprintf(s_last, sizeof s_last, "%s", why ? why : "");
     if (why) say(why, 5000);
     else sfex_logf("red: fin\n");
 }
@@ -132,7 +179,7 @@ void sfex_net_stop(const char* why)
 /* --- antes de jugar -------------------------------------------------------------------------------- */
 /* El ping se mide una vez por cuadro en cada lado: trae unos 16 ms de mas. Hasta un cuadro de ida no
  * hace falta delay; de ahi, uno mas por cada ~50 ms, y el resto lo cubre volver atras. */
-static int delay_for(int ping) { return ping < 0 ? 1 : ping <= 45 ? 0 : ping <= 100 ? 1 : ping <= 160 ? 2 : 3; }
+static int delay_for(int ping) { return ping < 0 ? 1 : ping <= 45 ? 0 : ping <= 100 ? 1 : ping <= 160 ? 2 : ping <= 230 ? 3 : ping <= 280 ? 4 : 5; }
 
 static int pack(uint8_t* state, size_t len, const uint8_t* cards, uint32_t mask)
 {
@@ -148,6 +195,32 @@ static int pack(uint8_t* state, size_t len, const uint8_t* cards, uint32_t mask)
         memcpy(s_start + HEAD_BYTES + 2u * CARD, state, len);
     }
     return s_start != NULL;
+}
+/* Comprimido: por internet son segundos menos de espera. Adelante va el largo de verdad. */
+static int send_start(void)
+{
+    uLongf len = compressBound((uLong)s_start_len);
+    uint8_t* const z = malloc(len + 4u);
+    const uint32_t raw = (uint32_t)s_start_len;
+    if (!z || compress2(z + 4, &len, s_start, (uLong)s_start_len, 6) != Z_OK) { free(z); sfex_net_stop("Netplay stopped: out of memory"); return 0; }
+    memcpy(z, &raw, 4);
+    sfex_link_send(z, len + 4u);
+    free(z);
+    sfex_logf("red: enviando %u KB (de %u)\n", (unsigned)(len / 1024u), raw / 1024u);
+    return 1;
+}
+static int open_start(void)
+{
+    uint32_t raw = 0;
+    if (s_start_len > 4) memcpy(&raw, s_start, 4);
+    uint8_t* const all = raw && raw <= 32u << 20 ? malloc(raw) : NULL;
+    uLongf len = raw;
+    const int good = all && uncompress(all, &len, s_start + 4, (uLong)(s_start_len - 4)) == Z_OK && len == raw;
+    free(s_start);
+    s_start = good ? all : NULL;
+    s_start_len = good ? raw : 0;
+    if (!good) { free(all); sfex_net_stop("Netplay: the starting state is damaged"); }
+    return good;
 }
 static void enter(void)
 {
@@ -201,14 +274,59 @@ static void begin(void)
     s_tape_ok = -1;
     s_phase = PLAYING;
     g_sfex_state_probe = &k_probe;
-    char text[80];
-    snprintf(text, sizeof text, "Netplay: connected, you are P%d (delay %d)", s_is_host ? 1 : 2, s_delay);
+    char text[120];
+    snprintf(text, sizeof text, "Netplay: %s%s, you are P%d (delay %d)", s_from_room ? "playing with " : "connected", s_rival,
+             s_is_host ? 1 : 2, s_delay);
     say(text, 3500);
 }
 
 static void playing(void);
+
+/* El anfitrion guarda su MODE SELECT la primera vez que pasa por ahi con la sala abierta: cuando llega el
+ * rival, la partida empieza sola, este donde este. */
+static void keep_menu(void)
+{
+    if (!s_is_host || s_menu || s_tape.frames) return;
+    if (!s_menu_asked) {
+        if (sfex_host_at_mode_select()) s_menu_asked = replay_host_request_anchor();
+        return;
+    }
+    const int r = replay_host_take_anchor(&s_menu, &s_menu_len, s_menu_cards, &s_menu_mask);
+    if (r) s_menu_asked = 0;
+    if (r < 0) { free(s_menu); s_menu = NULL; }
+}
+static void in_room(void)
+{
+    const int s = room_frame();
+    char text[96];
+    keep_menu();
+    if (s_is_host && !s_code[0] && room_mine()->code[0]) {
+        snprintf(s_code, sizeof s_code, "%s", room_mine()->code);
+        SDL_SetClipboardText(s_code);
+        snprintf(text, sizeof text, "Your room is open: %s (copied)", s_code);
+        host_osd_push(text, 8000);                           /* el codigo no va al log */
+    }
+    if (s == ROOM_FAILED) { sfex_net_stop(room_wrong()); return; }
+    if (s == ROOM_FOUND && !s_met) {
+        s_met = 1;
+        snprintf(s_rival, sizeof s_rival, "%s", room_rival());
+        snprintf(text, sizeof text, "Netplay: %s is here", s_rival);
+        say(text, 3000);
+    }
+    if (s == ROOM_STARTS) {
+        char id[SFEX_LINK_TEXT];
+        NETLINE line;
+        if (!room_line(&line)) return;
+        s_phase = FINDING;
+        s_is_host = line.host;
+        if (!identity(id, sizeof id)) { line_close(&line.doors); sfex_net_stop("Netplay: cannot start"); return; }
+        sfex_link_take(&line, id);
+    }
+}
 static void connecting(void)
 {
+    if (s_phase == ROOM_OPEN) { in_room(); return; }
+    keep_menu();
     const int link = s_phase < LOADING ? sfex_link_poll() : 1;
     char text[64];
     if (link < 0) { sfex_net_stop(sfex_link_error()); return; }
@@ -218,39 +336,29 @@ static void connecting(void)
         s_phase = s_is_host ? AT_MENU : RECEIVING;
         if (s_is_host && s_tape.frames) {
             s_phase = pack(s_tape.state, s_tape.state_len, s_tape.cards, s_tape.mask) ? SENDING : OFF;
-            if (s_phase == SENDING) sfex_link_send(s_start, s_start_len);
+            if (s_phase == SENDING) send_start();
         }
-        if (s_phase == RECEIVING) say("Netplay: host found, wait for MODE SELECT", 6000);
+        if (s_phase == RECEIVING && !s_from_room) say("Netplay: host found, wait for MODE SELECT", 6000);
         break;
     case AT_MENU:
+        if (s_menu) {                                        /* ya lo tenia */
+            if (!pack(s_menu, s_menu_len, s_menu_cards, s_menu_mask)) { sfex_net_stop("Netplay stopped: out of memory"); break; }
+            if (send_start()) s_phase = SENDING;
+            break;
+        }
+        if (s_menu_asked) break;
         if (!sfex_host_at_mode_select()) {
             if (!s_told) { s_told = 1; say("Netplay: player found. Go to MODE SELECT to start", 8000); }
             break;
         }
-        sio_set_pad_connected(1, 1);
-        if (replay_host_request_anchor()) s_phase = SAVING;
         break;
-    case SAVING: {
-        static uint8_t cards[2 * CARD];
-        uint8_t* state = NULL;
-        size_t len = 0;
-        uint32_t mask = 0;
-        const int r = replay_host_take_anchor(&state, &len, cards, &mask);
-        if (!r) break;
-        if (r < 0 || !state || !pack(state, len, cards, mask)) { free(state); sfex_net_stop("Netplay: the starting state could not be saved"); break; }
-        free(state);
-        sfex_link_send(s_start, s_start_len);
-        s_phase = SENDING;
-        sfex_logf("red: enviando %u KB\n", (unsigned)(s_start_len / 1024u));
-        break;
-    }
     case SENDING:
         if (sfex_link_sent()) { enter(); break; }
         snprintf(text, sizeof text, "Netplay: sending %d%%", sfex_link_percent());
         host_osd_push(text, 400);
         break;
     case RECEIVING:
-        if (sfex_link_received(&s_start, &s_start_len)) { enter(); break; }
+        if (sfex_link_received(&s_start, &s_start_len)) { if (open_start()) enter(); break; }
         if (!sfex_link_percent()) break;
         snprintf(text, sizeof text, "Netplay: receiving %d%%", sfex_link_percent());
         host_osd_push(text, 400);
@@ -370,6 +478,7 @@ static void time_frame(void)
     s_t_frame = now;
 }
 
+static int leaves(void);
 static void playing(void)
 {
     uint64_t waiting = 0;
@@ -383,7 +492,9 @@ static void playing(void)
             if (v->type == GekkoSaveEvent) { s_save = v->frame; s_sum_to = v->sum; *v->len = 4; }
             else if (v->type == GekkoLoadEvent) {
                 s_load = v->frame;
-                if ((int)s_frames - 1 - v->frame > s_most_back) s_most_back = (int)s_frames - 1 - v->frame;
+                const int back = (int)s_frames - 1 - v->frame;
+                if (back > s_most_back) s_most_back = back;
+                if (back > s_lately) s_lately = back;
             } else {
                 s_hands[0] = v->hands[0];
                 s_hands[1] = v->hands[1];
@@ -394,7 +505,7 @@ static void playing(void)
                 give();
                 if (s_save != NOTHING || s_load != NOTHING || g_sfex_resimulating) sfex_state_wake();
                 if (waiting && SDL_GetTicks() - waiting > 200u) sfex_logf("red: %u ms esperando al rival\n", (unsigned)(SDL_GetTicks() - waiting));
-                if (!g_sfex_resimulating && s_frames - s_reported >= 1800u) report();
+                if (!g_sfex_resimulating && s_frames >= s_reported + 1800u) report();
                 return;
             }
         }
@@ -405,13 +516,55 @@ static void playing(void)
         } else {
             s_waits += s_frames > 0;
             sfex_host_net_wait((unsigned)(SDL_GetTicks() - waiting));
+            if (leaves()) return;
         }
         if (!ask()) return;
         if (!waiting) waiting = SDL_GetTicks();
     }
 }
+void sfex_net_room(SfexNetRoom* out)
+{
+    memset(out, 0, sizeof *out);
+    snprintf(out->code, sizeof out->code, "%s", s_code);
+    snprintf(out->rival, sizeof out->rival, "%s", s_rival);
+    if (s_phase == OFF) { snprintf(out->text, sizeof out->text, "%s", s_last); return; }
+    if (s_phase == PLAYING) { out->state = SFEX_ROOM_PLAYS; sfex_net_status(out->text, sizeof out->text); return; }
+    if (s_phase == ROOM_OPEN && !s_met) {
+        out->state = s_is_host ? SFEX_ROOM_WAITS : s_code[0] ? SFEX_ROOM_CALLS : SFEX_ROOM_LOOKS;
+        const int reach = s_is_host ? room_reach() : ROOM_ASKS;
+        snprintf(out->text, sizeof out->text, "%s", s_is_host ? reach == ROOM_ASKS ? "Asking for a code..." : reach == ROOM_ANYWHERE ? "Waiting for your rival" : "No internet: only for this network"
+                                                    : !s_code[0] ? "" : room_meets() ? "Room found, connecting..." : "Looking for the room...");
+        ROOM near[4];
+        if (!s_is_host) out->near_count = room_list(near, 4);
+        for (int i = 0; i < out->near_count; i++) {
+            snprintf(out->near_code[i], sizeof out->near_code[i], "%s", near[i].code);
+            snprintf(out->near_name[i], sizeof out->near_name[i], "%s", near[i].name);
+        }
+        return;
+    }
+    out->state = SFEX_ROOM_MET;
+    if (s_phase == SENDING || (s_phase == RECEIVING && sfex_link_percent())) snprintf(out->text, sizeof out->text, "Preparing the match %d%%", sfex_link_percent());
+    else snprintf(out->text, sizeof out->text, "%s", s_phase == AT_MENU && !s_menu ? "Go to MODE SELECT to start" : "It starts in a moment");
+}
+int sfex_net_status(char* out, size_t cap)
+{
+    GekkoNetworkStats n = { 0 };
+    if (s_phase != PLAYING) return 0;
+    gekko_network_stats(s_session, !s_handle, &n);
+    snprintf(out, cap, "Ping %.0f ms  Delay %d  Rollback %d", n.avg_ping, s_delay, s_lately);
+    s_lately = 0;
+    return 1;
+}
+void sfex_net_leave(void) { if (s_phase != OFF) s_leave = 1; }
+static int leaves(void)
+{
+    if (!s_leave) return 0;
+    sfex_net_stop(s_phase == PLAYING ? "Netplay: you left the match" : NULL);
+    return 1;
+}
 void sfex_net_tick(void)
 {
+    if (leaves()) return;
     if (s_phase == PLAYING) playing();
     else connecting();
 }

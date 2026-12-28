@@ -62,4 +62,10 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h);   // inside an ImGui frame
 void panel_mouse(float x, float y, int how);
 void panel_size(int *w, int *h);
 
+// The NETPLAY tab's screen to write a code or a name.
+bool net_screen();
+const char *net_screen_title();
+const char *net_screen_help();
+const char *net_screen_keys();
+void net_screen_draw(const PixelPen &pen, float x, float y, float w);
 }  // namespace rui_psx

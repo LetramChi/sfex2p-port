@@ -75,6 +75,9 @@ const Setting kSettings[] = {
     {"hotkeys.fast_forward_mode", "hold", Choice, 0, 0, "hold,toggle"},
     {"hotkeys.fast_forward_pad", "0", Integer, 0, 1e9},
     {"hotkeys.fast_forward_toggle_pad", "0", Integer, 0, 1e9},
+    {"netplay.name", "Player", Text},
+    {"netplay.delay", "-1", Integer, -1, 8},                 /* -1: segun el ping */
+    {"netplay.rollback", "6", Integer, 1, 8},
     {"disc.path", "", Text},
     {"memcard.card1", "", Text},
     {"memcard.card2", "", Text},
@@ -313,6 +316,14 @@ const MenuPages* sfex_settings_menu(const std::filesystem::path& file, const Men
     s_values = SfexSettings::load(file);
     s_options = options;
     return &pages;
+}
+
+/* Para el menu: un ajuste que no esta en esas paginas. Vale hasta la proxima llamada. */
+extern "C" const char* sfex_setting_text(const char* id)
+{
+    static std::string text;
+    text = s_values.text(id);
+    return text.c_str();
 }
 
 int sfex_settings_menu_set(const char* package, const char* id, const char* value)

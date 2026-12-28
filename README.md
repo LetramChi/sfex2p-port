@@ -14,8 +14,9 @@ y los guardados son del port.
 | Linux | Compila y se usa para las pruebas de desarrollo; no hay paquete |
 | macOS | Sin probar |
 
-El juego en red (rollback, con [GekkoNet](https://github.com/HeatXD/GekkoNet)) está en pruebas: hoy
-se conecta por IP, con `netplay-host.bat` y `netplay-join.bat`. Ver
+El juego en red (rollback, con [GekkoNet](https://github.com/HeatXD/GekkoNet)) está en pruebas:
+**F1 > NETPLAY**, uno crea una sala y le manda el código de 6 letras al otro, en la misma casa o en otro
+país. Sin cuenta ni abrir puertos. Ver
 [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md).
 
 ## Qué trae

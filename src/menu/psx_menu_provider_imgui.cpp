@@ -48,6 +48,7 @@ int sdl_event(const void *p) {
     else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) menu_note_keyboard(0);
     else if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && (e.gaxis.value > 20000 || e.gaxis.value < -20000))
         menu_note_keyboard(0);
+    if (open && net_event(p)) return 1;
     if (open && ctl_event(p)) return 1;   // 0012: capture / quick remap / test
     if (e.type == SDL_EVENT_KEY_DOWN) {
         const SDL_Keycode k = e.key.key;
@@ -163,6 +164,7 @@ void draw(int w, int h) {
         ? (float)((double)(now - g_last_ns) / (double)frequency) : 1.0f / 60.0f;
     g_last_ns = now;
     ctl_tick();
+    net_tick(model());
     ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
     panel_draw(ui, w, h);

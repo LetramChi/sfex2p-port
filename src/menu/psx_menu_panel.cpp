@@ -175,14 +175,14 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
     // Right column: the category's options, dim until they have the focus.
     const float rx = pad + col_w + 13, rw = W - pad - rx, value_end = rx + rw - 7;
     const bool on_category = sel_left >= 0 && sel_left < n_left && left[sel_left].kind == 1;
-    const bool screen = ctl_screen();
+    const bool net = net_screen(), screen = net || ctl_screen();
     const float rows_y = 54;
     const int fits = (int)((help_y - 4 - rows_y) / line);
     char folder[96] = "";
     const RecompRuntimeUiItem *cur = nullptr;
     if (on_category || right) {
         char where[256];
-        if (screen) std::snprintf(where, sizeof where, "%s", ctl_screen_title());
+        if (screen) std::snprintf(where, sizeof where, "%s", net ? net_screen_title() : ctl_screen_title());
         else recomp_runtime_ui_page_title(ui, where, sizeof where);
         const char *shown_section = ui->sections[ui->section_index];
         if (!screen && !std::strcmp(shown_section, "CONTROLS") && ui->page[0]) {
@@ -203,7 +203,8 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
                            fit(deeper + 1, (int)(rw / 6) - pixel_letters(where) * 2 - 6).c_str(), kColDim);
     }
     if (screen) {
-        ctl_screen_draw(p, rx + 2, rows_y + 2, rw - 4);
+        if (net) net_screen_draw(p, rx + 2, rows_y + 2, rw - 4);
+        else ctl_screen_draw(p, rx + 2, rows_y + 2, rw - 4);
     } else if (on_category || right) {
         const size_t count = recomp_runtime_ui_page_entry_count(ui);
         if (count && ui->row_index >= count) ui->row_index = count - 1;
@@ -264,7 +265,7 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
     const bool said = ui->status_frames && ui->status[0];
     const char *help = "";
     if (said) help = ui->status;
-    else if (screen) help = ctl_screen_help();
+    else if (screen) help = net ? net_screen_help() : ctl_screen_help();
     else if (right) help = cur && cur->description ? cur->description : "Opens its options.";
     else if (sel_left >= 0 && sel_left < n_left) help = left[sel_left].help;
     const auto lines = wrap(help, (size_t)((W - 2 * pad) / 6), 3);
@@ -274,7 +275,7 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
     const bool kb = menu_keyboard() != 0;
     const bool value_row = cur && (item_steps(cur) || (cur->type != RECOMP_RUNTIME_UI_ACTION && cur->type != RECOMP_RUNTIME_UI_TEXT));
     const char *keys =
-        screen ? ctl_screen_keys()
+        net ? net_screen_keys() : screen ? ctl_screen_keys()
         : !right ? (on_category ? (kb ? "Up/Down choose    Right / Enter open    Esc close"
                                       : "Up/Down choose    Right / \xE2\x9C\x95 open    L1/R1 category    \xE2\x97\x8B close")
                                 : (kb ? "Up/Down choose    Enter select    Esc close"

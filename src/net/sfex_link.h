@@ -13,6 +13,9 @@ enum { SFEX_LINK_TEXT = 256 };
 /* peer: "ip" o "ip:puerto"; NULL = esperar a que llegue alguien. id: lo que tiene que ser igual en
  * los dos (juego, disco, opciones). 0 = no se pudo; el motivo queda en sfex_link_error. */
 int  sfex_link_open(const char* peer, uint16_t port, const char* id);
+struct NETLINE;
+/* El puerto y la clave que dejo la sala (room/room.h). */
+void sfex_link_take(const struct NETLINE* line, const char* id);
 void sfex_link_close(void);
 const char* sfex_link_error(void);
 
@@ -24,7 +27,7 @@ void sfex_link_send(const uint8_t* data, size_t len);
 int  sfex_link_sent(void);
 int  sfex_link_received(uint8_t** data, size_t* len);   /* el bloque es de quien lo pide (free) */
 int  sfex_link_percent(void);
-int  sfex_link_ping(void);              /* anfitrion: ms de ida y vuelta, el del medio; -1 = sin datos */
+int  sfex_link_ping(void);              /* ms de ida y vuelta, el del medio; -1 = sin datos */
 
 /* Para GekkoNet: struct GekkoNetAdapter*, y la direccion del rival. */
 void* sfex_link_adapter(void);

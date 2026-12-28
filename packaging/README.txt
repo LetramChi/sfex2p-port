@@ -40,12 +40,16 @@ proportions instead of being stretched to 4:3 (about 5% taller). Always on.
 
 NETPLAY (EARLY TEST)
 --------------------
-Two PCs on the same network, with this same version and the same disc.
-Open the game normally once on each PC before trying it.
-1. Host (player 1): run netplay-host.bat. It shows the address of the PC.
-2. Guest (player 2): run netplay-join.bat and type that address.
-3. The host goes to MODE SELECT and the match starts there.
-If Windows Firewall asks, allow access on private networks (UDP port 7845).
+Play with anyone, in your house or in another country. No account, no ports.
+Both need this same version, the same disc and the same options in F1 > GAME.
+1. One player: F1 > NETPLAY > Create room. The 6-letter code is copied:
+   send it to the other player. You are player 1.
+2. The other: F1 > NETPLAY > Join with a code. You are player 2.
+3. The match starts by itself in MODE SELECT; player 1 chooses the mode.
+F3 shows the ping. With a direct connection the other player's PC knows your
+IP address, as in most fighting games: play with people you trust.
+Some networks (mobile internet, offices) do not allow it: the game tells you.
+Without the code server, by IP: netplay-host.bat and netplay-join.bat.
 If something goes wrong, send sfex_port.log from both PCs.
 
 

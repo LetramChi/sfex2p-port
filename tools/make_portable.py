@@ -109,6 +109,7 @@ def stage_payload(build, stage, version, commit):
     copy(ROOT / 'src/menu/LICENSE', lic / 'recomp-ui-LICENSE')
     copy(ROOT / 'src/third_party/imgui/LICENSE.txt', lic / 'imgui-LICENSE')
     copy(ROOT / 'third_party/GekkoNet/LICENSE', lic / 'GekkoNet-LICENSE')
+    copy(ROOT / 'src/net/monocypher/LICENCE.md', lic / 'Monocypher-LICENCE.md')
     # El nucleo propio (src/port/sfex_kernel.c) se hizo mirando OpenBIOS (MIT).
     copy(FRAMEWORK / 'bios/OpenBIOS.LICENSE', lic / 'OpenBIOS-LICENSE')
 

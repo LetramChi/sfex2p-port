@@ -1,13 +1,18 @@
 /* sfex2p-port: juego en red entre dos PC, con rollback (docs/NETPLAY_GEKKONET.md). */
 #ifndef SFEX_NET_H
 #define SFEX_NET_H
+#include <stddef.h>
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+enum { SFEX_NET_DIRECT, SFEX_NET_CREATE, SFEX_NET_JOIN };
 typedef struct SfexNetConfig {
-    const char* peer;          /* NULL = anfitrion (P1); "ip" o "ip:puerto" = invitado (P2) */
+    int room;                  /* DIRECT: por IP. CREATE: abrir una sala y ser P1. JOIN: buscar salas, o entrar a `code` */
+    const char* code;          /* JOIN: NULL = solo buscar en esta red (sfex_net_call despues) */
+    const char* name;          /* de este jugador */
+    const char* peer;          /* DIRECT: NULL = anfitrion (P1); "ip" o "ip:puerto" = invitado (P2) */
     uint16_t port;
     int delay;                 /* cuadros entre apretar y que el juego lo use, 0..8; -1 = segun el ping */
     int rollback;              /* cuantos cuadros se puede adelantar al rival, 1..8 */
@@ -16,7 +21,21 @@ typedef struct SfexNetConfig {
 enum { SFEX_NET_PORT = 7845 };
 
 int    sfex_net_start(const SfexNetConfig* config);
+void   sfex_net_leave(void);                    /* lo pide el jugador: se hace al terminar el cuadro */
 void   sfex_net_stop(const char* why);         /* why: aviso en pantalla, o NULL */
+int    sfex_net_call(const char* code);         /* buscando: entrar a esa sala */
+
+/* Para el menu (F1 > NETPLAY). */
+enum { SFEX_ROOM_NONE, SFEX_ROOM_LOOKS, SFEX_ROOM_WAITS, SFEX_ROOM_CALLS, SFEX_ROOM_MET, SFEX_ROOM_PLAYS };
+typedef struct SfexNetRoom {
+    int  state;                /* MET: con rival, preparando la partida */
+    char code[8], rival[32], text[96];         /* text: como va, o por que termino */
+    int  near_count;           /* salas de esta red */
+    char near_code[4][8], near_name[4][32];
+} SfexNetRoom;
+void   sfex_net_room(SfexNetRoom* out);
+int    sfex_net_status(char* out, size_t cap); /* "Ping 120 ms ...", mientras se juega */
+
 int    sfex_net_on(void);                      /* conectando o jugando */
 int    psx_netplay_active(void);               /* jugando */
 void   sfex_net_tick(void);                    /* termino un cuadro (sfex_rollback.c) */
