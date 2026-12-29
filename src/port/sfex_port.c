@@ -936,6 +936,7 @@ __attribute__((constructor)) static void sfex_register(void)
     psx_mod_register_activation_plugin("sfex.wide-overlay", sfex_wide_activate);
     psx_mod_register_host_vblank_plugin("sfex.wide-overlay", sfex_wide_vblank);
     psx_mod_register_session_reset_plugin("sfex.wide-overlay", sfex_wide_reset);
+    psx_mod_register_savestate_plugin("sfex.wide-overlay", sfex_wide_state_loaded);
     /* Opciones que el menu F1 cambia en vivo. */
     psx_mod_register_option_changed_plugin("sfex.image-position", image_position_option_changed);
     psx_mod_register_option_changed_plugin("sfex.wide-overlay", sfex_wide_option_changed);

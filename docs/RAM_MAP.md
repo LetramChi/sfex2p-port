@@ -337,6 +337,18 @@ estructuras de los jugadores: en las savestates H1-H4 (bola cerca de Ryu, a
 mitad, cerca de Ken, pegando) no aparecio una posicion que avance con ella
 fuera de las listas de dibujo de la GPU (0x801EEDxx / 0x801EF5xx).
 
+Desde el 29 dic 2026 el dibujo es el de KOF XI United. Lo que decide cada cosa:
+
+- La pausa del impacto, el destello de un super y la activacion del Excel no se dibujan ni cuentan.
+- La presentacion y el READY (modulo 0x801E6670 = 1 con el paso 0x801E6671 en 1 a 3) no cuentan: las poses
+  usan las acciones 0x12 y 0x13.
+- Un golpe toco al rival si este pasa a recibir o a bloquear. Si ya estaba aturdido, solo si sube su
+  contador de golpes (+0x17B8) o si hay pausa del impacto: antes un golpe al aire hecho mientras el rival
+  se recuperaba del anterior decia HIT.
+- Con mas de cuatro partes activas se escriben dos y cuantas son: `ACTIVE 1(1)3.. X9`.
+- En red vuelve atras con el juego (`sfex_wide_moment`); `--rollback-test` tambien lo compara. Al cargar un
+  estado parte de cero, tambien al abrir una repeticion y al volver de ella. TAKE OVER no lo toca.
+
 ## Registro cuadro a cuadro (medidor de cuadros)
 
 Con `SFEX_STATE_LOG=1` en el entorno el port escribe `sfex_state_log.bin`

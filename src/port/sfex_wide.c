@@ -25,6 +25,7 @@ void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 #include "sfex_frames.h"
 #include "sfex_statelog.h"
 #include "sfex_prof.h"
+#include "sfex_record.h"
 
 #include "sfex_game.h"
 #include "sfex_sdl.h"
@@ -378,6 +379,7 @@ static void update_characters(void)
 #define MODE_PERFORM  10
 #define MODE_DIRECTOR 11
 #define RAM_ARC_STEP  0x801E6671u     /* paso del modulo (0x801E6670) */
+#define STEP_FIGHT    4               /* desde aca se juega */
 #define STEP_DIRECTOR_END 15
 #define MODE_BONUS    9     /* VS Bison II corre en el modo 1 y vuelve al 9 entre peleas */
 #define RAM_MENU_SUB  0x800D0553u   /* escena 4: 0 grilla de MODE SELECT, 2 menu de Bonus */
@@ -701,13 +703,22 @@ static void wins_snapshot(int save)
 #define STATE_ACTION 0x12u   /* accion (0x16 bloqueando) */
 #define FIELD_ROWS   240
 
-static SfexCombo s_combo[2];          /* [0] = combo de P1 (golpes a P2) */
+/* Lo que cuentan la linea de golpes y el medidor. Va aparte porque en red se guarda y se
+ * vuelve atras con el juego (sfex_wide_moment). */
+static struct {
+    SfexCombo combo[2];     /* [0] = combo de P1 (golpes a P2) */
+    SfexFrameMeter meter;
+    uint8_t round, meter_round;
+    int meter_ko;           /* hubo KO en este round */
+    int meter_live;         /* en este round ya hubo vida valida */
+} s_count = { .round = 0xFF, .meter_round = 0xFF };
+#define s_combo s_count.combo
+#define s_meter s_count.meter
 static uint8_t* s_band_img;
 static size_t s_band_cap;
 static int s_band_w, s_band_h;
 static uint32_t s_band_drawn[2], s_band_ver;
 static int s_band_shown;
-static uint8_t s_round = 0xFF;
 
 static void hide_band(void)
 {
@@ -729,16 +740,13 @@ static void reset_combos(void)
 #define PLAYER_COUNTER 0x17B9u
 #define PLAYER_FLAGS   0x0073u
 #define PLAYER_PHASE   0x0005u
-static SfexFrameMeter s_meter;
-static uint32_t s_meter_drawn = 0xFFFFFFFFu;
+#define PLAYER_COUNT   (0x1798u + STATE_COUNT)
+static SfexFrameMeter s_meter_drawn;     /* lo que muestra el recuadro */
 
 static uint8_t* s_meter_img;
 static size_t s_meter_cap;
 static int s_meter_w, s_meter_h, s_meter_shown;
 static uint32_t s_meter_ver;
-static uint8_t s_meter_round = 0xFF;
-static int s_meter_ko;          /* hubo KO en este round */
-static int s_meter_live;        /* en este round ya hubo vida valida */
 
 static void hide_meter(void)
 {
@@ -758,23 +766,25 @@ static int hud_visible(void)
     return mode != MODE_ARCADE && mode != MODE_VERSUS;
 }
 
-static void update_meter(void)
+static void count_meter(void)
 {
     /* fuera de la pelea (continue, ganador, menus) se borra: la pelea
      * siguiente parte de cero aunque el round no cambie */
     if (!s_meter_on || !fight_on_screen()) {
         sfex_fm_reset(&s_meter);
-        s_meter_round = 0xFF;
-        hide_meter();
+        s_count.meter_round = 0xFF;
         return;
     }
     uint8_t round = psx_mod_read_byte(RAM_ROUND);
-    if (round != s_meter_round) {
-        s_meter_round = round;
-        s_meter_ko = 0;
-        s_meter_live = 0;
+    if (round != s_count.meter_round) {
+        s_count.meter_round = round;
+        s_count.meter_ko = 0;
+        s_count.meter_live = 0;
         sfex_fm_reset(&s_meter);
     }
+    /* La presentacion y el READY (modulo 1, pasos 1 a 3): las poses usan las mismas
+     * acciones que los golpes. */
+    if (psx_mod_read_byte(RAM_ARC_STEP - 1u) == 1 && psx_mod_read_byte(RAM_ARC_STEP) < STEP_FIGHT) return;
     /* KO: el medidor se queda con el golpe final; la repeticion del KO
      * (sin mandos) no lo sobrescribe hasta el round siguiente. Vida > 200
      * tambien es "aun sin iniciar" (al llegar a una pelea nueva el round
@@ -783,8 +793,8 @@ static void update_meter(void)
     {
         int dead = psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE) > SFEX_LIFE_MAX ||
                    psx_mod_read_byte(RAM_STATE_P2 + STATE_LIFE) > SFEX_LIFE_MAX;
-        if (!dead) s_meter_live = 1;
-        else if (s_meter_live) s_meter_ko = 1;
+        if (!dead) s_count.meter_live = 1;
+        else if (s_count.meter_live) s_count.meter_ko = 1;
     }
     SfexFmIn in[2];
     for (int p = 0; p < 2; p++) {
@@ -793,23 +803,20 @@ static void update_meter(void)
         in[p].counter = psx_mod_read_byte(base + PLAYER_COUNTER);
         in[p].flags = psx_mod_read_byte(base + PLAYER_FLAGS);
         in[p].phase = psx_mod_read_byte(base + PLAYER_PHASE);
+        in[p].count = psx_mod_read_byte(base + PLAYER_COUNT);
     }
-    if (!s_meter_ko) sfex_fm_step(&s_meter, in);
+    if (!s_count.meter_ko) sfex_fm_step(&s_meter, in);
+}
 
-    if (!hud_visible()) { hide_meter(); return; }
-    int W = 0, H = 0;
+static void update_meter(void)
+{
+    count_meter();
+    if (!s_meter_on || !fight_on_screen() || !hud_visible() ||
+        !(s_meter.len || s_meter.sum[0].valid || s_meter.sum[1].valid)) { hide_meter(); return; }
+    int W = 0, H = 0, bw = 0, bh = 0;
     sfex_hud_drawable(&W, &H);
     if (W <= 0 || H <= 0) { hide_meter(); return; }
-    int gw = sfex_game_width(H);
-    if (gw > W) gw = W;
-    /* Escala del medidor: el doble a 720 de alto, el triple a 1080 (el
-     * recuadro ocupa ~1/6 del alto). Se achica si el texto mas largo
-     * ("STARTUP 99  ACTIVE 99  RECOVERY 99" y "KNOCKDOWN +99") no cabe. */
-    int bw = gw * 96 / 100;
-    int s = H / 360 > 0 ? H / 360 : 1;
-    while (s > 1 && (34 + 2 + 13 + 4) * 8 * s > bw) s--;
-    bw = sfex_meter_fit_width(bw, s, SFEX_FM_CELLS);   /* sin hueco a la derecha */
-    int bh = sfex_meter_box_height(s);
+    sfex_meter_size(H, SFEX_FM_CELLS, &bw, &bh);
     int band = H * sfex_image_shift_rows() / FIELD_ROWS;     /* franja negra de abajo */
     int x = (W - bw) / 2;
     /* Apoyado sobre la fila del COMMAND DISPLAY de Practice (sus flechas ocupan
@@ -818,8 +825,10 @@ static void update_meter(void)
     int under = psx_mod_read_byte(RAM_MODE) == MODE_PRACTICE ? 32
               : sfex_image_full() && s_band == SFEX_BAND_INFO ? BAND_ROWS : 4;
     int y = H - band - H * under / FIELD_ROWS - bh;
-    if (y < 0) { hide_meter(); return; }
-    if (bw != s_meter_w || bh != s_meter_h || s_meter_drawn != s_meter.version) {
+    if (x < 0 || y < 0) { hide_meter(); return; }
+    if (bw != s_meter_w || bh != s_meter_h || s_meter_drawn.len != s_meter.len ||
+        memcmp(s_meter_drawn.cells, s_meter.cells, sizeof s_meter.cells) ||
+        memcmp(s_meter_drawn.sum, s_meter.sum, sizeof s_meter.sum)) {
         size_t need = (size_t)bw * bh * 4;
         if (s_meter_cap < need) {
             uint8_t* n = (uint8_t*)realloc(s_meter_img, need);
@@ -827,20 +836,10 @@ static void update_meter(void)
             s_meter_img = n;
             s_meter_cap = need;
         }
-        char t0[64], t1[64], a0[24], a1[24];
-        int g0, g1;
-        sfex_fm_text(&s_meter, 0, t0, sizeof(t0));
-        sfex_fm_text(&s_meter, 1, t1, sizeof(t1));
-        sfex_fm_adv_text(&s_meter, 0, a0, sizeof(a0), &g0);
-        sfex_fm_adv_text(&s_meter, 1, a1, sizeof(a1), &g1);
-        if (!sfex_meter_render(s_meter_img, bw, bh, s, s_meter.cells[0], s_meter.cells[1],
-                               s_meter.len, SFEX_FM_CELLS, t0, a0, g0, t1, a1, g1)) {
-            hide_meter();
-            return;
-        }
+        sfex_meter_render(s_meter_img, H, &s_meter);
         s_meter_w = bw;
         s_meter_h = bh;
-        s_meter_drawn = s_meter.version;
+        s_meter_drawn = s_meter;
         s_meter_ver++;
     }
     sfex_hud_layer_publish(SFEX_HUD_LAYER_METER, 1, s_meter_img, bw, bh, s_meter_ver,
@@ -851,17 +850,17 @@ static void update_meter(void)
 /* Pantalla de guardados de Director: puede seguir en la escena de la pelea. */
 void sfex_wide_clear_combo(void) { reset_combos(); }
 
-static void update_band(void)
+static void count_combos(void)
 {
-    if (s_band != SFEX_BAND_INFO) { hide_band(); return; }
+    if (s_band != SFEX_BAND_INFO) return;
     /* En los menus, el continue y la pantalla del ganador los personajes siguen
      * validos en RAM: sin mirar la escena quedaba el ultimo combo. */
     int in_fight = fight_on_screen();
-    if (!in_fight) { reset_combos(); s_round = 0xFF; hide_band(); return; }
+    if (!in_fight) { reset_combos(); s_count.round = 0xFF; return; }
 
     uint8_t round = psx_mod_read_byte(RAM_ROUND);
-    if (round != s_round) {             /* round nuevo: sin el combo anterior */
-        s_round = round;
+    if (round != s_count.round) {             /* round nuevo: sin el combo anterior */
+        s_count.round = round;
         reset_combos();
     }
     /* combo de P1 = golpes que recibe P2, y al reves */
@@ -871,7 +870,12 @@ static void update_band(void)
     sfex_combo_step(&s_combo[1], psx_mod_read_byte(RAM_STATE_P1 + STATE_LIFE),
                     psx_mod_read_byte(RAM_STATE_P1 + STATE_COUNT),
                     psx_mod_read_byte(RAM_STATE_P1 + STATE_ACTION));
+}
 
+static void update_band(void)
+{
+    count_combos();
+    if (s_band != SFEX_BAND_INFO || !fight_on_screen()) { hide_band(); return; }
     if (!hud_visible()) { hide_band(); return; }
     const int full = sfex_image_full();
     int rows = full ? BAND_ROWS : sfex_image_shift_rows();
@@ -913,9 +917,36 @@ static void update_band(void)
     s_band_shown = 1;
 }
 
+/* --- juego en red y estados guardados -----------------------------------------
+ * En red el juego vuelve unos cuadros atras y los juega de nuevo con los botones
+ * que llegaron: el medidor y los golpes vuelven con el y los cuentan otra vez. Si
+ * no, quedaba contado lo que nunca paso. Lo demas (paneles, wins, log) es del
+ * cuadro en vivo. Al cargar un estado (F7, abrir una repeticion o volver de ella)
+ * se parte de cero: lo contado era de otro momento de la pelea. TAKE OVER no carga
+ * nada, la pelea sigue y el medidor tambien. */
+static unsigned char s_moments[SFEX_WIDE_MOMENTS][sizeof s_count];
+void sfex_wide_moment(int slot, int save)
+{
+    if (slot < 0 || slot >= SFEX_WIDE_MOMENTS) return;
+    if (save) { memcpy(s_moments[slot], &s_count, sizeof s_count); return; }
+    memcpy(&s_count, s_moments[slot], sizeof s_count);
+    s_band_drawn[0] = s_band_drawn[1] = 0xFFFFFFFFu;
+}
+int sfex_wide_moment_differs(int slot) { return memcmp(s_moments[slot], &s_count, sizeof s_count) != 0; }
+void sfex_wide_count_again(void)
+{
+    if (!s_enabled) return;
+    count_combos();
+    count_meter();
+}
+void sfex_wide_state_loaded(void)
+{
+    reset_combos();
+    sfex_fm_reset(&s_meter);
+    s_count.round = s_count.meter_round = 0xFF;
+}
+
 /* --- plugin ----------------------------------------------------------------- */
-/* Con el juego en red (GekkoNet) habra cuadros que se simulan otra vez: los paneles, la franja,
- * el medidor, los wins y el log son del cuadro en vivo; si avanzaran aqui contarian dos veces. */
 
 /* Duracion de los super (sfex_motion.h): las direcciones se pasan a relativas
  * (mirando a la derecha si esta a la izquierda del rival; x en estructura +
@@ -979,7 +1010,7 @@ void sfex_wide_vblank(void)
         wins_snapshot(replaying);
         s_wsnap_on = replaying;
     }
-    if (replaying)                      /* repeticion: lo que el juego recibe de ella */
+    if (replaying || replay_session_state() == REPLAY_PLAYING)      /* repeticion: lo que el juego recibe de ella */
         for (int p = 0; p < 2; p++) s_pressed[p] = (uint16_t)~sio_get_pad_buttons_slot(p);
     /* El historial parte en el titulo: durante el arranque no hay nada que
      * mirar y el contador de cuadros en neutro solo confunde. */

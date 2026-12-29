@@ -2,10 +2,13 @@
 // uses (drawn for the KOF XI PS2 port: no font file, no licence to carry).
 // Rows from the top, bit 4 = left column. ASCII 32 to 126, then the symbols
 // this port's rows use.
+// The frame meter (src/port/sfex_panel.c, C) uses the letters too.
 #pragma once
-#include <cstdint>
+#include <stdint.h>
+#ifdef __cplusplus
 namespace rui_psx {
-constexpr uint8_t kPixelAscii[95][8] = {
+#endif
+static const uint8_t kPixelAscii[95][8] = {
     {0,0,0,0,0,0,0,0},  //  
     {4,4,4,4,4,0,4,0},  // !
     {10,10,0,0,0,0,0,0},  // "
@@ -102,6 +105,7 @@ constexpr uint8_t kPixelAscii[95][8] = {
     {8,4,4,2,4,4,8,0},  // }
     {0,0,8,21,2,0,0,0},  // ~
 };
+#ifdef __cplusplus
 struct PixelSymbol { unsigned code; uint8_t rows[8]; };
 constexpr PixelSymbol kPixelSymbols[] = {
     {0x25B3, {4,4,10,10,17,31,0,0}},
@@ -116,3 +120,4 @@ constexpr PixelSymbol kPixelSymbols[] = {
     {0x00B7, {0,0,12,12,0,0,0,0}},
 };
 }  // namespace rui_psx
+#endif

@@ -23,9 +23,17 @@ Al 25 dic 2026. El detalle de lo hecho esta en [NATIVO.md](NATIVO.md); el plan a
    - Modo arcade estilo Fightcade, delay ajustable y aviso de desconexion.
    - Espectadores, despues.
 2. **Repeticiones con controles a la vista**: barra de tiempo, retroceder y saltar. Hoy son teclas sin
-   nada en pantalla.
+   nada en pantalla. **Rebobinar** es viable (medido el 29 dic): el rollback ya guarda la partida en 0,5 ms y vuelve
+   en 0,5 ms, y entre dos puntos separados por 4 cuadros cambian 63 paginas de 4 KB. Con un punto cada 4 cuadros
+   son unos 4 MB por segundo de pelea (30 s = 120 MB; guardando solo lo que cambia de cada pagina, unos 40 MB).
+   - Primero en las repeticiones: volver tambien la posicion de la cinta (`s_at` y `s_next_sum` en
+     `sfex_record.c`), y despues TAKE OVER desde ese punto.
+   - Despues en Practice: volver la posicion de la grabacion del rival (`sfex_training.c`).
+   - En Arcade y Versus sin red: si se esta grabando la pelea, la cinta se corta en ese cuadro. En red no.
+   - Las dos pantallas no se guardan: al volver hay que jugar un cuadro para ver la imagen. El sonido se calla.
 3. **Parche del disco**: un ejecutable que deja elegir que mejoras aplicar al .bin original.
-4. **Visor de cajas** (hitbox / hurtbox). Falta el mapa de memoria del motor de pelea.
+4. **Visor de cajas** (hitbox / hurtbox). Falta el mapa de memoria del motor de pelea. Lo mismo falta para dos cosas
+   del medidor de KOF XI United: la linea blanca (cuadros en que no te pueden pegar) y la marca de proyectil.
 
 ## Mas adelante
 

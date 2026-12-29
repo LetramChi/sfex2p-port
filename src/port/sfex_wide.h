@@ -49,11 +49,19 @@ void sfex_wide_loading_note(int on);
 void sfex_wide_loading_note_option(int enabled);
 void sfex_wide_note_vblank(void);
 
+/* Borra la linea del ultimo combo (golpes y dano). */
+void sfex_wide_clear_combo(void);
+
+/* Red (sfex_rollback.c): el medidor y los golpes se guardan y vuelven con el juego;
+ * en los cuadros que se juegan de nuevo se cuentan otra vez. */
+enum { SFEX_WIDE_MOMENTS = 17 };
+void sfex_wide_moment(int slot, int save);
+int  sfex_wide_moment_differs(int slot);
+void sfex_wide_count_again(void);
+void sfex_wide_state_loaded(void);
+
 #ifdef __cplusplus
 }
 #endif
-
-/* Borra la linea del ultimo combo (golpes y dano). */
-void sfex_wide_clear_combo(void);
 
 #endif /* SFEX_WIDE_H */

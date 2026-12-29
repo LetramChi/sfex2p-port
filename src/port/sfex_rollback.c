@@ -23,6 +23,7 @@
 #include "sfex_replay.h"
 #include "sfex_sdl.h"
 #include "sfex_state.h"
+#include "sfex_wide.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,6 +48,7 @@ static uint8_t  s_uses[COPIES];
 static uint16_t s_free[COPIES];
 static uint32_t s_free_n;
 typedef struct { uint16_t page[PAGES]; uint8_t* rest; size_t cap, len; int full; } Moment;
+_Static_assert(SFEX_WIDE_MOMENTS == SLOTS, "sfex_wide.h");
 static Moment    s_moment[SLOTS];
 static const Moment* s_last;              /* contra este se compara al guardar */
 
@@ -100,6 +102,7 @@ static int save(Moment* m, const CPUState* cpu)
     memset(s_tex_new, 0, sizeof s_tex_new);
     m->full = 1;
     s_last = m;
+    sfex_wide_moment((int)(m - s_moment), 1);
     return copied;
 }
 static int load(const Moment* m, CPUState* cpu)
@@ -116,6 +119,7 @@ static int load(const Moment* m, CPUState* cpu)
     psx_cycles_resync_after_restore(cpu);
     interrupts_resync_after_restore();
     s_last = m;
+    sfex_wide_moment((int)(m - s_moment), 0);
     return 1;
 }
 
@@ -334,6 +338,7 @@ static int differs(const Moment* m, const CPUState* cpu, uint32_t frame)
             snprintf(where + n, sizeof where - n, " %s %05X(%02X era %02X)", p < RAM_PAGES ? "ram" : p < TEX_PAGE ? "sonido" : "textura",
                      (p < RAM_PAGES ? p : p < TEX_PAGE ? p - RAM_PAGES : p - TEX_PAGE) * PAGE + at, now[at], was[at]);
     }
+    if (sfex_wide_moment_differs((int)(m - s_moment))) { bad = 1; snprintf(where + strlen(where), sizeof where - strlen(where), " medidor"); }
     if (bad && s_logged++ < 40) sfex_logf("rollback: DISTINTO en el cuadro %u (vuelta de %d):%s\n", frame, s_back, where);
     return bad;
 }

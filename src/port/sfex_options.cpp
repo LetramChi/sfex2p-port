@@ -22,6 +22,7 @@
 #include "sfex_game.h"
 #include "sfex_options.h"
 #include "sfex_path.h"
+#include "sfex_wide.h"
 #include "../menu/menu_data.h"
 
 #include <algorithm>
@@ -116,7 +117,7 @@ std::vector<Feature>& features()
           {"input-history", "on", "Input history", "", kOnOff},
           {"buttons", "arcade", "Button style", "", {{"arcade", "Arcade"}, {"console", "Console"}}},
           {"frame-meter", "off", "Frame meter",
-           "SF6 / KOF XI style frame meter over the picture: one row per player (startup, active, recovery, hit, block; darker cells = hit stop), the length of each segment, and each player's last move with ON HIT / ON BLOCK advantage.",
+           "What each player does, a cell a frame: green startup, red active, blue recovery, yellow hit, orange guard. Each player's last move in numbers, 3(4)2 when it hits in parts, and at the right the advantage. Hit stop is not counted.",
            {{"off", "Off"}, {"on", "On"}}},
           /* El id y los valores son de cuando habia una franja negra abajo: respetan lo guardado. */
           {"bottom-band", "info", "Hits and damage",
@@ -489,6 +490,7 @@ void sfex_options_activate(void)
 }
 void sfex_options_vblank(void)
 {
+    if (g_sfex_resimulating) sfex_wide_count_again();
     for (Plugin* p : s_active)
         if (p->vblank && !(p->host && g_sfex_resimulating)) invoke(p, nullptr, false, [&] { p->vblank(); return false; });
 }

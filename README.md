@@ -101,7 +101,9 @@ Dos personas en la misma casa o en países distintos, con rollback
 
 ### Entrenamiento
 
-- Medidor de cuadros con la ventaja al golpear y al bloquear (se enciende en el menú).
+- Medidor de cuadros (se enciende en el menú): arranque, cuadros activos, recuperación y total de cada golpe, los
+  de varios impactos por partes, como `3(4)2`, y la ventaja: celeste a favor, roja en contra. Sirve también al ver
+  una repetición cuadro a cuadro y con el rival grabado.
 - Golpes, daño y porcentaje del último combo de cada jugador.
 - Historial de botones con nombres de arcade (LP MP HP LK MK HK) o símbolos de PlayStation.
 - Grabar al rival en Practice, hasta 60 segundos, y reproducirlo una vez o en bucle.

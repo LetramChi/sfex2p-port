@@ -116,20 +116,11 @@ void sfex_panel_set_wins(int side, int wins);
 int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* left_pct,
                      const char* right, const char* right_pct);
 
-/* Medidor de cuadros (recuadro semitransparente, estilo KOF XI): fila de
- * celdas de P1 y de P2 (cells[i] = SFEX_FM_*, bit 0x80 = pausa del impacto),
- * "P1"/"P2" a la izquierda, largo de cada tramo, regla cada 10 cuadros, y el
- * ultimo golpe de cada lado (P1 arriba, P2 abajo) con la ventaja a la derecha
- * (sign: verde > 0, rojo < 0). s = escala de la fuente (8 px). */
-int sfex_meter_box_height(int s);
-/* Ancho exacto del recuadro para un ancho disponible: las celdas miden un
- * numero entero de pixeles, asi que sobra un resto; con este ancho no queda
- * hueco a la derecha y el contenido se ve centrado. */
-int sfex_meter_fit_width(int avail, int s, int cols);
-int sfex_meter_render(uint8_t* rgba, int w, int h, int s, const uint8_t* cells0,
-                      const uint8_t* cells1, int len, int cols,
-                      const char* text0, const char* adv0, int sign0,
-                      const char* text1, const char* adv1, int sign1);
+/* Medidor de cuadros (sfex_frames.h): tamano del recuadro para una imagen de gh
+ * puntos de alto, y el dibujo, que llena w x h. */
+struct SfexFrameMeter;
+void sfex_meter_size(int gh, int cols, int* w, int* h);
+int sfex_meter_render(uint8_t* rgba, int gh, const struct SfexFrameMeter* m);
 
 #ifdef __cplusplus
 }
