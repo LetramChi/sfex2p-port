@@ -15,6 +15,7 @@
  */
 #include "sfex_training.h"
 #include "sfex_log.h"
+#include "sfex_replay.h"
 #include "sfex_wide.h"
 
 #include "sfex_game.h"
@@ -219,7 +220,7 @@ static void source_attach(int on) { s_source_on = on; }
 
 int sfex_training_transform(int player, uint32_t stock, uint32_t host)
 {
-    if (!s_enabled || player != 0) return 0;
+    if (!s_enabled || player != 0 || sfex_replay_playing()) return 0;    /* en TAKE OVER, L3 es otra cosa */
     const uint32_t sticks = (stock | host) & (B_L3 | B_R3);
     const uint32_t newly = sticks & ~s_p1_prev;
     s_p1_prev = sticks;

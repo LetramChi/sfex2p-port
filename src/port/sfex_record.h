@@ -108,6 +108,9 @@ int replay_session_p2(uint16_t *buttons, uint8_t sticks[4]);
 void replay_session_set_takeover(int on);
 int replay_session_take_seat(int side);
 int replay_session_seat(void);
+uint32_t replay_session_position(void);         /* cuadros de la cinta ya entregados */
+uint32_t replay_session_frames(void);
+void replay_session_go_to(uint32_t at);
 void replay_session_amend_boundary(uint16_t p1, const uint8_t p1_sticks[4], uint16_t p2,
                                    const uint8_t p2_sticks[4]);
 int replay_session_owns_p1(void);

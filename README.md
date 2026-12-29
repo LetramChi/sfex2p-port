@@ -115,8 +115,10 @@ Dos personas en la misma casa o en países distintos, con rollback
 
 - Graba solas las peleas de Arcade, Versus, Practice, Director y VS Bison II, y conserva las últimas 50. Parte
   apagado: menú F1 > REPLAYS > Save replays.
+- **Rebobinar**: mantén izquierda y la pelea retrocede, hasta el inicio si quieres. Un toque es un cuadro atrás.
 - Pausa, avance por cuadro, velocidad de 1/4x a 4x y salto de round.
-- **TAKE OVER**: tomar el control de un jugador en plena repetición.
+- **TAKE OVER**: tomar el control de un jugador en plena repetición. L3 o F8 vuelve a ese momento para intentarlo
+  de nuevo, las veces que quieras.
 - Se pueden compartir con otros jugadores que tengan la misma versión.
 
 ## Jugar
@@ -141,6 +143,7 @@ El manual completo va dentro del paquete: [LEEME.txt](packaging/LEEME.txt) (espa
 | Tab / F9 | Avance rápido: mantener / dejar puesto |
 | F3 | FPS; en red, también ping, retraso y rollback |
 | F6 | Scanlines |
+| F8 (L3) | Tras un TAKE OVER: volver al momento en que tomaste el control |
 | F4 / F2 (L3 / R3) | En Practice: grabar al rival / reproducirlo |
 
 La lista completa está en el menú, en ADVANCED > Hotkeys.

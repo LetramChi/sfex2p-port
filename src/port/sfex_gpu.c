@@ -843,8 +843,7 @@ void gpu_vblank_tick(void)
     sfex_options_vblank();
     psx_irq_raise(0, 0);
     if (!s_present) return;
-    sfex_rollback_frame_begin();
-    if (g_sfex_resimulating) return;                        /* sin imagen ni teclado: ya pasaron */
+    if (sfex_rollback_frame_begin() || g_sfex_resimulating) return;                        /* sin imagen ni teclado: ya pasaron */
     s_present();
     sfex_rollback_frame_end();
 }

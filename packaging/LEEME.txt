@@ -99,10 +99,13 @@ CONTROLES
   modo, personajes con los rounds de cada uno (2-1: gano el de la
   izquierda) y la duracion. Ver una repeticion no suma victorias.
   Mientras ves una: START o Espacio pausa; derecha avanza un cuadro;
+  izquierda retrocede uno, y si la mantienes rebobina, hasta el inicio;
   arriba / abajo cambian la velocidad (1/4x a 4x); R1 o N salta al siguiente
   round; triangulo o Retroceso vuelve a la lista.
   TAKE OVER: L1 (o 1) toma P1 y L2 (o 2) toma P2 desde ese momento; el otro
-  lado sigue haciendo lo que hizo en la pelea grabada. Al terminar esa pelea,
+  lado sigue haciendo lo que hizo en la pelea grabada. L3 o F8 te devuelve al
+  momento en que tomaste el control, en pausa, para intentarlo de nuevo las
+  veces que quieras. Al terminar esa pelea,
   o con F1 > Stop replay, vuelves a la lista.
   Las repeticiones se pueden compartir entre jugadores con la misma version
   y el mismo dump del juego (da igual si uno usa .cue/.bin y otro .chd).

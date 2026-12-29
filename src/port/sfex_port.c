@@ -229,6 +229,17 @@ static int alt_enter_live(void)
  * otro menu abierto; la unica pausa permitida es la del propio visor. */
 static int replay_viewer_event(const void* event)
 {
+    {
+        const SDL_Event* e = (const SDL_Event*)event;
+        const int key = e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP;
+        const int pad = e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->type == SDL_EVENT_GAMEPAD_BUTTON_UP;
+        const int down = e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+        if (!down && ((key && e->key.key == SDLK_LEFT) || (pad && e->gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT)))
+            sfex_replay_viewer_back(0);        /* soltarla vale siempre */
+        if (down && !(key && e->key.repeat) && !sfex_dlg_is_open() && !menu_is_open() &&
+            ((key && e->key.key == SDLK_F8) || (pad && e->gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK)) &&
+            sfex_replay_try_again()) return 1;
+    }
     if (!sfex_replay_viewer_active() || sfex_dlg_is_open() || menu_is_open()) return 0;
     int ss_open = 0, sel = 0, unavail = 0;
     psx_savestate_menu_get_state(&ss_open, &sel, &unavail);
@@ -241,8 +252,12 @@ static int replay_viewer_event(const void* event)
         const int repeat = e->key.repeat;
         down = e->type == SDL_EVENT_KEY_DOWN && (!repeat || key == SDLK_RIGHT);
         switch (key) {
+        case SDLK_RETURN:                      /* START en el teclado; con Alt es pantalla completa */
+            if (e->key.mod & SDL_KMOD_ALT) return 0;
+            action = SFEX_RV_PAUSE; break;
         case SDLK_SPACE: case SDLK_P: action = SFEX_RV_PAUSE; break;
         case SDLK_RIGHT:              action = SFEX_RV_STEP; break;
+        case SDLK_LEFT:               if (down) sfex_replay_viewer_back(1); return 1;
         case SDLK_UP:                 action = SFEX_RV_FASTER; break;
         case SDLK_DOWN:               action = SFEX_RV_SLOWER; break;
         case SDLK_N:                  action = SFEX_RV_NEXT_ROUND; break;
@@ -257,6 +272,7 @@ static int replay_viewer_event(const void* event)
         switch (e->gbutton.button) {
         case SDL_GAMEPAD_BUTTON_START:          action = SFEX_RV_PAUSE; break;
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:     action = SFEX_RV_STEP; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT:      if (down) sfex_replay_viewer_back(1); return 1;
         case SDL_GAMEPAD_BUTTON_DPAD_UP:        action = SFEX_RV_FASTER; break;
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN:      action = SFEX_RV_SLOWER; break;
         case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: action = SFEX_RV_NEXT_ROUND; break;

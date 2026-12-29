@@ -61,7 +61,8 @@ que START + golpe y el reinicio L1+L2+R1+R2+START+SELECT siguen igual.
 | F7 | Estados |
 | F9 | Avance rapido |
 | F11 | Pantalla completa / ventana (tambien Alt+Enter) |
-| F8, F10, F12 | Libres |
+| F8 | Tras TAKE OVER en una repeticion: volver a donde se tomo el control (L3) |
+| F10, F12 | Libres |
 
 ## Secciones (formato comun a los ports, 13 dic 2026)
 
@@ -158,6 +159,17 @@ Mismo formato que los otros ports: una sola pagina para los dos jugadores.
 La mas nueva primero, 10 por pagina ("Page 1 / 3" junto al titulo). En una pelea
 ◀ ▶ cambia de pagina (◀ en la primera vuelve a la columna izquierda) y ✕ la
 reproduce. La duracion va a la derecha, como el valor de una opcion.
+
+Mientras se ve una: START / Espacio / Enter pausa; derecha, un cuadro; izquierda, un cuadro atras, y mantenida
+rebobina a 2x (a los 2,5 s, a 4x); arriba / abajo, velocidad; R1 / N, round siguiente; L1 / L2 (1 / 2), TAKE OVER;
+triangulo / Retroceso, a la lista. Al soltar izquierda sigue corriendo o en pausa, como estaba.
+
+**Como rebobina** (`sfex_rollback.c`, "rebobinar una repeticion"): guarda un punto cada 15 cuadros con lo mismo que
+usa el juego en red; para ir a un cuadro carga el punto anterior y juega hasta ahi, sin mostrar, con los botones de
+la cinta. Paneles, medidor, golpes y victorias vuelven con el (`sfex_wide_look_*`). Gasta 1 a 1,5 MB por segundo de
+pelea, con tope de 192 MB: despues suelta uno de cada dos puntos viejos. Se libera al terminar. El log dice cuantos
+puntos guardo y cuanto tardo cada vuelta. Prueba: `--replay pelea.psxrpl --rewind-test`, que vuelve varias veces (una
+hasta el inicio) y tiene que terminar `in_sync`.
 
 ## Restart game en la misma ventana (24 dic 2026)
 

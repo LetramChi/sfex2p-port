@@ -97,11 +97,14 @@ CONTROLS
   while Save replays is Off. The list shows date, mode, characters with
   the rounds each one won (2-1: the one on the left won) and the length.
   Watching a replay does not add wins.
-  While watching: START or Space pauses; right steps one frame; up / down
+  While watching: START or Space pauses; right steps one frame; left goes
+  back one, and rewinds while you hold it, up to the start; up / down
   change the speed (1/4x to 4x); R1 or N skips to the next round; triangle
   or Backspace goes back to the list.
   TAKE OVER: L1 (or 1) takes P1 and L2 (or 2) takes P2 from that moment; the
-  other side keeps doing what it did in the recorded fight. When that fight
+  other side keeps doing what it did in the recorded fight. L3 or F8 takes
+  you back to where you took over, paused, to try again as many times as you
+  want. When that fight
   ends, or with F1 > Stop replay, you are back on the list.
   Replays can be shared between players with the same version and the
   same game dump (one using .cue/.bin and the other .chd is fine).

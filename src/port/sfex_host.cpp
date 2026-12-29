@@ -30,6 +30,7 @@
 #include "sfex_overlay.h"
 #include "sfex_path.h"
 #include "sfex_record.h"
+#include "sfex_replay.h"
 #include "sfex_saves.h"
 #include "sfex_sdl.h"
 #include "sfex_settings.h"
@@ -2224,6 +2225,7 @@ static void host_pause_loop(void) {
             }
         }
         host_pause_service();
+        sfex_replay_pause_tick();
         if (psx_host_pause_take_step() && psx_host_pause_depth() > 0) {
             s_host_step_serial = s_host_vblank_serial;   /* sfex2p-port */
             break;
@@ -2819,6 +2821,7 @@ static void present_frame(void) {
     if (!g_headless) update_controller_rumble();
 
     memcard_service();   /* sfex2p-port: pending save files */
+    if (sfex_rewind_pending()) return;   /* se vuelve atras: este cuadro no se muestra */
 
     bool manual_turbo_requested = false;
     const int title_speed = psx_host_speed_percent();
@@ -2834,7 +2837,7 @@ static void present_frame(void) {
     }
 
     /* En camara lenta o rapida, sin sonido. */
-    sfex_audio_frame(title_speed != 100);
+    sfex_audio_frame(title_speed != 100 || sfex_rewind_busy());
 
     if (g_headless) {
         return;
@@ -3453,6 +3456,8 @@ int main(int argc, char** argv) {
             s_net.rollback = std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--net-tape") == 0 && i + 1 < argc) {
             s_net.tape = argv[++i];
+        } else if (std::strcmp(argv[i], "--rewind-test") == 0) {
+            sfex_rewind_test();
         } else if (std::strcmp(argv[i], "--rollback-stage") == 0 && i + 1 < argc) {
             const int stage = std::atoi(argv[++i]);
             if (stage >= 1 && stage <= 19) sfex_test_stage = stage;

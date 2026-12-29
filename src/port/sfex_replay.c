@@ -3,6 +3,8 @@
 #include "sfex_log.h"
 
 #include "sfex_record.h"
+#include "sfex_rollback.h"
+#include "sfex_sdl.h"
 #include "sfex_state.h"
 #include "sfex_overlay.h"
 #include "sfex_osd.h"
@@ -351,6 +353,8 @@ static int s_vpaused;                  /* pausa del visor empujada al host */
 static int s_speed_i = SPEED_NORMAL;
 static int s_skip_round = -1;          /* round en que se pidio saltar; -1 sin salto */
 static int s_hint_shown;
+static int s_back_held, s_back_running, s_back_resume;
+static uint64_t s_back_since, s_back_last;
 
 static void apply_speed(void)
 {
@@ -376,6 +380,7 @@ static void viewer_reset(void)
     s_skip_round = -1;
     s_speed_i = SPEED_NORMAL;
     s_hint_shown = 0;
+    s_back_held = s_back_running = 0;
     psx_host_set_speed_percent(100);
 }
 
@@ -396,11 +401,73 @@ static void viewer_pause(int on)
         }
         if (!psx_host_pause_push("sfex_replay")) return;
         s_vpaused = 1;
-        host_osd_push("Paused  -  RIGHT: next frame", 1600);
+        host_osd_push("Paused  -  LEFT / RIGHT: one frame", 1600);
     } else if (!on && s_vpaused) {
         psx_host_pause_pop();
         s_vpaused = 0;
     }
+}
+
+/* Rebobinar: un toque de izquierda es un cuadro atras, en pausa; mantenida, retrocede a 2x y a
+ * los 2,5 s a 4x. Al soltarla sigue como estaba: corriendo o en pausa. */
+static uint32_t s_seat_at;             /* cuadro de la cinta en que se tomo el control */
+
+static void go_back(int frames)
+{
+    char m[48];
+    const uint32_t all = replay_session_frames() / 60u;
+    if (!sfex_rewind_to((int64_t)replay_session_position() - 1 - frames)) {
+        host_osd_push("Start of the replay", 700);
+        return;
+    }
+    psx_host_pause_step();                             /* deja pasar el cuadro que se descarta */
+    const uint32_t at = replay_session_position() > (uint32_t)frames ? (replay_session_position() - (uint32_t)frames) / 60u : 0;
+    snprintf(m, sizeof m, "%s  %u:%02u / %u:%02u", s_back_running ? "<< Rewind" : "< Frame", (unsigned)(at / 60u), (unsigned)(at % 60u),
+             (unsigned)(all / 60u), (unsigned)(all % 60u));
+    host_osd_push(m, 900);
+}
+void sfex_replay_viewer_back(int down)
+{
+    if (!down) {
+        const int resume = s_back_held && s_back_running && s_back_resume;
+        s_back_held = s_back_running = 0;
+        if (resume) viewer_pause(0);
+        return;
+    }
+    if (s_back_held || !sfex_replay_viewer_active()) return;
+    s_back_resume = !s_vpaused;
+    viewer_pause(1);
+    if (!s_vpaused) return;
+    s_back_held = 1;
+    s_back_since = s_back_last = SDL_GetTicks();
+    go_back(1);
+}
+/* En pausa, muchas veces por segundo (sfex_host.cpp). */
+void sfex_replay_pause_tick(void)
+{
+    const uint64_t now = SDL_GetTicks();
+    if (!s_back_held) return;
+    if (!s_vpaused || psx_host_pause_depth() != 1 || !sfex_replay_viewer_active()) { s_back_held = s_back_running = 0; return; }
+    if (now - s_back_since < 300u) { s_back_last = now; return; }
+    if (sfex_rewind_busy()) return;                    /* primero se muestra el cuadro al que se llego */
+    const uint32_t ms = now - s_back_last > 250u ? 250u : (uint32_t)(now - s_back_last);
+    const int frames = (int)(ms * 60u / 1000u) * (now - s_back_since > 2800u ? 4 : 2);
+    if (frames < 4) return;
+    s_back_last = now;
+    s_back_running = 1;
+    go_back(frames);
+}
+/* Tras TAKE OVER: de vuelta al cuadro en que se tomo el control, en pausa y otra vez en el visor. */
+int sfex_replay_try_again(void)
+{
+    if (s_state != RP_PLAYING || replay_session_seat() < 0 || s_vpaused || psx_host_pause_depth()) return 0;
+    if (!sfex_rewind_to((int64_t)s_seat_at - 1)) return 0;
+    if (!psx_host_pause_push("sfex_replay")) return 0;
+    s_vpaused = 1;
+    psx_host_pause_step();
+    host_osd_push("Back to where you took over  |  L1/L2 take P1/P2, START play", 3000);
+    sfex_logf("sfex: visor: de nuevo desde el cuadro %u\n", (unsigned)s_seat_at);
+    return 1;
 }
 
 void sfex_replay_viewer_action(int action)
@@ -441,9 +508,10 @@ void sfex_replay_viewer_action(int action)
         s_skip_round = -1;
         s_speed_i = SPEED_NORMAL;
         apply_speed();
+        s_seat_at = replay_session_position();
         if (!replay_session_take_seat(side)) break;
-        host_osd_push(side ? "TAKE OVER: you are P2  (F1 > Stop replay to leave)"
-                           : "TAKE OVER: you are P1  (F1 > Stop replay to leave)", 3000);
+        host_osd_push(side ? "TAKE OVER: you are P2  |  L3 or F8: try again"
+                           : "TAKE OVER: you are P1  |  L3 or F8: try again", 3000);
         sfex_logf("sfex: visor: TAKE OVER como P%d\n", side + 1);
         break;
     }
@@ -458,7 +526,7 @@ static void viewer_vblank(void)
     if (replay_session_state() != REPLAY_PLAYING) return;
     if (!s_hint_shown) {
         s_hint_shown = 1;
-        host_osd_push("START pause | RIGHT frame | UP/DOWN speed | R1 next round | L1/L2 take P1/P2", 5000);
+        host_osd_push("START pause | LEFT/RIGHT frame, hold LEFT rewind | UP/DOWN speed | R1 next round | L1/L2 take P1/P2", 5000);
     }
     if (s_skip_round >= 0 && psx_mod_read_byte(RAM_ROUND) != (uint8_t)s_skip_round) {
         char m[24];

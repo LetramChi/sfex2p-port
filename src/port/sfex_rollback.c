@@ -19,6 +19,7 @@
 #include "sfex_kernel.h"
 #include "sfex_log.h"
 #include "../net/sfex_net.h"
+#include "sfex_overlay.h"
 #include "sfex_record.h"
 #include "sfex_replay.h"
 #include "sfex_sdl.h"
@@ -40,13 +41,17 @@ int g_sfex_resimulating;
 #define TEX_PAGE  (RAM_PAGES + 0x80000u / PAGE)
 #define PAGES     (TEX_PAGE + 0x100000u / PAGE)
 #define SLOTS     (SFEX_ROLLBACK_MOST + 2)
-#define COPIES    (PAGES * (SLOTS + 1))
+#define CHUNK     1024u                   /* las copias se piden de a 4 MB, cuando hacen falta */
+#define CHUNKS    48u                     /* 192 MB: solo se llega al ver repeticiones largas */
+#define COPIES    (CHUNK * CHUNKS)
 
-static uint8_t (*s_copy)[PAGE];
+static uint8_t* s_chunk[CHUNKS];
+static uint32_t s_chunks;
 static uint32_t s_sum[COPIES];            /* de cada copia, para comparar con el otro PC */
-static uint8_t  s_uses[COPIES];
+static uint16_t s_uses[COPIES];
 static uint16_t s_free[COPIES];
 static uint32_t s_free_n;
+static uint8_t* copy_at(uint32_t c) { return s_chunk[c / CHUNK] + (size_t)(c % CHUNK) * PAGE; }
 typedef struct { uint16_t page[PAGES]; uint8_t* rest; size_t cap, len; int full; } Moment;
 _Static_assert(SFEX_WIDE_MOMENTS == SLOTS, "sfex_wide.h");
 static Moment    s_moment[SLOTS];
@@ -64,10 +69,12 @@ static uint8_t* page_at(uint32_t p)
 }
 static int ready(void)
 {
-    if (s_copy) return 1;
-    s_copy = malloc((size_t)COPIES * PAGE);
-    for (uint32_t i = 0; s_copy && i < COPIES; i++) s_free[s_free_n++] = (uint16_t)i;
-    return s_copy != NULL;
+    while (s_free_n < PAGES) {            /* lo mas que puede pedir un momento */
+        if (s_chunks == CHUNKS || !(s_chunk[s_chunks] = malloc((size_t)CHUNK * PAGE))) return 0;
+        for (uint32_t i = CHUNK; i--;) s_free[s_free_n++] = (uint16_t)(s_chunks * CHUNK + i);
+        s_chunks++;
+    }
+    return 1;
 }
 static uint32_t sum_page(const uint8_t* p)
 {
@@ -88,10 +95,10 @@ static int save(Moment* m, const CPUState* cpu)
     for (uint32_t p = 0; p < PAGES; p++) {
         const uint8_t* const now = page_at(p);
         uint16_t c = 0;
-        const int same = s_last && ((c = s_last->page[p]), (p >= TEX_PAGE && !s_tex_new[p - TEX_PAGE]) || !memcmp(s_copy[c], now, PAGE));
+        const int same = s_last && ((c = s_last->page[p]), (p >= TEX_PAGE && !s_tex_new[p - TEX_PAGE]) || !memcmp(copy_at(c), now, PAGE));
         if (!same) {
             c = s_free[--s_free_n];
-            memcpy(s_copy[c], now, PAGE);
+            memcpy(copy_at(c), now, PAGE);
             if (p < TEX_PAGE) s_sum[c] = sum_page(now);
             copied++;
         }
@@ -102,7 +109,7 @@ static int save(Moment* m, const CPUState* cpu)
     memset(s_tex_new, 0, sizeof s_tex_new);
     m->full = 1;
     s_last = m;
-    sfex_wide_moment((int)(m - s_moment), 1);
+    if (m >= s_moment && m < s_moment + SLOTS) sfex_wide_moment((int)(m - s_moment), 1);
     return copied;
 }
 static int load(const Moment* m, CPUState* cpu)
@@ -110,8 +117,8 @@ static int load(const Moment* m, CPUState* cpu)
     if (!m->full || !sfex_state_rest_load(m->rest, m->len, cpu)) return 0;
     for (uint32_t p = 0; p < PAGES; p++) {
         uint8_t* const now = page_at(p);
-        if (!memcmp(now, s_copy[m->page[p]], PAGE)) continue;
-        memcpy(now, s_copy[m->page[p]], PAGE);
+        if (!memcmp(now, copy_at(m->page[p]), PAGE)) continue;
+        memcpy(now, copy_at(m->page[p]), PAGE);
         if (p >= TEX_PAGE) s_tex_late[p - TEX_PAGE] = 1;
     }
     memset(s_tex_new, 0, sizeof s_tex_new);
@@ -119,7 +126,7 @@ static int load(const Moment* m, CPUState* cpu)
     psx_cycles_resync_after_restore(cpu);
     interrupts_resync_after_restore();
     s_last = m;
-    sfex_wide_moment((int)(m - s_moment), 0);
+    if (m >= s_moment && m < s_moment + SLOTS) sfex_wide_moment((int)(m - s_moment), 0);
     return 1;
 }
 
@@ -231,6 +238,14 @@ static void follow_video(void)            /* desde ahora se anota lo que sube el
     s_quiet.rect = quiet_rect; s_quiet.tex_rect = quiet_tex_rect; s_quiet.line = quiet_line;
     sfex_draw = &s_live;
 }
+static void unfollow_video(void)
+{
+    if (!s_real) return;
+    sfex_draw = s_real;
+    s_real = NULL;
+    s_last = NULL;
+    memset(s_tex_late, 0, sizeof s_tex_late);
+}
 static void drawing(int on)
 {
     sfex_draw = on ? &s_live : &s_quiet;
@@ -272,6 +287,8 @@ void sfex_moment_live(void)
     g_sfex_resimulating = 0;
     drawing(1);
 }
+
+static int s_rw_on;                       /* rebobinar: mas abajo */
 
 /* --- la prueba ----------------------------------------------------------------------------------- */
 typedef struct { uint16_t buttons[2]; uint8_t sticks[2][4]; } Pads;
@@ -328,7 +345,7 @@ static int differs(const Moment* m, const CPUState* cpu, uint32_t frame)
     if (!sfex_state_rest_save(cpu, &rest, &cap, &len)) return 1;
     if (len != m->len || memcmp(rest, m->rest, len)) { bad = 1; sfex_state_rest_diff(rest, len, m->rest, m->len, where, sizeof where); }
     for (uint32_t p = 0; p < PAGES; p++) {
-        const uint8_t *now = page_at(p), *was = s_copy[m->page[p]];
+        const uint8_t *now = page_at(p), *was = copy_at(m->page[p]);
         if (!memcmp(now, was, PAGE)) continue;
         bad = 1;
         uint32_t at = 0;
@@ -437,10 +454,13 @@ void sfex_rollback_report(void)
     start_over();
 }
 
-void sfex_rollback_frame_begin(void)
+static int rewind_again(void);
+static void rewind_frame(void);
+int sfex_rollback_frame_begin(void)
 {
-    if (sfex_net_on()) { if (g_sfex_resimulating) sfex_net_tick(); return; }
-    if (!s_back) return;
+    if (s_rw_on) return rewind_again();
+    if (sfex_net_on()) { if (g_sfex_resimulating) sfex_net_tick(); return 0; }
+    if (!s_back) return 0;
     if (g_sfex_resimulating) {            /* aca no hay programa: solo los botones */
         add(&s_sim, ms_since(s_t_sim) - s_spent);
         s_spent = 0;
@@ -454,7 +474,7 @@ void sfex_rollback_frame_begin(void)
         } else give_pads(&s_pads[s_now % SLOTS]);
         s_due = 1;
         sfex_state_wake();
-        return;
+        return 0;
     }
     if (s_t_edge) {
         const double ms = ms_since(s_t_edge);
@@ -462,6 +482,7 @@ void sfex_rollback_frame_begin(void)
         add(&s_game, ms - s_spent);
     }
     s_spent = s_check = 0;
+    return 0;
 }
 static void demo_frame(void);
 void sfex_rollback_frame_end(void)
@@ -469,6 +490,7 @@ void sfex_rollback_frame_end(void)
     static int s_replay;
     static uint64_t s_drawn;
     uint64_t nop, fill, draw, env, copy;
+    if (s_rw_on) { rewind_frame(); return; }
     if (sfex_net_on()) { sfex_net_tick(); return; }
     if (!s_back || g_sfex_resimulating) return;
     if (replay_session_state() == REPLAY_PLAYING && !s_replay) { s_replay = 1; start_over(); sfex_stall_watch(); }      /* antes solo hubo menus */
@@ -578,3 +600,157 @@ void sfex_rollback_test(int frames, int every_frame)
     g_sfex_state_probe = &k_probe;
     sfex_logf("rollback: prueba de %d cuadros%s\n", frames, every_frame ? ", en todos los cuadros" : "");
 }
+
+/* --- rebobinar una repeticion ---------------------------------------------------------------------
+ * Mientras se ve, se guarda un punto cada KEY_EVERY cuadros. Para ir a un cuadro se vuelve al punto
+ * anterior y se juega hasta ahi con los botones de la cinta, sin imagen ni sonido; los ultimos se
+ * dibujan, porque las dos pantallas no se guardan. Como la pelea sale siempre igual, los puntos de
+ * mas adelante siguen sirviendo. Si se acaba el lugar se suelta uno de cada dos de los viejos: se
+ * llega igual, jugando mas cuadros. `at` es la posicion de la cinta (replay_session_position). */
+enum { KEY_EVERY = 15, KEY_MOST = 2400, KEY_DRAW = 4, KEY_RECENT = 16 };
+#define NO_FRAME UINT32_MAX
+typedef struct { uint32_t at; void* look; Moment m; } Key;
+static Key*     s_key[KEY_MOST];
+static uint32_t s_keys, s_rw_frames;
+static uint32_t s_rw_want = NO_FRAME, s_rw_target;
+static int      s_rw_due, s_rw_drawing, s_rw_landing, s_rw_test, s_rw_jumps;
+static uint32_t s_rw_most_keys;
+static Pads*    s_rw_pads;                /* los de cada cuadro de la cinta */
+static Time     s_rw_time;
+
+static void free_key(Key* k)
+{
+    if (s_last == &k->m) s_last = NULL;
+    if (k->m.full) for (uint32_t p = 0; p < PAGES; p++) drop(k->m.page[p]);
+    free(k->m.rest);
+    free(k->look);
+    free(k);
+}
+static void thin_keys(void)
+{
+    uint32_t n = 1;                       /* el primero queda: es el inicio */
+    if (s_keys <= KEY_RECENT + 2u) return;
+    const uint32_t old = s_keys - KEY_RECENT;
+    for (uint32_t i = 1; i < s_keys; i++) {
+        if (i < old && (i & 1u) && s_last != &s_key[i]->m) free_key(s_key[i]);
+        else s_key[n++] = s_key[i];
+    }
+    s_keys = n;
+}
+static void add_key(const CPUState* cpu)
+{
+    if (s_keys == KEY_MOST) thin_keys();
+    for (int i = 0; i < 8 && !ready(); i++) thin_keys();
+    Key* const k = s_keys < KEY_MOST && ready() ? calloc(1, sizeof *k) : NULL;
+    if (!k) return;
+    k->at = replay_session_position();
+    k->look = sfex_wide_look_save();
+    if (!k->look || save(&k->m, cpu) < 0) { free_key(k); return; }
+    s_key[s_keys++] = k;
+    if (s_keys > s_rw_most_keys) s_rw_most_keys = s_keys;
+}
+static int rewind_due(void) { return s_rw_due; }
+static void rewind_poll(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t))
+{
+    (void)can_resume;
+    s_rw_due = 0;
+    if (!s_real) { memset(s_tex_late, 0, sizeof s_tex_late); follow_video(); }
+    if (s_rw_want == NO_FRAME) {
+        CPUState at = *cpu;
+        at.pc = pc;
+        add_key(&at);
+        return;
+    }
+    const uint64_t t = clock_now();
+    uint32_t i = s_keys;
+    s_rw_target = s_rw_want;
+    s_rw_want = NO_FRAME;
+    while (i > 1 && s_key[i - 1]->at + KEY_DRAW > s_rw_target) i--;
+    Key* const k = s_key[i - 1];
+    if (!load(&k->m, cpu)) { sfex_logf("repeticion: no se pudo volver al cuadro %u\n", (unsigned)k->at); return; }
+    replay_session_go_to(k->at);
+    sfex_wide_look_load(k->look);
+    give_pads(&s_rw_pads[k->at - 1u]);
+    g_sfex_resimulating = s_rw_landing = 1;
+    s_rw_drawing = 0;
+    drawing(0);
+    s_t_total = t;
+    psx_scheduler_resume_at(cpu->pc);     /* no vuelve */
+}
+static const SfexStateProbe k_rewind = { rewind_due, rewind_poll };
+
+/* Fin de un cuadro. 1: es uno de los que no se muestran. */
+static int rewind_again(void)
+{
+    if (!g_sfex_resimulating) return 0;
+    const uint32_t at = replay_session_position();
+    replay_session_go_to(at + 1u);
+    give_pads(&s_rw_pads[at]);
+    if (!s_rw_drawing && at + 1u + KEY_DRAW >= s_rw_target) { s_rw_drawing = 1; drawing(1); }
+    if (at + 1u >= s_rw_target) {         /* el que viene ya se muestra */
+        g_sfex_resimulating = 0;
+        add(&s_rw_time, ms_since(s_t_total));
+        if (psx_host_pause_depth() > 0) psx_host_pause_step();
+    }
+    return 1;
+}
+static void rewind_frame(void)
+{
+    const uint32_t at = replay_session_position();
+    if (s_rw_want == NO_FRAME) {
+        s_rw_landing = 0;
+        if (replay_session_seat() >= 0 || !at || at > s_rw_frames) return;    /* TAKE OVER: ya no es la cinta */
+        read_pads(&s_rw_pads[at - 1u]);
+        if (s_rw_test && s_keys && at % 200u == 0 && s_rw_jumps < (int)(at / 200u)) {
+            s_rw_jumps++;
+            sfex_rewind_to(s_rw_jumps == 3 ? 0 : (int64_t)at - 1 - dice() % 150u);
+        }
+    }
+    if (s_rw_want == NO_FRAME && s_keys && at < s_key[s_keys - 1]->at + KEY_EVERY) return;
+    s_rw_due = 1;
+    sfex_state_wake();
+}
+
+void sfex_rewind_start(uint32_t frames)
+{
+    if (s_rw_on || g_sfex_state_probe || !frames || !(s_rw_pads = calloc(frames + 1u, sizeof *s_rw_pads))) return;
+    unfollow_video();                     /* pudo quedar de antes, y cargar la repeticion cambio la imagen */
+    s_rw_frames = frames;
+    s_rw_want = NO_FRAME;
+    s_rw_due = s_rw_landing = s_rw_jumps = 0;
+    s_rw_most_keys = 0;
+    memset(&s_rw_time, 0, sizeof s_rw_time);
+    g_sfex_state_probe = &k_rewind;
+    s_rw_on = 1;
+}
+void sfex_rewind_stop(void)
+{
+    if (!s_rw_on) return;
+    sfex_logf("repeticion: %u puntos guardados (%u MB), %u vueltas de %.1f ms (max %.1f)\n", (unsigned)s_rw_most_keys,
+              (unsigned)(s_chunks * CHUNK * PAGE >> 20), (unsigned)s_rw_time.n, mean(&s_rw_time), s_rw_time.most);
+    s_rw_on = s_rw_due = s_rw_landing = 0;
+    s_rw_want = NO_FRAME;
+    g_sfex_state_probe = NULL;
+    g_sfex_resimulating = 0;
+    unfollow_video();
+    while (s_keys) free_key(s_key[--s_keys]);
+    free(s_rw_pads);
+    s_rw_pads = NULL;
+    if (s_free_n == s_chunks * CHUNK) {   /* nadie mas los usa */
+        while (s_chunks) free(s_chunk[--s_chunks]);
+        s_free_n = 0;
+    }
+}
+int sfex_rewind_to(int64_t at)
+{
+    if (!s_rw_on || !s_keys || g_sfex_resimulating) return 0;
+    const int64_t first = (int64_t)s_key[0]->at + KEY_DRAW, now = replay_session_position();
+    if (at < first) at = first;
+    if (at + 1 >= now) return 0;
+    s_rw_want = (uint32_t)at;
+    return 1;
+}
+int  sfex_rewind_pending(void) { return s_rw_want != NO_FRAME; }
+int  sfex_rewind_busy(void) { return s_rw_on && (s_rw_landing || s_rw_want != NO_FRAME); }
+void sfex_rewind_test(void) { s_rw_test = 1; }
+int  sfex_rewind_testing(void) { return s_rw_test; }

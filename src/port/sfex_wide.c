@@ -20,6 +20,7 @@ void sfex_pads_vblank(void);   /* sfex_pads.h trae SDL3 a su manera */
 #include "sfex_motion.h"
 #include "sfex_replay.h"
 #include "sfex_restart.h"
+#include "sfex_rollback.h"
 #include "sfex_console.h"
 #include "sfex_combo.h"
 #include "sfex_frames.h"
@@ -677,9 +678,8 @@ typedef struct {
 static WinsSnap s_wsnap;
 static int s_wsnap_on;
 
-static void wins_snapshot(int save)
+static void wins_snapshot(WinsSnap* w, int save)
 {
-    WinsSnap* w = &s_wsnap;
 #define WS(field, var) do { if (save) w->field = var; else var = w->field; } while (0)
     WS(wins[0], s_wins[0]); WS(wins[1], s_wins[1]);
     WS(match_played, s_match_played); WS(session, s_session); WS(prev_fight, s_prev_fight);
@@ -720,6 +720,7 @@ static int s_band_w, s_band_h;
 static uint32_t s_band_drawn[2], s_band_ver;
 static int s_band_shown;
 
+static void note_hands(int p);
 static void hide_band(void)
 {
     if (!s_band_shown) return;
@@ -936,8 +937,40 @@ int sfex_wide_moment_differs(int slot) { return memcmp(s_moments[slot], &s_count
 void sfex_wide_count_again(void)
 {
     if (!s_enabled) return;
+    if (sfex_rewind_busy()) {             /* una repeticion: tambien los paneles */
+        for (int p = 0; p < 2; p++) {
+            s_pressed[p] = (uint16_t)~sio_get_pad_buttons_slot(p);
+            note_hands(p);
+        }
+        update_wins();
+    }
     count_combos();
     count_meter();
+}
+/* Lo que se ve alrededor del juego, para rebobinar una repeticion. */
+typedef struct { unsigned char count[sizeof s_count]; SfexHistory hist[2]; SfexMotion motion[2]; WinsSnap wins; } Look;
+void* sfex_wide_look_save(void)
+{
+    Look* const l = malloc(sizeof *l);
+    if (!l) return NULL;
+    memcpy(l->count, &s_count, sizeof s_count);
+    memcpy(l->hist, s_hist, sizeof s_hist);
+    memcpy(l->motion, s_motion, sizeof s_motion);
+    wins_snapshot(&l->wins, 1);
+    return l;
+}
+void sfex_wide_look_load(const void* look)
+{
+    Look l = *(const Look*)look;
+    memcpy(&s_count, l.count, sizeof s_count);
+    memcpy(s_hist, l.hist, sizeof s_hist);
+    memcpy(s_motion, l.motion, sizeof s_motion);
+    wins_snapshot(&l.wins, 0);
+    s_band_drawn[0] = s_band_drawn[1] = 0xFFFFFFFFu;
+    for (int p = 0; p < 2; p++) {
+        sfex_panel_set_motion(p, s_motion[p].frames);
+        s_drawn_hist_ver[p] = ~s_hist[p].version;
+    }
 }
 void sfex_wide_state_loaded(void)
 {
@@ -1007,7 +1040,7 @@ void sfex_wide_vblank(void)
     update_config();
     const int replaying = sfex_replay_playing();
     if (replaying != s_wsnap_on) {      /* empieza o termina una repeticion */
-        wins_snapshot(replaying);
+        wins_snapshot(&s_wsnap, replaying);
         s_wsnap_on = replaying;
     }
     if (replaying || replay_session_state() == REPLAY_PLAYING)      /* repeticion: lo que el juego recibe de ella */

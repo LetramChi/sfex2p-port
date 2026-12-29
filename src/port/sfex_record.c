@@ -21,6 +21,7 @@
 #include "sfex_console.h"
 #include "sfex_execution.h"
 #include "sfex_record.h"
+#include "sfex_rollback.h"
 #include "sfex_log.h"
 
 /* El sistema en que se grabo; en otro, el .exe es otro y no hay por que avisar. */
@@ -415,8 +416,18 @@ int  replay_session_first_divergence(uint32_t* frame, unsigned* parts)
     if (s_diverged && parts) *parts = s_div;
     return s_diverged;
 }
+uint32_t replay_session_position(void) { return s_at; }
+uint32_t replay_session_frames(void) { return s_state == REPLAY_PLAYING ? s_tape.frames : 0; }
+/* Rebobinar: el estado del juego ya es el de ese cuadro. */
+void replay_session_go_to(uint32_t at)
+{
+    s_at = at;
+    s_seat = -1;
+    for (s_next_sum = 0; s_next_sum < s_tape.sums && s_tape.sum[s_next_sum][0] < at;) s_next_sum++;
+}
 static void end_play(ReplayResult result, const char* text)
 {
+    sfex_rewind_stop();
     static const char* const name[] = { "incomplete", "in_sync", "diverged", "stopped_by_input", "failed" };
     FILE* const f = s_verdict[0] ? fopen(s_verdict, "wb") : NULL;
     if (f) {                             /* --replay-verdict: para pruebas */
@@ -742,6 +753,7 @@ void replay_frontend_configure(const ReplayFrontendConfig* c)
 int replay_frontend_prepare(uint16_t live, const uint8_t stick[4], uint16_t* buttons, uint8_t out[4])
 {
     if (!s_configured) return 0;
+    if (sfex_rewind_pending()) return 0;  /* este cuadro se descarta */
     s_frame++;
     if (s_play_first[0]) {
         const int ok = replay_session_play_file(s_play_first);
@@ -751,7 +763,10 @@ int replay_frontend_prepare(uint16_t live, const uint8_t stick[4], uint16_t* but
     if (s_state == REPLAY_ARMING || s_state == REPLAY_RECORDING) replay_session_prepare_record_boundary();
     if (s_state == REPLAY_LOADING) {
         const int r = replay_host_take_load_result();
-        if (r > 0) s_state = REPLAY_PLAYING;
+        if (r > 0) {
+            s_state = REPLAY_PLAYING;
+            if (!s_takeover || sfex_rewind_testing()) sfex_rewind_start(s_tape.frames);
+        }
         if (r < 0) end_play(REPLAY_RESULT_FAILED, "Replay not played: its starting state does not load");
     }
     return s_state == REPLAY_PLAYING && play_frame(live, stick, buttons, out);

@@ -22,7 +22,7 @@ void sfex_rollback_test(int frames, int every_frame);
 extern int sfex_test_stage;                     /* sfex_practice_stage.c */
 void sfex_rollback_fight(void);                 /* se cargo la pelea de --rollback-stage */
 int  sfex_rollback_testing(void);
-void sfex_rollback_frame_begin(void);           /* termino un cuadro; empieza lo del programa */
+int  sfex_rollback_frame_begin(void);           /* termino un cuadro; empieza lo del programa. 1: no se muestra */
 void sfex_rollback_frame_end(void);             /* el juego sigue, con botones nuevos */
 void sfex_rollback_report(void);
 
@@ -32,6 +32,16 @@ struct CPUState;
 int  sfex_moment_save(uint32_t slot, const struct CPUState* cpu, unsigned* sum);
 int  sfex_moment_load(uint32_t slot, struct CPUState* cpu);     /* queda repitiendo, sin imagen ni sonido */
 void sfex_moment_live(void);                                    /* deja de repetir */
+
+/* Rebobinar una repeticion. at: el cuadro de la cinta que se muestra al llegar; el juego
+ * sigue (o queda en pausa) desde el que viene. Va hasta el inicio, no mas atras. */
+void sfex_rewind_start(uint32_t frames);
+void sfex_rewind_stop(void);
+int  sfex_rewind_to(int64_t at);                                /* 0: no hay mas atras */
+int  sfex_rewind_pending(void);                                 /* pedido: este cuadro no cuenta */
+int  sfex_rewind_busy(void);                                    /* pedido o llegando: sin sonido */
+void sfex_rewind_test(void);                                    /* --rewind-test: con --replay, vuelve varias veces */
+int  sfex_rewind_testing(void);
 
 #ifdef __cplusplus
 }

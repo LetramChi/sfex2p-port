@@ -58,6 +58,10 @@ enum {
 int sfex_replay_viewer_active(void);   /* la repeticion esta corriendo */
 int sfex_replay_viewer_paused(void);   /* pausada por el visor */
 void sfex_replay_viewer_action(int action);
+/* Izquierda, al apretarla y al soltarla: un cuadro atras, o rebobinar si se mantiene. */
+void sfex_replay_viewer_back(int down);
+void sfex_replay_pause_tick(void);     /* mientras el juego esta en pausa */
+int  sfex_replay_try_again(void);      /* L3 o F8 tras TAKE OVER: vuelve al cuadro en que se tomo el control */
 /* Detiene la repeticion y vuelve a la partida. */
 void sfex_replay_stop(void);
 

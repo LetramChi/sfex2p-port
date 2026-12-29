@@ -59,6 +59,8 @@ void sfex_wide_moment(int slot, int save);
 int  sfex_wide_moment_differs(int slot);
 void sfex_wide_count_again(void);
 void sfex_wide_state_loaded(void);
+void* sfex_wide_look_save(void);                /* rebobinar: se libera con free */
+void sfex_wide_look_load(const void* look);
 
 #ifdef __cplusplus
 }
