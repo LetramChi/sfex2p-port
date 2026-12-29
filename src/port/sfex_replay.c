@@ -8,6 +8,7 @@
 #include "sfex_state.h"
 #include "sfex_overlay.h"
 #include "sfex_osd.h"
+#include "../net/sfex_net.h"
 #include "sfex_game.h"
 
 #include <dirent.h>
@@ -548,6 +549,11 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
     case RP_IDLE:
         if (s_play_pending) {
             s_play_pending = 0;
+            if (sfex_net_on()) {                       /* la sala vive con el juego, y la partida puede empezar */
+                host_osd_push("Replay: close the netplay room first", 2400);
+                psx_menu_request_open();
+                break;
+            }
             if (!s_ret_cards) s_ret_cards = (uint8_t*)calloc(2, 128u * 1024u);
             if (s_ret_cards && rs == REPLAY_IDLE && savestate_request_anchor()) s_state = RP_SAVE_RETURN;
             else {

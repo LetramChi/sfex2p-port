@@ -19,9 +19,17 @@ Al 25 dic 2026. El detalle de lo hecho esta en [NATIVO.md](NATIVO.md); el plan a
 
 1. **Juego en red con GekkoNet** (rollback). Ya se juega por internet con un codigo, desde MODE SELECT y con el
    anfitrion como P1 ([NETPLAY_GEKKONET.md](NETPLAY_GEKKONET.md)). Falta:
-   - Probarlo entre dos casas de verdad, y los routers estrictos (UPnP, NAT-PMP o un relevo).
-   - Modo arcade estilo Fightcade, delay ajustable y aviso de desconexion.
-   - Espectadores, despues.
+   - Probarlo entre dos casas de verdad.
+   - Traer lo nuevo de KOF XI United 0.4.0 (revisado el 29 dic, `docs/netplay.md` de kofxi-dev), en este orden:
+     1. Routers estrictos: `router.c` (abre el puerto por UPnP / NAT-PMP) y los 200 puertos de `room.c`. Con `line.c`,
+        `meet.c` y `room.c` al dia; lo propio sigue en `room/release.h`. El invitado que se va ya no cierra la sala.
+     2. Sala con READY de los dos, ping antes de empezar, y volver a ella con el mismo codigo al terminar.
+     3. Grabar las peleas en red. Alla son unos KB; aca cada archivo lleva el estado inicial, y hay que anotar los
+        botones de cada cuadro de nuevo cuando se rehace.
+     4. Mirar una pelea (`hall.c`, por el servidor de codigos) y chat. Pide lo anterior.
+     5. Marcador FT3 / FT5 / FT10.
+   - Al traer cambio de delay en plena partida: `SetDelay` de GekkoNet pierde botones al subir; el arreglo esta en la
+     copia de kofxi-dev (`src/input.cpp`). Hoy el delay es fijo y no afecta.
 2. **Repeticiones con controles a la vista**: barra de tiempo y saltar a un punto. Hoy son teclas y un aviso con el
    tiempo. Ya rebobinan (29 dic, [MENU.md](MENU.md)), asi que saltar es pedir el cuadro (`sfex_rewind_to`).
    **Rebobinar en vivo**, sin red, es lo que sigue:

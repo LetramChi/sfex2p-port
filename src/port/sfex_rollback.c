@@ -713,7 +713,7 @@ static void rewind_frame(void)
 
 void sfex_rewind_start(uint32_t frames)
 {
-    if (s_rw_on || g_sfex_state_probe || !frames || !(s_rw_pads = calloc(frames + 1u, sizeof *s_rw_pads))) return;
+    if (s_rw_on || sfex_net_on() || g_sfex_state_probe || !frames || !(s_rw_pads = calloc(frames + 1u, sizeof *s_rw_pads))) return;
     unfollow_video();                     /* pudo quedar de antes, y cargar la repeticion cambio la imagen */
     s_rw_frames = frames;
     s_rw_want = NO_FRAME;
