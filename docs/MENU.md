@@ -55,7 +55,7 @@ que START + golpe y el reinicio L1+L2+R1+R2+START+SELECT siguen igual.
 |---|---|
 | F1 | Menu |
 | F2 / F4 | Practice: reproducir / grabar al dummy (R3 / L3). F4 graba tambien en el port de KOF XI Atomiswave |
-| F3 | Mostrar FPS (antes la tecla F) |
+| F3 | Mostrar FPS; en red, tambien ping, delay y rollback |
 | F5 / Shift+F5 | Guardar / cargar estado rapido |
 | F6 | Scanlines |
 | F7 | Estados |
@@ -78,13 +78,13 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | SYSTEM | Sonido y el resto del System del runtime; Pause in menu |
 | ADVANCED | Low latency input, Audio buffer, Save log, Mods, Hotkeys |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
+| NETPLAY | Create room, Join with a code, Your name, Input delay, Max rollback. Con una sala abierta: Room code, el estado y Close the room (`psx_menu_netplay.cpp`) |
 
 Al conectar o sacar un control sale "P1 controller connected" o "P1 controller disconnected" (P2 igual),
 tambien con el menu abierto. Con Notifications en IMPORTANT ONLY queda solo el de desconexion.
 
 RESUME, RESTART GAME y QUIT GAME van en la columna izquierda; las
-tres ultimas preguntan una vez ("REALLY QUIT?"). NETPLAY ira despues de REPLAYS
-cuando exista. El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
+dos ultimas preguntan una vez ("REALLY QUIT?"). El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
 `port_option_tab`, `remap_section`, `kOrder`).
 
 ## Ajustes de psxrecomp que no se muestran (22 dic 2026)

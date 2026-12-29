@@ -14,14 +14,34 @@ y los guardados son del port.
 | Linux | Compila y se usa para las pruebas de desarrollo; no hay paquete |
 | macOS | Sin probar |
 
-El juego en red (rollback, con [GekkoNet](https://github.com/HeatXD/GekkoNet)) está en pruebas:
-**F1 > NETPLAY**, uno crea una sala y le manda el código de 6 letras al otro, en la misma casa o en otro
-país. Sin cuenta ni abrir puertos. Ver
-[NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md).
+**Lo principal:** [juego en red](#juego-en-red) con un código de 6 letras · [imagen completa y nítida](#imagen) ·
+[medidor de cuadros](#entrenamiento) · [repeticiones](#repeticiones) · [contenido japonés y del arcade](#contenido) ·
+sin pantallas de carga
 
 ## Qué trae
 
-**Como juego de PC**
+### Juego en red
+
+Dos personas en la misma casa o en países distintos, con rollback
+([GekkoNet](https://github.com/HeatXD/GekkoNet)). Sin cuenta y sin abrir puertos. **Está en pruebas.**
+
+1. Uno abre **F1 > NETPLAY > Create room**. El código de 6 letras queda copiado: se lo manda al otro.
+2. El otro elige **Join with a code** y lo escribe o lo pega.
+3. La partida empieza en MODE SELECT, con el juego tal como lo tiene P1. P1 elige el modo.
+
+![A la izquierda, la sala con su código; a la derecha, escribiendo el código](docs/capturas/salas.jpg)
+
+- El retraso de los botones se ajusta solo según el ping, o se fija a mano.
+- Los paneles muestran los botones de los dos jugadores en los dos PC.
+- F3 muestra los FPS, el ping, el retraso y el rollback.
+- Los dos necesitan la misma versión del port. Con algunos routers muy estrictos todavía no conecta: el juego lo
+  avisa.
+
+![La misma pelea en red, vista por P1 y por P2](docs/capturas/enlinea.jpg)
+
+*La misma pelea en los dos lados.* Cómo funciona: [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md).
+
+### Como juego de PC
 
 - Al abrir el `.exe` se entra directo al juego, sin pantallas de carga. La primera vez pide el
   disco y copia los archivos; después la imagen ya no hace falta.
@@ -31,7 +51,7 @@ país. Sin cuenta ni abrir puertos. Ver
 - Reiniciar el juego es inmediato y no cierra la ventana.
 - Estados guardados, con guardado y carga rápidos.
 
-**Imagen**
+### Imagen
 
 - **Imagen completa, como en el arcade.** En PlayStation el juego no dibuja las 12 líneas de arriba y
   deja una franja negra. El port las dibuja. Y muestra la imagen con sus proporciones, sin estirarla a 4:3
@@ -46,26 +66,40 @@ país. Sin cuenta ni abrir puertos. Ver
   (4x, 2D nítido y 3D estable).
 - O cada ajuste por separado: resolución interna, corrección de texturas y vértices (PGXP), suavizado,
   filtros CRT y scanlines. Están en el menú F1, con el juego abierto.
+- En notebooks con dos tarjetas de video se elige cuál usar (*Graphics card*: Auto, Integrated o Dedicated).
+
+![El mismo cuadro con Faithful, Best, Modern y el filtro CRT con scanlines](docs/capturas/estilos.jpg)
+
+*El mismo cuadro en los tres estilos, y Modern con filtro CRT y scanlines.*
 
 ![Menú F1, página de video](docs/capturas/menu.jpg)
 
-**Controles**
+### Controles
 
-- Baja latencia: los botones se leen justo antes de calcular cada cuadro.
+- Baja latencia: los botones se leen justo antes de calcular cada cuadro y la imagen se muestra apenas está lista.
+  Medido en un notebook, 2,4 ms desde que se lee el control hasta que el port entrega la imagen (no incluye el
+  control, el propio juego ni la pantalla).
 - Cada jugador elige su dispositivo y sus botones. *Quick remap* asigna los seis golpes en orden y *Test
   controller* muestra en un panel arcade lo que recibe el juego.
 - Se puede conectar y desconectar un control jugando; un aviso lo dice.
 
-**Contenido**
+![A la izquierda, Test controller; a la derecha, la lista de repeticiones](docs/capturas/menus.jpg)
+
+### Contenido
 
 - Todos los personajes y modos disponibles desde el inicio. Se puede apagar para desbloquearlos jugando.
+
+![Selección de personajes, con todos disponibles](docs/capturas/personajes.jpg)
+
 - De la versión japonesa: la sangre, la voz del Tiger Genocide de Sagat y el escenario de Shadowgeist
   que la americana quitó.
 - Del arcade: los clones de Shadowgeist en su Meteor Combo.
 - Retadores secretos siempre, opcional: Shadowgeist, Kairi y Bison II aparecen sin cumplir sus condiciones.
 - Director: cada grabación queda en su propio archivo, 7 por ranura. Ya no se llena la memory card.
 
-**Entrenamiento**
+![Pelea contra Bison II](docs/capturas/bison2.jpg)
+
+### Entrenamiento
 
 - Medidor de cuadros con la ventaja al golpear y al bloquear (se enciende en el menú).
 - Golpes, daño y porcentaje del último combo de cada jugador.
@@ -75,7 +109,7 @@ país. Sin cuenta ni abrir puertos. Ver
 
 ![Medidor de cuadros en Practice](docs/capturas/medidor.jpg)
 
-**Repeticiones**
+### Repeticiones
 
 - Graba solas las peleas de Arcade, Versus, Practice, Director y VS Bison II, y conserva las últimas 50. Parte
   apagado: menú F1 > REPLAYS > Save replays.
@@ -103,6 +137,7 @@ El manual completo va dentro del paquete: [LEEME.txt](packaging/LEEME.txt) (espa
 | F11 o Alt+Enter | Pantalla completa |
 | F5 / Shift+F5 / F7 | Guardar estado / cargarlo / ver los estados |
 | Tab / F9 | Avance rápido: mantener / dejar puesto |
+| F3 | FPS; en red, también ping, retraso y rollback |
 | F6 | Scanlines |
 | F4 / F2 (L3 / R3) | En Practice: grabar al rival / reproducirlo |
 
@@ -142,7 +177,7 @@ como código de psxrecomp y conservan su licencia. El recorrido está en [docs/N
 | `src/port/` | El port |
 | `src/game/` | Lo que incluye el código traducido |
 | `src/menu/` | El menú F1 y los archivos de controles |
-| `src/net/`, `tests/net/` | Base del juego en red y su prueba (en pausa) |
+| `src/net/` | El juego en red: salas por código, conexión cifrada y rollback |
 | `aot/`, `seeds/`, `symbols.toml`, `game.toml` | Lo que necesita el traductor |
 | `assets/` | El ícono |
 | `patches/` | Un cambio propio al traductor |
@@ -161,7 +196,7 @@ como código de psxrecomp y conservan su licencia. El recorrido está en [docs/N
 | [ROADMAP.md](docs/ROADMAP.md) | Qué sigue |
 | [COMPILAR.md](docs/COMPILAR.md) | Compilar y armar el paquete |
 | [MENU.md](docs/MENU.md) | Menú, teclas y opciones |
-| [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md) | Diseño del juego en red |
+| [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md) | Juego en red: cómo se usa, cómo funciona y cómo se prueba |
 | [US_VS_JP.md](docs/US_VS_JP.md) | Diferencias entre las versiones americana y japonesa |
 | [RAM_MAP.md](docs/RAM_MAP.md) | Mapa de la memoria del juego |
 | [MANTENIMIENTO.md](docs/MANTENIMIENTO.md) | Submódulos y parches |
@@ -178,4 +213,5 @@ carpeta del juego: `sfex_port.log` y `sfex_port.old.log`. Si el juego se cerró 
 - psxrecomp: PolyForm Noncommercial 1.0.0 con [permisos adicionales](https://github.com/mstan/psxrecomp/blob/master/PERMISSIONS.md).
   **El port tiene que ser gratis.** `src/port/sfex_host.cpp` nació de su `main.cpp` y lleva la misma licencia.
 - `src/menu` (de recomp-ui) e imgui: MIT, con su licencia al lado.
-- GekkoNet: BSD-2-Clause.
+- `src/net/room` (salas por código): AGPL-3.0; viene de KOF XI United, de los mismos autores.
+- GekkoNet: BSD-2-Clause. Monocypher (cifrado del juego en red): BSD-2-Clause o CC0.
