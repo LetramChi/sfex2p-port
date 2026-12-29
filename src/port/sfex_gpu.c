@@ -268,6 +268,16 @@ static void triangle(const Vertex* a, const Vertex* b, const Vertex* c, int text
     }
 }
 
+/* Intro, el tigre y el dragon: las dos primeras filas de la imagen traen restos de otra textura. El
+ * original las recortaba con las 12 de arriba; aqui se tapan con la tercera. */
+static void stray_rows(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint16_t tpage, int raw)
+{
+    if (!s_show_rows || clut_x != 256 || clut_y != 506 || (tpage & 0x1E) != 0x1C || v[0].y != (int32_t)s_top || v[1].y != v[0].y ||
+        v[2].y - v[0].y != 240 || v[1].x - v[0].x != 256 || v[0].v || v[1].v || v[2].v != 240 || v[3].v != 240) return;
+    for (int i = 0; i < 2; i++)
+        sfex_draw->tex_rect(v[0].x, v[0].y + i, 256, 1, v[0].u, 2, v[1].u, 3, v[0].color, clut_x, clut_y, tpage, raw);
+}
+
 /* 20..3F: 3 o 4 puntas, con o sin textura, de un color o con degradado. */
 static void polygon(uint32_t op)
 {
@@ -323,7 +333,7 @@ static void polygon(uint32_t op)
     if (quad && !shaded) {
         int32_t x, y;
         int w, h;
-        if (textured && textured_rect(v, clut_x, clut_y, tpage, raw)) return;
+        if (textured && textured_rect(v, clut_x, clut_y, tpage, raw)) { stray_rows(v, clut_x, clut_y, tpage, raw); return; }
         if (!textured && semi && flat_rect(v, &x, &y, &w, &h) && w > 0 && h > 0) {
             sfex_draw->rect(x, y, w, h, rgb15(v[0].color));
             return;
@@ -331,6 +341,7 @@ static void polygon(uint32_t op)
     }
     if (!skip_a) triangle(&v[0], &v[1], &v[2], textured, shaded, raw, clut_x, clut_y, tpage);
     if (!skip_b) triangle(&v[2], &v[1], &v[3], textured, shaded, raw, clut_x, clut_y, tpage);
+    if (quad && textured) stray_rows(v, clut_x, clut_y, tpage, raw);
 }
 
 /* 60..7F: rectangulos y sprites. */
