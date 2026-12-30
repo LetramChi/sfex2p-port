@@ -23,6 +23,19 @@ if errorlevel 1 (
 )
 
 echo.
+echo ------------------------------------------------------------------
+echo  This is the server of SFEX2 Plus: https://sfex2p.versusfcl.workers.dev
+echo  It goes to the account of versusfcl, NOT to the one of KOF XI.
+echo  The account that is open now:
+echo ------------------------------------------------------------------
+call npx wrangler whoami
+if errorlevel 1 goto fail
+echo.
+set "SURE="
+set /p "SURE=Is it the account of versusfcl? Write Y to deploy there, anything else to stop: "
+if /i not "%SURE%"=="Y" goto other
+
+echo.
 echo [3/3] Deploying...
 echo If it asks for a workers.dev subdomain, write a short name. It is for the whole account.
 call npx wrangler deploy
@@ -32,6 +45,14 @@ echo.
 echo Done. Its address is the https://....workers.dev above. Open it with /v1/ping at the end: it has to say ok=1
 pause
 exit /b 0
+
+:other
+echo.
+echo Nothing was deployed. To go in with the other account:
+echo     npx.cmd wrangler logout
+echo and open deploy.cmd again. The browser has to be in the account of versusfcl.
+pause
+exit /b 1
 
 :fail
 echo.

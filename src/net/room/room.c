@@ -265,8 +265,9 @@ int room_call(const char *code, const char *name)
 int room_reach(void)
 {
     int s = meets ? meet_frame() : MEET_OFF;
-    return !*mine.code ? ROOM_ASKS : s == MEET_OPEN || s == MEET_FOUND ? ROOM_ANYWHERE : ROOM_NEAR;
+    return !*mine.code ? ROOM_ASKS : s == MEET_OPEN || s == MEET_FOUND ? ROOM_ANYWHERE : s == MEET_BROKEN ? ROOM_BROKEN : ROOM_NEAR;
 }
+int room_trying(void) { return meet_fails(); }
 int room_meets(void) { return meets && !hosts && meet_frame() == MEET_FOUND; }
 
 void room_close(void)
@@ -477,7 +478,7 @@ int room_frame(void)
     hear(now);
     if (state == ROOM_WAITS && !*mine.code) {
         if (net == MEET_OPEN || net == MEET_FOUND) snprintf(mine.code, sizeof mine.code, "%s", meet_code()), seal_code(code_key, mine.code);
-        else if (net == MEET_NO_NET) a_code();
+        else if (net == MEET_NO_NET || net == MEET_BROKEN) a_code();
     }
     if (state == ROOM_WAITS && now - called > 150 && (n = meet_places(&to))) for (called = now, i = 0; i < n; i++) say(OPEN, &to[i], 0);
     if ((state == ROOM_LOOKS || state == ROOM_CALLS) && now - asked > 700) {
@@ -497,6 +498,7 @@ int room_frame(void)
         else if (here < 0 && net == MEET_FULL) fails("That room has two players already");
         else if (here < 0 && now - found > 2500 && net == MEET_NO_ROOM) fails("Nobody has that room. Is the code right?");
         else if (here < 0 && now - found > 4000 && net == MEET_NO_NET) fails("No room in this network, and no internet");
+        else if (here < 0 && now - found > 4000 && net == MEET_BROKEN) fails("The code server is failing. Try again later");
         else if (now - found > 25000) fails(net == MEET_FOUND ? "The two networks do not let you connect" : "Nobody answers");
     }
     if (state == ROOM_WAITS && net == MEET_FOUND) { if (!calls_at) calls_at = now; hard(now, calls_at); }

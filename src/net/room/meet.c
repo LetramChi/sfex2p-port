@@ -186,6 +186,7 @@ static int status;                              /* of the server's last answer *
 static double came_at;                          /* since when there is somebody */
 static char gone[200], came[200];               /* who came and has left, and who is there: how the server says them */
 static int slow;                                /* the server did not answer: how many times */
+static int fails;                               /* it answered that it cannot (5xx, or 429: too much asked): how many times */
 
 static const char *value(const char *text, const char *name, char *to, int room)        /* of the lines "name=value" */
 {
@@ -210,7 +211,7 @@ void meet_look(const DOORS *d)
 {
     leave(&job), leave(&names);
     doors = d;
-    state = MEET_OFF, there_n = slow = status = 0, *code = *token = *gone = *came = 0;
+    state = MEET_OFF, there_n = slow = fails = status = 0, *code = *token = *gone = *came = 0;
     memset(mirror, 0, sizeof mirror);
     began = clock_ms(), asked = 0;
     names = begins(0, "", "");
@@ -229,7 +230,7 @@ void meet_rests(int yes, const DOORS *d)
 {
     if (yes) { leave(&job), leave(&names); doors = 0; return; }
     doors = d;
-    asked = 0, slow = 0;
+    asked = 0, slow = fails = 0;
 }
 
 void meet_lives(void)
@@ -296,6 +297,7 @@ int meet_packet(const void *data, int n)
     }
     return 1;
 }
+int meet_fails(void) { return fails; }
 int meet_strict(void) { return mirror[0].has && mirror[1].has && !place_same(&mirror[0].seen, &mirror[1].seen); }
 
 /* the form with how to reach this PC */
@@ -350,9 +352,11 @@ int meet_frame(void)
         value(a, "error", t, sizeof t);
         status = job->status;
         if (!job->status) { if (++slow >= (*token || !hosts ? 5 : 2)) state = MEET_NO_NET; }
-        else if (*t || job->status != 200) state = !strcmp(t, "version") ? MEET_VERSION : !strcmp(t, "busy") && !hosts ? MEET_FULL : hosts ? MEET_NO_NET : !strcmp(t, "not_found") ? MEET_NO_ROOM : MEET_NO_NET;
+        else if (job->status >= 500 || job->status == 429) {    /* not of internet, nor of the code: again, and a room that is open waits for a minute */
+            if (++fails >= (*token ? 12 : 4)) state = MEET_BROKEN;
+        } else if (*t || job->status != 200) state = !strcmp(t, "version") ? MEET_VERSION : !strcmp(t, "busy") && !hosts ? MEET_FULL : hosts ? MEET_BROKEN : !strcmp(t, "not_found") ? MEET_NO_ROOM : MEET_BROKEN;
         else {
-            slow = 0;
+            slow = fails = 0;
             if (hosts && asks == FOR_ROOM) {
                 value(a, "token", token, sizeof token), value(a, "code", code, sizeof code);
                 state = strlen(code) == 6 && *token ? MEET_OPEN : MEET_NO_NET;
@@ -364,13 +368,13 @@ int meet_frame(void)
         asked = now;
     }
     if (job || state >= MEET_NO_NET) return state;
-    if (state == MEET_ASKS && (seen || now - began > 2500) && (router_there(0) || now - began > 2000) && now - asked > (slow ? 1000 : 0)) {
+    if (state == MEET_ASKS && (seen || now - began > 2500) && (router_there(0) || now - began > 2000) && now - asked > (fails ? fails * 1000 : slow ? 1000 : 0)) {
         if (!hosts) sprintf(t, "code=%s&", code); else *t = 0;
         strcpy(s, t);
         form(s + strlen(s), sizeof s - strlen(s));
         asks = FOR_ROOM;
         job = begins(1, hosts ? "/v1/host" : "/v1/join", s);
-    } else if (hosts && state >= MEET_OPEN && now - asked > (now - came_at > 15000 && state == MEET_FOUND ? 20000 : now - began < 120000 || state == MEET_FOUND ? 1000 : 3000)) {      /* less often when it has waited for long */
+    } else if (hosts && state >= MEET_OPEN && now - asked > (fails ? 5000 : now - came_at > 15000 && state == MEET_FOUND ? 20000 : now - began < 120000 || state == MEET_FOUND ? 1000 : 3000)) {      /* less often when it has waited for long */
         snprintf(s, sizeof s, "/v1/poll?code=%s&token=%s", code, token);
         if (*gone) strcat(s, "&gone="), coded(s + strlen(s), sizeof s - strlen(s), gone);
         asks = FOR_NEWS;
@@ -381,7 +385,7 @@ int meet_frame(void)
 
 void meet_says(char *s, int size)
 {
-    static const char *const names_of[] = { "not asked", "asking", "open", "found", "no internet", "no such room", "full", "another version" };
+    static const char *const names_of[] = { "not asked", "asking", "open", "found", "no internet", "no such room", "full", "another version", "it fails" };
     NETPLACE p;
     int i, n[3] = { 0 };
 

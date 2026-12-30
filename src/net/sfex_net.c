@@ -71,6 +71,7 @@ static size_t s_menu_len;
 static uint8_t s_menu_cards[2 * CARD];
 static uint32_t s_menu_mask;
 static int s_menu_asked;
+static int s_broken;                     /* ya se aviso que falla el servidor de codigos */
 static int s_open_menu;                  /* sfex_net_take_menu */
 static int s_seconds;                    /* la cuenta que ya se mostro */
 static int s_again;                      /* prueba: SFEX_NET_AGAIN, cuantas partidas mas en la misma sala */
@@ -215,7 +216,7 @@ void sfex_net_stop(const char* why)
     else { end_match(); room_leave(); }
     sfex_link_close();
     s_phase = OFF;
-    s_at = s_count = s_leave = s_open_menu = 0;
+    s_at = s_count = s_leave = s_open_menu = s_broken = 0;
     free(s_menu);
     s_menu = NULL;
     s_menu_asked = 0;
@@ -353,6 +354,10 @@ static void in_room(void)
         SDL_SetClipboardText(s_code);
         snprintf(text, sizeof text, "Your room is open: %s (copied)", s_code);
         host_osd_push(text, 8000);                           /* el codigo no va al log */
+    }
+    if (s == ROOM_WAITS && !s_broken && room_reach() == ROOM_BROKEN) {
+        s_broken = 1;
+        say("Netplay: the code server is failing. Your room is only for this network", 8000);
     }
     if (s == ROOM_FAILED) { sfex_net_stop(room_wrong()); return; }
     if (s == ROOM_FOUND && !s_met) {
@@ -598,7 +603,9 @@ void sfex_net_room(SfexNetRoom* out)
     if (s_phase == ROOM_OPEN && !s_met) {
         out->state = s_is_host ? SFEX_ROOM_WAITS : s_code[0] ? SFEX_ROOM_CALLS : SFEX_ROOM_LOOKS;
         const int reach = s_is_host ? room_reach() : ROOM_ASKS;
-        snprintf(out->text, sizeof out->text, "%s", s_is_host ? reach == ROOM_ASKS ? "Asking for a code..." : reach == ROOM_ANYWHERE ? "Waiting for your rival" : "No internet: only for this network"
+        snprintf(out->text, sizeof out->text, "%s", reach != ROOM_BROKEN && room_trying() ? "The code server is failing: trying again..."
+                                                  : reach == ROOM_BROKEN ? "The code server is failing: only for this network"
+                                                  : s_is_host ? reach == ROOM_ASKS ? "Asking for a code..." : reach == ROOM_ANYWHERE ? "Waiting for your rival" : "No internet: only for this network"
                                                     : !s_code[0] ? "" : room_meets() ? "Room found, connecting..." : "Looking for the room...");
         ROOM near[4];
         if (!s_is_host) out->near_count = room_list(near, 4);

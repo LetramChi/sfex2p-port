@@ -18,7 +18,8 @@ typedef struct {
 enum { ROOM_NONE, ROOM_WAITS, ROOM_LOOKS, ROOM_CALLS, ROOM_FOUND, ROOM_STARTS, ROOM_FAILED };
 
 int room_create(const char *name, int set);     /* 0: it cannot be, room_wrong. Its code comes a moment later: room_mine */
-enum { ROOM_ASKS, ROOM_ANYWHERE, ROOM_NEAR };   /* who can come: it is not known yet; anyone with the code; those of this network */
+enum { ROOM_ASKS, ROOM_ANYWHERE, ROOM_NEAR, ROOM_BROKEN };       /* who can come: it is not known yet; anyone with the code; those of this network, for there is no internet, or for the code server fails */
+int room_trying(void);                  /* the code server has just failed, and it is asked again */
 int room_reach(void);
 int room_meets(void);                   /* who joins: the room is there, and it is being reached by internet */
 int room_line(NETLINE *l);                 /* ROOM_STARTS: the line, for the match */

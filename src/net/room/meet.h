@@ -5,7 +5,7 @@
 #define PORT_MEET_H
 #include "line.h"
 
-enum { MEET_OFF, MEET_ASKS, MEET_OPEN, MEET_FOUND, MEET_NO_NET, MEET_NO_ROOM, MEET_FULL, MEET_VERSION };
+enum { MEET_OFF, MEET_ASKS, MEET_OPEN, MEET_FOUND, MEET_NO_NET, MEET_NO_ROOM, MEET_FULL, MEET_VERSION, MEET_BROKEN };      /* BROKEN: there is internet, but the code server fails */
 /* OPEN: there is a code, and nobody yet. FOUND: meet_places */
 
 void meet_look(const DOORS *d);                 /* how this PC is seen from outside: what both need first */
@@ -18,6 +18,7 @@ const char *meet_code(void);
 const char *meet_token(void);                   /* the host's, for the hall (hall.h) */
 const char *meet_server(void);
 int meet_places(const NETPLACE **to);              /* where the other one may be: how many */
+int meet_fails(void);                           /* the code server has just answered with an error, and it is asked again */
 int meet_strict(void);                          /* this network gives another port to each one it talks to: a direct line is hard */
 void meet_says(char *s, int size);              /* how it goes, for the log. No address is in it */
 void meet_lives(void);                          /* they play: every 45 s it is told that the room goes on, or it would forget the code */

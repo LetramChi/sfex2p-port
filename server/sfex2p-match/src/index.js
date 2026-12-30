@@ -28,6 +28,7 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // without 0/O nor 1/I
 const CODE_LEN = 6;
 const ROOM_TTL_MS = 60_000;      // this long without a word of the host: the room is closed
 const MATCHED_KEEP_MS = 120_000; // once they have met it is kept, for another try
+const SAVE_MS = 25_000;          // a poll that changes nothing is written down only this often: far less than ROOM_TTL_MS
 const MAX_BODY = 2048;
 const WATCHER_KEEP_MS = 30_000;  // who watches is in the list for this long, and asks again
 const MAX_WATCHERS = 16;         // in one room (the old way, /v1/watch)
@@ -281,6 +282,7 @@ export class MatchRoom {
     this.env = env;
     this.state = null; // { code, token, host, guest, matchedAt, lastPoll, live, watchers }
     this.loaded = false;
+    this.savedAt = 0;  // when what is written was
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("p", "q"));     // "are you there?", without waking
   }
 
@@ -288,12 +290,19 @@ export class MatchRoom {
     if (!this.loaded) {
       this.state = (await this.ctx.storage.get("state")) || null;
       this.loaded = true;
+      this.savedAt = this.state ? this.state.lastPoll : 0;
     }
     return this.state;
   }
 
   async save() {
     await this.ctx.storage.put("state", this.state);
+    this.savedAt = Date.now();
+  }
+
+  // After a poll: each write counts for the plan, and most of them would only say "he goes on asking".
+  async savePoll(changed, now) {
+    if (changed || now - this.savedAt >= SAVE_MS) await this.save();
   }
 
   async wipe() {
@@ -444,9 +453,10 @@ export class MatchRoom {
       s.lastPoll = now;
       if (msg.live) {
         // They play: who has asked to watch lately.
+        const were = (s.watchers || []).length, changed = !s.live;
         s.live = true;
         s.watchers = (s.watchers || []).filter((w) => now - w.at <= WATCHER_KEEP_MS);
-        await this.save();
+        await this.savePoll(changed || s.watchers.length !== were, now);
         const out = { state: "live", watchers: s.watchers.length };
         s.watchers.forEach((w, i) => {
           out["w" + i] = [w.id, w.name, w.lan, w.pub, w.v6].join("|");
@@ -454,11 +464,13 @@ export class MatchRoom {
         return text(out);
       }
       // Who came has left before the match: the room is open again. Only that one, for another may have come since.
+      let left = false;
       if (msg.gone && s.guest && msg.gone === [s.guest.lan, s.guest.pub, s.guest.v6].map((x) => String(x || "").slice(0, 60)).join("|")) {
         s.guest = null;
         s.matchedAt = 0;
+        left = true;
       }
-      await this.save();
+      await this.savePoll(left, now);
       if (!s.guest) return text({ state: "waiting", ttl: ROOM_TTL_MS / 1000 });
       const g = s.guest;
       return text({ state: "matched", name: g.name, ver: g.ver, lan: g.lan, pub: g.pub, v6: g.v6, nat: g.nat, seen: g.seen });
@@ -509,8 +521,9 @@ export class MatchRoom {
       await this.wipe();
       return;
     }
-    // It is alive: to be seen again when its time comes.
-    await this.ctx.storage.setAlarm(this.due(s) + 5_000);
+    // It is alive: to be seen again when its time comes. Never in the past: with the hall open and a host that does not ask, due() is, and
+    // the alarm would run again and again without a pause (each time is a request: it used up a whole day of the free plan).
+    await this.ctx.storage.setAlarm(Math.max(this.due(s) + 5_000, now + ROOM_TTL_MS));
   }
 }
 

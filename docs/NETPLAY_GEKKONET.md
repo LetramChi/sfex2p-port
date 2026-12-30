@@ -96,6 +96,8 @@ Por internet (28 dic 2026, dos casas simuladas y el servidor de codigos de verda
 | Misma casa, sin internet | conecta |
 | Tres partidas seguidas en la misma sala, con un router estricto (30 dic) | sin diferencias |
 | P2 deja la partida, deja la sala y vuelve con el mismo codigo | entra |
+| El servidor de codigos responde 500 dos veces | reintenta y da el codigo |
+| Responde 500 siempre | lo dice; la sala queda para esta red, y el invitado recibe el aviso |
 | Codigo que no existe | lo dice |
 | Un router estricto, el del anfitrion o el del invitado (29 dic) | conecta con los 200 puertos; sin diferencias |
 | Los dos estrictos, y uno abre el puerto (UPnP o NAT-PMP, con miniupnpd) | conecta; sin diferencias; el puerto queda cerrado al terminar |

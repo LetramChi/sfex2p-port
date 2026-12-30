@@ -22,6 +22,8 @@ Con Node.js LTS instalado (https://nodejs.org, el .msi), abrir **`deploy.cmd`**.
     npx wrangler login        solo si no hay sesion: se abre el navegador, Allow
     npx wrangler deploy       a internet
 
+Antes de publicar muestra la cuenta abierta y pregunta: tiene que ser la de **versusfcl**, no la de KOF XI.
+
 Termina con la dirección. Si es otra (otra cuenta de Cloudflare tiene otro subdominio), se cambia `SERVER` en
 `src/net/room/meet.c`. Un cambio en `src/index.js`: abrir `deploy.cmd` de nuevo; la dirección no cambia.
 
@@ -31,6 +33,11 @@ La sesión y las claves de Cloudflare quedan en la carpeta del usuario, no en el
     npx wrangler tail         lo que le piden, en vivo
     npx wrangler rollback     vuelve a la version anterior
     npx wrangler dev          en este PC, sin cuenta: http://127.0.0.1:8787
+
+**Qué lo gasta sin que nadie juegue** (falla de KOF XI United, 30 dic 2026): con el chat conectado y un anfitrión que ya
+no consulta, `alarm()` se programaba en el pasado y se repetía sin pausa; gastó el día entero. Ningún `setAlarm` puede
+quedar en el pasado. Aquí, sala y chat 180 s sin consultar: 2 alarmas (antes, 6.008 en 85 s). Y una consulta que no cambia
+nada se escribe cada 25 s (`SAVE_MS`), no cada vez: en 95 s, 7 escrituras en vez de 95.
 
 ## Cuánto se usa
 
