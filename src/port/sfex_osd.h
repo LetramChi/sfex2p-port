@@ -12,6 +12,7 @@ struct SDL_Renderer;
 void host_osd_push(const char *msg, int duration_ms);
 enum { HOST_OSD_ALL = 0, HOST_OSD_IMPORTANT = 1, HOST_OSD_NONE = 2 };
 void host_osd_set_level(int level);
+void host_osd_tell(const char* msg, int ms);     /* se ve siempre, con cualquier nivel: el juego en red */
 void host_osd_set_status(const char *msg);
 int  host_volume_get(void);
 void host_volume_set(int percent);

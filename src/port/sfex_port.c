@@ -96,6 +96,8 @@ static int other_menu_open(void)
            psx_host_pause_depth() > 0;
 }
 
+int sfex_menu_on_screen(void) { return menu_is_open(); }
+
 static void dlg_open(void)
 {
     if (sfex_dlg_is_open() || other_menu_open()) return;

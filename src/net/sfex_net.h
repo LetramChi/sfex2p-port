@@ -31,6 +31,7 @@ enum { SFEX_ROOM_NONE, SFEX_ROOM_LOOKS, SFEX_ROOM_WAITS, SFEX_ROOM_CALLS, SFEX_R
 typedef struct SfexNetRoom {
     int  state;
     int  host, ready, he_is, ping;             /* MET: soy P1; dije READY; lo dijo el; ms, o -1 */
+    int  at_menu;              /* P1: ya paso por MODE SELECT, de donde parte la partida */
     char code[8], rival[32], text[96];         /* text: como va, o por que termino */
     int  near_count;           /* salas de esta red */
     char near_code[4][8], near_name[4][32];

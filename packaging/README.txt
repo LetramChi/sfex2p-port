@@ -42,11 +42,12 @@ NETPLAY (EARLY TEST)
 --------------------
 Play with anyone, in your house or in another country. No account, no ports.
 Both need this same version and the same disc.
-1. One player: F1 > NETPLAY > Create room. The 6-letter code is copied:
+1. One player: F1 > NETPLAY > Create a room. The 6-letter code is copied:
    send it to the other player. You are player 1.
 2. The other: F1 > NETPLAY > Join with a code. You are player 2.
-3. When both say READY it starts in MODE SELECT; player 1 chooses the mode
-   (and has to pass there once with the room open).
+3. The menu says what is left to do, and opens by itself when the rival comes.
+   Player 1 has to pass once by MODE SELECT. When both choose READY it starts
+   there, and player 1 chooses the mode.
 4. Leave the match takes both back to the room, for another one.
 F3 shows the ping. With a direct connection the other player's PC knows your
 IP address, as in most fighting games: play with people you trust.

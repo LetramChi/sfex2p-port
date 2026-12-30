@@ -266,6 +266,7 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
             }
             hit(rx, ry, rw, line, false, i);
         }
+        if (!std::strcmp(ui->sections[ui->section_index], "NETPLAY")) net_page_draw(p, rx + 7, rows_y + count * line + 10, rw - 14);
     }
 
     // What the highlighted line does, or what just happened; then the keys.

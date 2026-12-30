@@ -10,11 +10,13 @@ no se usa nada.
 
 Los dos PC con la misma version y el mismo disco. Las opciones de F1 > GAME pueden ser distintas: en red valen igual para los dos (todo desbloqueado; sin retadores secretos; Practice con su escenario original).
 
-1. Uno abre **F1 > NETPLAY > Create room**. Es P1. El codigo queda copiado: se lo manda al otro.
+1. Uno abre **F1 > NETPLAY > Create a room**. Es P1. El codigo queda copiado: se lo manda al otro.
 2. El otro, **Join with a code**. Es P2. En la misma casa la sala aparece sola: basta aceptar.
 3. Los dos estan en la **sala**: se ve quien es el otro, el ping y si ya dijo READY. Cuando los dos lo dicen, se
-   cuentan 3 segundos (NOT READY la detiene) y empieza en MODE SELECT, que maneja P1. P1 tiene que haber pasado
-   una vez por MODE SELECT con la sala abierta: si no, no puede decir READY y el menu le dice por que.
+   cuentan 3 segundos (elegirlo otra vez la detiene) y empieza en MODE SELECT, que maneja P1. P1 tiene que haber
+   pasado una vez por MODE SELECT con la sala abierta: el menu se lo pide, y se vuelve a abrir solo al llegar.
+   El menu tambien se abre solo cuando llega el rival; si esta en plena pelea se le avisa y se abre al terminar.
+   Los avisos de NETPLAY se ven aunque Notifications este en None.
 4. **Leave the match** devuelve a los dos a la sala, con el mismo codigo: READY otra vez, y otra partida. Si se va el
    invitado, la sala sigue abierta; si la cierra P1, se acaba para los dos.
 

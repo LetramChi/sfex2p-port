@@ -154,7 +154,11 @@ static int important(const char* msg)
 void host_osd_set_level(int level) { s_level = level < HOST_OSD_ALL ? HOST_OSD_ALL : level > HOST_OSD_NONE ? HOST_OSD_NONE : level; }
 void host_osd_push(const char* msg, int ms)
 {
-    if (!msg || !*msg || s_level == HOST_OSD_NONE || (s_level == HOST_OSD_IMPORTANT && !important(msg))) return;
+    if (msg && s_level != HOST_OSD_NONE && (s_level != HOST_OSD_IMPORTANT || important(msg))) host_osd_tell(msg, ms);
+}
+void host_osd_tell(const char* msg, int ms)
+{
+    if (!msg || !*msg) return;
     snprintf(s_toast.msg, sizeof s_toast.msg, "%s", msg);
     s_toast.dirty = s_toast_on = 1;
     s_toast_until = (uint32_t)SDL_GetTicks() + (uint32_t)(ms > 0 ? ms : 2000);

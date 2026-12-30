@@ -33,6 +33,8 @@
 
 const char* sfex_setting_text(const char* id);      /* sfex_settings.cpp */
 void psx_menu_request_open(void);                   /* sfex_port.c */
+int  sfex_menu_on_screen(void);                     /* sfex_port.c */
+int  sfex_fight_on_screen(void);                    /* sfex_wide.c */
 
 enum { OFF, ROOM_OPEN, FINDING, AT_MENU, SENDING, RECEIVING, LOADING, PLAYING };
 enum { CARD = 128 * 1024, HEAD_BYTES = 4 + REPLAY_FILE_SETTINGS_MAX, EVENTS = 64, NOTHING = -100, AUTO = -1 };
@@ -73,13 +75,15 @@ static uint32_t s_menu_mask;
 static int s_menu_asked;
 static int s_broken;                     /* ya se aviso que falla el servidor de codigos */
 static int s_open_menu;                  /* sfex_net_take_menu */
+static int s_call_menu;                  /* hay que mostrarle el menu: llego el rival, o ya esta la partida */
+static uint64_t s_touched, s_reminded;   /* cuando apreto algo; cuando se le recordo */
 static int s_seconds;                    /* la cuenta que ya se mostro */
 static int s_again;                      /* prueba: SFEX_NET_AGAIN, cuantas partidas mas en la misma sala */
 
 int sfex_net_on(void) { return s_phase != OFF; }
 int psx_netplay_active(void) { return s_phase == PLAYING; }
 
-static void say(const char* text, int ms) { host_osd_push(text, ms); sfex_logf("red: %s\n", text); }
+static void say(const char* text, int ms) { host_osd_tell(text, ms); sfex_logf("red: %s\n", text); }
 
 /* Lo que tiene que ser igual en los dos: version, ejecucion y disco. Las opciones no: en red las que cambian el
  * juego valen lo mismo para ambos (unlock-all si; secret-challengers y practice-stage no). */
@@ -214,7 +218,7 @@ void sfex_net_stop(const char* why)
     else { end_match(); room_leave(); }
     sfex_link_close();
     s_phase = OFF;
-    s_at = s_count = s_leave = s_open_menu = s_broken = 0;
+    s_at = s_count = s_leave = s_open_menu = s_broken = s_call_menu = 0;
     free(s_menu);
     s_menu = NULL;
     s_menu_asked = 0;
@@ -341,17 +345,35 @@ static void keep_menu(void)
     const int r = replay_host_take_anchor(&s_menu, &s_menu_len, s_menu_cards, &s_menu_mask);
     if (r) s_menu_asked = 0;
     if (r < 0) { free(s_menu); s_menu = NULL; }
+    if (r > 0) s_call_menu = 1;
+}
+/* Con el rival en la sala: el menu se abre solo, salvo en plena pelea. Ahi se le recuerda, y se abre al terminar. */
+static void call_player(void)
+{
+    const uint64_t now = SDL_GetTicks();
+    char text[96];
+    if (sio_get_pad_buttons_slot(0) != 0xFFFFu || sio_get_pad_buttons_slot(1) != 0xFFFFu) s_touched = now;
+    if (!s_met) return;
+    if (sfex_menu_on_screen()) { s_call_menu = 0; s_reminded = now; return; }
+    const int busy = sfex_fight_on_screen() && s_touched && now - s_touched < 10000u;
+    if (s_call_menu && !busy) { s_call_menu = 0; s_reminded = now; psx_menu_request_open(); return; }
+    if (now - s_reminded < 5000u || s_seconds) return;
+    s_reminded = now;
+    snprintf(text, sizeof text, s_is_host && !s_menu ? "%s is here. Press START until MODE SELECT" : busy ? "%s is here. The menu opens after this fight (or F1)"
+                              : room_ready() ? "You are READY. Waiting for %s" : "%s is here. Press F1 and choose READY", s_rival);
+    host_osd_tell(text, 4500);
 }
 static void in_room(void)
 {
     const int s = room_frame();
     char text[96];
     keep_menu();
+    call_player();
     if (s_is_host && !s_code[0] && room_mine()->code[0]) {
         snprintf(s_code, sizeof s_code, "%s", room_mine()->code);
         SDL_SetClipboardText(s_code);
         snprintf(text, sizeof text, "Your room is open: %s (copied)", s_code);
-        host_osd_push(text, 8000);                           /* el codigo no va al log */
+        host_osd_tell(text, 8000);                           /* el codigo no va al log */
     }
     if (s == ROOM_WAITS && !s_broken && room_reach() == ROOM_BROKEN) {
         s_broken = 1;
@@ -361,8 +383,10 @@ static void in_room(void)
     if (s == ROOM_FOUND && !s_met) {
         s_met = 1;
         snprintf(s_rival, sizeof s_rival, "%s", room_rival());
-        snprintf(text, sizeof text, s_is_host ? "%s is here: F1, READY" : "Netplay: you are in %s's room", s_rival);
+        snprintf(text, sizeof text, s_is_host ? "%s is here" : "Netplay: you are in %s's room", s_rival);
         say(text, 6000);
+        s_call_menu = 1;
+        s_reminded = SDL_GetTicks();
     }
     if (s == ROOM_WAITS && s_met) {                          /* se fue: la sala sigue, con su codigo */
         s_met = 0;
@@ -371,7 +395,7 @@ static void in_room(void)
     }
     if (s == ROOM_FOUND) {
         const int left = room_seconds();
-        if (left && left != s_seconds) { snprintf(text, sizeof text, "The match starts in %d", left); host_osd_push(text, 1100); }
+        if (left && left != s_seconds) { snprintf(text, sizeof text, "The match starts in %d", left); host_osd_tell(text, 1100); }
         s_seconds = left;
         if (s_mash && !room_ready()) sfex_net_ready(1);      /* prueba */
     }
@@ -421,13 +445,13 @@ static void connecting(void)
     case SENDING:
         if (sfex_link_sent()) { enter(); break; }
         snprintf(text, sizeof text, "Netplay: sending %d%%", sfex_link_percent());
-        host_osd_push(text, 400);
+        host_osd_tell(text, 400);
         break;
     case RECEIVING:
         if (sfex_link_received(&s_start, &s_start_len)) { if (open_start()) enter(); break; }
         if (!sfex_link_percent()) break;
         snprintf(text, sizeof text, "Netplay: receiving %d%%", sfex_link_percent());
-        host_osd_push(text, 400);
+        host_osd_tell(text, 400);
         break;
     case LOADING: {
         const int r = replay_host_take_load_result();
@@ -597,6 +621,7 @@ void sfex_net_room(SfexNetRoom* out)
     snprintf(out->rival, sizeof out->rival, "%s", s_rival);
     if (s_phase == OFF) { snprintf(out->text, sizeof out->text, "%s", s_last); return; }
     out->host = s_is_host;
+    out->at_menu = !s_is_host || s_menu != NULL;
     if (s_phase == PLAYING) { out->state = SFEX_ROOM_PLAYS; sfex_net_status(out->text, sizeof out->text); return; }
     if (s_phase == ROOM_OPEN && !s_met) {
         out->state = s_is_host ? SFEX_ROOM_WAITS : s_code[0] ? SFEX_ROOM_CALLS : SFEX_ROOM_LOOKS;
@@ -620,7 +645,7 @@ void sfex_net_room(SfexNetRoom* out)
         out->he_is = room_he_is() == ROOM_READY;
         out->ping = room_ping();
         if (left) snprintf(out->text, sizeof out->text, "The match starts in %d", left);
-        else snprintf(out->text, sizeof out->text, "%s", s_is_host && !s_menu ? "Go to MODE SELECT once: the match starts there" : out->ready ? "Waiting for your rival to be READY" : "It starts when both are READY");
+        else snprintf(out->text, sizeof out->text, "%s", s_is_host && !s_menu ? "First, go to MODE SELECT" : out->ready ? "Waiting for your rival" : out->he_is ? "Your rival is READY. And you?" : "Press READY to play");
         return;
     }
     out->state = SFEX_ROOM_PREPARES;

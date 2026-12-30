@@ -27,7 +27,7 @@ SfexNetRoom g_room;
 int g_was;                               // the state of the last drawn frame
 char g_name[ROOM_NAME + 1] = "Player";
 int g_delay = -1, g_rollback = 6;
-char g_label[3][96];
+char g_label[3][96];                     // 1: the rival, 2: READY
 
 char g_leave[32];
 bool g_go_ready;                         // the cursor goes to READY when it is drawn
@@ -154,14 +154,12 @@ void net_add_items(std::vector<RecompRuntimeUiItem> &items) {
         items.push_back(it);
         return items.back();
     };
-    add("net.create", "Create room", "You are P1. It gives a code of 6 letters, already copied: send it to your rival, anywhere in the world. You can keep playing while you wait.", RECOMP_RUNTIME_UI_ACTION);
-    add("net.join", "Join with a code", "You are P2. Write or paste the code your rival sent you.", RECOMP_RUNTIME_UI_ACTION);
-    add("net.code", "Room code", "Copies it again, to send it to your rival.", RECOMP_RUNTIME_UI_ACTION);
-    RecompRuntimeUiItem &y = add("net.ready", g_label[2], "READY: when you both are, 3 seconds are counted and the match starts in MODE SELECT, with everything as P1 has it. NOT READY stops the count.", RECOMP_RUNTIME_UI_CHOICE);
-    y.minimum = 0; y.maximum = 1; y.step = 1; y.choices = kReady; y.choice_count = 2;
+    add("net.create", "Create a room (you are P1)", "It gives a code of 6 letters for your rival, who can be anywhere in the world. You can keep playing while you wait.", RECOMP_RUNTIME_UI_ACTION);
+    add("net.join", "Join with a code (you are P2)", "Write or paste the code your rival sent you.", RECOMP_RUNTIME_UI_ACTION);
+    add("net.code", "Copy the code again", "It is already copied: paste it in the chat you use with your rival.", RECOMP_RUNTIME_UI_ACTION);
+    add("net.ready", g_label[2], "When you both are READY, 3 seconds are counted and the match starts in MODE SELECT. P1 chooses the mode.", RECOMP_RUNTIME_UI_ACTION);
     add("net.rival", g_label[1], "Your rival. After the match you both come back here, with the same code.", RECOMP_RUNTIME_UI_ACTION);
     add("net.ping", "Ping", "How long it takes to go and come back between the two PCs. Up to 100 ms feels like at home; from 200 it is felt.", RECOMP_RUNTIME_UI_ACTION);
-    add("net.state", g_label[0], "The match is in MODE SELECT, with everything as P1 has it. P1 chooses the mode.", RECOMP_RUNTIME_UI_ACTION);
     add("net.name", "Your name", "What the other player sees. Up to 24 letters.", RECOMP_RUNTIME_UI_ACTION);
     RecompRuntimeUiItem &d = add("net.delay", "Input delay", "Frames between your press and the game. Auto follows the ping: 0 at home, 1 to 3 between countries. More is steadier; less answers sooner, and the rival jumps more.", RECOMP_RUNTIME_UI_CHOICE);
     d.minimum = 0; d.maximum = 6; d.step = 1; d.choices = kDelay; d.choice_count = 7;
@@ -181,14 +179,19 @@ void net_tick(RecompRuntimeUi *ui) {
         if (s == SFEX_ROOM_NONE && g_edit == E_CODE) edit_end();
         g_was = s;
         if (s == SFEX_ROOM_PLAYS) { edit_end(); menu_close(); return; }
-        if (s == SFEX_ROOM_MET) { edit_end(); g_go_ready = true; }
+        if (s == SFEX_ROOM_MET) {
+            edit_end();
+            g_go_ready = true;
+            char t[96];
+            std::snprintf(t, sizeof t, "%s is here: NETPLAY > READY", g_room.rival);
+            if (!net_at_tab(ui)) menu_status(t);
+        }
         else if (net_at_tab(ui)) ui->row_index = 0;   // the lines are others
     }
     const bool idle = s == SFEX_ROOM_NONE || s == SFEX_ROOM_LOOKS;
     const bool met = s == SFEX_ROOM_MET;
-    std::snprintf(g_label[0], sizeof g_label[0], "%s", g_room.text);
     std::snprintf(g_label[1], sizeof g_label[1], "%s (P%d)", g_room.rival, g_room.host ? 2 : 1);
-    std::snprintf(g_label[2], sizeof g_label[2], "You (P%d)", g_room.host ? 1 : 2);
+    std::snprintf(g_label[2], sizeof g_label[2], "%s", !g_room.at_menu ? "Go to MODE SELECT" : g_room.ready ? "You are READY (choose it again to cancel)" : "READY to play");
     std::snprintf(g_leave, sizeof g_leave, "%s", s >= SFEX_ROOM_PREPARES ? "Leave the match" : met && !g_room.host ? "Leave the room" : met || s == SFEX_ROOM_WAITS ? "Close the room" : "Cancel");
     for (size_t i = 0; ui && ui->owned_items && i < ui->config.item_count; ++i) {
         RecompRuntimeUiItem &it = ui->owned_items[i];
@@ -196,10 +199,10 @@ void net_tick(RecompRuntimeUi *ui) {
         bool shown = true;
         if (key(&it, "net.create") || key(&it, "net.join")) shown = idle;
         else if (key(&it, "net.code")) shown = s == SFEX_ROOM_WAITS && g_room.code[0];
-        else if (key(&it, "net.state") || key(&it, "net.leave")) shown = !idle;
+        else if (key(&it, "net.leave")) shown = !idle;
         else if (key(&it, "net.ready") || key(&it, "net.rival") || key(&it, "net.ping")) shown = met;
         else if (key(&it, "net.name")) shown = idle;
-        else shown = idle || met;                         // delay, rollback: before each match
+        else shown = idle || (met && key(&it, "net.delay"));
         it.section = shown ? "NETPLAY" : "(none)";
     }
     if (met && g_go_ready && net_at_tab(ui)) {
@@ -211,24 +214,17 @@ void net_tick(RecompRuntimeUi *ui) {
 int net_get_text(const RecompRuntimeUiItem *item, char *buf, size_t size) {
     if (!item || !item->key || std::strncmp(item->key, "net.", 4)) return 0;
     if (key(item, "net.ping")) std::snprintf(buf, size, g_room.ping < 0 ? "..." : "%d ms", g_room.ping);
-    else std::snprintf(buf, size, "%s", key(item, "net.code") ? g_room.code : key(item, "net.name") ? g_name : key(item, "net.rival") ? kReady[g_room.he_is != 0] : "");
+    else std::snprintf(buf, size, "%s", key(item, "net.ready") ? (g_room.at_menu ? kReady[g_room.ready != 0] : "") : key(item, "net.name") ? g_name : key(item, "net.rival") ? kReady[g_room.he_is != 0] : "");
     return 1;
 }
 int net_get(const RecompRuntimeUiItem *item, int *out) {
-    if (key(item, "net.ready")) *out = g_room.ready != 0;
-    else if (key(item, "net.delay")) *out = g_delay + 1;
+    if (key(item, "net.delay")) *out = g_delay + 1;
     else if (key(item, "net.rollback")) *out = g_rollback;
     else return 0;
     return 1;
 }
 int net_set(const RecompRuntimeUiItem *item, int v) {
     char t[16];
-    if (key(item, "net.ready")) {
-        if (!sfex_net_ready(v)) { menu_status("Go to MODE SELECT once: the match starts there."); return 1; }
-        sfex_net_room(&g_room);
-        menu_status(v ? "READY." : "NOT READY.");
-        return 1;
-    }
     if (key(item, "net.delay")) { g_delay = v - 1; std::snprintf(t, sizeof t, "%d", g_delay); save("netplay.delay", t); }
     else if (key(item, "net.rollback")) { g_rollback = v; std::snprintf(t, sizeof t, "%d", v); save("netplay.rollback", t); }
     else return 0;
@@ -252,6 +248,10 @@ int net_action(const RecompRuntimeUiItem *item) {         // -1: not of here
         if (!code_from(clip, code)) code[0] = 0;          // one that is already copied, ready to accept
         SDL_free(clip);
         edit(E_CODE, code);
+    }
+    else if (key(item, "net.ready")) {
+        if (g_room.at_menu) sfex_net_ready(!g_room.ready);
+        else menu_close();                               // it opens again by itself there
     }
     else if (key(item, "net.code")) { SDL_SetClipboardText(g_room.code); menu_status("Copied. Send it to your rival."); }
     else if (key(item, "net.leave")) sfex_net_leave();
@@ -315,6 +315,66 @@ const char *net_screen_help() {
 const char *net_screen_keys() {
     if (menu_keyboard()) return g_edit == E_CODE ? "Type it    Ctrl+V paste    Enter join    Esc cancel" : "Type it    Enter save    Esc cancel";
     return "\xE2\x96\xB2\xE2\x96\xBC letter    Left/Right move    \xE2\x96\xA1 delete    \xE2\x96\xB3 paste    \xE2\x9C\x95 accept    \xE2\x97\x8B cancel";
+}
+// Under the lines of the tab: what there is to do now, in order, with what is already done.
+void net_page_draw(const PixelPen &pen, float x, float y, float w) {
+    enum { TODO, NOW, DONE };
+    int n = 0;
+    auto head = [&](const char *s, ImU32 c) {
+        const int size = pixel_letters(s) * 12 <= (int)w ? 2 : 1;
+        pen.text(x, y, s, c, size);
+        y += size == 2 ? 22 : 16;
+    };
+    auto step = [&](int how, const char *what, const char *more) {
+        char no[8];
+        std::snprintf(no, sizeof no, "%d", ++n);
+        pen.fill(x, y - 2, 12, 12, how == DONE ? kColGreen : how == NOW ? kColTitle : kColOff);
+        pen.text(x + 3, y, no, kColInk);
+        pen.text(x + 19, y, what, how == NOW ? kColText : kColDim);
+        if (how == DONE) pen.text_right(x + w, y, "DONE", kColGreen);
+        if (how == NOW && more) { y += 11; pen.text(x + 19, y, more, kColTitle); }
+        y += 17;
+    };
+    char t[96];
+    pen.fill(x, y - 6, w, 1, kColOff);
+    y += 3;
+    switch (g_room.state) {
+    case SFEX_ROOM_NONE: case SFEX_ROOM_LOOKS:
+        head("HOW TO PLAY ONLINE", kColDim);
+        step(NOW, "One of you creates a room and sends its code to the other.", nullptr);
+        step(NOW, "The other one joins with that code.", nullptr);
+        step(NOW, "You both choose READY, and the match starts.", nullptr);
+        break;
+    case SFEX_ROOM_WAITS: {
+        if (!g_room.code[0]) { head(g_room.text, kColTitle); break; }
+        const float box = 26, gap = 5;
+        char one[2] = "";
+        for (int i = 0; i < ROOM_CODE; ++i) {
+            const float bx = x + i * (box + gap);
+            pen.fill(bx, y, box, 31, kColInk);
+            pen.frame(bx, y, box, 31, kColTitle);
+            one[0] = g_room.code[i];
+            pen.text(bx + 5, y + 5, one, kColText, 3);
+        }
+        pen.text(x + ROOM_CODE * (box + gap) + 8, y + 5, "YOUR ROOM CODE", kColTitle);
+        pen.text(x + ROOM_CODE * (box + gap) + 8, y + 18, g_room.text, kColDim);
+        y += 45;
+        step(NOW, "Send the code to your rival. It is already copied.", nullptr);
+        step(g_room.at_menu ? DONE : NOW, "Go to MODE SELECT: the match starts from there.", "Close this menu and press START until you see it.");
+        step(g_room.at_menu ? NOW : TODO, "Wait or keep playing: this menu opens by itself when your rival comes.", nullptr);
+        break;
+    }
+    case SFEX_ROOM_MET:
+        head(g_room.text, kColTitle);
+        std::snprintf(t, sizeof t, "Connected with %s.", g_room.rival);
+        step(DONE, t, nullptr);
+        if (g_room.host) step(g_room.at_menu ? DONE : NOW, "Go to MODE SELECT: the match starts from there.", "Close this menu and press START until you see it. It opens again there.");
+        step(!g_room.at_menu ? TODO : g_room.ready ? DONE : NOW, "Choose READY.", nullptr);
+        std::snprintf(t, sizeof t, "%s chooses READY.", g_room.rival);
+        step(g_room.he_is ? DONE : g_room.ready ? NOW : TODO, t, nullptr);
+        break;
+    default: head(g_room.text, kColTitle);
+    }
 }
 void net_screen_draw(const PixelPen &pen, float x, float y, float w) {
     const int n = (int)std::strlen(g_text);

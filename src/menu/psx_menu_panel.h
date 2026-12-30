@@ -68,4 +68,5 @@ const char *net_screen_title();
 const char *net_screen_help();
 const char *net_screen_keys();
 void net_screen_draw(const PixelPen &pen, float x, float y, float w);
+void net_page_draw(const PixelPen &pen, float x, float y, float w);    // under the tab's lines: what to do now
 }  // namespace rui_psx

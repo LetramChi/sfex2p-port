@@ -417,6 +417,7 @@ static int fight_on_screen(void)
         psx_mod_read_byte(RAM_ARC_STEP) == STEP_DIRECTOR_END) return 0;
     return in_fight_now(psx_mod_read_byte(RAM_SCENE_ID));
 }
+int sfex_fight_on_screen(void) { return s_booted && fight_on_screen(); }
 
 static void publish_wins(void)
 {
