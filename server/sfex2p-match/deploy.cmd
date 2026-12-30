@@ -46,17 +46,10 @@ exit /b 1
 
 :change
 echo.
-echo Closing that account in this PC...
 call npx wrangler logout
 echo.
-echo ------------------------------------------------------------------
-echo  The browser remembers the account too. Before going on:
-echo   1. Open https://dash.cloudflare.com in your browser.
-echo   2. If it shows the account of KOF XI, sign out there.
-echo   3. Sign in with the account of versusfcl.
-echo  Then come back here: the page to press "Allow" opens by itself.
-echo ------------------------------------------------------------------
-pause
+echo The browser opens now: sign in with the account of versusfcl and press "Allow".
+echo If it goes in by itself with the other account, sign out at https://dash.cloudflare.com and answer N again.
 call npx wrangler login
 if errorlevel 1 goto fail
 goto account
