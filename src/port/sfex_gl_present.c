@@ -33,17 +33,17 @@ static _Atomic int s_vsync_off;
 static int   s_aspect[2] = { 4, 3 }, s_picture[2];
 static int   s_shift_rows, s_osd_in_game, s_osd_in_band;
 static int   s_band_px, s_band_y;             /* franja negra de arriba, en la ventana */
-static int   s_scanlines, s_aa;
+static int   s_scanlines, s_aa, s_crt;
 static float s_scan_strength = 0.5f, s_bloom;
 
 static GLuint s_quad_prog, s_bezel, s_osd_tex;
 static int    s_osd_w, s_osd_h;
-static struct { GLint tex, uv_rect, area, tex_size, ratio, lines, strength, pitch; } q;
+static struct { GLint tex, uv_rect, area, tex_size, ratio, lines, strength, pitch, dots; } q;
 
 static GLuint s_hold_tex;                     /* la ultima imagen mostrada */
 static int    s_hold_w, s_hold_h, s_hold_ok;
 
-static struct { int on, x, y, w, h; } s_last; /* zona mostrada por ultima vez */
+static struct { int on, x, y, w, h, linear; } s_last; /* zona mostrada por ultima vez */
 static int      s_force;                      /* cuadros que se muestran si o si */
 static uint64_t s_skipped, s_swapped;
 
@@ -64,7 +64,7 @@ static const char *QUAD_FS =
     "in vec2 v_uv; out vec4 frag;\n"
     "uniform sampler2D u_tex; uniform vec4 u_uv_rect;\n"
     "uniform int u_area; uniform vec2 u_tex_size, u_ratio;\n"
-    "uniform float u_lines, u_strength, u_pitch;\n"
+    "uniform float u_lines, u_strength, u_pitch, u_dots;\n"
     /* La imagen interna es mas grande que la ventana: promedio de lo que cae
      * en cada pixel, que es el suavizado de "Internal resolution". */
     "vec4 average(){\n"
@@ -82,6 +82,12 @@ static const char *QUAD_FS =
     "  float gate = clamp(u_pitch - 1.0, 0.0, 1.0);\n"
     "  if (u_lines > 0.0 && gate > 0.0)\n"
     "    frag.rgb *= 1.0 - u_strength * gate * (1.0 - sin(3.14159265 * fract(v_uv.y * u_lines)));\n"
+    /* televisor: franjas de rojo, verde y azul, y algo mas de brillo por lo que quitan */
+    "  if (u_dots > 0.0) {\n"
+    "    float at = mod(floor(gl_FragCoord.x / u_dots), 3.0);\n"
+    "    vec3 dots = vec3(at < 0.5 ? 1.0 : 0.72, at > 0.5 && at < 1.5 ? 1.0 : 0.72, at > 1.5 ? 1.0 : 0.72);\n"
+    "    frag.rgb = min(frag.rgb * dots * 1.42, vec3(1.0));\n"
+    "  }\n"
     "}\n";
 
 /* FXAA 3.11 (Timothy Lottes): suaviza los bordes de la imagen ya armada. */
@@ -231,6 +237,7 @@ static void quad(GLuint tex, Box v, float u0, float v0, float u1, float v1, int 
     gl.Uniform1f(q.lines, s_scanlines ? lines : 0.0f);
     gl.Uniform1f(q.strength, s_scan_strength);
     gl.Uniform1f(q.pitch, shown > 0 ? (float)v.h / (float)shown : 0.0f);
+    gl.Uniform1f(q.dots, s_crt && shown > 0 ? (float)(1 + v.h / 1600) : 0.0f);
     triangle();
 }
 
@@ -490,7 +497,7 @@ void gl_renderer_present_vram(int x, int y, int w, int h, int linear)
         sfex_gl_frame_shown();
         return;
     }
-    s_last.on = 1; s_last.x = x; s_last.y = y; s_last.w = w; s_last.h = h;
+    s_last.on = 1; s_last.x = x; s_last.y = y; s_last.w = w; s_last.h = h; s_last.linear = linear;
     sfex_gl_clean(x, y, w, h);
     sfex_gl_frame_shown();
 
@@ -530,7 +537,7 @@ void gl_renderer_present_vram(int x, int y, int w, int h, int linear)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         if (s_bloom > 0.0f)
             bloom(b, x * V->scale, y * V->scale, (x + w) * V->scale, (y + h) * V->scale);
-        if (s_aa) fxaa(b);
+        if (s_aa && !s_crt) fxaa(b);          /* borraria las franjas del televisor */
     }
     gl.UseProgram(0);
     keep_window();
@@ -566,6 +573,10 @@ int gl_renderer_present_hold_last(void)
     if (!sfex_gl_vram.ready || !s_hold_ok) return 0;
     window_size(&ww, &wh);
     if (ww < 1 || wh < 1) return 0;
+    if (s_last.on && (ww != s_hold_w || wh != s_hold_h)) {      /* cambio la ventana: armada para la de ahora */
+        gl_renderer_show_again(s_last.linear);
+        return 1;
+    }
     window_begin(ww, wh);
     Box b = { 0, 0, ww, wh };                 /* si la ventana cambio, sin deformar */
     if ((int64_t)ww * s_hold_h > (int64_t)wh * s_hold_w) b.w = (int)((int64_t)wh * s_hold_w / s_hold_h);
@@ -600,6 +611,13 @@ void gl_renderer_set_picture_aspect(int num, int den) { s_picture[0] = num; s_pi
 void gl_renderer_set_present_shift_y(int rows) { s_shift_rows = rows > 0 ? rows : 0; }
 void gl_renderer_set_osd_in_game(int on) { s_osd_in_game = on; }
 void gl_renderer_set_osd_in_band(int on) { s_osd_in_band = on; }
+void gl_renderer_set_crt(int on) { s_crt = on != 0; }
+/* Tras cambiar un ajuste con el juego en pausa: la misma imagen, armada de nuevo. */
+void gl_renderer_show_again(int linear)
+{
+    s_force = 3;
+    if (s_last.on) gl_renderer_present_vram(s_last.x, s_last.y, s_last.w, s_last.h, linear);
+}
 void gl_renderer_set_scanlines(int on, float strength)
 {
     s_scanlines = on != 0;
@@ -666,7 +684,7 @@ int gl_renderer_init_context(SDL_Window *win)
     if (ok) {
         s_quad_prog = sfex_gl_program(QUAD_VS, QUAD_FS, 0);
 #define LOC(name) q.name = gl.GetUniformLocation(s_quad_prog, "u_" #name)
-        LOC(tex); LOC(uv_rect); LOC(area); LOC(tex_size); LOC(ratio); LOC(lines); LOC(strength); LOC(pitch);
+        LOC(tex); LOC(uv_rect); LOC(area); LOC(tex_size); LOC(ratio); LOC(lines); LOC(strength); LOC(pitch); LOC(dots);
 #undef LOC
         ok = s_quad_prog != 0;
     }

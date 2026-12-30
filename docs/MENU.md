@@ -57,7 +57,7 @@ que START + golpe y el reinicio L1+L2+R1+R2+START+SELECT siguen igual.
 | F2 / F4 | Practice: reproducir / grabar al dummy (R3 / L3). F4 graba tambien en el port de KOF XI Atomiswave |
 | F3 | Mostrar FPS; en red, tambien ping, delay y rollback |
 | F5 / Shift+F5 | Guardar / cargar estado rapido |
-| F6 | Scanlines |
+| F6 | Screen filter: el ultimo elegido, o nada (se guarda) |
 | F7 | Estados |
 | F9 | Avance rapido |
 | F11 | Pantalla completa / ventana (tambien Alt+Enter) |
@@ -71,13 +71,12 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 
 | Pestana | Que tiene |
 |---|---|
-| VIDEO | Imagen del runtime (Display, preset, filtros, correccion de perspectiva y geometria); Graphics card (solo Windows: Auto / Integrated / Dedicated, vale al cerrar y abrir el juego; sfex_card.h); despues Window (16:9 / 4:3) y arte lateral |
+| VIDEO | Picture preset; **PICTURE**: Internal resolution, Texture filter, 3D correction, Antialiasing, Screen filter, Distant textures, Glow, Dithering, Smooth scaling; **WINDOW**: Fullscreen, Shape (16:9 / 4:3), Window size, VSync |
 | ON-SCREEN INFO | Input history, Button style, Hits and damage, Notifications |
 | TRAINING | Frame meter, Practice: record dummy (+ Max recording), Practice stage |
 | GAME | Everything unlocked, Secret challengers |
-| CONTROLS | Player, Device, Change buttons, Quick remap, Test controller (ver abajo), Menu button, Controller 1 port |
-| SYSTEM | Sonido y el resto del System del runtime; Pause in menu |
-| ADVANCED | Low latency input, Audio buffer, Save log, Mods, Hotkeys |
+| CONTROLS | Player, Device, Quick remap, Test controller, Menu button, Controller 1 port; **BUTTONS**: una linea por boton y Reset this device |
+| SYSTEM | Volume, Audio buffer, Low latency input, Graphics card (solo Windows, sfex_card.h), Pause while this menu is open, Save log; **KEYBOARD SHORTCUTS** |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
 | NETPLAY | Create room, Join with a code, Your name, Input delay, Max rollback. Con una sala abierta: Room code, el estado y Close the room (`psx_menu_netplay.cpp`) |
 
@@ -85,8 +84,35 @@ Al conectar o sacar un control sale "P1 controller connected" o "P1 controller d
 tambien con el menu abierto. Con Notifications en IMPORTANT ONLY queda solo el de desconexion.
 
 RESUME, RESTART GAME y QUIT GAME van en la columna izquierda; las
-dos ultimas preguntan una vez ("REALLY QUIT?"). El reparto esta en `psx_menu_provider.cpp` (`port_feature_tab`,
-`port_option_tab`, `remap_section`, `kOrder`).
+dos ultimas preguntan una vez ("REALLY QUIT?"). El reparto y el orden estan en una sola
+tabla, `kPlaces` en `psx_menu_provider.cpp`.
+
+**Un solo nivel (29 dic 2026)**: ninguna opcion queda dentro de otra. Lo que eran carpetas (CRT filter,
+Image filtering, PGXP, Change buttons, Hotkeys, y la pestana ADVANCED) son lineas de su categoria bajo un
+titulo, como en KOF XI United. El titulo no se elige y sigue a la vista con la primera linea que encabeza.
+
+## Que se aplica al momento (29 dic 2026)
+
+Todo VIDEO, tambien la forma de la ventana y los presets, mas Low latency input y Audio buffer. Se guarda en
+settings.toml y el hilo principal lo relee y lo aplica (`settings_now` en `sfex_host.cpp`). Con el juego en
+pausa la imagen se arma otra vez con Screen filter, Antialiasing, Glow y Smooth scaling; lo que cambia el
+dibujo (Texture filter, 3D correction, Distant textures, Dithering) se ve al seguir. Los ajustes de imagen se
+pueden cambiar tambien en red.
+
+Solo esperan:
+
+| Opcion | Que hace falta | Por que |
+|---|---|---|
+| Graphics card | cerrar y abrir el juego | Windows la elige al abrir el programa |
+| Save log | la proxima vez que se abre | el archivo se abre primero |
+| Everything unlocked, Secret challengers | RESTART GAME | cambian el juego desde el arranque |
+
+Ajustes que se juntaron (un settings.toml de antes se entiende igual):
+
+- Scanlines + Scanline strength + Screen model -> **Screen filter**. Screen model no hacia nada: solo se
+  anotaba en el log. CRT TV suma franjas de rojo, verde y azul (y no usa FXAA, que las borraria).
+- Texture mipmaps + Anisotropic -> **Distant textures** (Console / Standard = 4x / High = 16x).
+- PGXP vertex correction + Perspective-correct textures -> **3D correction**.
 
 ## Ajustes de psxrecomp que no se muestran (22 dic 2026)
 
@@ -140,7 +166,7 @@ Mismo formato que los otros ports: una sola pagina para los dos jugadores.
 - **Player** (◀ ▶): de quien son las lineas de abajo.
 - **Device** (◀ ▶ o ✕): teclado, cada control conectado o ninguno; se guarda
   como en el launcher.
-- **Change buttons**: una fila por boton (□ ✕ ○ △ L1 L2 R1 R2, direcciones,
+- **BUTTONS**: una fila por boton (□ ✕ ○ △ L1 L2 R1 R2, direcciones,
   START, SELECT) con la accion del juego (BUTTON CONFIG) y el boton fisico, y al
   final **Reset this device** (pide una segunda pulsacion).
 - **Quick remap** y **Test controller**, del jugador elegido.

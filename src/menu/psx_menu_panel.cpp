@@ -185,7 +185,7 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
         if (screen) std::snprintf(where, sizeof where, "%s", net ? net_screen_title() : ctl_screen_title());
         else recomp_runtime_ui_page_title(ui, where, sizeof where);
         const char *shown_section = ui->sections[ui->section_index];
-        if (!screen && !std::strcmp(shown_section, "CONTROLS") && ui->page[0]) {
+        if (!screen && !std::strcmp(shown_section, "CONTROLS")) {
             char note[96];
             ctl_page_note(note, sizeof note);
             const size_t used = std::strlen(where);
@@ -210,7 +210,9 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
         if (count && ui->row_index >= count) ui->row_index = count - 1;
         int first = (int)g_scroll;
         const int sel = right ? (int)ui->row_index : 0;
-        if (sel < first) first = sel;
+        // The title over the chosen line stays in sight with it.
+        const int top = sel > 0 && title_row(recomp_runtime_ui_page_entry(ui, (size_t)sel - 1, nullptr, 0)) ? sel - 1 : sel;
+        if (top < first) first = top;
         if (sel >= first + fits) first = sel - fits + 1;
         first = std::max(0, std::min(first, (int)count - fits));
         g_scroll = (float)first;
@@ -223,6 +225,12 @@ void panel_draw(RecompRuntimeUi *ui, int w, int h) {
             RecompRuntimeUiRowView v;
             if (!recomp_runtime_ui_view_row(ui, i, &v)) continue;
             const RecompRuntimeUiItem *item = recomp_runtime_ui_page_entry(ui, i, folder, sizeof folder);
+            if (title_row(item)) {
+                p.text(rx + 2, ry + 5, v.label, right ? kColTitle : kColDim);
+                const float from = rx + 2 + pixel_letters(v.label) * 6.0f + 4;
+                p.fill(from, ry + 8, rx + rw - 7 - from, 1.0f / k, kColOff);
+                continue;
+            }
             if (lit) {
                 cur = item;
                 p.fill(rx, ry, rw, bar_h, kColSel);

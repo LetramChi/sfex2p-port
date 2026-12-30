@@ -351,22 +351,20 @@ static bool          g_video_aa    = true;
 static int           g_video_post_aa = 0;   /* [video] antialiasing_mode / PSX_AA_MODE (GL_POST_AA_*) */
 static float         g_video_bloom = 0.0f;
 static int match_display_px_h(SDL_Window *window) { return psx_sdl_display_pixel_height(window); }
-static bool          g_video_scanlines = false;
-static float         g_video_scanline_strength = 0.5f;
-
-extern "C" void psx_video_set_scanlines(int on, float strength) {
-    g_video_scanlines = on ? true : false;
-    if (strength >= 0.f && strength <= 1.f) g_video_scanline_strength = strength;
-    gl_renderer_set_scanlines(g_video_scanlines ? 1 : 0,
-                              g_video_scanline_strength);
+/* Filtro de pantalla ("video.screen"): 0 nada, 1 a 3 lineas suaves, medias y fuertes, 4 televisor. */
+static int           g_video_screen = 0;
+static void screen_filter_apply(void) {
+    static const float strength[] = {0.0f, 0.25f, 0.5f, 0.75f, 0.4f};
+    gl_renderer_set_scanlines(g_video_screen > 0, strength[g_video_screen]);
+    gl_renderer_set_crt(g_video_screen == 4);
 }
+static void screen_filter_key(void);      /* F6 */
 
 static int           g_video_texfilter = PSX_TEXTURE_FILTER_NEAREST;
 /* Sub-pixel vertex precision + perspective-correct UVs (PGXP-style). Visual
  * only: the PS1-visible GTE SXY FIFO stays integer, so guest-side culling and
  * SXY readback are untouched. Default off = the faithful floor. */
 static int           g_video_geometry_correction   = 0;
-static int           g_video_perspective_texturing = 0;
 static int           g_video_texture_lod = 0, g_video_aniso = 1;
 static int           g_video_dithering = 1;   /* [video] dithering / PSX_DITHERING */
 static int           g_video_renderer = 1;
@@ -403,7 +401,6 @@ static int           g_bezel_pixels_w = 0, g_bezel_pixels_h = 0;
 static int           g_mod_window_aspect_num = 0, g_mod_window_aspect_den = 0;
 static int           g_fullscreen     = 0;  /* tri-state: 0 windowed, 1 borderless (desktop)
                                               * fullscreen, 2 exclusive fullscreen */
-static int           g_video_screen   = 0;  /* 0=raw,1=crt,2=composite,3=trinitron (session) */
 static int           g_video_win_w    = 0;    /* 0 = fit the display; see clamp_window_aspect */
 
 static int           g_hotkey_pad_save_state_menu = 2040;/* select + r1 */
@@ -2375,12 +2372,7 @@ static bool drain_host_events() {
                      host_keymap_match_event(HOST_KEYMAP_SCANLINES,
                                              (int)key, (int)scancode,
                                              (int)mod)) {
-                psx_video_set_scanlines(g_video_scanlines ? 0 : 1,
-                                        g_video_scanline_strength);
-                char msg[48];
-                std::snprintf(msg, sizeof(msg), "Scanlines %s",
-                              g_video_scanlines ? "on" : "off");
-                host_osd_push(msg, 1200);
+                screen_filter_key();
             }
             /* Host volume: config.ini [KeyMap] VolumeUp/VolumeDown
              * (defaults: keypad +/-). 5% steps; shows right-side bar. */
@@ -2939,6 +2931,60 @@ static void video_apply(const PsxHostVideoSettings& next) {
     (void)us.save(g_overlay_settings_path);
 }
 
+/* ---- Los ajustes de settings.toml que rigen al momento ---- (su valor de fabrica: sfex_settings.cpp) */
+static int g_audio_buffer_ms = 60;
+static int setting_index(const SfexSettings& s, const char* id, std::initializer_list<const char*> values) {
+    int n = 0;
+    for (const char* v : values) { if (s.is(id, v)) return n; ++n; }
+    return 0;
+}
+static void read_live_settings(const SfexSettings& s) {
+    g_video_post_aa = setting_index(s, "video.antialiasing_mode", {"off", "fxaa", "fxaa_hq"});
+    g_video_bloom = (float)s.real("video.bloom");
+    const int detail = setting_index(s, "video.texture_detail", {"off", "standard", "high"});
+    g_video_texture_lod = detail > 0;
+    g_video_aniso = detail == 2 ? 16 : detail == 1 ? 4 : 1;
+    g_video_dithering = setting_index(s, "video.dithering", {"off", "on", "fine"});
+    g_video_screen = setting_index(s, "video.screen", {"off", "light", "scanlines", "strong", "crt"});
+    g_video_aa = s.flag("video.antialiasing");
+    g_video_texfilter = s.is("video.texture_filtering", "nearest") ? PSX_TEXTURE_FILTER_NEAREST
+        : s.is("video.texture_filtering", "bilinear") ? PSX_TEXTURE_FILTER_BILINEAR
+        : s.is("video.texture_filtering", "xbr") ? PSX_TEXTURE_FILTER_XBR : PSX_TEXTURE_FILTER_STABLE_WORLD;
+    g_video_geometry_correction = s.flag("video.geometry_correction") ? 1 : 0;
+    g_low_latency_input = s.flag("video.low_latency_input") ? 1 : 0;
+    g_audio_buffer_ms = s.number("audio.buffer_ms");
+}
+static void push_live_settings(void) {
+    sfex_draw->set_filter(g_video_texfilter);
+    gl_renderer_set_texture_lod(g_video_texture_lod, g_video_aniso);
+    gl_renderer_set_dithering(g_video_dithering);
+    (void)gl_renderer_set_post_aa(g_video_post_aa);
+    gl_renderer_set_bloom(g_video_bloom);
+    screen_filter_apply();
+}
+/* Desde el menu, en el hilo principal: lo que se acaba de guardar rige ya. */
+static void settings_now(void) {
+    const int corrected = g_video_geometry_correction, buffer = g_audio_buffer_ms;
+    read_live_settings(SfexSettings::load(g_overlay_settings_path));
+    push_live_settings();
+    if (g_video_geometry_correction != corrected)
+        sfex_exact_set(g_video_geometry_correction, g_video_geometry_correction);
+    if (g_audio_buffer_ms != buffer && !g_headless) {
+        sfex_audio_close();
+        (void)sfex_audio_open(g_audio_buffer_ms);
+    }
+    if (g_gl_active) gl_renderer_show_again(g_video_aa);
+}
+static void screen_filter_key(void) {
+    static const char* const names[] = {"off", "light", "scanlines", "strong", "crt"};
+    static int last = 2;
+    if (g_video_screen) last = g_video_screen;
+    g_video_screen = g_video_screen ? 0 : last;
+    screen_filter_apply();
+    (void)sfex_settings_menu_set("psx.runtime.settings", "video.screen", names[g_video_screen]);
+    host_osd_push(g_video_screen ? "Screen filter on" : "Screen filter off", 1200);
+}
+
 static std::string g_session_disc_fp;
 static std::filesystem::path g_launcher_disc_path;
 
@@ -3003,7 +3049,9 @@ int mh_video_apply(const PsxHostVideoSettings* next) {
 struct OvlModSet { std::string p, f, o, v; };
 std::vector<OvlModSet> g_ovl_mod_posts;
 int mh_mod_set(const char* p, const char* f, const char* o, const char* v) {
-    if (!p || !f || !v || psx_netplay_active()) return 0;    /* cambian el juego: en red, los dos iguales */
+    if (!p || !f || !v) return 0;
+    const bool picture = !std::strcmp(p, "psx.runtime.settings") && !std::strcmp(f, "Display");
+    if (psx_netplay_active() && !picture) return 0;          /* cambian el juego: en red, los dos iguales */
     std::lock_guard<std::mutex> lk(g_ovl_mu);
     g_ovl_mod_posts.push_back({p, f, o ? o : "", v});
     return o ? psx_mod_option_live_capable(p, f) : 0;
@@ -3065,60 +3113,17 @@ std::atomic<int> g_ovl_sess_scale{0}, g_ovl_sess_volume{-1}, g_ovl_sess_port{-1}
 std::atomic<int> g_ovl_restart_cold{0};
 /* sfex2p-port: value 2 asks for it without a new process (same window). */
 std::atomic<int> g_ovl_restart_warm{0};
-/* Bordes suaves y tramado, que se ven al momento. La fila contesta el valor pedido hasta que
- * se aplica. */
-bool ovl_look_row(int setting) {
-    return setting == PSX_MENU_SESSION_ANTIALIASING || setting == PSX_MENU_SESSION_DITHERING;
-}
-std::atomic<int> g_ovl_look_posted[PSX_MENU_SESSION_DITHERING + 1];
-std::atomic<bool> g_ovl_look_posted_init{false};
-void ovl_look_posted_reset(void) {
-    for (auto& v : g_ovl_look_posted) v = -1;
-    g_ovl_look_posted_init = true;
-}
-std::atomic<int> g_ovl_sess_aa{-1}, g_ovl_sess_dither{-1};
-int ovl_look_get(int setting, int* out) {
-    if (!g_ovl_look_posted_init || !ovl_look_row(setting)) return 0;
-    const int posted = g_ovl_look_posted[setting].load();
-    *out = posted >= 0 ? posted : setting == PSX_MENU_SESSION_ANTIALIASING ? g_video_post_aa : gl_renderer_dithering();
-    return 1;
-}
-int ovl_look_set(int setting, int value) {
-    if (!g_ovl_look_posted_init || !ovl_look_row(setting) || value < 0 || value > 2) return 0;
-    (setting == PSX_MENU_SESSION_ANTIALIASING ? g_ovl_sess_aa : g_ovl_sess_dither) = value;
-    g_ovl_look_posted[setting] = value;
-    return 1;
-}
-/* Main thread. */
-void ovl_look_service(void) {
-    const int aa = g_ovl_sess_aa.exchange(-1);
-    const int dither = g_ovl_sess_dither.exchange(-1);
-    if (aa < 0 && dither < 0) return;
-    if (aa >= 0) { g_video_post_aa = aa; (void)gl_renderer_set_post_aa(aa); }
-    if (dither >= 0) { g_video_dithering = dither; gl_renderer_set_dithering(dither); }
-}
-
 int ovl_window_scale_now(void) {
-    int w = g_video_win_w;
-    if (w <= 0 && sdl_window) SDL_GetWindowSize(sdl_window, &w, nullptr);
-    return std::max(1, std::min(4, (w + 160) / 320));
+    int h = 0;
+    if (sdl_window) SDL_GetWindowSize(sdl_window, nullptr, &h);
+    return std::max(1, std::min(6, (h + 120) / 240));
 }
 int mh_session_enabled(int setting) {
-    if (setting >= PSX_MENU_SESSION_INTERNAL_RESOLUTION && setting <= PSX_MENU_SESSION_TEXTURE_FILTERING &&
-        !ovl_look_row(setting)) return 0;
     switch (setting) {
     case PSX_MENU_SESSION_WINDOW_SCALE: return sdl_window && s_window_fullscreen.mode == 0;
     case PSX_MENU_SESSION_VOLUME: return 1;
     case PSX_MENU_SESSION_CONTROLLER_PORT: return 1;
-    case PSX_MENU_SESSION_RESTART_GAME:
-    case PSX_MENU_SESSION_PGXP:
-    case PSX_MENU_SESSION_CRT_FILTER: return !psx_netplay_active();
-    case PSX_MENU_SESSION_INTERNAL_RESOLUTION:
-    case PSX_MENU_SESSION_ANTIALIASING:
-    case PSX_MENU_SESSION_SCANLINES:
-    case PSX_MENU_SESSION_SMOOTHING:
-    case PSX_MENU_SESSION_TEXTURE_FILTERING:
-    case PSX_MENU_SESSION_DITHERING: return 1;
+    case PSX_MENU_SESSION_RESTART_GAME: return !psx_netplay_active();
     }
     return 0;
 }
@@ -3141,15 +3146,13 @@ int mh_session_get(int setting, int* out) {
         return 1;
     }
     }
-    if (setting >= PSX_MENU_SESSION_INTERNAL_RESOLUTION && setting <= PSX_MENU_SESSION_DITHERING)
-        return ovl_look_get(setting, out);
     return 0;
 }
 int mh_session_set(int setting, int value) {
     if (!mh_session_enabled(setting)) return 0;
     switch (setting) {
     case PSX_MENU_SESSION_WINDOW_SCALE:
-        if (value < 1 || value > 4) return 0;
+        if (value < 1 || value > 6) return 0;
         g_ovl_sess_scale = value;
         return 1;
     case PSX_MENU_SESSION_VOLUME:
@@ -3166,24 +3169,42 @@ int mh_session_set(int setting, int value) {
         g_ovl_restart_warm = value == 2;
         return 1;
     }
-    if (setting >= PSX_MENU_SESSION_INTERNAL_RESOLUTION && setting <= PSX_MENU_SESSION_DITHERING)
-        return ovl_look_set(setting, value);
     return 0;
+}
+/* La ventana con ese alto y la forma que corresponde (16:9 con paneles, o la del juego), sin
+ * salirse de la pantalla y sin moverse del lugar. */
+void window_shape(int h) {
+    if (!sdl_window || s_window_fullscreen.mode != 0 ||
+        ((Uint64)SDL_GetWindowFlags(sdl_window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED))) return;
+    const int num = g_mod_window_aspect_num > 0 ? g_mod_window_aspect_num : g_video_aspect_num;
+    const int den = g_mod_window_aspect_num > 0 ? g_mod_window_aspect_den : g_video_aspect_den;
+    int x = 0, y = 0, was_w = 0, was_h = 0, w = (int)((int64_t)h * num / den);
+    SDL_GetWindowPosition(sdl_window, &x, &y);
+    SDL_GetWindowSize(sdl_window, &was_w, &was_h);
+    SDL_Rect ub;
+    const bool have = SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(sdl_window), &ub) == 0 && ub.w > 0 && ub.h > 0;
+    if (have && h > ub.h - 40) { h = ub.h - 40; w = (int)((int64_t)h * num / den); }
+    if (have && w > ub.w) { w = ub.w; h = (int)((int64_t)w * den / num); }
+    x += (was_w - w) / 2;
+    y += (was_h - h) / 2;
+    if (have) {
+        x = std::max(ub.x, std::min(x, ub.x + ub.w - w));
+        y = std::max(ub.y + 32, std::min(y, ub.y + ub.h - h));       /* 32: la barra del titulo */
+    }
+    SDL_SetWindowSize(sdl_window, w, h);
+    SDL_SetWindowPosition(sdl_window, x, y);
+    g_video_win_w = w;
 }
 void ovl_session_service(void) {
     if (const int scale = g_ovl_sess_scale.exchange(0)) {
         if (sdl_window && s_window_fullscreen.mode == 0) {
-            const int w = scale * 320;
-            SDL_SetWindowSize(sdl_window, w,
-                              w * g_video_aspect_den / std::max(1, g_video_aspect_num));
-            g_video_win_w = w;
+            window_shape(scale * 240);
         }
     }
     const int volume = g_ovl_sess_volume.exchange(-1);
     if (volume >= 0) host_volume_set(volume);
     const int port = g_ovl_sess_port.exchange(-1);
     if (port >= 0 && (port != 0) != g_controller_ports_swapped) controller_port_swap_toggle();
-    ovl_look_service();
 }
 std::string g_ovl_session_disc;
 void ovl_relaunch_into_game(void) {
@@ -3276,17 +3297,20 @@ static void host_pause_service(void) {
     }
 
     if (!mods.empty()) {
+        bool settings_changed = false;
         for (const OvlModSet& m : mods) {
             if (m.o.empty()) {
                 (void)psx_mod_feature_enable(m.p.c_str(), m.f.c_str(), m.v == "true");
             } else if (const int done = sfex_settings_menu_set(m.p.c_str(), m.o.c_str(), m.v.c_str()); done >= 0) {
                 if (!done) host_osd_push("Could not save settings.toml.", 2500);
+                else settings_changed = true;
             } else {
                 (void)psx_mod_feature_set_option(m.p.c_str(), m.f.c_str(), m.o.c_str(), m.v.c_str());
                 (void)psx_mod_set_option_live(m.p.c_str(), m.f.c_str(), m.o.c_str(), m.v.c_str());
             }
         }
         (void)psx_mod_save_selection();
+        if (settings_changed) settings_now();
     }
     if (const int req = g_ovl_state_req.exchange(0)) {
         const int slot = (req & 0xff) - 1;
@@ -3324,32 +3348,44 @@ static void host_pause_service(void) {
     }
 }
 
-/* Los ajustes de imagen; su valor de fabrica esta en sfex_settings.cpp. */
+/* El arte de los lados, el del port o la imagen del jugador, a la tarjeta. */
+static void bezel_to_gl(const char* argv0) {
+    if (!g_bezel_pixels.empty()) {
+        gl_renderer_set_bezel(g_bezel_pixels.data(), g_bezel_pixels_w, g_bezel_pixels_h);
+        std::fprintf(stdout, "sfex: bezel artwork %dx%d (title pixels)\n", g_bezel_pixels_w, g_bezel_pixels_h);
+        return;
+    }
+    if (g_bezel_path.empty()) return;
+    const std::filesystem::path bp = host_resolve(exe_dir_from_argv(argv0), std::filesystem::path(g_bezel_path));
+    /* Por fs::path: la carpeta puede tener letras que fopen() no abre en Windows. */
+    std::ifstream in(bp, std::ios::binary);
+    const std::vector<unsigned char> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    int w = 0, h = 0, parts = 0;
+    unsigned char* px = file.empty() ? nullptr : stbi_load_from_memory(file.data(), (int)file.size(), &w, &h, &parts, 4);
+    if (px) gl_renderer_set_bezel(px, w, h);
+    stbi_image_free(px);
+    std::fprintf(stdout, "sfex: bezel artwork %s %s\n", px ? "loaded:" : "not loaded:", bp.string().c_str());
+}
+extern "C" void sfex_window_shape_now(int num, int den, int side_art) {
+    int h = 0;
+    if (!sdl_window || !psx_mod_set_window_aspect(num, den)) return;
+    if (g_gl_active) {
+        if (side_art) bezel_to_gl(g_ovl_argv0.c_str());
+        else gl_renderer_set_bezel(nullptr, 0, 0);
+    }
+    SDL_GetWindowSize(sdl_window, nullptr, &h);
+    window_shape(h);
+    if (g_gl_active) gl_renderer_show_again(g_video_aa);
+}
+
+/* Los de imagen, al abrir. */
 static void apply_picture_settings(const SfexSettings& s) {
-    auto index = [&](const char* id, std::initializer_list<const char*> values) {
-        int n = 0;
-        for (const char* v : values) { if (s.is(id, v)) return n; ++n; }
-        return 0;
-    };
-    g_video_renderer = index("video.renderer", {"software", "opengl"});
-    g_video_vsync = index("video.vsync", {"off", "on", "vrr", "adaptive"});
+    g_video_renderer = setting_index(s, "video.renderer", {"software", "opengl"});
+    g_video_vsync = setting_index(s, "video.vsync", {"off", "on", "vrr", "adaptive"});
     if (g_video_vsync == 3) g_video_vsync = -1;
     if (!s.is("video.internal_resolution", "default"))
         psx_ir_parse(s.text("video.internal_resolution").c_str(), &g_video_internal_res);
-    g_video_post_aa = index("video.antialiasing_mode", {"off", "fxaa", "fxaa_hq"});
-    g_video_bloom = (float)s.real("video.bloom");
-    g_video_texture_lod = index("video.texture_lod", {"off", "mipmap"});
-    g_video_aniso = s.number("video.anisotropic_filtering");
-    g_video_dithering = index("video.dithering", {"off", "on", "fine"});
-    g_video_screen = index("video.crt_filter", {"raw", "crt", "composite", "trinitron"});
-    g_video_scanlines = s.flag("video.scanlines");
-    g_video_scanline_strength = (float)s.real("video.scanline_strength");
-    g_video_aa = s.flag("video.antialiasing");
-    g_video_texfilter = s.is("video.texture_filtering", "nearest") ? PSX_TEXTURE_FILTER_NEAREST
-        : s.is("video.texture_filtering", "bilinear") ? PSX_TEXTURE_FILTER_BILINEAR
-        : s.is("video.texture_filtering", "xbr") ? PSX_TEXTURE_FILTER_XBR : PSX_TEXTURE_FILTER_STABLE_WORLD;
-    g_video_geometry_correction = s.flag("video.geometry_correction") ? 1 : 0;
-    g_video_perspective_texturing = s.flag("video.perspective_texturing") ? 1 : 0;
+    read_live_settings(s);
 }
 static std::filesystem::path setting_path(const SfexSettings& s, const char* id) {
     const std::string text = s.text(id);
@@ -3508,7 +3544,6 @@ int main(int argc, char** argv) {
     }
 
     std::string window_title = "Street Fighter EX2 Plus";
-    int resolved_audio_buffer_ms = 60;
 
     std::filesystem::path resolved_disc = root / "disc" / "Street Fighter EX2 Plus (USA).cue";
     s_picker_game_name = window_title;
@@ -3527,7 +3562,6 @@ int main(int argc, char** argv) {
     host_volume_set(us.number("audio.volume"));
     g_fullscreen = us.number("video.fullscreen");
     g_video_win_w = us.number("video.window_width");
-    g_low_latency_input = us.flag("video.low_latency_input") ? 1 : 0;
     g_hotkey_pad_save_state_menu = normalize_hotkey_pad_binding(us.number("hotkeys.save_state_menu_pad"), 0);
     g_hotkey_pad_fast_forward = normalize_hotkey_pad_binding(us.number("hotkeys.fast_forward_pad"), 0);
     g_hotkey_pad_fast_forward_toggle = normalize_hotkey_pad_binding(us.number("hotkeys.fast_forward_toggle_pad"), 0);
@@ -3543,7 +3577,6 @@ int main(int argc, char** argv) {
         player_device[i] = us.text((pad + "_device").c_str());
         player_deadzone[i] = us.number((pad + "_deadzone").c_str());
     }
-    resolved_audio_buffer_ms = us.number("audio.buffer_ms");
 
     if (cli_memcard_dir) {
         memcard_dir = std::filesystem::path(cli_memcard_dir);
@@ -3656,7 +3689,6 @@ int main(int argc, char** argv) {
     /* A replay belongs to the session it started in. */
     replay_frontend_reset();
     g_ovl_session_disc = resolved_disc.string();
-    ovl_look_posted_reset();
 
     psx_cycles_reset_for_boot();
     present_session_reset();
@@ -3690,17 +3722,12 @@ int main(int argc, char** argv) {
     g_video_requested_scale = requested_scale;
     g_video_scale_applies = true;
     g_video_scale = sfex_draw->scale(); /* reflect any clamp / alloc fallback */
-    sfex_draw->set_filter(g_video_texfilter);
-    sfex_exact_set(g_video_geometry_correction, g_video_perspective_texturing);
+    push_live_settings();
+    sfex_exact_set(g_video_geometry_correction, g_video_geometry_correction);
     gl_renderer_set_pgxp_depth(0);
-    gl_renderer_set_texture_lod(g_video_texture_lod, g_video_aniso);
-    gl_renderer_set_dithering(g_video_dithering);
     gl_renderer_set_pgxp_color_perspective(1);
     gl_renderer_set_pgxp_seam(0);
     gl_renderer_set_pgxp_depth_threshold(4096.0f);
- /* retired legacy presentation */
-    gl_renderer_set_scanlines(g_video_scanlines ? 1 : 0,
-                              g_video_scanline_strength);
     std::fprintf(stdout, "sfex: exact vertices %s, perspective textures %s\n",
                  sfex_exact_geometry ? "on" : "off", sfex_exact_perspective ? "on" : "off");
     gl_renderer_set_display_aspect(g_video_aspect_num, g_video_aspect_den);
@@ -3725,10 +3752,6 @@ int main(int argc, char** argv) {
                      "sfex: supersampling %dx (antialiasing %s, texture filter %s)\n",
                      requested_scale, g_video_aa ? "on" : "off",
                      g_video_texfilter ? "bilinear" : "nearest");
-    if (g_video_screen != 0)
-        std::fprintf(stdout, "sfex: screen-colour model %s\n",
-                     g_video_screen == 1 ? "crt" : g_video_screen == 2 ? "composite"
-                                                 : "trinitron");
     dma_init();
     mdec_init();
     timers_init();
@@ -3828,7 +3851,7 @@ int main(int argc, char** argv) {
 
     /* Unattended capture opens no host audio device; the SPU mix is tapped. */
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
-        (void)sfex_audio_open(resolved_audio_buffer_ms);
+        (void)sfex_audio_open(g_audio_buffer_ms);
     }
     /* Always register: SPU advance is guest-cycle budgeted and must not
      * depend on a successful host open (Win↔Linux aux/spu fork). Routed
@@ -3921,45 +3944,10 @@ int main(int argc, char** argv) {
         }
         gl_renderer_set_swap_interval(present_effective_swap_interval()); /* applied at context init */
 
-        (void)gl_renderer_set_post_aa(g_video_post_aa);
-        gl_renderer_set_bloom(g_video_bloom);
         g_gl_active = (gl_renderer_init_context(sdl_window) != 0);
         recomp_overlay_setup(argv[0], s_picker_game_name);
 
-        if (!g_bezel_pixels.empty() && g_gl_active) {
-            gl_renderer_set_bezel(g_bezel_pixels.data(), g_bezel_pixels_w, g_bezel_pixels_h);
-            std::fprintf(stdout, "sfex: bezel artwork %dx%d (title pixels)\n",
-                         g_bezel_pixels_w, g_bezel_pixels_h);
-        } else if (!g_bezel_path.empty() && g_gl_active) {
-            const std::filesystem::path bp = host_resolve(
-                exe_dir_from_argv(argv[0]), std::filesystem::path(g_bezel_path));
-            std::vector<unsigned char> file;
-            /* fs::path stream: the exe directory is a wide Windows path, which
-             * a narrow fopen() of bp.string() cannot open when it is non-ASCII. */
-            std::ifstream bf(bp, std::ios::binary | std::ios::ate);
-            if (bf.is_open()) {
-                const std::streamoff len = bf.tellg();
-                if (len > 0) {
-                    file.resize((size_t)len);
-                    bf.seekg(0, std::ios::beg);
-                    if (!bf.read(reinterpret_cast<char*>(file.data()),
-                                 (std::streamsize)file.size()))
-                        file.clear();
-                }
-            }
-            int bw = 0, bh = 0, bc = 0;
-            unsigned char *px = file.empty() ? nullptr
-                : stbi_load_from_memory(file.data(), (int)file.size(), &bw, &bh, &bc, 4);
-            if (px) {
-                gl_renderer_set_bezel(px, bw, bh);
-                stbi_image_free(px);
-                std::fprintf(stdout, "sfex: bezel artwork %dx%d from %s\n",
-                             bw, bh, bp.string().c_str());
-            } else {
-                std::fprintf(stdout, "sfex: bezel artwork not loaded: %s\n",
-                             bp.string().c_str());
-            }
-        }
+        if (g_gl_active) bezel_to_gl(argv[0]);
         if (g_gl_active) gl_renderer_present_blank();
         if (!g_gl_active) {
             sfex_draw = &SFEX_DRAW_SOFT;

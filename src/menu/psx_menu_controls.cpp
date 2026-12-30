@@ -468,7 +468,7 @@ void ctl_add_items(std::vector<RecompRuntimeUiItem> &items, const char *(*keep_f
         it.type = RECOMP_RUNTIME_UI_ACTION;
         items.push_back(it);
     };
-    const char *const top = "Controls", *const page = "Controls/Change buttons";
+    const char *const top = "CONTROLS", *const page = top;
     add(top, "ctl.player", "Player", "Whose device and buttons the lines below are for.");
     add(top, "ctl.dev", "Device", "The keyboard, a connected controller or none. Saved in settings.toml.");
     for (int r = 0; r < kRowCount; ++r)

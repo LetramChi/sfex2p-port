@@ -84,6 +84,8 @@ int psx_mod_current_resource_path(const char* resource_id, char* out, uint32_t o
 /* --- la ventana --- */
 int psx_mod_set_bezel_artwork(const char* path);
 int psx_mod_set_window_aspect(int num, int den);
+/* Con la ventana ya abierta: esa forma (si no esta en pantalla completa), con o sin arte a los lados. */
+void sfex_window_shape_now(int num, int den, int side_art);
 int psx_mod_set_present_shift_y(int rows);
 int psx_mod_set_reveal_top_rows(int top_a, int top_b, int height, int rows);
 int psx_mod_set_whole_page_rects(int on);

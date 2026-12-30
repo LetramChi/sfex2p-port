@@ -189,7 +189,7 @@ atras en Laptop A y 669 de un cuadro en el Acer. Seguia sintiendose mas pesado q
 ## Del control a la imagen
 
 Cada cuadro se calculaba, se esperaba su turno y recien ahi se mostraba. Ahora se muestra apenas esta
-listo y se espera despues, con y sin red (ADVANCED > Low latency input; apagado, vuelve lo anterior). El
+listo y se espera despues, con y sin red (SYSTEM > Low latency input; apagado, vuelve lo anterior). El
 log dice cuanto pasa entre leer el control y mostrar el cuadro que lo uso. En el PC de desarrollo, sin
 tarjeta de video: 49 ms antes y 31 despues; con resolucion 1x y en red, 11 a 12 ms.
 

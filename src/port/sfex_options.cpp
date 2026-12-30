@@ -113,7 +113,7 @@ std::vector<Feature>& features()
         {"wide-overlay", true, false, "16:9 window with overlay",
          "Widens the window to 16:9 keeping the game in its original 4:3 shape, with original side artwork and P1 / P2 panels (input history). Choose 4:3 for the classic window (no side panels; the frame meter and the hits and damage line stay). Changing the window applies after Restart game. Button style: Arcade shows LP MP HP LK MK HK (factory button layout), Console shows the PS1 symbols.",
          {"sfex.wide-overlay"},
-         {{"layout", "16:9", "Window", "", {{"16:9", "16:9 with overlay"}, {"4:3", "4:3 classic"}}},
+         {{"layout", "16:9", "Shape", "16:9 has the input history and the art at the sides. 4:3 is only the game.", {{"16:9", "16:9 with side panels"}, {"4:3", "4:3 classic"}}},
           {"input-history", "on", "Input history", "", kOnOff},
           {"buttons", "arcade", "Button style", "", {{"arcade", "Arcade"}, {"console", "Console"}}},
           {"frame-meter", "off", "Frame meter",

@@ -61,6 +61,7 @@ void menu_unpause();                                // the game goes on behind t
 // and whether a row is one of its fights.
 void replay_page_note(char *out, size_t cap);
 bool replay_fight(const RecompRuntimeUiItem *item);
+bool title_row(const RecompRuntimeUiItem *item);      // heads the lines below it; never chosen
 
 // Presentation side (psx_menu_provider_imgui.cpp; tests stub these).
 int  sdl_event(const void *sdl_event);      // main thread

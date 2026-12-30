@@ -25,7 +25,7 @@ struct Setting {
     const char *id, *def;
     Kind kind;
     double low, high;
-    const char* choices;                /* separadas por comas */
+    const char* choices;                /* separadas por comas; "valor=Texto" si se muestra otra cosa */
     const char *page, *label, *heading, *help;      /* sin page: no sale en estas paginas */
 };
 
@@ -40,36 +40,38 @@ const Setting kSettings[] = {
     /* En monitores de 120 Hz o mas, dejar que el vsync marque el ritmo hace que el juego corra al
      * doble: apagado, manda el reloj interno a 59.94 Hz. */
     {"video.vsync", "off", Choice, 0, 0, "off,on,adaptive,vrr"},
-    {"video.low_latency_input", "true", Flag, 0, 0, "", "General", "Low latency input", "",
+    {"video.low_latency_input", "true", Flag, 0, 0, "", "System", "Low latency input", "",
      "Reads the controller as late as possible and shows each frame as soon as it is ready."},
     {"video.internal_resolution", "4x", Choice, 0, 0, kScales, "Display", "Internal resolution", "",
      "1x is native; 4x is used until you choose. Hardware and memory limits may reduce the effective scale."},
     /* sfex_card.h. Fuera de Windows no se ofrece. */
 #ifdef _WIN32
-    {"video.gpu", "auto", Choice, 0, 0, "auto,integrated,dedicated", "Display", "Graphics card", "",
-     "For laptops with two graphics cards. Auto lets Windows choose. Close the game and open it again to apply."},
+    {"video.gpu", "auto", Choice, 0, 0, "auto=Auto,integrated=Integrated (saves battery),dedicated=Dedicated (performance)", "System", "Graphics card", "",
+     "For laptops with two graphics cards. Auto lets Windows choose. It changes when you close the game and open it again."},
 #else
     {"video.gpu", "auto", Choice, 0, 0, "auto,integrated,dedicated"},
 #endif
-    {"video.antialiasing_mode", "fxaa", Choice, 0, 0, "off,fxaa,fxaa_hq", "Display", "Post-process antialiasing"},
-    {"video.bloom", "0", Number, 0, 2, "", "Display", "Bloom strength (0-2)"},
-    {"video.texture_lod", "mipmap", Choice, 0, 0, "off,mipmap", "Display", "Texture mipmaps"},
-    {"video.anisotropic_filtering", "4", Integer, 1, 16, "", "Display", "Anisotropic filtering (1-16)"},
-    {"video.dithering", "off", Choice, 0, 0, "off,on,fine", "Display", "Dithering"},
-    {"video.crt_filter", "raw", Choice, 0, 0, "raw,crt,composite,trinitron", "Display", "Screen model", "CRT filter",
-     "raw shows the picture unfiltered."},
-    {"video.scanlines", "false", Flag, 0, 0, "", "Display", "Scanlines", "CRT filter"},
-    {"video.scanline_strength", "0.5", Number, 0, 1, "", "Display", "Scanline strength (0-1)", "CRT filter"},
-    {"video.antialiasing", "true", Flag, 0, 0, "", "Display", "Smooth scaling", "Image filtering"},
-    {"video.texture_filtering", "stable", Choice, 0, 0, "nearest,bilinear,stable,xbr", "Display", "Texture filtering",
-     "Image filtering",
-     "Stable 3D filters recognized 3D geometry on OpenGL and keeps untracked UI nearest. Other backends use bilinear, including UI."},
-    {"video.geometry_correction", "true", Flag, 0, 0, "", "PGXP", "PGXP vertex correction"},
-    {"video.perspective_texturing", "true", Flag, 0, 0, "", "PGXP", "Perspective-correct textures"},
+    {"video.texture_filtering", "stable", Choice, 0, 0, "nearest=Sharp,stable=Smooth 3D,bilinear=Smooth,xbr=xBR", "Display", "Texture filter", "",
+     "Sharp is the console's look. Smooth 3D leaves texts and drawings sharp. xBR rounds the edges of the pixels."},
+    {"video.geometry_correction", "true", Flag, 0, 0, "", "Display", "3D correction", "",
+     "The 3D does not tremble and its textures are not bent, as they are on the console."},
+    {"video.antialiasing_mode", "fxaa", Choice, 0, 0, "off=Off,fxaa=FXAA,fxaa_hq=FXAA high quality", "Display", "Antialiasing", "",
+     "Smooths the jagged edges of the finished picture."},
+    {"video.screen", "off", Choice, 0, 0, "off=Off,light=Light scanlines,scanlines=Scanlines,strong=Strong scanlines,crt=CRT TV", "Display",
+     "Screen filter", "", "Dark lines between those of the picture, as on an old TV. CRT TV adds its coloured dots. F6 turns it on and off."},
+    {"video.texture_detail", "standard", Choice, 0, 0, "off=Console,standard=Standard,high=High", "Display", "Distant textures", "",
+     "Floors and walls seen from the side or from far away: Console shimmers, High is the cleanest."},
+    {"video.dithering", "off", Choice, 0, 0, "off=Off,on=Console,fine=Fine", "Display", "Dithering", "",
+     "The console's pattern of dots. Off shows all the colours; Fine makes the dots smaller."},
+    {"video.antialiasing", "true", Flag, 0, 0, "", "Display", "Smooth scaling", "",
+     "How the picture is fitted to the window: smooth, or with hard pixels."},
+    {"video.bloom", "0", Choice, 0, 0, "0=Off,0.5=Low,1=Medium,2=High", "Display", "Glow", "", "Light around flashes and fire."},
     {"audio.volume", "100", Integer, 0, 100},
     /* 60 ms: 50-60 en cola y sin cortes en peleas; en PCs potentes 40 tambien anda limpio. */
-    {"audio.buffer_ms", "60", Integer, 30, 500, "", "General", "Audio buffer (milliseconds)"},
-    {"runtime.port_log", "true", Flag, 0, 0, "", "General", "Save log (sfex_port.log)"},     /* lo lee sfex_log.c */
+    {"audio.buffer_ms", "60", Choice, 0, 0, "30=30 ms,40=40 ms,60=60 ms,80=80 ms,120=120 ms,180=180 ms", "System", "Audio buffer", "",
+     "Shorter is less delay in the sound. If it crackles, a longer one."},
+    {"runtime.port_log", "true", Flag, 0, 0, "", "System", "Save log", "",
+     "What happens in the game is written in sfex_port.log, to send it if something fails. It changes the next time the game opens."},   /* lo lee sfex_log.c */
     {"hotkeys.save_state_menu_pad", "0", Integer, 0, 1e9},
     {"hotkeys.fast_forward_speed", "4", Number, 1, 5},
     {"hotkeys.fast_forward_mode", "hold", Choice, 0, 0, "hold,toggle"},
@@ -86,10 +88,8 @@ const Setting kSettings[] = {
     {"controller.p2_device", "none", Text},
     {"controller.p2_deadzone", "3277", Integer, 0, 32767},
 };
-const char* const kPages[][2] = {{"General", "Startup and input preferences"},
-                                 {"Display", "Advanced graphics"},
-                                 {"PGXP", "PGXP preferences"}};
-constexpr int kPageCount = 3;
+const char* const kPages[][2] = {{"Display", "Picture"}, {"System", "The program"}};
+constexpr int kPageCount = 2;
 const char kPackage[] = "psx.runtime.settings";     /* el nombre que espera src/menu */
 
 const Setting* setting(const char* id)
@@ -111,7 +111,7 @@ bool valid(const Setting& s, const std::string& value)
     if (s.kind == Flag) return value == "true" || value == "false";
     if (s.kind == Text) return !value.empty();
     if (s.kind == Choice) {
-        for (const std::string& c : split(s.choices)) if (c == value) return true;
+        for (const std::string& c : split(s.choices)) if (c.substr(0, c.find('=')) == value) return true;
         return false;
     }
     char* end = nullptr;
@@ -154,11 +154,26 @@ std::string quoted(const std::string& v)
 
 }  // namespace
 
+/* Antes eran un numero cualquiera: el mas cercano de los que hay ahora. */
+static std::string nearest(const Setting& s, const std::string& value)
+{
+    const double want = std::strtod(value.c_str(), nullptr);
+    std::string best = s.def;
+    double far = 1e9;
+    for (const std::string& c : split(s.choices)) {
+        const double d = std::fabs(std::strtod(c.c_str(), nullptr) - want);
+        if (d < far) { far = d; best = c.substr(0, c.find('=')); }
+    }
+    return best;
+}
+
 SfexSettings SfexSettings::load(const std::filesystem::path& file)
 {
     SfexSettings out;
     std::ifstream in(file);
     std::string line, section;
+    bool lines = false;
+    double strength = 0.5;
     while (std::getline(in, line)) {
         line = trimmed(line);
         if (line.empty() || line[0] == '#') continue;
@@ -166,8 +181,17 @@ SfexSettings SfexSettings::load(const std::filesystem::path& file)
         const size_t eq = line.find('=');
         if (eq == std::string::npos) continue;
         const std::string id = section + "." + trimmed(line.substr(0, eq));
-        out.set(id.c_str(), current(id, scalar(trimmed(line.substr(eq + 1)))));
+        const std::string value = scalar(trimmed(line.substr(eq + 1)));
+        if (id == "video.scanlines" && value == "true") lines = true;
+        else if (id == "video.scanline_strength") strength = std::strtod(value.c_str(), nullptr);
+        else if (id == "video.anisotropic_filtering" && !out.has("video.texture_detail"))
+            out.set("video.texture_detail", std::atoi(value.c_str()) > 4 ? "high" : "standard");
+        else if (id == "video.texture_lod" && value == "off") out.set("video.texture_detail", "off");
+        else if (id == "audio.buffer_ms" || id == "video.bloom") out.set(id.c_str(), nearest(*setting(id.c_str()), value));
+        else out.set(id.c_str(), current(id, value));
     }
+    /* Las scanlines eran dos ajustes. */
+    if (lines && !out.has("video.screen")) out.set("video.screen", strength < 0.4 ? "light" : strength > 0.6 ? "strong" : "scanlines");
     return out;
 }
 
@@ -290,16 +314,12 @@ int menu_choice(const char* package, const char* page, const char* id, int index
     if (!s || s->kind != Choice || !out || index < 0) return 0;
     const auto list = split(s->choices);
     if ((size_t)index >= list.size()) return 0;
-    const std::string& value = list[(size_t)index];
-    const char* label = value.c_str();
+    const std::string& both = list[(size_t)index];
+    const std::string value = both.substr(0, both.find('='));
+    const char* label = both.c_str() + (value.size() < both.size() ? value.size() + 1 : 0);
     if (!std::strcmp(id, "video.internal_resolution")) {
         if (value == "default") label = "Game default";
         for (const auto& preset : k_psx_ir_presets) if (value == preset.id) label = preset.label;
-    } else if (!std::strcmp(id, "video.gpu")) {
-        label = value == "auto" ? "Auto" : value == "integrated" ? "Integrated (saves battery)" : "Dedicated (performance)";
-    } else if (!std::strcmp(id, "video.texture_filtering")) {
-        label = value == "nearest" ? "Nearest" : value == "bilinear" ? "Bilinear"
-              : value == "stable" ? "Stable 3D (OpenGL)" : "xBR";
     }
     *out = {};
     copy(out->value, value.c_str());

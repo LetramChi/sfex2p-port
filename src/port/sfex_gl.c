@@ -1302,7 +1302,6 @@ void gl_renderer_set_dithering(int mode)
     s_dither = mode == 1 || mode == 2 ? mode : 0;
     uniform(u.dither, s_dither);
 }
-int gl_renderer_dithering(void) { return s_dither; }
 void gl_renderer_set_texture_lod(int mode, int aniso)
 {
     if (V.ready) draw_batch();

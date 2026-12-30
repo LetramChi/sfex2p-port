@@ -30,8 +30,8 @@ private:
     std::map<std::string, std::string> chosen_;
 };
 
-/* Las paginas General, Display y PGXP del menu F1, junto a las opciones del port. Cada
- * cambio se guarda en el momento y vale al volver a abrir el juego. */
+/* Los ajustes que salen en el menu F1, junto a las opciones del port. Cada cambio se guarda en
+ * el momento, y sfex_host.cpp lo aplica (settings_now). */
 const MenuPages* sfex_settings_menu(const std::filesystem::path& file, const MenuPages* options);
 /* Un cambio hecho en esas paginas: 1 guardado, 0 no se pudo, -1 no es de ellas. */
 int sfex_settings_menu_set(const char* package, const char* id, const char* value);

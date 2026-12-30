@@ -82,7 +82,7 @@ CONTROLES
   cards.
 - F5 guarda estado rapido, Shift+F5 lo carga, F7 abre los estados.
 - Avance rapido: Tab (mantener) o F9 (dejar puesto). Todas las teclas estan en
-  el menu, en ADVANCED > Hotkeys.
+  el menu, en SYSTEM > Keyboard shortcuts.
 - En Practice, SELECT reinicia la posicion (es del juego).
 - Grabar al rival en Practice (parte apagado): en el menu, TRAINING >
   Practice: record dummy en Play once o Loop (Max recording: 15, 30 o 60

@@ -64,8 +64,8 @@ Dos personas en la misma casa o en países distintos, con rollback
 - Ventana 16:9 con paneles laterales (historial de botones, personaje y victorias), o 4:3 clásica.
 - Tres estilos listos: *Faithful* (como la consola), *Best* (suave y detallado) y *Modern*, el de fábrica
   (4x, 2D nítido y 3D estable).
-- O cada ajuste por separado: resolución interna, corrección de texturas y vértices (PGXP), suavizado,
-  filtros CRT y scanlines. Están en el menú F1, con el juego abierto.
+- O cada ajuste por separado: resolución interna, corrección del 3D (PGXP), suavizado,
+  scanlines y televisor CRT. Están en el menú F1 y se aplican al momento, sin reiniciar.
 - En notebooks con dos tarjetas de video se elige cuál usar (*Graphics card*: Auto, Integrated o Dedicated).
 
 ![El mismo cuadro con Faithful, Best, Modern y el filtro CRT con scanlines](docs/capturas/estilos.jpg)
@@ -142,11 +142,11 @@ El manual completo va dentro del paquete: [LEEME.txt](packaging/LEEME.txt) (espa
 | F5 / Shift+F5 / F7 | Guardar estado / cargarlo / ver los estados |
 | Tab / F9 | Avance rápido: mantener / dejar puesto |
 | F3 | FPS; en red, también ping, retraso y rollback |
-| F6 | Scanlines |
+| F6 | Filtro de pantalla (scanlines o CRT) |
 | F8 (L3) | Tras un TAKE OVER: volver al momento en que tomaste el control |
 | F4 / F2 (L3 / R3) | En Practice: grabar al rival / reproducirlo |
 
-La lista completa está en el menú, en ADVANCED > Hotkeys.
+La lista completa está en el menú, en SYSTEM > Keyboard shortcuts.
 
 Teclado de fábrica del jugador 1; se cambia en el menú, en CONTROLS:
 

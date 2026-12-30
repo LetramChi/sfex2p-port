@@ -81,7 +81,7 @@ CONTROLS
 - To take it to an emulator: import progress.mcs in its memory card manager.
 - F5 quick-saves the state, Shift+F5 loads it, F7 opens the states.
 - Fast forward: Tab (hold) or F9 (toggle). All the keys are in the menu,
-  ADVANCED > Hotkeys.
+  SYSTEM > Keyboard shortcuts.
 - In Practice, SELECT resets the position (that is the game's own).
 - Record the opponent in Practice (off by default): in the menu, set
   TRAINING > Practice: record dummy to Play once or Loop (Max recording:

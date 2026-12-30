@@ -143,6 +143,8 @@ const RecompRuntimeUiItem *recomp_runtime_ui_page_entry(
 /* Whether `row` of the open page may take the selection. Folder rows always
  * can; item rows can unless the host opted into skipping disabled ones. */
 static int row_selectable(const RecompRuntimeUi *ui, size_t row) {
+    const RecompRuntimeUiItem *at = recomp_runtime_ui_page_entry(ui, row, NULL, 0);
+    if (at && at->key && !strncmp(at->key, "title.", 6)) return 0;   /* sfex2p-port */
     if (!(ui->config.navigation_flags & RECOMP_RUNTIME_UI_NAVIGATION_SKIP_DISABLED))
         return 1;
     const RecompRuntimeUiItem *item = recomp_runtime_ui_page_entry(ui, row, NULL, 0);

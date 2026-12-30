@@ -1071,7 +1071,7 @@ void sfex_wide_vblank(void)
 }
 
 /* Cambio de opcion en vivo (menu F1): botones, historial y franja se
- * aplican al momento; 16:9 / 4:3 necesita reiniciar (devuelve 0). */
+ * aplican al momento, y la ventana 16:9 / 4:3 tambien. */
 int sfex_wide_option_changed(const char* option_id, const char* value)
 {
     if (!option_id || !value) return 0;
@@ -1086,6 +1086,18 @@ int sfex_wide_option_changed(const char* option_id, const char* value)
         if (!strcmp(value, "meter")) s_meter_on = 1;
         s_band = !strcmp(value, "empty") ? SFEX_BAND_EMPTY : SFEX_BAND_INFO;
         sfex_image_position_refresh();   /* la posicion Auto depende de la franja */
+    } else if (!strcmp(option_id, "layout")) {
+        const int classic = !strcmp(value, "4:3");
+        if (classic == s_classic) return 1;
+        s_classic = classic;
+        s_resized = 1;                   /* esta forma la eligio el jugador */
+        hide_panels();
+        if (classic) free_art();
+        else choose_art();
+        psx_mod_set_osd_in_game(!classic);
+        if (!classic) sfex_window_shape_now(16, 9, 1);
+        else if (sfex_arcade_shape()) sfex_window_shape_now(SFEX_ARCADE_NUM, SFEX_ARCADE_DEN, 0);
+        else sfex_window_shape_now(4, 3, 0);
     } else return 0;
     s_img_w = s_img_h = 0;               /* redibujar paneles y franja */
     s_band_w = s_band_h = 0;
