@@ -34,8 +34,8 @@ Dos personas en la misma casa o en países distintos, con rollback
 - El retraso de los botones se ajusta solo según el ping, o se fija a mano.
 - Los paneles muestran los botones de los dos jugadores en los dos PC.
 - F3 muestra los FPS, el ping, el retraso y el rollback.
-- Los dos necesitan la misma versión del port. Con algunos routers muy estrictos todavía no conecta: el juego lo
-  avisa.
+- Los dos necesitan la misma versión del port. No hay que abrir puertos: con un router
+  estricto el juego busca cómo pasar. Si los dos lo son y ninguno abre el puerto, no conecta, y lo avisa.
 
 ![La misma pelea en red, vista por P1 y por P2](docs/capturas/enlinea.jpg)
 
@@ -183,6 +183,7 @@ como código de psxrecomp y conservan su licencia. El recorrido está en [docs/N
 | `src/game/` | Lo que incluye el código traducido |
 | `src/menu/` | El menú F1 y los archivos de controles |
 | `src/net/` | El juego en red: salas por código, conexión cifrada y rollback |
+| `server/` | El servidor de códigos (Cloudflare) |
 | `aot/`, `seeds/`, `symbols.toml`, `game.toml` | Lo que necesita el traductor |
 | `assets/` | El ícono |
 | `patches/` | Un cambio propio al traductor |

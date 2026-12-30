@@ -20,8 +20,9 @@
 #include <string.h>
 #include <time.h>
 #include "meet.h"
+#include "router.h"
 
-#define SERVER "https://kofxi-match.kofxi.workers.dev"          /* another one: SFEX_MATCH_SERVER */
+#define SERVER "https://sfex2p-match.kofxi.workers.dev"          /* another one: SFEX_MATCH_SERVER */
 #define MANY 8
 
 static double clock_ms(void)
@@ -264,12 +265,21 @@ int meet_strict(void) { return mirror[0].has && mirror[1].has && !place_same(&mi
 static void form(char *to, int room)
 {
     char s[80], all[300] = "";
-    NETPLACE p;
-    int i;
+    NETPLACE p, two[3];
+    int i, k, n = 0;
 
 #define ADD(name, place) (place_write(place, s, sizeof s), snprintf(all + strlen(all), sizeof all - strlen(all), "%s", name), coded(all + strlen(all), sizeof all - strlen(all), s))
     if (line_mine(0, &p) && (p.port = line_port(doors, 0))) ADD("&lan=", &p);
-    for (i = 0; i < 2; i++) if (mirror[i].has && !(i && mirror[0].has && place_same(&mirror[0].seen, &mirror[1].seen))) ADD(i && mirror[0].has ? "%2C" : "&pub=", &mirror[i].seen);
+    /* from outside: the port that the router has opened, and those that the two servers have seen. The code server takes two */
+    if (router_there(&p) == 1) {
+        if (!p.ip[0] && (mirror[0].has || mirror[1].has)) memcpy(p.ip, mirror[!mirror[0].has].seen.ip, 4);
+        if (p.ip[0]) two[n++] = p;
+    }
+    for (i = 0; i < 2; i++) if (mirror[i].has) {
+        for (k = 0; k < n && !place_same(&two[k], &mirror[i].seen); k++) {}
+        if (k == n) two[n++] = mirror[i].seen;
+    }
+    for (i = 0; i < n && i < 2; i++) ADD(i ? "%2C" : "&pub=", &two[i]);
     if (line_mine(1, &p) && (p.port = line_port(doors, 1))) ADD("&v6=", &p);
     snprintf(to, room, "name=%s&ver=%s%s&nat=%s", me, version, all, meet_strict() ? "strict" : mirror[0].has && mirror[1].has ? "open" : "unknown");
 }
@@ -315,7 +325,7 @@ int meet_frame(void)
         asked = now;
     }
     if (job || state >= MEET_NO_NET) return state;
-    if (state == MEET_ASKS && (seen || now - began > 2500) && now - asked > (slow ? 1000 : 0)) {
+    if (state == MEET_ASKS && (seen || now - began > 2500) && (router_there(0) || now - began > 2000) && now - asked > (slow ? 1000 : 0)) {
         if (!hosts) sprintf(t, "code=%s&", code); else *t = 0;
         strcpy(s, t);
         form(s + strlen(s), sizeof s - strlen(s));
@@ -336,9 +346,9 @@ void meet_says(char *s, int size)
     int i, n[3] = { 0 };
 
     for (i = 0; i < there_n; i++) n[there[i].six ? 2 : place_private(&there[i]) ? 0 : 1]++;
-    snprintf(s, size, "code server: %s (%d); router: %s; IPv6: %s; the other one: %d near, %d by IPv4, %d by IPv6", names_of[state], status,
+    snprintf(s, size, "code server: %s (%d); router: %s; IPv6: %s; its port: %s; the other one: %d near, %d by IPv4, %d by IPv6", names_of[state], status,
              !mirror[0].has && !mirror[1].has ? "it could not be asked" : !(mirror[0].has && mirror[1].has) ? "only one answer" : meet_strict() ? "STRICT" : "ordinary",
-             doors && line_mine(1, &p) ? "yes" : "no", n[0], n[1], n[2]);
+             doors && line_mine(1, &p) ? "yes" : "no", router_says(), n[0], n[1], n[2]);
 }
 const char *meet_code(void) { return hosts && *token ? code : ""; }
 int meet_places(const NETPLACE **to) { *to = there; return state == MEET_FOUND ? there_n : 0; }

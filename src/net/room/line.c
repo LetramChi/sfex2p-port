@@ -88,6 +88,11 @@ void line_close(DOORS *d)
     if (d->six != -1) closesocket((SOCK)d->six);
     d->four = d->six = -1;
 }
+int line_more(DOORS *d)                        /* one more port, of the old addresses only, whichever */
+{
+    d->six = -1;
+    return (d->four = a_door(0, 0)) != -1;
+}
 int line_port(const DOORS *d, int six)
 {
     ADDRESS a;

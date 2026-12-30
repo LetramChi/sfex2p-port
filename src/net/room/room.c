@@ -20,13 +20,14 @@
 #include "line.h"
 #include "meet.h"
 #include "room.h"
+#include "router.h"
 
 const char room_letters[] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";         /* without 0 and O, 1 and I */
 #define FEW 8                           /* rooms of a network that are listed */
 #define LOST 5000                       /* ms without a word */
 #define VERSION ROOM_GAME RELEASE        /* for the code server, that other programs use too */
 
-/* LOOK who is there?  HERE a room  CALL let me in  YES come in  PING, PONG  GO now  BYE  OPEN nothing: for the router to let the other one's in */
+/* LOOK who is there?  HERE a room  CALL let me in  YES come in  PING, PONG  GO now  BYE  OPEN here I am: for the router to let the other one's in, and for him to call there */
 enum { LOOK, HERE, CALL, YES, PING, PONG, GO, BYE, OPEN };
 typedef struct __attribute__((packed)) {        /* the same in any build */
     char mark[4];
@@ -87,7 +88,8 @@ static void note(const char *what)
 }
 static const char *way(const NETPLACE *p) { return p->six ? "met, by IPv6" : place_private(p) ? "met, in this network" : "met, by IPv4"; }
 
-static void say(int what, const NETPLACE *to, double stamp)
+#define KEY_OF(what) ((what) <= YES || (what) == OPEN ? code_key : key)       /* before the two have one, that of the code */
+static void say_by(const DOORS *by, int what, const NETPLACE *to, double stamp)
 {
     NOTE k;
 
@@ -101,15 +103,17 @@ static void say(int what, const NETPLACE *to, double stamp)
     }
     if (what == HERE) strcpy(k.code, mine.code);        /* only in this network */
     if (what == CALL || what == YES) memcpy(k.open, half, 32);
-    if (what >= CALL && what <= BYE) seal_sign(k.sign, what <= YES ? code_key : key, &k, sizeof k);
-    line_send(&doors, to, &k, sizeof k);
+    if (what >= CALL) seal_sign(k.sign, KEY_OF(what), &k, sizeof k);
+    line_send(by, to, &k, sizeof k);
 }
+static void say(int what, const NETPLACE *to, double stamp) { say_by(&doors, what, to, stamp); }
+
 static int his_own(NOTE *k)                     /* signed, by who has the code, or by the other one */
 {
     unsigned char sign[16];
     memcpy(sign, k->sign, 16);
     memset(k->sign, 0, 16);
-    return seal_signed(sign, k->what <= YES ? code_key : key, k, sizeof *k);
+    return seal_signed(sign, KEY_OF(k->what), k, sizeof *k);
 }
 
 /* to all of each network this PC is in: with only one address Windows chooses the card, and it may be another program's */
@@ -146,6 +150,20 @@ static void ask_all(void)
     say(LOOK, &to, 0);
 }
 
+/* the many ports of a strict router's side: see hard() */
+#define MANY 200
+#define TRIES 3000
+static DOORS many[MANY];
+static int many_on, tried;
+static double many_said, calls_at;
+
+static void many_close(void)
+{
+    int i;
+    for (i = 0; i < many_on; i++) line_close(&many[i]);
+    many_on = 0;
+}
+
 static int begin(int port)
 {
     const char *why;
@@ -155,6 +173,8 @@ static int begin(int port)
     *wrong = *rival = 0;
     memset(seen, 0, sizeof seen);
     asked = called = heard = found = 0, ping = -1, meets = noted = 0;
+    many_close();
+    tried = 0, many_said = calls_at = 0;
     if ((why = line_open(&doors, port))) {
         snprintf(wrong, sizeof wrong, "%s", why);
         state = ROOM_FAILED;
@@ -162,6 +182,7 @@ static int begin(int port)
     }
     seal_pair(secret, half);
     meet_look(&doors);
+    router_open(line_port(&doors, 0));  /* until room_leave, that comes after the match too */
     return 1;
 }
 
@@ -222,7 +243,9 @@ void room_close(void)
 {
     int i;
     if (state == ROOM_FOUND) for (i = 0; i < 3; i++) say(BYE, &other, 0);
+    many_close();
     meet_close();
+    router_close();
     line_close(&doors);
     state = ROOM_NONE;
 }
@@ -234,6 +257,7 @@ int room_line(NETLINE *l)
     l->doors = doors, l->to = other, l->host = hosts;
     memcpy(l->key, key, 32);
     doors.four = doors.six = -1;                /* they are the match's now */
+    many_close();
     state = ROOM_NONE;
     return 1;
 }
@@ -242,7 +266,9 @@ static void fails(const char *why)
 {
     snprintf(wrong, sizeof wrong, "%s", why);
     note(why);
+    many_close();
     meet_close();
+    router_close();
     line_close(&doors);
     state = ROOM_FAILED;
 }
@@ -263,53 +289,106 @@ static void see(const NOTE *k, const NETPLACE *from, double now)
     seen[old].at = *from;
 }
 
+/* a note that is whole. 1: the room is over, or it starts */
+static int taken(NOTE *k, const NETPLACE *from, double now)
+{
+    k->version[sizeof k->version - 1] = k->code[sizeof k->code - 1] = k->name[sizeof k->name - 1] = 0;
+    /* who asks from outside does not get the code */
+    if (k->what == LOOK) { if (hosts && *mine.code && (state == ROOM_WAITS || state == ROOM_FOUND) && place_private(from)) say(HERE, from, 0); return 0; }
+    if (k->what == HERE) { if (state == ROOM_LOOKS || state == ROOM_CALLS) see(k, from, now); return 0; }
+    if (k->what == OPEN) {          /* the host, by a port that nobody knew: his router uses another for each address, and mine lets him in */
+        if (!hosts && state == ROOM_CALLS && his_own(k)) say(CALL, from, 0);
+        return 0;
+    }
+    if (k->what < CALL || k->what > BYE || (k->what > YES && state != ROOM_FOUND) || (k->what <= YES && !*mine.code) || !his_own(k)) return 0;
+    if (k->what == CALL) {
+        if (!hosts || (state != ROOM_WAITS && !(state == ROOM_FOUND && !memcmp(his, k->open, 32)))) return 0;
+        if (strcmp(k->version, RELEASE)) { say(YES, from, 0); return 0; }      /* it has mine there, and tells its player */
+        if (state == ROOM_WAITS) {
+            if (!seal_key(key, secret, k->open, half, k->open, mine.code)) return 0;
+            memcpy(his, k->open, 32);
+            other = *from;
+            words(rival, k->name, ROOM_NAME);
+            found = heard = now;
+            state = ROOM_FOUND;
+        }
+        say(YES, from, 0);         /* it may come by more than one way: it takes the first that answers */
+        return 0;
+    }
+    if (k->what == YES) {
+        if (hosts || state != ROOM_CALLS) return 0;
+        if (strcmp(k->version, RELEASE)) { fails("The other player has another version"); return 1; }
+        if (k->busy != 1 || !seal_key(key, secret, k->open, k->open, half, mine.code)) return 0;
+        memcpy(his, k->open, 32);
+        other = *from;
+        words(rival, k->name, ROOM_NAME);
+        words(mine.name, k->name, ROOM_NAME);
+        mine.set = k->set & 3;
+        heard = found = now;
+        state = ROOM_FOUND;
+        return 0;
+    }
+    heard = now;
+    other = *from;                   /* signed: it is the other one, by the way it has taken */
+    if (k->what == PING) say(PONG, from, k->stamp);
+    else if (k->what == PONG && now >= k->stamp) { double p = now - k->stamp; ping = ping < 0 || p < ping ? p : ping * 0.8 + p * 0.2; }
+    else if (k->what == GO && !hosts) { state = ROOM_STARTS; return 1; }
+    else if (k->what == BYE) { fails("The other player has left"); return 1; }
+    return 0;
+}
+
+/* ---- a strict router gives another port to each address, and the other router only lets in who it has called: nobody knows where to call.
+ * So the strict side opens many ports, each one calls the other side, and the other side calls ports at random of the strict one: with 200
+ * and 3000 of 64000, one of them is right 999 times of 1000. The port that hears is the room's from then on, and the match's.
+ * If both are strict there is no way without somebody in the middle. ---- */
+static void hard(double now, double since)
+{
+    const NETPLACE *to;
+    int i, k, n = meet_places(&to), what = hosts ? OPEN : CALL;
+
+    if (now - since < 5000 || !n) return;
+    if (meet_strict()) {
+        if (!many_on) {
+            while (many_on < MANY && line_more(&many[many_on])) many_on++;
+            note("its router is strict: many ports");
+        }
+        if (now - many_said < 1500) return;
+        many_said = now;
+        for (k = 0; k < many_on; k++) for (i = 0; i < n; i++) if (!to[i].six && !place_private(&to[i])) say_by(&many[k], what, &to[i], 0);
+    } else if (now - since > 6500 && tried < (now - since > 14000 ? 2 * TRIES : TRIES)) {
+        unsigned short dice[16];
+        if (!tried) note("no answer: ports at random, in case the other router is strict");
+        seal_random(dice, sizeof dice);
+        for (i = 0; i < n; i++) if (!to[i].six && !place_private(&to[i])) {
+            NETPLACE p = to[i];
+            for (k = 0; k < 16; k++) p.port = 1024 + dice[k] % 64512, say(what, &p, 0);
+            break;                              /* one address is enough: the others are the same router */
+        }
+        tried += 16;
+    }
+}
+
 static void hear(double now)
 {
     union { NOTE k; unsigned char any[600]; } in;
-    NOTE *k = &in.k;
+    NOTE *k = &in.k, copy;
     NETPLACE from;
-    int n;
+    int n, i;
 
     while (doors.four != -1 && (n = line_receive(&doors, &from, &in, sizeof in)) >= 0) {
         if (meet_packet(&in, n) || n != sizeof *k || memcmp(k->mark, ROOM_MARK, 4)) continue;
-        k->version[sizeof k->version - 1] = k->code[sizeof k->code - 1] = k->name[sizeof k->name - 1] = 0;
-        /* who asks from outside does not get the code */
-        if (k->what == LOOK) { if (hosts && *mine.code && (state == ROOM_WAITS || state == ROOM_FOUND) && place_private(&from)) say(HERE, &from, 0); continue; }
-        if (k->what == HERE) { if (state == ROOM_LOOKS || state == ROOM_CALLS) see(k, &from, now); continue; }
-        if (k->what < CALL || k->what > BYE || (k->what > YES && state != ROOM_FOUND) || (k->what <= YES && !*mine.code) || !his_own(k)) continue;
-        if (k->what == CALL) {
-            if (!hosts || (state != ROOM_WAITS && !(state == ROOM_FOUND && !memcmp(his, k->open, 32)))) continue;
-            if (strcmp(k->version, RELEASE)) { say(YES, &from, 0); continue; }      /* it has mine there, and tells its player */
-            if (state == ROOM_WAITS) {
-                if (!seal_key(key, secret, k->open, half, k->open, mine.code)) continue;
-                memcpy(his, k->open, 32);
-                other = from;
-                words(rival, k->name, ROOM_NAME);
-                found = heard = now;
-                state = ROOM_FOUND;
-            }
-            say(YES, &from, 0);         /* it may come by more than one way: it takes the first that answers */
-            continue;
-        }
-        if (k->what == YES) {
-            if (hosts || state != ROOM_CALLS) continue;
-            if (strcmp(k->version, RELEASE)) { fails("The other player has another version"); return; }
-            if (k->busy != 1 || !seal_key(key, secret, k->open, k->open, half, mine.code)) continue;
-            memcpy(his, k->open, 32);
-            other = from;
-            words(rival, k->name, ROOM_NAME);
-            words(mine.name, k->name, ROOM_NAME);
-            mine.set = k->set & 3;
-            heard = found = now;
-            state = ROOM_FOUND;
-            continue;
-        }
-        heard = now;
-        other = from;                   /* signed: it is the other one, by the way it has taken */
-        if (k->what == PING) say(PONG, &from, k->stamp);
-        else if (k->what == PONG && now >= k->stamp) { double p = now - k->stamp; ping = ping < 0 || p < ping ? p : ping * 0.8 + p * 0.2; }
-        else if (k->what == GO && !hosts) { state = ROOM_STARTS; return; }
-        else if (k->what == BYE) { fails("The other player has left"); return; }
+        if (taken(k, &from, now)) return;
+    }
+    for (i = 0; i < many_on; i++) while (many[i].four != -1 && (n = line_receive(&many[i], &from, &in, sizeof in)) >= 0) {
+        if (n != sizeof *k || memcmp(k->mark, ROOM_MARK, 4) || (k->what != OPEN && k->what != CALL && k->what != YES) || !*mine.code) continue;
+        copy = *k;
+        copy.version[sizeof copy.version - 1] = copy.code[sizeof copy.code - 1] = copy.name[sizeof copy.name - 1] = 0;
+        if (!his_own(&copy)) continue;
+        { long long old = doors.four; doors.four = many[i].four, many[i].four = old; }      /* this port is the room's now */
+        many_close();
+        note("one of the many ports hears the other player");
+        if (taken(k, &from, now)) return;
+        break;
     }
 }
 
@@ -344,6 +423,9 @@ int room_frame(void)
         else if (here < 0 && now - found > 4000 && net == MEET_NO_NET) fails("No room in this network, and no internet");
         else if (now - found > 25000) fails(net == MEET_FOUND ? "The two networks do not let you connect" : "Nobody answers");
     }
+    if (state == ROOM_WAITS && net == MEET_FOUND) { if (!calls_at) calls_at = now; hard(now, calls_at); }
+    else if (state == ROOM_CALLS && meets && here < 0 && net == MEET_FOUND) hard(now, found);
+    else if (state == ROOM_WAITS) calls_at = 0;
     if (state == ROOM_FOUND) {
         if (now - asked > 100) asked = now, say(PING, &other, now);
         if (now - heard > LOST) fails("The other player has left");
@@ -365,6 +447,7 @@ int room_frame(void)
     return state;
 }
 
+void room_leave(void) { meet_close(), router_close(); }         /* the match has ended */
 int room_hosts(void) { return hosts; }
 const ROOM *room_mine(void) { return &mine; }
 const char *room_rival(void) { return rival; }

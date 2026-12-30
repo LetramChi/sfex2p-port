@@ -1,0 +1,24 @@
+name = "sfex2p-match"                    # the first part of its address. Another name is another server
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true                      # at https://<name>.<the account's subdomain>.workers.dev
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "MatchRoom"
+
+# Cloudflare's free plan asks for Durable Objects with SQLite.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchRoom"]
+
+# How much one house can ask for in a minute; what is over it gets 429 (src/index.js, tooMany). period is 10 or 60.
+[[ratelimits]]
+name = "TRIES"                          # new rooms, and codes tried
+namespace_id = "7855"                   # its own: with the number of another server of the account they would count together
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "ASKS"                           # "has somebody come?": each game asks once a second at most
+namespace_id = "7856"
+simple = { limit = 300, period = 60 }

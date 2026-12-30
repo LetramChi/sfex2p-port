@@ -34,8 +34,16 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
 - `room/`: la sala. Son los archivos de KOF XI United (`docs/netplay.md` de kofxi-dev explica por que son
   asi) y deberian seguir iguales en los dos; lo propio de este juego esta en `room/release.h`.
   `meet.c` pregunta como se ve este PC desde afuera (STUN) y le da esas direcciones al servidor de codigos;
-  los dos llaman a la vez y cada router deja entrar la respuesta. El servidor es
-  `kofxi-match.kofxi.workers.dev`, el mismo de los otros ports: solo presenta a los jugadores.
+  los dos llaman a la vez y cada router deja entrar la respuesta. El servidor es propio desde el 29 dic 2026,
+  `sfex2p-match.kofxi.workers.dev` (`server/sfex2p-match`): solo presenta a los jugadores.
+- **Routers estrictos** (internet movil, algunas casas y empresas): usan otro puerto para cada direccion, y el
+  otro no sabe adonde llamar. Dos caminos, solos y sin preguntar nada (29 dic 2026, los de KOF XI United):
+  - `router.c` le pide al router que abra el puerto (NAT-PMP y UPnP a la vez). Basta con que lo haga uno de los
+    dos, aunque ambos sean estrictos. Se cierra al terminar; si el PC se apaga, el router lo cierra en 2 horas
+    (los que no saben de plazos lo dejan abierto). Se apaga con `open_port = false` en `[netplay]` de settings.toml.
+  - `hard()` en `room.c`: si a los 5 s no se oyen, el lado estricto abre 200 puertos y el otro prueba al azar.
+    Tarda 5 a 10 s mas y solo sirve si uno de los dos es ordinario.
+  - Los dos estrictos y ninguno abre el puerto: no hay como sin un relevo, y el juego lo dice a los 25 s.
 - `sfex_link.c`: sigue por el mismo puerto y con la clave que hizo la sala (todo cerrado; por IP, abierto).
   Un saludo compara version, disco y opciones que escriben en la memoria del juego, y dice cual difiere.
   Despues manda el estado inicial comprimido (~1 MB) a la velocidad que aguante la subida de esa casa.
@@ -65,6 +73,7 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
 
 - `SFEX_NET_UPLOAD` (KB/s): subida de la casa, con la cola de un router.
 - `tools/nettest/up.sh cone cone`: dos casas con sus routers en un Linux; `strict`, un router estricto.
+  Despues, `tools/nettest/upnp.sh`: un router que abre puertos.
   `SFEX_MATCH_SERVER` y `SFEX_STUN` apuntan a los servidores de prueba.
 
 Por internet (28 dic 2026, dos casas simuladas y el servidor de codigos de verdad corriendo ahi):
@@ -76,7 +85,9 @@ Por internet (28 dic 2026, dos casas simuladas y el servidor de codigos de verda
 | Linux contra Windows (Wine) | conecta; sin diferencias |
 | Misma casa, sin internet | conecta |
 | Codigo que no existe | lo dice |
-| Un router estricto | no conecta; lo dice a los 25 s |
+| Un router estricto, el del anfitrion o el del invitado (29 dic) | conecta con los 200 puertos; sin diferencias |
+| Los dos estrictos, y uno abre el puerto (UPnP o NAT-PMP, con miniupnpd) | conecta; sin diferencias; el puerto queda cerrado al terminar |
+| Los dos estrictos y ninguno lo abre | no conecta; lo dice a los 25 s |
 
 Resultados (26 dic 2026, dos copias en un PC):
 
@@ -197,7 +208,7 @@ El juego tarda ademas lo suyo en reaccionar. Adelantarlo (run-ahead) queda para 
 
 ## Lo que falta
 
-- Routers estrictos (internet movil, algunas empresas): abrir el puerto solo (UPnP, NAT-PMP) o un relevo.
+- Dos routers estrictos que no abren el puerto: pide un relevo.
 - Cambiar el delay en plena partida. GekkoNet pierde botones al subirlo (visto en KOF XI; el arreglo
   son 2 lineas en `GekkoLib/src/input.cpp`): hoy el delay queda fijo al empezar.
 - Grabar las peleas en red, y espectadores.

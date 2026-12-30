@@ -80,6 +80,7 @@ const Setting kSettings[] = {
     {"netplay.name", "Player", Text},
     {"netplay.delay", "-1", Integer, -1, 8},                 /* -1: segun el ping */
     {"netplay.rollback", "6", Integer, 1, 8},
+    {"netplay.open_port", "true", Flag},                     /* pedirle al router que abra el puerto */
     {"disc.path", "", Text},
     {"memcard.card1", "", Text},
     {"memcard.card2", "", Text},

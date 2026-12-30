@@ -9,6 +9,7 @@ typedef struct { long long four, six; } DOORS;                                 /
 typedef struct NETLINE { DOORS doors; NETPLACE to; unsigned char key[32]; int host, taken; } NETLINE;         /* taken: by the match, that closes it */
 
 const char *line_open(DOORS *d, int port);      /* 0: any port. Why it could not, or 0 */
+int line_more(DOORS *d);                       /* one more, at any port, with line_open done before. 0: it could not */
 void line_close(DOORS *d);
 int line_port(const DOORS *d, int six);
 void line_send(const DOORS *d, const NETPLACE *to, const void *p, int n);

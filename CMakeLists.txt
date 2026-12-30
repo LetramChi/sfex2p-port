@@ -146,7 +146,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(NO_ASIO_BUILD ON CACHE BOOL "" FORCE)                          # el puerto lo maneja sfex_link.c
 add_subdirectory(third_party/GekkoNet/GekkoLib gekkonet EXCLUDE_FROM_ALL)
 target_sources(sfex2plus PRIVATE src/net/sfex_link.c src/net/sfex_net.c
-    src/net/room/line.c src/net/room/meet.c src/net/room/room.c)       # los mismos de KOF XI United
+    src/net/room/line.c src/net/room/meet.c src/net/room/room.c src/net/room/router.c)       # los mismos de KOF XI United
 target_include_directories(sfex2plus PRIVATE src/net src/port)
 target_link_libraries(sfex2plus PRIVATE GekkoNet)
 if(WIN32)

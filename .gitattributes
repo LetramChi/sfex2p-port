@@ -6,3 +6,4 @@
 # Parches: siempre LF (git apply falla si GitHub Desktop los pasa a CRLF)
 *.patch text eol=lf
 *.bat  text eol=crlf
+*.cmd  text eol=crlf

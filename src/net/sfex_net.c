@@ -29,6 +29,9 @@
 #include "sfex_sdl.h"
 #include "sfex_state.h"
 #include "room/room.h"
+#include "room/router.h"
+
+const char* sfex_setting_text(const char* id);      /* sfex_settings.cpp */
 
 enum { OFF, ROOM_OPEN, FINDING, AT_MENU, SENDING, RECEIVING, LOADING, PLAYING };
 enum { CARD = 128 * 1024, HEAD_BYTES = 4 + REPLAY_FILE_SETTINGS_MAX, EVENTS = 64, NOTHING = -100, AUTO = -1 };
@@ -102,6 +105,7 @@ int sfex_net_start(const SfexNetConfig* c)
     if (s_from_room) {
         snprintf(s_name, sizeof s_name, "%s", c->name && *c->name ? c->name : "Player");
         room_note = room_log;
+        router_may = !strcmp(sfex_setting_text("netplay.open_port"), "true");
         s_is_host = c->room == SFEX_NET_CREATE;
         if (!(s_is_host ? room_create(s_name, 0) : room_look())) { say(room_wrong(), 5000); snprintf(s_last, sizeof s_last, "%s", room_wrong()); return 0; }
         s_phase = ROOM_OPEN;
@@ -152,6 +156,7 @@ void sfex_net_stop(const char* why)
 {
     if (s_phase == OFF) return;
     if (s_phase == ROOM_OPEN) room_close();
+    else room_leave();
     if (s_session) {
         report();
         gekko_disconnect_actor(s_session, s_handle);         /* avisa que se va */

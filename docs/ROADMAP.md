@@ -21,9 +21,9 @@ Al 25 dic 2026. El detalle de lo hecho esta en [NATIVO.md](NATIVO.md); el plan a
    anfitrion como P1 ([NETPLAY_GEKKONET.md](NETPLAY_GEKKONET.md)). Falta:
    - Probarlo entre dos casas de verdad.
    - Traer lo nuevo de KOF XI United 0.4.0 (revisado el 29 dic, `docs/netplay.md` de kofxi-dev), en este orden:
-     1. Routers estrictos: `router.c` (abre el puerto por UPnP / NAT-PMP) y los 200 puertos de `room.c`. Con `line.c`,
-        `meet.c` y `room.c` al dia; lo propio sigue en `room/release.h`. El invitado que se va ya no cierra la sala.
-     2. Sala con READY de los dos, ping antes de empezar, y volver a ella con el mismo codigo al terminar.
+     1. Routers estrictos: **hecho** el 29 dic (`router.c` y los 200 puertos de `room.c`), con servidor de codigos propio.
+     2. Sala con READY de los dos, ping antes de empezar, y volver a ella con el mismo codigo al terminar. Con eso, que
+        el invitado que se va no cierre la sala (`meet_again`, `he_left`).
      3. Grabar las peleas en red. Alla son unos KB; aca cada archivo lleva el estado inicial, y hay que anotar los
         botones de cada cuadro de nuevo cuando se rehace.
      4. Mirar una pelea (`hall.c`, por el servidor de codigos) y chat. Pide lo anterior.
