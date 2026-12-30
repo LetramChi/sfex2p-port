@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Deploy sfex2p-match to Cloudflare
+title Deploy sfex2p to Cloudflare
 
 where node >nul 2>nul
 if errorlevel 1 (

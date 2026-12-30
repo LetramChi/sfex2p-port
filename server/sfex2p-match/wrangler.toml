@@ -1,4 +1,4 @@
-name = "sfex2p-match"                    # the first part of its address. Another name is another server
+name = "sfex2p"                          # the first part of its address. Another name is another server
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 workers_dev = true                      # at https://<name>.<the account's subdomain>.workers.dev

@@ -35,7 +35,7 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
   asi) y deberian seguir iguales en los dos; lo propio de este juego esta en `room/release.h`.
   `meet.c` pregunta como se ve este PC desde afuera (STUN) y le da esas direcciones al servidor de codigos;
   los dos llaman a la vez y cada router deja entrar la respuesta. El servidor es propio desde el 29 dic 2026,
-  `sfex2p-match.kofxi.workers.dev` (`server/sfex2p-match`): solo presenta a los jugadores.
+  `sfex2p.versusfcl.workers.dev` (`server/sfex2p-match`): solo presenta a los jugadores.
 - **Routers estrictos** (internet movil, algunas casas y empresas): usan otro puerto para cada direccion, y el
   otro no sabe adonde llamar. Dos caminos, solos y sin preguntar nada (29 dic 2026, los de KOF XI United):
   - `router.c` le pide al router que abra el puerto (NAT-PMP y UPnP a la vez). Basta con que lo haga uno de los

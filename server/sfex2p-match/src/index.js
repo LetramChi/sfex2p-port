@@ -253,7 +253,7 @@ export default {
     }
 
     if (url.pathname === "/" && request.method === "GET") {
-      return new Response("sfex2p-match\n", { headers: { "content-type": "text/plain" } });
+      return new Response("sfex2p\n", { headers: { "content-type": "text/plain" } });
     }
     return err("not_found", 404);
   },

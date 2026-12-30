@@ -22,7 +22,7 @@
 #include "meet.h"
 #include "router.h"
 
-#define SERVER "https://sfex2p-match.kofxi.workers.dev"          /* another one: SFEX_MATCH_SERVER */
+#define SERVER "https://sfex2p.versusfcl.workers.dev"          /* another one: SFEX_MATCH_SERVER */
 #define MANY 8
 
 static double clock_ms(void)

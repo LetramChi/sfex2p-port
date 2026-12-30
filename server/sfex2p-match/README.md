@@ -1,11 +1,11 @@
-# sfex2p-match: el servidor de códigos
+# sfex2p: el servidor de códigos
 
 Donde dos jugadores se encuentran con un código de 6 letras. Corre en Cloudflare Workers, plan gratis.
 **La partida no pasa por aquí**: le da a cada uno las direcciones del otro, y los dos juegos se conectan
 directo por UDP.
 
 Es el servidor de KOF XI United (`server/kofxi-match` de kofxi-dev), con el mismo código y otro nombre: este
-juego no depende de aquel. Dirección: `https://sfex2p-match.kofxi.workers.dev`. Con `/v1/ping` al final tiene que
+juego no depende de aquel. Dirección: `https://sfex2p.versusfcl.workers.dev`. Con `/v1/ping` al final tiene que
 responder `ok=1`.
 
 | Archivo | Qué es |
@@ -32,10 +32,17 @@ La sesión y las claves de Cloudflare quedan en la carpeta del usuario, no en el
     npx wrangler rollback     vuelve a la version anterior
     npx wrangler dev          en este PC, sin cuenta: http://127.0.0.1:8787
 
+## Otro juego
+
+La cuenta es `versusfcl`, aparte de la de KOF XI United. Para otro juego se copia esta carpeta y en `wrangler.toml` se
+cambia `name` (queda `https://<name>.versusfcl.workers.dev`) y los dos `namespace_id`, que cuentan los límites y no se
+pueden repetir en la cuenta. **No cambiar el subdominio de la cuenta**: cambia la dirección de todos, y los juegos ya
+repartidos dejan de encontrar salas.
+
 ## Cuánto aguanta
 
-El plan gratis da 100.000 pedidos al día, y son **de la cuenta**: en la misma cuenta se reparten con el de KOF XI
-United. Una sala abierta 5 minutos son unos 180 pedidos: unas 550 salas al día entre los dos. Si se acaban, no hay
+El plan gratis da 100.000 pedidos al día, y son **de la cuenta**: los servidores de una misma cuenta se los reparten.
+Una sala abierta 5 minutos son unos 180 pedidos: unas 550 salas al día. Si se acaban, no hay
 códigos nuevos hasta las 00:00 UTC; las partidas en curso siguen.
 
 Cada casa puede pedir 20 salas o códigos por minuto, y 300 de lo demás (`[[ratelimits]]` en `wrangler.toml`).
