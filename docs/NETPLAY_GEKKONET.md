@@ -8,7 +8,7 @@ no se usa nada.
 
 ## Como se juega
 
-Los dos PC con la misma version, el mismo disco y las mismas opciones en F1 > GAME.
+Los dos PC con la misma version y el mismo disco. Las opciones de F1 > GAME pueden ser distintas: en red valen igual para los dos (todo desbloqueado; sin retadores secretos; Practice con su escenario original).
 
 1. Uno abre **F1 > NETPLAY > Create room**. Es P1. El codigo queda copiado: se lo manda al otro.
 2. El otro, **Join with a code**. Es P2. En la misma casa la sala aparece sola: basta aceptar.

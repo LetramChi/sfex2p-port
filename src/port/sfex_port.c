@@ -721,8 +721,10 @@ static void gold_highlight_vblank(void)
         write_u16(TEXT_CLUT_TABLE + 2, TEXT_CLUT_GOLD);
 }
 
+/* En red va siempre, y los retadores secretos nunca: los dos juegos hacen lo mismo elija lo que elija cada uno. */
 static void unlock_vblank(void)
 {
+    if (!psx_netplay_active() && !psx_mod_feature_active("sfex.port", "unlock-all")) return;
     for (uint32_t i = 0; i < UNLOCK_COMBO_LEN; i++) {
         if (psx_mod_read_byte(UNLOCK_COMBO_ADDR + i) != 0xFF) {
             uint8_t ff[UNLOCK_COMBO_LEN];
@@ -760,7 +762,7 @@ static void unlock_vblank(void)
 
 static void unlock_activate(void)
 {
-    sfex_logf("sfex: todo desbloqueado\n");
+    if (psx_mod_feature_active("sfex.port", "unlock-all")) sfex_logf("sfex: todo desbloqueado\n");
 }
 
 /* ========================================================================== *
@@ -877,6 +879,7 @@ static void challengers_activate(void)
 
 static void challengers_vblank(void)
 {
+    if (psx_netplay_active()) return;
     if (psx_mod_read_byte(RAM_GAME_MODE) != 0) return;          /* solo arcade */
     if (psx_mod_read_byte(RAM_FIGHT_CHAR1) >= 0x1F ||
         psx_mod_read_byte(RAM_FIGHT_CHAR2) >= 0x1F) return;      /* en pelea */

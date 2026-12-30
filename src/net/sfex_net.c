@@ -81,17 +81,15 @@ int psx_netplay_active(void) { return s_phase == PLAYING; }
 
 static void say(const char* text, int ms) { host_osd_push(text, ms); sfex_logf("red: %s\n", text); }
 
-/* Lo que tiene que ser igual en los dos: version, ejecucion, disco y opciones que cambian el juego. */
+/* Lo que tiene que ser igual en los dos: version, ejecucion y disco. Las opciones no: en red las que cambian el
+ * juego valen lo mismo para ambos (unlock-all si; secret-challengers y practice-stage no). */
 static int identity(char* id, size_t cap)
 {
-    char why[128] = "", settings[REPLAY_FILE_SETTINGS_MAX + 1], disc[17];
+    char why[128] = "", disc[17];
     ReplayIdentity me;
     if (!replay_host_identity(&me, why, sizeof why)) { say(why, 4000); return 0; }
     for (int i = 0; i < 8; i++) snprintf(disc + i * 2, 3, "%02x", me.disc_digest[i]);
-    replay_host_settings_capture(settings, sizeof settings);
-    const char* mods = strstr(settings, "mods=");
-    mods = mods ? mods + 5 : "";
-    snprintf(id, cap, "%s %.12s %s %.*s", SFEX_NET_BUILD, me.build, disc, (int)strcspn(mods, "\n"), mods);
+    snprintf(id, cap, "%s %.12s %s", SFEX_NET_BUILD, me.build, disc);
     return 1;
 }
 static void room_log(const char* line) { sfex_logf("red: %s\n", line); }

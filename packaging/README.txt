@@ -41,7 +41,7 @@ proportions instead of being stretched to 4:3 (about 5% taller). Always on.
 NETPLAY (EARLY TEST)
 --------------------
 Play with anyone, in your house or in another country. No account, no ports.
-Both need this same version, the same disc and the same options in F1 > GAME.
+Both need this same version and the same disc.
 1. One player: F1 > NETPLAY > Create room. The 6-letter code is copied:
    send it to the other player. You are player 1.
 2. The other: F1 > NETPLAY > Join with a code. You are player 2.

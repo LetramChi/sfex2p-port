@@ -251,8 +251,8 @@ static void screen_closed(const uint8_t* before, const uint8_t* now)
 static void vblank(void)
 {
     static uint8_t before[SAVED_BYTES];
+    if (psx_mod_feature_active("sfex.port", "unlock-all") || psx_netplay_active()) s_forced = 1;
     if (!s_on || !sfex_replay_idle() || psx_netplay_active() || !psx_mod_game_started()) return;
-    if (psx_mod_feature_active("sfex.port", "unlock-all")) s_forced = 1;
     if (psx_mod_read_half(RAM_CARD_BUSY)) { s_settled = 0; s_in_screen = 1; return; }
 
     memcpy(before, s_now, sizeof before);

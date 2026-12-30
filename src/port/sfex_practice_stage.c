@@ -123,7 +123,7 @@ static void lights_entry(struct CPUState* cpu, uint32_t address)
     }
     if (s_pick == PICK_ORIGINAL || !from(cpu, RET_LIGHTS) || !practice()) return;
     if (psx_mod_read_byte(RAM_STAGE) != STAGE_PRACTICE) return;
-    if (replay_session_state() == REPLAY_PLAYING) return;
+    if (replay_session_state() == REPLAY_PLAYING || psx_netplay_active()) return;     /* en red, el original: iguales */
     int n = s_pick;
     if (n == PICK_RANDOM) {
         static int last;

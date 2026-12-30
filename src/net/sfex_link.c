@@ -103,7 +103,7 @@ static int is_own(const uint8_t* p, int n) { return n >= HEAD && !memcmp(p, "SFX
 static uint32_t pieces(void) { return (s_len + PIECE_BYTES - 1u) / PIECE_BYTES; }
 static uint32_t piece_len(uint32_t i) { return i + 1u < pieces() ? PIECE_BYTES : s_len - i * PIECE_BYTES; }
 
-/* El id es "version ejecucion disco opciones" (sfex_net.c): que es lo primero que difiere. */
+/* El id es "version ejecucion disco" (sfex_net.c): que es lo primero que difiere. */
 static const char* why_not(const char* mine, const char* his)
 {
     static const char* const what[] = { "The two PCs have different versions of the port", "The two PCs have different versions of the port",
@@ -114,7 +114,7 @@ static const char* why_not(const char* mine, const char* his)
         mine += a + (mine[a] != 0);
         his += b + (his[b] != 0);
     }
-    return "The two PCs have different options in GAME (F1)";
+    return "The two PCs are not the same";
 }
 static void set_peer(const NETPLACE* from)
 {

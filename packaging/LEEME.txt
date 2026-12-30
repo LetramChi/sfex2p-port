@@ -41,8 +41,7 @@ proporciones, sin estirarla a 4:3 (quedaria un 5 % mas alta). Viene siempre asi.
 JUEGO EN RED (PRIMERA PRUEBA)
 -----------------------------
 Para jugar con quien sea, en tu casa o en otro pais. Sin cuenta ni puertos.
-Los dos necesitan esta misma version, el mismo disco y las mismas opciones en
-F1 > GAME.
+Los dos necesitan esta misma version y el mismo disco.
 1. Un jugador: F1 > NETPLAY > Create room. El codigo de 6 letras queda copiado:
    enviaselo al otro. Eres el jugador 1.
 2. El otro: F1 > NETPLAY > Join with a code. Eres el jugador 2.

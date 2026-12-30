@@ -100,7 +100,7 @@ std::vector<Feature>& features()
            {{"guide", "PS / Guide only"}, {"select-start", "SELECT + START"}, {"hold-select", "Hold SELECT"}}}}},
         {"no-loading", true, true, "", "", {"sfex.no-loading"}, {}},
         {"unlock-all", true, false, "Everything unlocked",
-         "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever your save holds. Turn it Off to unlock them by playing. Needed for online play: both players must have the same roster.",
+         "All characters (Hayate included), Maniac Mode and every extra are available from the start, whatever your save holds. Turn it Off to unlock them by playing. In netplay it is always on, for both players.",
          {"sfex.unlock-all"}, {}},
         {"blood", true, true, "", "", {"sfex.blood"}, {}},
         {"jp-voice", true, true, "", "", {"sfex.jp-voice"}, {}},
@@ -108,7 +108,7 @@ std::vector<Feature>& features()
         {"shadow-clones", true, true, "", "", {"sfex.shadow-clones"}, {}},
         {"auto-save", true, true, "", "", {"sfex.auto-save", "sfex.director-saves"}, {}},
         {"secret-challengers", false, false, "Secret challengers always",
-         "Arcade only. Shadowgeist and Kairi always challenge you after your 2nd and 3rd wins, and Bison II appears after beating Bison, as if you had met the game's conditions (no lost rounds, special finishes...). Losing to a challenger or continuing cancels them, as in the original.",
+         "Arcade only. Shadowgeist and Kairi always challenge you after your 2nd and 3rd wins, and Bison II appears after beating Bison, as if you had met the game's conditions (no lost rounds, special finishes...). Losing to a challenger or continuing cancels them, as in the original. In netplay it is always off.",
          {"sfex.secret-challengers"}, {}},
         {"wide-overlay", true, false, "16:9 window with overlay",
          "Widens the window to 16:9 keeping the game in its original 4:3 shape, with original side artwork and P1 / P2 panels (input history). Choose 4:3 for the classic window (no side panels; the frame meter and the hits and damage line stay). Changing the window applies after Restart game. Button style: Arcade shows LP MP HP LK MK HK (factory button layout), Console shows the PS1 symbols.",
@@ -445,7 +445,7 @@ void sfex_options_commit(const std::filesystem::path& disc)
     for (Feature& f : features()) {
         f.run = f.pick;
         for (Option& o : f.options) o.run = o.pick;
-        if (!f.run) continue;
+        if (!f.run && std::strcmp(f.id, "unlock-all")) continue;    /* en red va siempre: lo decide sfex_port.c */
         for (const char* id : f.plugins) {
             Plugin* p = plugin(id);
             p->owner = &f;
