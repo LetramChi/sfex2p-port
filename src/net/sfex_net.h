@@ -21,19 +21,24 @@ typedef struct SfexNetConfig {
 enum { SFEX_NET_PORT = 7845 };
 
 int    sfex_net_start(const SfexNetConfig* config);
-void   sfex_net_leave(void);                    /* lo pide el jugador: se hace al terminar el cuadro */
+void   sfex_net_leave(void);                    /* lo pide el jugador, al terminar el cuadro: de la partida a la sala, de la sala afuera */
 void   sfex_net_stop(const char* why);         /* why: aviso en pantalla, o NULL */
 int    sfex_net_call(const char* code);         /* buscando: entrar a esa sala */
 
 /* Para el menu (F1 > NETPLAY). */
-enum { SFEX_ROOM_NONE, SFEX_ROOM_LOOKS, SFEX_ROOM_WAITS, SFEX_ROOM_CALLS, SFEX_ROOM_MET, SFEX_ROOM_PLAYS };
+/* MET: los dos en la sala; empieza cuando ambos dicen READY. PREPARES: se manda la partida. */
+enum { SFEX_ROOM_NONE, SFEX_ROOM_LOOKS, SFEX_ROOM_WAITS, SFEX_ROOM_CALLS, SFEX_ROOM_MET, SFEX_ROOM_PREPARES, SFEX_ROOM_PLAYS };
 typedef struct SfexNetRoom {
-    int  state;                /* MET: con rival, preparando la partida */
+    int  state;
+    int  host, ready, he_is, ping;             /* MET: soy P1; dije READY; lo dijo el; ms, o -1 */
     char code[8], rival[32], text[96];         /* text: como va, o por que termino */
     int  near_count;           /* salas de esta red */
     char near_code[4][8], near_name[4][32];
 } SfexNetRoom;
 void   sfex_net_room(SfexNetRoom* out);
+int    sfex_net_ready(int yes);                /* 0 = todavia no se puede: sfex_net_room().text dice por que */
+void   sfex_net_tune(int delay, int rollback); /* para la proxima partida; como en SfexNetConfig */
+int    sfex_net_take_menu(void);               /* una vez: el menu se abre solo, en NETPLAY */
 int    sfex_net_status(char* out, size_t cap); /* "Ping 120 ms ...", mientras se juega */
 
 int    sfex_net_on(void);                      /* conectando o jugando */

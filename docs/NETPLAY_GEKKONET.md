@@ -12,8 +12,11 @@ Los dos PC con la misma version, el mismo disco y las mismas opciones en F1 > GA
 
 1. Uno abre **F1 > NETPLAY > Create room**. Es P1. El codigo queda copiado: se lo manda al otro.
 2. El otro, **Join with a code**. Es P2. En la misma casa la sala aparece sola: basta aceptar.
-3. A los 3 segundos empieza en MODE SELECT, que maneja P1. Si P1 aun no habia pasado por ahi con la sala
-   abierta, el juego le pide ir.
+3. Los dos estan en la **sala**: se ve quien es el otro, el ping y si ya dijo READY. Cuando los dos lo dicen, se
+   cuentan 3 segundos (NOT READY la detiene) y empieza en MODE SELECT, que maneja P1. P1 tiene que haber pasado
+   una vez por MODE SELECT con la sala abierta: si no, no puede decir READY y el menu le dice por que.
+4. **Leave the match** devuelve a los dos a la sala, con el mismo codigo: READY otra vez, y otra partida. Si se va el
+   invitado, la sala sigue abierta; si la cierra P1, se acaba para los dos.
 
 Por IP, sin servidor, siguen `netplay-host.bat` y `netplay-join.bat`, o:
 
@@ -44,6 +47,11 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
   - `hard()` en `room.c`: si a los 5 s no se oyen, el lado estricto abre 200 puertos y el otro prueba al azar.
     Tarda 5 a 10 s mas y solo sirve si uno de los dos es ordinario.
   - Los dos estrictos y ninguno abre el puerto: no hay como sin un relevo, y el juego lo dice a los 25 s.
+- **De vuelta a la sala** (30 dic 2026, `match_over` en sfex_net.c y `room_back` en room.c): la partida devuelve el
+  puerto y nadie tiene que buscarse de nuevo. Cada partida tiene su propia clave. El que sigue en la partida se entera
+  por GekkoNet o, si ese aviso se pierde, porque le llegan los paquetes firmados de la sala (`room_calls`). Tambien
+  vuelven ahi un desync, un cambio de opciones que no calza y un corte. Mientras se juega, el anfitrion le avisa al
+  servidor cada 45 s que la sala sigue: sin eso olvidaria el codigo a los 2 minutos.
 - `sfex_link.c`: sigue por el mismo puerto y con la clave que hizo la sala (todo cerrado; por IP, abierto).
   Un saludo compara version, disco y opciones que escriben en la memoria del juego, y dice cual difiere.
   Despues manda el estado inicial comprimido (~1 MB) a la velocidad que aguante la subida de esa casa.
@@ -69,6 +77,8 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
 - `--net-tape pelea.psxrpl`: cada lado juega las manos de su jugador en esa repeticion, y al final la
   memoria y el reloj tienen que ser los de la repeticion.
 - `SFEX_NET_MASH=9000`: botones al azar por esos cuadros, desde MODE SELECT.
+- `SFEX_NET_AGAIN=2`, con lo anterior y una sala: dos partidas mas, volviendo a la sala entre una y otra. Con `SFEX_NET_MASH`
+  los dos dicen READY solos.
 - `SFEX_NET_LAG`, `SFEX_NET_JITTER` (ms) y `SFEX_NET_LOSS` (%): red mala simulada.
 
 - `SFEX_NET_UPLOAD` (KB/s): subida de la casa, con la cola de un router.
@@ -84,6 +94,8 @@ Por internet (28 dic 2026, dos casas simuladas y el servidor de codigos de verda
 | 330 ms, 3 %, 250 KB/s, 3.000 cuadros | conecta; sin diferencias, 60 FPS de promedio con 1 cuadro de cada 5 sobre 20 ms |
 | Linux contra Windows (Wine) | conecta; sin diferencias |
 | Misma casa, sin internet | conecta |
+| Tres partidas seguidas en la misma sala, con un router estricto (30 dic) | sin diferencias |
+| P2 deja la partida, deja la sala y vuelve con el mismo codigo | entra |
 | Codigo que no existe | lo dice |
 | Un router estricto, el del anfitrion o el del invitado (29 dic) | conecta con los 200 puertos; sin diferencias |
 | Los dos estrictos, y uno abre el puerto (UPnP o NAT-PMP, con miniupnpd) | conecta; sin diferencias; el puerto queda cerrado al terminar |

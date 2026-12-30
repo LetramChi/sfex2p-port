@@ -124,11 +124,11 @@ static void http(JOB *j, const char *server)    /* tests, with a server in this 
 }
 #endif
 
-static const char *server(void) { const char *s = getenv("SFEX_MATCH_SERVER"); return s && *s ? s : SERVER; }
+const char *meet_server(void) { const char *s = getenv("SFEX_MATCH_SERVER"); return s && *s ? s : SERVER; }
 
 static void works(JOB *j)
 {
-    if (*j->path) http(j, server());
+    if (*j->path) http(j, meet_server());
     else {
         const char *other = getenv("SFEX_STUN");       /* tests: "address:port,address:port" */
         char both[200], *c;
@@ -183,6 +183,8 @@ static int there_n;
 static struct { NETPLACE server, seen; unsigned char id[12]; int there, has; double sent; } mirror[2];
 static double began, asked;
 static int status;                              /* of the server's last answer */
+static double came_at;                          /* since when there is somebody */
+static char gone[200], came[200];               /* who came and has left, and who is there: how the server says them */
 static int slow;                                /* the server did not answer: how many times */
 
 static const char *value(const char *text, const char *name, char *to, int room)        /* of the lines "name=value" */
@@ -200,7 +202,7 @@ static void coded(char *to, int room, const char *from)         /* for a form */
     int n = 0;
     for (; *from && n < room - 4; from++)
         if ((*from >= 'a' && *from <= 'z') || (*from >= 'A' && *from <= 'Z') || (*from >= '0' && *from <= '9')) to[n++] = *from;
-        else n += sprintf(to + n, "%%%02X", (unsigned char)*from);
+        else n += sprintf(to + n, "%%%02X", (unsigned char)*from & 0x80 ? '?' : (unsigned char)*from);          /* a name goes whole between the two: this one nobody reads */
     to[n] = 0;
 }
 
@@ -208,7 +210,7 @@ void meet_look(const DOORS *d)
 {
     leave(&job), leave(&names);
     doors = d;
-    state = MEET_OFF, there_n = slow = status = 0, *code = *token = 0;
+    state = MEET_OFF, there_n = slow = status = 0, *code = *token = *gone = *came = 0;
     memset(mirror, 0, sizeof mirror);
     began = clock_ms(), asked = 0;
     names = begins(0, "", "");
@@ -222,6 +224,41 @@ static void who(const char *name, const char *v)
 }
 void meet_host(const char *name, const char *v) { hosts = 1; who(name, v); }
 void meet_join(const char *c, const char *name, const char *v) { hosts = 0; snprintf(code, sizeof code, "%s", c); who(name, v); }
+
+void meet_rests(int yes, const DOORS *d)
+{
+    if (yes) { leave(&job), leave(&names); doors = 0; return; }
+    doors = d;
+    asked = 0, slow = 0;
+}
+
+void meet_lives(void)
+{
+    char s[100];
+    if (job && ended(job)) leave(&job);
+    if (job || !hosts || !*token || clock_ms() - asked < 45000) return;
+    asked = clock_ms(), asks = FOR_NEWS;
+    snprintf(s, sizeof s, "/v1/poll?code=%s&token=%s", code, token);
+    job = begins(0, s, "");
+}
+
+/* the server says the same of who has left until it has been told: only another answer is somebody new */
+void meet_again(void)
+{
+    if (!hosts || state != MEET_FOUND) return;
+    strcpy(gone, came), *came = 0;
+    state = MEET_OPEN, there_n = 0;
+}
+static int is_new(const char *answer)
+{
+    char lan[90], pub[90], v6[90];
+    value(answer, "lan", lan, sizeof lan), value(answer, "pub", pub, sizeof pub), value(answer, "v6", v6, sizeof v6);
+    snprintf(came, sizeof came, "%.60s|%.60s|%.60s", lan, pub, v6);
+    if (*gone && !strcmp(came, gone)) return 0;
+    *gone = 0;
+    if (state != MEET_FOUND) came_at = clock_ms();
+    return 1;
+}
 
 /* ---- how this PC is seen ---- */
 static void look(double now)
@@ -319,7 +356,9 @@ int meet_frame(void)
             if (hosts && asks == FOR_ROOM) {
                 value(a, "token", token, sizeof token), value(a, "code", code, sizeof code);
                 state = strlen(code) == 6 && *token ? MEET_OPEN : MEET_NO_NET;
-            } else if (!hosts || !strcmp(value(a, "state", t, sizeof t), "matched")) reads_places(a), state = MEET_FOUND;
+            } else if (!hosts) reads_places(a), state = MEET_FOUND;
+            else if (!strcmp(value(a, "state", t, sizeof t), "matched")) { if (is_new(a)) reads_places(a), state = MEET_FOUND; }
+            else *gone = 0;
         }
         leave(&job);
         asked = now;
@@ -331,8 +370,9 @@ int meet_frame(void)
         form(s + strlen(s), sizeof s - strlen(s));
         asks = FOR_ROOM;
         job = begins(1, hosts ? "/v1/host" : "/v1/join", s);
-    } else if (hosts && state >= MEET_OPEN && now - asked > (now - began < 120000 || state == MEET_FOUND ? 1000 : 3000)) {      /* less often when it has waited for long */
+    } else if (hosts && state >= MEET_OPEN && now - asked > (now - came_at > 15000 && state == MEET_FOUND ? 20000 : now - began < 120000 || state == MEET_FOUND ? 1000 : 3000)) {      /* less often when it has waited for long */
         snprintf(s, sizeof s, "/v1/poll?code=%s&token=%s", code, token);
+        if (*gone) strcat(s, "&gone="), coded(s + strlen(s), sizeof s - strlen(s), gone);
         asks = FOR_NEWS;
         job = begins(0, s, "");
     }
@@ -350,6 +390,7 @@ void meet_says(char *s, int size)
              !mirror[0].has && !mirror[1].has ? "it could not be asked" : !(mirror[0].has && mirror[1].has) ? "only one answer" : meet_strict() ? "STRICT" : "ordinary",
              doors && line_mine(1, &p) ? "yes" : "no", router_says(), n[0], n[1], n[2]);
 }
+const char *meet_token(void) { return token; }
 const char *meet_code(void) { return hosts && *token ? code : ""; }
 int meet_places(const NETPLACE **to) { *to = there; return state == MEET_FOUND ? there_n : 0; }
 

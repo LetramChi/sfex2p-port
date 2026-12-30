@@ -32,6 +32,12 @@ La sesión y las claves de Cloudflare quedan en la carpeta del usuario, no en el
     npx wrangler rollback     vuelve a la version anterior
     npx wrangler dev          en este PC, sin cuenta: http://127.0.0.1:8787
 
+## Cuánto se usa
+
+`https://sfex2p.versusfcl.workers.dev/stats`: por día (de Chile) y por versión del juego, cuántas salas se abrieron y
+en cuántas llegó un rival. **La puede ver cualquiera que sepa la dirección.** No guarda nombres, códigos ni IP. No
+cuenta peleas, que no pasan por aquí, ni a dos jugadores de la misma red, que se encuentran sin preguntarle.
+
 ## Otro juego
 
 La cuenta es `versusfcl`, aparte de la de KOF XI United. Para otro juego se copia esta carpeta y en `wrangler.toml` se
@@ -48,4 +54,4 @@ códigos nuevos hasta las 00:00 UTC; las partidas en curso siguen.
 Cada casa puede pedir 20 salas o códigos por minuto, y 300 de lo demás (`[[ratelimits]]` en `wrangler.toml`).
 
 Lo que se le pide y contesta está al principio de `src/index.js`. `/v1/watch` y `/v1/hall` son para espectadores y
-chat: este juego todavía no los usa.
+chat: este juego todavía no los usa. Mientras se juega, la sala pide una vez cada 45 s: unos 80 pedidos por hora.

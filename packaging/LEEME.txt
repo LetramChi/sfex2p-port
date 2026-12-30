@@ -46,7 +46,9 @@ F1 > GAME.
 1. Un jugador: F1 > NETPLAY > Create room. El codigo de 6 letras queda copiado:
    enviaselo al otro. Eres el jugador 1.
 2. El otro: F1 > NETPLAY > Join with a code. Eres el jugador 2.
-3. La partida empieza sola en MODE SELECT; el jugador 1 elige el modo.
+3. Cuando los dos ponen READY empieza en MODE SELECT; el jugador 1 elige el
+   modo (tiene que haber pasado una vez por ahi con la sala abierta).
+4. Leave the match los devuelve a la sala, para jugar otra.
 F3 muestra el ping. La conexion es directa, asi que el PC del otro jugador
 conoce tu IP, como en casi todos los juegos de pelea: juega con gente de
 confianza. Algunas redes (internet movil, oficinas) no lo permiten: el juego

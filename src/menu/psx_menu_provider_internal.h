@@ -52,6 +52,8 @@ int  net_get(const RecompRuntimeUiItem *item, int *out);
 int  net_set(const RecompRuntimeUiItem *item, int v);
 int  net_enabled(const RecompRuntimeUiItem *item);  // -1: not ours
 int  net_action(const RecompRuntimeUiItem *item);   // -1: not ours
+void net_opened();
+bool net_wants_menu();                              // the menu opens at NETPLAY: there is a rival in the room
 int  net_busy();                                    // a code or a name is being written
 int  net_event(const void *sdl_event);              // 1: consumed
 void net_on_close();

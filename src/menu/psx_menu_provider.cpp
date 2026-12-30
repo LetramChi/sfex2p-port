@@ -795,7 +795,11 @@ void cb_visibility(void *, int open) {
         g_paused = false;
         if (g_pause_in_menu && g_host->set_paused) {
             g_paused = g_host->set_paused(1) != 0;
-            if (!g_paused) status("Online: the game keeps running");
+            if (!g_paused) {
+                status("Online: the game keeps running");
+                g_subtitle_base[0] = 0;
+                refresh_subtitle();
+            }
         }
     } else {
         if (g_paused && g_host->set_paused) g_host->set_paused(0);
@@ -890,6 +894,15 @@ namespace {
 void open_menu() {
     recomp_runtime_ui_open(g_ui);   // cb_visibility puts it on the first section
     if (g_ui->section_count > 1) recomp_runtime_ui_enter_section(g_ui, 1);   // the first category
+    if (net_wants_menu())
+        for (size_t i = 0; i < g_ui->section_count; ++i)
+            if (!std::strcmp(g_ui->sections[i], "NETPLAY")) {
+                recomp_runtime_ui_enter_section(g_ui, i);
+                g_right = true;
+                g_left_line = line_of_section(i);
+                net_opened();
+                return;
+            }
     if (!g_spot.valid || g_spot.section >= g_ui->section_count) return;
     if (!g_spot.right) {                   // closed on the left: RESUME, that category shown
         recomp_runtime_ui_enter_section(g_ui, g_spot.section);

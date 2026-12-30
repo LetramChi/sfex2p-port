@@ -10,6 +10,7 @@
 //   GET  /v1/poll?code=&token=                   -> state=waiting | state=matched + who joins
 //   POST /v1/join   code name ver lan pub v6 nat -> state=ok + the host | error=...
 //   POST /v1/close  code token                   -> ok=1
+//   GET  /stats                                 -> a page: how many rooms in each day, and in how many somebody came
 //   POST /v1/watch  code name ver lan pub v6 nat -> state=ok + the host | error=...
 //
 // To watch: in the match the host goes on asking /v1/poll, with live=1. The room is then "live", /v1/watch writes down each
@@ -66,7 +67,7 @@ function whose(ip) {
 // Too much in a minute from the same place? (wrangler.toml.) TRIES: a new room, or a code; ASKS: the rest, that goes on while a room is open
 async function tooMany(env, path, ip) {
   const limit = path === "/v1/host" || path === "/v1/join" || path === "/v1/watch" || path === "/v1/hall" ? env.TRIES : env.ASKS;
-  if (!limit || !path.startsWith("/v1/")) return false;
+  if (!limit || !(path.startsWith("/v1/") || path === "/stats")) return false;
   return !(await limit.limit({ key: whose(ip) })).success;
 }
 
@@ -152,6 +153,13 @@ function shut(ws, why) {
   try { ws.close(why, ""); } catch { /* it had gone */ }
 }
 
+// One more in today's numbers: nothing of who plays goes there. If it cannot be, the room does not know.
+function count(env, ctx, what, ver) {
+  if (!env.STATS) return;
+  ctx.waitUntil(env.STATS.get(env.STATS.idFromName("all"))
+    .fetch("https://stats/add", { method: "POST", body: JSON.stringify({ what, ver }) }).catch(() => {}));
+}
+
 function room(env, code) {
   return env.ROOMS.get(env.ROOMS.idFromName(code));
 }
@@ -160,7 +168,7 @@ function room(env, code) {
 // The door: it checks each request and gives it to the room of its code.
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const seen = clientIp(request);
 
@@ -168,6 +176,10 @@ export default {
 
     if (url.pathname === "/v1/ping" && request.method === "GET") {
       return text({ ok: 1, proto: PROTO, seen });
+    }
+
+    if (url.pathname === "/stats" && request.method === "GET") {
+      return env.STATS.get(env.STATS.idFromName("all")).fetch("https://stats/page");
     }
 
     if (url.pathname === "/v1/host" && request.method === "POST") {
@@ -185,6 +197,7 @@ export default {
         });
         if (res.status === 409) continue;
         if (!res.ok) return err("server", 500);
+        count(env, ctx, "rooms", info.ver);
         return text({ code, token, ttl: ROOM_TTL_MS / 1000, seen, proto: PROTO });
       }
       return err("busy", 503);
@@ -263,8 +276,9 @@ export default {
 // The room: one Durable Object for each code.
 
 export class MatchRoom {
-  constructor(ctx) {
+  constructor(ctx, env) {
     this.ctx = ctx;
+    this.env = env;
     this.state = null; // { code, token, host, guest, matchedAt, lastPoll, live, watchers }
     this.loaded = false;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("p", "q"));     // "are you there?", without waking
@@ -457,6 +471,7 @@ export class MatchRoom {
       if (g.ver !== s.host.ver) return text({ error: "version", ver: s.host.ver }, 409);
       // A second one can only be the same one again (from the same IP).
       if (s.guest && s.guest.seen !== g.seen) return err("busy", 409);
+      if (!s.guest) count(this.env, this.ctx, "met", s.host.ver);
       s.guest = g;
       if (!s.matchedAt) s.matchedAt = now;
       await this.save();
@@ -496,5 +511,50 @@ export class MatchRoom {
     }
     // It is alive: to be seen again when its time comes.
     await this.ctx.storage.setAlarm(this.due(s) + 5_000);
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// The numbers: one Durable Object. For each day (of Chile) and version, how many rooms were opened and in how many a rival came.
+// No name, code nor address. It does not know of fights: those do not go through here. Of rooms of one network by their own code, neither.
+
+const STATS_DAYS = 90;           // what the page shows
+
+export class Stats {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  async fetch(request) {
+    if (new URL(request.url).pathname === "/add") {
+      const { what, ver } = await request.json();
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
+      const key = `${day}|${clean(ver, 64)}`;
+      const n = (await this.ctx.storage.get(key)) || { rooms: 0, met: 0 };
+      n[what === "met" ? "met" : "rooms"]++;
+      await this.ctx.storage.put(key, n);
+      return new Response("ok");
+    }
+    const all = await this.ctx.storage.list({ reverse: true, limit: 2000 });
+    const days = new Map(), vers = new Map();
+    const add = (map, key, n) => {
+      const was = map.get(key) || { rooms: 0, met: 0 };
+      map.set(key, { rooms: was.rooms + n.rooms, met: was.met + n.met });
+    };
+    for (const [key, n] of all) {
+      const at = key.indexOf("|");
+      add(days, key.slice(0, at), n);
+      add(vers, key.slice(at + 1), n);
+    }
+    const safe = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    const table = (title, map, most) => `<h2>${title}</h2><table><tr><th></th><th>Rooms</th><th>With a rival</th></tr>` +
+      [...map].slice(0, most).map(([k, n]) => `<tr><td>${safe(k)}</td><td>${n.rooms}</td><td>${n.met}</td></tr>`).join("") + "</table>";
+    const page = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>SFEX2 Plus netplay</title>
+<style>body{background:#120d1a;color:#e2e5ec;font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:auto;padding:24px 16px}h1{color:#ffa046;font-size:24px}h2{font-size:17px;margin-top:28px}
+table{width:100%;border-collapse:collapse}th,td{padding:6px 4px;border-bottom:1px solid #322442;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#9a96aa;font-weight:400}p{color:#9a96aa}</style>
+<h1>SFEX2 Plus netplay</h1>${all.size ? table("By day", days, STATS_DAYS) + table("By version", vers, 30) : "<p>No rooms yet.</p>"}
+<p>Rooms opened by internet, and how many had a rival. Days are of Chile. No names, codes nor addresses are kept.</p></html>`;
+    return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   }
 }

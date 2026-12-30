@@ -27,7 +27,9 @@ Dos personas en la misma casa o en países distintos, con rollback
 
 1. Uno abre **F1 > NETPLAY > Create room**. El código de 6 letras queda copiado: se lo manda al otro.
 2. El otro elige **Join with a code** y lo escribe o lo pega.
-3. La partida empieza en MODE SELECT, con el juego tal como lo tiene P1. P1 elige el modo.
+3. En la sala se ven el ping y el rival. Cuando los dos eligen **READY**, la partida empieza en MODE SELECT, con el juego
+   tal como lo tiene P1. P1 elige el modo.
+4. Al salir de la partida los dos vuelven a la sala, listos para otra, sin crear otro código.
 
 ![A la izquierda, la sala con su código; a la derecha, escribiendo el código](docs/capturas/salas.jpg)
 

@@ -45,7 +45,9 @@ Both need this same version, the same disc and the same options in F1 > GAME.
 1. One player: F1 > NETPLAY > Create room. The 6-letter code is copied:
    send it to the other player. You are player 1.
 2. The other: F1 > NETPLAY > Join with a code. You are player 2.
-3. The match starts by itself in MODE SELECT; player 1 chooses the mode.
+3. When both say READY it starts in MODE SELECT; player 1 chooses the mode
+   (and has to pass there once with the room open).
+4. Leave the match takes both back to the room, for another one.
 F3 shows the ping. With a direct connection the other player's PC knows your
 IP address, as in most fighting games: play with people you trust.
 Some networks (mobile internet, offices) do not allow it: the game tells you.

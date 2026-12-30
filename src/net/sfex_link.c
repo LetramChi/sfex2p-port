@@ -23,6 +23,7 @@
 
 #include "sfex_link.h"
 #include "room/line.h"
+#include "room/room.h"
 
 #include <gekkonet.h>
 #include <stdio.h>
@@ -53,6 +54,7 @@ static uint32_t s_round_sent, s_round_again, s_again;
 static int s_answer;                     /* invitado: hay que mandar GOT */
 static int s_ping[PINGS], s_pings;
 static uint64_t s_ping_at, s_ready_at;
+static int s_called;                     /* sfex_link_called */
 
 /* Para pruebas: SFEX_NET_LAG=ms de ida, SFEX_NET_JITTER=ms, SFEX_NET_LOSS=% que se pierde,
  * SFEX_NET_UPLOAD=KB/s de subida (lo que no cabe en 200 ms de cola se pierde). */
@@ -204,7 +206,12 @@ static void handle(const uint8_t* p, int n, const NETPLACE* from, Other other)
 {
     uint8_t clear[PACKET];
     if (s_seal.on) {
-        if (n > PACKET || (n = seal_open(&s_seal, p, n, clear)) < 0) return;
+        const int size = n;
+        if (n > PACKET || (n = seal_open(&s_seal, p, n, clear)) < 0) {
+            const int called = room_calls(p, size);
+            if (called) s_called = called;
+            return;
+        }
         p = clear;
         s_rival = *from;                 /* es el: si su router le cambio la direccion, se lo sigue */
     }
@@ -284,6 +291,19 @@ void sfex_link_take(const NETLINE* l, const char* id)
     seal_start(&s_seal, l->key, l->host);
     set_peer(&l->to);
 }
+int sfex_link_give(NETLINE* l)
+{
+    if (!s_seal.on || s_doors.four == -1) return 0;
+    memset(l, 0, sizeof *l);
+    l->doors = s_doors;
+    l->to = s_rival;
+    l->host = s_is_host;
+    s_doors.four = s_doors.six = -1;
+    sfex_link_close();
+    return 1;
+}
+int sfex_link_called(void) { return s_called; }
+unsigned sfex_link_quiet(void) { const uint64_t now = SDL_GetTicks(); return now > s_heard_at ? (unsigned)(now - s_heard_at) : 0u; }
 void sfex_link_close(void)
 {
     if (s_doors.four != -1 || s_doors.six != -1) line_close(&s_doors);
@@ -297,7 +317,7 @@ void sfex_link_close(void)
     s_len = s_have = s_next = 0;
     s_have_peer = s_ready = s_failed = s_answer = 0;
     s_hello_at = s_ping_at = s_ready_at = 0;
-    s_pings = 0;
+    s_pings = s_called = 0;
 }
 
 static void send_piece(uint32_t i, uint64_t now)

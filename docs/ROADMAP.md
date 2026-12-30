@@ -22,12 +22,15 @@ Al 25 dic 2026. El detalle de lo hecho esta en [NATIVO.md](NATIVO.md); el plan a
    - Probarlo entre dos casas de verdad.
    - Traer lo nuevo de KOF XI United 0.4.0 (revisado el 29 dic, `docs/netplay.md` de kofxi-dev), en este orden:
      1. Routers estrictos: **hecho** el 29 dic (`router.c` y los 200 puertos de `room.c`), con servidor de codigos propio.
-     2. Sala con READY de los dos, ping antes de empezar, y volver a ella con el mismo codigo al terminar. Con eso, que
-        el invitado que se va no cierre la sala (`meet_again`, `he_left`).
+     2. Sala con READY de los dos y vuelta a ella con el mismo codigo: **hecho** el 30 dic.
      3. Grabar las peleas en red. Alla son unos KB; aca cada archivo lleva el estado inicial, y hay que anotar los
         botones de cada cuadro de nuevo cuando se rehace.
      4. Mirar una pelea (`hall.c`, por el servidor de codigos) y chat. Pide lo anterior.
      5. Marcador FT3 / FT5 / FT10.
+   - **NETPLAY en MODE SELECT**, en el lugar de DIRECTOR (idea de LetramChi, 30 dic; falta que decida). El menu escribe sus
+     lineas con la letra del juego: " DIRECTOR " son 10 letras en MENU.OVL + 0x1D8A4, y al lado esta la tabla de lo que
+     abre cada una. Hay que decidir por donde se entra a Director, y que hace esa linea dentro de una partida en red.
+   - El permiso del router dura 2 horas y no se renueva (`LONG` en router.c): pendiente, LetramChi lo dejo para despues.
    - Al traer cambio de delay en plena partida: `SetDelay` de GekkoNet pierde botones al subir; el arreglo esta en la
      copia de kofxi-dev (`src/input.cpp`). Hoy el delay es fijo y no afecta.
 2. **Repeticiones con controles a la vista**: barra de tiempo y saltar a un punto. Hoy son teclas y un aviso con el

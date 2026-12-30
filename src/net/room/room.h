@@ -5,8 +5,9 @@
 #include "line.h"
 
 #define ROOM_CODE 6                     /* letters, of those that cannot be taken for others */
-#define ROOM_NAME 24                    /* a tag and a nick: "SDX | Letram Chi" */
+#define ROOM_NAME 24                    /* a tag and a nick: "TAG | Player 1" */
 #define ROOM_PORT 7845
+#define ROOM_SAID 60                    /* and of each line that is written to the others */
 
 typedef struct {
     char code[ROOM_CODE + 1], name[ROOM_NAME + 1];
@@ -24,15 +25,32 @@ int room_line(NETLINE *l);                 /* ROOM_STARTS: the line, for the mat
 int room_look(void);                    /* for the ones of this network */
 int room_call(const char *code, const char *name);      /* after room_look: to that one */
 int room_frame(void);                   /* in each frame of the menu. What there is: ROOM_* */
+int room_state(void);
 int room_hosts(void);                   /* this one is of here */
 extern void (*room_note)(const char *line);     /* for the log, if there is one: what happens, without addresses */
-void room_leave(void);                  /* after the match: the port that the router opened is shut */
-void room_close(void);                  /* the other player is told */
+void room_close(void);                  /* and after the match: the router shuts the port. The other player is told */
+const char *room_version(void);         /* as the code server has it */
 const ROOM *room_mine(void);            /* the one created, or the one called */
 int room_list(ROOM *to, int most);      /* those of this network that wait */
 const char *room_rival(void);           /* found: who */
 int room_ping(void);                    /* ms, or -1 */
-int room_seconds(void);                 /* before it starts */
+int room_seconds(void);                 /* before it starts, once both are ready; 0: not yet */
+/* found: each one says how he is. It starts when both are ready, and a new set takes that away from both */
+enum { ROOM_THINKS = 1, ROOM_TRAINS, ROOM_READY };
+void room_is(int ready, int training);
+void room_watched(int n);               /* the host says how many watch; and the two know it */
+int room_watching(void);
+int room_ready(void);                   /* this one has said so, and it stands */
+int room_he_is(void);                   /* 0: there is nobody */
+void room_set(int set);                 /* the host puts another one */
+int room_turned(void);                  /* 1, once: the set is another */
+int room_say(int who, const char *name, const char *text);     /* to the other player. who: 0 the host, 1 the other player, 2 somebody who watches, whose name goes too. 0: too much at once */
+extern void (*room_talk)(int who, const char *name, const char *text);         /* what comes */
+void room_clean(char *to, const char *from, int room);
+int room_calls(const void *p, int n);
+void room_lives(void);                  /* in each frame of the match */
+int room_back(const NETLINE *l, int gone);         /* after the match */
+void room_leave(void);
 const char *room_wrong(void);           /* why ROOM_FAILED */
 char room_letter(char c);               /* the letter of a code for that key, or 0 */
 extern const char room_letters[];

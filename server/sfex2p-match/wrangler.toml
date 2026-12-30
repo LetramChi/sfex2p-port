@@ -7,10 +7,18 @@ workers_dev = true                      # at https://<name>.<the account's subdo
 name = "ROOMS"
 class_name = "MatchRoom"
 
+[[durable_objects.bindings]]
+name = "STATS"                           # how many rooms in each day: /stats
+class_name = "Stats"
+
 # Cloudflare's free plan asks for Durable Objects with SQLite.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MatchRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Stats"]
 
 # How much one house can ask for in a minute; what is over it gets 429 (src/index.js, tooMany). period is 10 or 60.
 [[ratelimits]]

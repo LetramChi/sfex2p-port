@@ -16,6 +16,11 @@ int  sfex_link_open(const char* peer, uint16_t port, const char* id);
 struct NETLINE;
 /* El puerto y la clave que dejo la sala (room/room.h). */
 void sfex_link_take(const struct NETLINE* line, const char* id);
+/* Termino la partida: el puerto vuelve a la sala. 0 = no hay. */
+int  sfex_link_give(struct NETLINE* line);
+/* El rival ya no esta en la partida: 1 = volvio a la sala, 2 = tambien salio de ella; 0 = sigue. */
+int  sfex_link_called(void);
+unsigned sfex_link_quiet(void);         /* ms sin oirlo */
 void sfex_link_close(void);
 const char* sfex_link_error(void);
 

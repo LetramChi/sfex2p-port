@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 LetramChi and contributors. AGPL-3.0, with the terms of NOTICE.md */
-/* room.c - see room.h. The menu's part of the netplay: two players find each other, see who the other one is and how far, and count three seconds.
- * The match has its own greeting (sfex_link.c), at the same port and with the same key.
+/* room.c - see room.h. The menu's part of the netplay: two players find each other, see who the other one is and how far, write to each other, and when both say that they are
+ * ready three seconds are counted, that any of the two can stop. After the match they come back here by the same line (room_back).
+ * The match has its own greeting (sfex_link.c), at the same port, once this one has closed it.
  *
  * In one network: who looks asks all of it, and each room answers. By internet the code server says where the other one is (meet.c). Then it is the same: who has the code calls,
  * the room answers, and from there on each packet is signed with a key that only the two have. The code never goes out of the network. Every packet is a NOTE. */
@@ -19,23 +20,30 @@
 #include "release.h"
 #include "line.h"
 #include "meet.h"
-#include "room.h"
 #include "router.h"
+#include "room.h"
 
 const char room_letters[] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";         /* without 0 and O, 1 and I */
 #define FEW 8                           /* rooms of a network that are listed */
-#define LOST 5000                       /* ms without a word */
+#define LOST 8000                       /* ms without a word */
+#define COUNT 3000                      /* and from when both are ready until it starts */
 #define VERSION ROOM_GAME RELEASE        /* for the code server, that other programs use too */
 
 /* LOOK who is there?  HERE a room  CALL let me in  YES come in  PING, PONG  GO now  BYE  OPEN here I am: for the router to let the other one's in, and for him to call there */
 enum { LOOK, HERE, CALL, YES, PING, PONG, GO, BYE, OPEN };
 typedef struct __attribute__((packed)) {        /* the same in any build */
     char mark[4];
-    unsigned char what, set, busy, zero;
+    unsigned char what, set, busy, watch;       /* watch: how many do */
+    unsigned long match;                        /* how many they have played: each one has a key of its own */
     char version[16], code[ROOM_CODE + 2], name[ROOM_NAME + 4];
     double stamp;
+    /* of PING and PONG: how I am, and the line that I am saying, until it is said that it has been heard */
+    unsigned char is, turn, left, heard;        /* is: IS_...; turn: which set it is, of the ones the host has put; left: tenths of a second to go, 0 not yet */
+    unsigned char line, who;                    /* line: its number, 0 none; who: 0 the host, 1 the other player, 2 somebody who watches */
+    char said[ROOM_NAME + ROOM_SAID + 4];       /* his name, a tab, and what he says, if he watches; or only what he says */
     unsigned char open[32], sign[16];           /* half of the key; and the proof of it all */
 } NOTE;
+enum { IS_READY = 1, IS_TRAINING = 2 };
 
 static DOORS doors = { -1, -1 };
 static int state;
@@ -46,6 +54,16 @@ static double asked, called, found, heard, ping;
 static struct { ROOM room; double when; NETPLACE at; } seen[FEW];
 static unsigned char secret[32], half[32], his[32], code_key[32], key[32];      /* half: what the other one has to know of my secret */
 static int hosts, meets;                        /* meets: the code server has been asked */
+static int watching;
+static unsigned long match;
+static int is, his_is, turn, turns_seen;        /* turns_seen: the changes of set that room_turned has told */
+static double count_from, his_left_at;          /* both are ready since then; the other one: when the host said how long there is, */
+static int his_left;                            /* and what he said */
+#define LINES 8
+static struct { int who; char text[ROOM_NAME + ROOM_SAID + 4]; } out[LINES];     /* not heard yet, the first one first */
+static int out_n;
+static unsigned char out_number, in_number;     /* of the one being said, and of the last one that came */
+void (*room_talk)(int who, const char *name, const char *text);
 
 static double clock_ms(void)
 {
@@ -69,10 +87,10 @@ char room_letter(char c)
     return c && strchr(room_letters, c) ? c : 0;
 }
 
-static void words(char *to, const char *from, int room)     /* only what the letters have */
+void room_clean(char *to, const char *from, int room)       /* only what there are letters for, those of Spanish too, as Windows numbers them */
 {
     int n = 0;
-    for (; *from && n < room; from++) if (*from >= ' ' && *from <= '~') to[n++] = *from;
+    for (; *from && n < room; from++) if ((*from >= ' ' && *from <= '~') || (unsigned char)*from > 0xA0) to[n++] = *from;
     to[n] = 0;
 }
 
@@ -97,12 +115,17 @@ static void say_by(const DOORS *by, int what, const NETPLACE *to, double stamp)
     memcpy(k.mark, ROOM_MARK, 4);
     k.what = what, k.stamp = stamp;
     if (what != LOOK && what != OPEN) {
-        k.set = mine.set, k.busy = state != ROOM_WAITS;
+        k.set = mine.set, k.busy = state != ROOM_WAITS, k.watch = watching, k.match = match;
         snprintf(k.version, sizeof k.version, "%s", RELEASE);
         strcpy(k.name, me);
     }
     if (what == HERE) strcpy(k.code, mine.code);        /* only in this network */
     if (what == CALL || what == YES) memcpy(k.open, half, 32);
+    if (what == PING || what == PONG) {
+        k.is = is, k.turn = turn, k.heard = in_number;
+        if (hosts && count_from) { double left = COUNT - (clock_ms() - count_from); k.left = left < 100 ? 1 : (int)(left / 100); }
+        if (out_n) k.line = out_number, k.who = out[0].who, strcpy(k.said, out[0].text);
+    }
     if (what >= CALL) seal_sign(k.sign, KEY_OF(what), &k, sizeof k);
     line_send(by, to, &k, sizeof k);
 }
@@ -157,6 +180,12 @@ static DOORS many[MANY];
 static int many_on, tried;
 static double many_said, calls_at;
 
+static void new_rival(void)             /* nothing is known of him yet */
+{
+    is = his_is = his_left = 0, count_from = his_left_at = 0;
+    out_n = 0, out_number = 1, in_number = 0;
+}
+
 static void many_close(void)
 {
     int i;
@@ -173,6 +202,7 @@ static int begin(int port)
     *wrong = *rival = 0;
     memset(seen, 0, sizeof seen);
     asked = called = heard = found = 0, ping = -1, meets = noted = 0;
+    turn = turns_seen = 0, match = 0, new_rival();
     many_close();
     tried = 0, many_said = calls_at = 0;
     if ((why = line_open(&doors, port))) {
@@ -182,7 +212,7 @@ static int begin(int port)
     }
     seal_pair(secret, half);
     meet_look(&doors);
-    router_open(line_port(&doors, 0));  /* until room_leave, that comes after the match too */
+    router_open(line_port(&doors, 0));  /* until room_close, that comes after the match too */
     return 1;
 }
 
@@ -199,7 +229,7 @@ int room_create(const char *name, int set)
 {
     const char *test = getenv("SFEX_ROOM_PORT");       /* tests: two rooms in one PC */
 
-    words(me, name, ROOM_NAME);
+    room_clean(me, name, ROOM_NAME);
     if (!begin(test ? atoi(test) : ROOM_PORT)) return 0;
     memset(&mine, 0, sizeof mine);
     strcpy(mine.name, me);
@@ -223,7 +253,7 @@ int room_look(void)
 int room_call(const char *code, const char *name)
 {
     if (state != ROOM_LOOKS) return 0;
-    words(me, name, ROOM_NAME);
+    room_clean(me, name, ROOM_NAME);
     snprintf(mine.code, sizeof mine.code, "%s", code);
     seal_code(code_key, mine.code);
     found = clock_ms();
@@ -255,7 +285,7 @@ int room_line(NETLINE *l)
     if (state != ROOM_STARTS) return 0;
     memset(l, 0, sizeof *l);
     l->doors = doors, l->to = other, l->host = hosts;
-    memcpy(l->key, key, 32);
+    for (int i = 0; i < 2; i++) { unsigned long what[2] = { match, i }; seal_sign(l->key + 16 * i, key, what, sizeof what); }          /* the same one twice would show what is in it */
     doors.four = doors.six = -1;                /* they are the match's now */
     many_close();
     state = ROOM_NONE;
@@ -273,6 +303,21 @@ static void fails(const char *why)
     state = ROOM_FAILED;
 }
 
+/* before the match has begun. Who waits goes on waiting, with the same code and the same port */
+static void he_left(void)
+{
+    if (!hosts) { fails("The other player has left"); return; }
+    note("the other player has left: the room goes on");
+    seal_pair(secret, half);
+    memset(his, 0, sizeof his), memset(&other, 0, sizeof other);
+    *rival = 0, ping = -1;
+    found = heard = calls_at = 0, tried = 0;
+    new_rival();
+    many_close();
+    meet_again();
+    noted = 1, state = ROOM_WAITS;
+}
+
 static void see(const NOTE *k, const NETPLACE *from, double now)
 {
     int i, old = 0;
@@ -281,12 +326,40 @@ static void see(const NOTE *k, const NETPLACE *from, double now)
         if (!strcmp(seen[i].room.code, k->code)) { old = i; break; }
         if (seen[i].when < seen[old].when) old = i;
     }
-    words(seen[old].room.code, k->code, ROOM_CODE);
-    words(seen[old].room.name, k->name, ROOM_NAME);
+    room_clean(seen[old].room.code, k->code, ROOM_CODE);
+    room_clean(seen[old].room.name, k->name, ROOM_NAME);
     seen[old].room.set = k->set & 3;
     seen[old].room.busy = k->busy;
     seen[old].when = now;
     seen[old].at = *from;
+}
+
+static void how_he_is(NOTE *k, double now)
+{
+    if (!hosts && k->turn != turn) turn = k->turn, mine.set = k->set & 3, is &= ~IS_READY;        /* another set: he has to say yes again */
+    his_is = k->is;
+    if (!hosts) watching = k->watch;
+    if (k->turn != turn) his_is &= ~IS_READY;                      /* it was for the one before */
+    if (!hosts) {
+        if (!k->left || !(is & IS_READY)) his_left_at = 0;
+        else if (!his_left_at) his_left_at = now;
+        his_left = k->left;
+    }
+    if (out_n && k->heard == out_number) {
+        memmove(out, out + 1, --out_n * sizeof *out);
+        if (!++out_number) out_number = 1;
+        asked = 0;
+    }
+    if (k->line && k->line != in_number) {
+        char s[sizeof k->said], name[ROOM_NAME + 1], what[ROOM_SAID + 1], *c;
+        in_number = k->line, asked = 0;
+        k->said[sizeof k->said - 1] = 0;
+        strcpy(s, k->said);
+        c = k->who == 2 && !hosts ? strchr(s, '\t') : 0;           /* only the host passes on what others say */
+        if (c) *c++ = 0, room_clean(name, s, ROOM_NAME); else strcpy(name, rival);
+        room_clean(what, c ? c : s, ROOM_SAID);
+        if (*what && room_talk) room_talk(c ? 2 : !hosts ? 0 : 1, name, what);
+    }
 }
 
 /* a note that is whole. 1: the room is over, or it starts */
@@ -308,7 +381,7 @@ static int taken(NOTE *k, const NETPLACE *from, double now)
             if (!seal_key(key, secret, k->open, half, k->open, mine.code)) return 0;
             memcpy(his, k->open, 32);
             other = *from;
-            words(rival, k->name, ROOM_NAME);
+            room_clean(rival, k->name, ROOM_NAME);
             found = heard = now;
             state = ROOM_FOUND;
         }
@@ -321,19 +394,22 @@ static int taken(NOTE *k, const NETPLACE *from, double now)
         if (k->busy != 1 || !seal_key(key, secret, k->open, k->open, half, mine.code)) return 0;
         memcpy(his, k->open, 32);
         other = *from;
-        words(rival, k->name, ROOM_NAME);
-        words(mine.name, k->name, ROOM_NAME);
+        room_clean(rival, k->name, ROOM_NAME);
+        room_clean(mine.name, k->name, ROOM_NAME);
         mine.set = k->set & 3;
         heard = found = now;
         state = ROOM_FOUND;
         return 0;
     }
+    if (k->match < match && k->what != BYE) return 0;                /* of before the last match, that was still on its way */
     heard = now;
     other = *from;                   /* signed: it is the other one, by the way it has taken */
+    if (!hosts) match = k->match;
+    if (k->what == PING || k->what == PONG) how_he_is(k, now);
     if (k->what == PING) say(PONG, from, k->stamp);
     else if (k->what == PONG && now >= k->stamp) { double p = now - k->stamp; ping = ping < 0 || p < ping ? p : ping * 0.8 + p * 0.2; }
     else if (k->what == GO && !hosts) { state = ROOM_STARTS; return 1; }
-    else if (k->what == BYE) { fails("The other player has left"); return 1; }
+    else if (k->what == BYE) { he_left(); return state == ROOM_FAILED; }
     return 0;
 }
 
@@ -427,12 +503,14 @@ int room_frame(void)
     else if (state == ROOM_CALLS && meets && here < 0 && net == MEET_FOUND) hard(now, found);
     else if (state == ROOM_WAITS) calls_at = 0;
     if (state == ROOM_FOUND) {
+        if (!hosts || !(is & his_is & IS_READY)) count_from = 0;
+        else if (!count_from) count_from = now, asked = 0;
         if (now - asked > 100) asked = now, say(PING, &other, now);
-        if (now - heard > LOST) fails("The other player has left");
-        else if (hosts && now - found > 3000) {         /* who waits says when */
+        if (now - heard > LOST) he_left();
+        else if (hosts && count_from && now - count_from > COUNT) {         /* who waits says when */
             for (i = 0; i < 5; i++) say(GO, &other, 0);
             state = ROOM_STARTS;
-        } else if (!hosts && now - found > 4500) state = ROOM_STARTS;       /* it was lost */
+        } else if (!hosts && his_left_at && now - his_left_at > COUNT + 1500) state = ROOM_STARTS;       /* it was lost */
     }
     if (!noted && hosts && *mine.code) noted = 1, note("it has its code");
     if (!noted && !hosts && net == MEET_FOUND) noted = 1, note("the room is there");
@@ -442,18 +520,72 @@ int room_frame(void)
         char s[40];
         snprintf(s, sizeof s, "it starts, ping %d ms", room_ping());
         note(s);
-        meet_close();
+        if (hosts) meet_rests(1, 0); else meet_close();        /* the code goes on being of this room */
     }
     return state;
 }
 
-void room_leave(void) { meet_close(), router_close(); }         /* the match has ended */
+int room_state(void) { return state; }
 int room_hosts(void) { return hosts; }
+const char *room_version(void) { return VERSION; }
 const ROOM *room_mine(void) { return &mine; }
 const char *room_rival(void) { return rival; }
 const char *room_wrong(void) { return wrong; }
 int room_ping(void) { return ping < 0 ? -1 : (int)(ping + 0.5); }
-int room_seconds(void) { double left = 3000 - (clock_ms() - found); return left <= 0 ? 0 : (int)(left / 1000) + 1; }
+int room_seconds(void)
+{
+    double left = hosts ? count_from ? COUNT - (clock_ms() - count_from) : -1 : his_left_at && is & IS_READY ? his_left * 100.0 : -1;
+    return left < 0 ? state == ROOM_STARTS ? 1 : 0 : left < 1 ? 1 : (int)((left - 1) / 1000) + 1;
+}
+void room_is(int ready, int training) { is = (ready ? IS_READY : 0) | (training ? IS_TRAINING : 0), asked = 0; }
+void room_watched(int n) { watching = n; }
+int room_watching(void) { return watching; }
+int room_ready(void) { return is & IS_READY; }
+int room_he_is(void) { return state != ROOM_FOUND ? 0 : his_is & IS_READY ? ROOM_READY : his_is & IS_TRAINING ? ROOM_TRAINS : ROOM_THINKS; }
+void room_set(int set)
+{
+    if (!hosts || set == mine.set) return;
+    mine.set = set & 3, turn = (turn + 1) & 255, is &= ~IS_READY, his_is &= ~IS_READY, count_from = asked = 0;
+}
+int room_turned(void) { int yes = turn != turns_seen; turns_seen = turn; return yes; }
+int room_say(int who, const char *name, const char *text)
+{
+    char s[ROOM_SAID + 1];
+
+    if (state != ROOM_FOUND || out_n == LINES) return 0;
+    room_clean(s, text, ROOM_SAID);
+    if (!*s) return 0;
+    out[out_n].who = who;
+    snprintf(out[out_n++].text, sizeof out->text, "%.*s%s%s", who == 2 ? ROOM_NAME : 0, name ? name : "", who == 2 ? "\t" : "", s);
+    asked = 0;
+    return 1;
+}
+
+/* from the match, by the same line. gone: the other one is not there any more. 0: the room is over */
+int room_back(const NETLINE *l, int gone)
+{
+    if (l->doors.four == -1 || state != ROOM_NONE) return 0;
+    doors = l->doors, other = l->to;
+    new_rival();
+    match++;
+    *wrong = 0;
+    if (hosts) meet_rests(0, &doors);
+    state = ROOM_FOUND, noted = 3, meets = hosts, turns_seen = turn;
+    found = heard = clock_ms(), asked = 0;
+    if (gone) he_left();
+    return state != ROOM_FAILED;
+}
+/* in the match, a packet that is not of it: has he gone back to the room? 1: he is there; 2: he has left it too */
+int room_calls(const void *p, int n)
+{
+    NOTE k;
+    if (n != sizeof k || memcmp(p, ROOM_MARK, 4)) return 0;
+    memcpy(&k, p, sizeof k);
+    if ((k.what != PING && k.what != BYE) || k.match <= match || !his_own(&k)) return 0;
+    return k.what == BYE ? 2 : 1;
+}
+void room_lives(void) { if (hosts) meet_lives(); }             /* they play: the code server keeps the room */
+void room_leave(void) { meet_close(), router_close(); }         /* the match has ended without a line to come back by */
 
 int room_list(ROOM *to, int most)
 {
