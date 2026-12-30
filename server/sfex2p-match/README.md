@@ -22,7 +22,7 @@ Con Node.js LTS instalado (https://nodejs.org, el .msi), abrir **`deploy.cmd`**.
     npx wrangler login        solo si no hay sesion: se abre el navegador, Allow
     npx wrangler deploy       a internet
 
-Antes de publicar muestra la cuenta abierta y pregunta: tiene que ser la de **versusfcl**, no la de KOF XI.
+Antes de publicar muestra la cuenta abierta y pregunta: tiene que ser la de **versusfcl**, no la de KOF XI. Con `N` cierra esa sesión, abre el ingreso con otra cuenta y vuelve a preguntar.
 
 Termina con la dirección. Si es otra (otra cuenta de Cloudflare tiene otro subdominio), se cambia `SERVER` en
 `src/net/room/meet.c`. Un cambio en `src/index.js`: abrir `deploy.cmd` de nuevo; la dirección no cambia.
