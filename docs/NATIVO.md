@@ -392,7 +392,9 @@ tiempos); 3) estados y repeticiones; 4) ventana, opciones, mods, launcher y arra
   aviso; sfex_irq.c interrumpe al juego en cada fin de cuadro; sfex_threads.c pasa el
   turno entre los hilos del juego, y con el mismo camino carga estados y reinicia.
 - El juego usa un solo recorrido: un aviso por cuadro, nunca uno dentro de otro. Si uno
-  volviera a otro lugar, sfex_port.log dice "aviso atendido en ... vuelve a ...". Un
+  volviera a otro lugar, sfex_port.log dice "aviso atendido en ... vuelve a ...". Delante de un
+  comando del GTE el aviso espera al bloque siguiente: el sistema vuelve despues del comando, a la
+  mitad de un bloque, y el juego se cerraba (31 dic 2026, en el menu CONTINUE de Versus). Un
   SYSCALL o BREAK sin quien lo atienda detiene el juego con su direccion.
 - Los estados llevan los mismos datos: los viejos abren.
 - Prueba: aca no hay comparador al azar, porque el resultado depende del juego entero.

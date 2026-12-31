@@ -169,6 +169,9 @@ static void look(CPUState* cpu)
         if (s_checked_at < s_rest_until) return;
         s_rest_until = 0;
     }
+    /* Delante de un comando del GTE no: la consola ya lo habria hecho, y el sistema vuelve despues de el
+     * (sfex_kernel.c), a la mitad de un bloque. El aviso espera al bloque que sigue. */
+    if ((psx_read_word(pc) >> 24 & 0xFEu) == 0x4Au) return;
     deliver(cpu, pc, sr);
 }
 void psx_check_interrupts(CPUState* cpu)
