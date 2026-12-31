@@ -1,64 +1,64 @@
-# sfex2p: el servidor de códigos
+# sfex2p: the code server
 
-Donde dos jugadores se encuentran con un código de 6 letras. Corre en Cloudflare Workers, plan gratis.
-**La partida no pasa por aquí**: le da a cada uno las direcciones del otro, y los dos juegos se conectan
-directo por UDP.
+Where two players find each other with a 6-letter code. It runs on Cloudflare Workers, free plan.
+**The match does not go through here**: it gives each one the other's addresses, and the two games connect
+directly over UDP.
 
-Es el servidor de KOF XI United (`server/kofxi-match` de kofxi-dev), con el mismo código y otro nombre: este
-juego no depende de aquel. Dirección: `https://sfex2p.versusfcl.workers.dev`. Con `/v1/ping` al final tiene que
-responder `ok=1`.
+It is the server of KOF XI United (`server/kofxi-match` in kofxi-dev), with the same code and another name: this
+game does not depend on that one. Address: `https://sfex2p.versusfcl.workers.dev`. With `/v1/ping` at the end it has to
+answer `ok=1`.
 
-| Archivo | Qué es |
+| File | What it is |
 |---|---|
-| `src/index.js` | Todo el servidor: la puerta (`fetch`) y la sala (`MatchRoom`, un Durable Object por código) |
-| `wrangler.toml` | El nombre (es la primera parte de la dirección) y los límites por casa |
-| `deploy.cmd` | Lo pone en internet |
+| `src/index.js` | The whole server: the door (`fetch`) and the room (`MatchRoom`, one Durable Object per code) |
+| `wrangler.toml` | The name (it is the first part of the address) and the limits per house |
+| `deploy.cmd` | Puts it on the internet |
 
-## Ponerlo en internet
+## Putting it on the internet
 
-Con Node.js LTS instalado (https://nodejs.org, el .msi), abrir **`deploy.cmd`**. Hace esto:
+With Node.js LTS installed (https://nodejs.org, the .msi), open **`deploy.cmd`**. It does this:
 
-    npm ci                    las herramientas, en node_modules
-    npx wrangler login        solo si no hay sesion: se abre el navegador, Allow
-    npx wrangler deploy       a internet
+    npm ci                    the tools, in node_modules
+    npx wrangler login        only if there is no session: the browser opens, Allow
+    npx wrangler deploy       to the internet
 
-Antes de publicar muestra la cuenta abierta y pregunta: tiene que ser la de **versusfcl**, no la de KOF XI. Con `N` cierra esa sesión, abre el ingreso con otra cuenta y vuelve a preguntar.
+Before publishing it shows the account in use and asks: it has to be **versusfcl**, not the KOF XI one. With `N` it closes that session, opens the login for another account and asks again.
 
-Termina con la dirección. Si es otra (otra cuenta de Cloudflare tiene otro subdominio), se cambia `SERVER` en
-`src/net/room/meet.c`. Un cambio en `src/index.js`: abrir `deploy.cmd` de nuevo; la dirección no cambia.
+It ends with the address. If it is a different one (another Cloudflare account has another subdomain), change `SERVER` in
+`src/net/room/meet.c`. After a change in `src/index.js`: open `deploy.cmd` again; the address does not change.
 
-La sesión y las claves de Cloudflare quedan en la carpeta del usuario, no en el repositorio.
+The Cloudflare session and keys stay in the user's folder, not in the repository.
 
-    npx wrangler whoami       que cuenta
-    npx wrangler tail         lo que le piden, en vivo
-    npx wrangler rollback     vuelve a la version anterior
-    npx wrangler dev          en este PC, sin cuenta: http://127.0.0.1:8787
+    npx wrangler whoami       which account
+    npx wrangler tail         what it is being asked, live
+    npx wrangler rollback     goes back to the previous version
+    npx wrangler dev          on this PC, without an account: http://127.0.0.1:8787
 
-**Qué lo gasta sin que nadie juegue** (falla de KOF XI United, 30 dic 2026): con el chat conectado y un anfitrión que ya
-no consulta, `alarm()` se programaba en el pasado y se repetía sin pausa; gastó el día entero. Ningún `setAlarm` puede
-quedar en el pasado. Aquí, sala y chat 180 s sin consultar: 2 alarmas (antes, 6.008 en 85 s). Y una consulta que no cambia
-nada se escribe cada 25 s (`SAVE_MS`), no cada vez: en 95 s, 7 escrituras en vez de 95.
+**What uses it up with nobody playing** (a KOF XI United bug, 30 Dec 2026): with the chat connected and a host that
+no longer asks, `alarm()` was scheduled in the past and repeated without a pause; it used up the whole day. No `setAlarm` may
+be left in the past. Here, room and chat for 180 s without asking: 2 alarms (before, 6,008 in 85 s). And a request that changes
+nothing is written every 25 s (`SAVE_MS`), not every time: in 95 s, 7 writes instead of 95.
 
-## Cuánto se usa
+## How much it is used
 
-`https://sfex2p.versusfcl.workers.dev/stats`: por día (de Chile) y por versión del juego, cuántas salas se abrieron y
-en cuántas llegó un rival. **La puede ver cualquiera que sepa la dirección.** No guarda nombres, códigos ni IP. No
-cuenta peleas, que no pasan por aquí, ni a dos jugadores de la misma red, que se encuentran sin preguntarle.
+`https://sfex2p.versusfcl.workers.dev/stats`: per day (Chile time) and per version of the game, how many rooms were opened and
+in how many a rival arrived. **Anyone who knows the address can see it.** It does not store names, codes or IPs. It does not
+count fights, which do not go through here, or two players on the same network, who find each other without asking it.
 
-## Otro juego
+## Another game
 
-La cuenta es `versusfcl`, aparte de la de KOF XI United. Para otro juego se copia esta carpeta y en `wrangler.toml` se
-cambia `name` (queda `https://<name>.versusfcl.workers.dev`) y los dos `namespace_id`, que cuentan los límites y no se
-pueden repetir en la cuenta. **No cambiar el subdominio de la cuenta**: cambia la dirección de todos, y los juegos ya
-repartidos dejan de encontrar salas.
+The account is `versusfcl`, separate from the KOF XI United one. For another game, copy this folder and in `wrangler.toml`
+change `name` (it becomes `https://<name>.versusfcl.workers.dev`) and the two `namespace_id`, which count the limits and cannot
+be repeated within the account. **Do not change the account's subdomain**: it changes everyone's address, and the games already
+handed out stop finding rooms.
 
-## Cuánto aguanta
+## How much it can take
 
-El plan gratis da 100.000 pedidos al día, y son **de la cuenta**: los servidores de una misma cuenta se los reparten.
-Una sala abierta 5 minutos son unos 180 pedidos: unas 550 salas al día. Si se acaban, no hay
-códigos nuevos hasta las 00:00 UTC; las partidas en curso siguen.
+The free plan gives 100,000 requests per day, and they belong **to the account**: the servers of one account share them.
+A room open for 5 minutes is about 180 requests: about 550 rooms per day. If they run out, there are no
+new codes until 00:00 UTC; matches in progress go on.
 
-Cada casa puede pedir 20 salas o códigos por minuto, y 300 de lo demás (`[[ratelimits]]` en `wrangler.toml`).
+Each house can ask for 20 rooms or codes per minute, and 300 of everything else (`[[ratelimits]]` in `wrangler.toml`).
 
-Lo que se le pide y contesta está al principio de `src/index.js`. `/v1/watch` y `/v1/hall` son para espectadores y
-chat: este juego todavía no los usa. Mientras se juega, la sala pide una vez cada 45 s: unos 80 pedidos por hora.
+What it is asked and what it answers is at the top of `src/index.js`. `/v1/watch` and `/v1/hall` are for spectators and
+chat: this game does not use them yet. While playing, the room asks once every 45 s: about 80 requests per hour.

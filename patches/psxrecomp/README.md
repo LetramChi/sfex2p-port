@@ -1,12 +1,12 @@
-# Parches propios sobre psxrecomp
+# Our patches to psxrecomp
 
-psxrecomp solo se usa para traducir el juego a C (build.sh, paso 4); el ejecutable no compila ni incluye
-nada suyo. Queda un parche, sobre el traductor. `tools/apply_patches.py` (desde `build.sh`) lo aplica sobre
-el submodulo, que sigue apuntando al psxrecomp oficial: `d5cab160` (9 dic 2026, merge #1120).
+psxrecomp is only used to translate the game to C (build.sh, step 4); the executable does not compile or include
+anything of it. One patch is left, to the translator. `tools/apply_patches.py` (from `build.sh`) applies it to
+the submodule, which still points to the official psxrecomp: `d5cab160` (9 Dec 2026, merge #1120).
 
-Los 28 anteriores eran para partes que ya no se usan. Salieron el 25 dic 2026; estan en el historial de git
-(hasta c234895). Sin ellos la traduccion es la misma, byte por byte.
+The previous 28 were for parts no longer used. They left on 25 Dec 2026; they are in the git history
+(up to c234895). Without them the translation is the same, byte for byte.
 
 ## 0001-patched-image.patch
-- `patched_image` en prepared_files.py: traducir un modulo como queda despues de que el port lo
-  cambia en memoria (docs/NATIVE.md, etapa 5).
+- `patched_image` in prepared_files.py: translate a module as it is after the port
+  changes it in memory (docs/NATIVE.md, stage 5).

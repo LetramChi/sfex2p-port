@@ -1,36 +1,36 @@
-# Correr el juego sin su disco original (Linux, sin pantalla)
+# Running the game without its original disc (Linux, no screen)
 
-Para probar cambios del port cuando solo se tienen los archivos del juego
-extraidos, no la imagen. No incluye nada del juego.
+To test changes to the port when you only have the game's extracted
+files, not the image. It includes nothing from the game.
 
-1. `mkdisc.cpp`: arma un `.bin` con esos archivos en su lugar (lista: ruta, lba,
-   tamano, modo, separados por tabulador; los .XA van con un tono por canal: no hay
-   musica). Se compila contra recomp-image-core y libchdr.
-2. Generar el C con `psxrecomp_cli.py generate` en una COPIA del repo
-   (apply_probe.py cambia game.toml) y compilar con `-O1`: unos 4 minutos.
-3. `Xvfb :77 -screen 0 1280x960x24 &` y `play.sh <build> <salida> [nuevo]`: titulo,
-   Arcade y pelea con el teclado (`key.py`, necesita python-xlib), con capturas.
-   Cerrar siempre la corrida anterior: se queda con el teclado.
+1. `mkdisc.cpp`: builds a `.bin` with those files in their place (list: path, lba,
+   size, mode, separated by tabs; the .XA files get one tone per channel: there is no
+   music). It compiles against recomp-image-core and libchdr.
+2. Generate the C with `psxrecomp_cli.py generate` in a COPY of the repo
+   (apply_probe.py changes game.toml) and compile with `-O1`: about 4 minutes.
+3. `Xvfb :77 -screen 0 1280x960x24 &` and `play.sh <build> <output> [new]`: title,
+   Arcade and a fight with the keyboard (`key.py`, needs python-xlib), with screenshots.
+   Always close the previous run: it keeps the keyboard.
 
-El video es por software: sirve para ver que funciona, no para medir velocidad.
+Video is done in software: it is good for seeing that things work, not for measuring speed.
 
-## Comparar contra psxrecomp
+## Comparing against psxrecomp
 
-Cada parte que se reemplazo tiene su comparador: corre lo mismo, al azar, por el codigo original (en el
-submodulo) y por el del port. `gte/` (calculo 3D), `exacto/` (posiciones exactas, PGXP), `dibujo.c` (dibujo por
-CPU), `memoria/`, `dma/`, `sonido/`, `cd_*`. El del dibujo con OpenGL comparaba dentro del juego y salio con
-gpu_render.c; esta en la historia de git (tools/prueba/video, hasta 903d106).
+Each part that was replaced has its own comparison: it runs the same thing, at random, through the original code (in the
+submodule) and through the port's. `gte/` (3D math), `exacto/` (exact positions, PGXP), `dibujo.c` (drawing on the
+CPU), `memoria/`, `dma/`, `sonido/`, `cd_*`. The one for drawing with OpenGL compared inside the game and left with
+gpu_render.c; it is in the git history (tools/prueba/video, up to 903d106).
 
-Desde el 25 dic 2026 el port tiene sus propias cabeceras, y estos comparadores mezclan las dos: correrlos en
-c234895 (memoria, dma y sonido, en el commit que los agrego).
+Since 25 Dec 2026 the port has its own headers, and these comparisons mix both: run them at
+c234895 (memoria, dma and sonido, at the commit that added them).
 
-## Identidad de ejecucion
+## Execution identity
 
-Esta fija en `src/port/sfex_execution.h`. Si cambia, los estados y repeticiones ya guardados dejan de abrir.
-El nucleo tiene su numero aparte, KERNEL_ID en sfex_kernel_dispatch.c.
+It is fixed in `src/port/sfex_execution.h`. If it changes, states and replays already saved stop opening.
+The core has its own separate number, KERNEL_ID in sfex_kernel_dispatch.c.
 
-## Antes de subir
+## Before uploading
 
-Compilar y enlazar tambien para Windows: hay codigo que solo existe ahi. Desde Linux, con MinGW:
+Compile and link for Windows too: some code only exists there. From Linux, with MinGW:
 `cmake -S . -B wb -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/psxrecomp/cmake/toolchain-mingw-w64.cmake`
-y `ninja -C wb`.
+and `ninja -C wb`.
