@@ -350,6 +350,13 @@ static void update_characters(void)
 static void update_players(void)
 {
     static char shown[2][32];
+    static int first_to;
+    if (first_to != sfex_net_first_to()) {
+        first_to = sfex_net_first_to();
+        sfex_panel_set_first_to(first_to);
+        s_hist[0].version++;
+        s_hist[1].version++;
+    }
     for (int p = 0; p < 2; p++) {
         const char* name = sfex_net_player(p);
         if (!name) name = "";

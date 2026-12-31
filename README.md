@@ -30,7 +30,9 @@ Dos personas en la misma casa o en países distintos, con rollback
 3. El menú va diciendo qué falta y **se abre solo cuando llega el rival** (en plena pelea avisa, y se abre al terminar).
    P1 tiene que pasar una vez por MODE SELECT. Cuando los dos eligen **READY**, la partida empieza en MODE SELECT, con el juego
    tal como lo tiene P1. P1 elige el modo.
-4. Al salir de la partida los dos vuelven a la sala, listos para otra, sin crear otro código.
+4. P1 puede elegir un set en **Match set**: FT3, FT5 o FT10. Cuentan las peleas de VERSUS, el panel muestra cuánto
+   falta y, al completarlo, los dos vuelven a la sala con el resultado.
+5. Al salir de la partida los dos vuelven a la sala, listos para otra, sin crear otro código.
 
 ![A la izquierda, la sala con su código; a la derecha, con el rival ya listo](docs/capturas/salas.jpg)
 

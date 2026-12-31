@@ -92,6 +92,7 @@ static const uint8_t k_new_unlocks[4] = { 0x7E, 0xF7, 0xE3, 0x03 };
 
 static int s_on;
 static int s_forced;                  /* la opcion estuvo puesta en esta sesion */
+static int s_was_net;                 /* hubo una partida en red: el progreso en memoria es del anfitrion */
 static int s_linked;                  /* RAM y tarjeta coincidieron */
 static int s_booted;                  /* ya paso la carga del arranque */
 static int s_settled, s_told;
@@ -252,6 +253,7 @@ static void vblank(void)
 {
     static uint8_t before[SAVED_BYTES];
     if (psx_mod_feature_active("sfex.port", "unlock-all") || psx_netplay_active()) s_forced = 1;
+    if (psx_netplay_active()) s_was_net = 1;
     if (!s_on || !sfex_replay_idle() || psx_netplay_active() || !psx_mod_game_started()) return;
     if (psx_mod_read_half(RAM_CARD_BUSY)) { s_settled = 0; s_in_screen = 1; return; }
 
@@ -302,7 +304,7 @@ static void save_if_needed(void)
             return;
         }
     } else {
-        if (s_other || !dirty) return;                /* recien arrancado: nada que guardar */
+        if (s_other || s_was_net || !dirty) return;                /* recien arrancado: nada que guardar */
         if (block < 0 || !room) { tell_once("Auto save: no room, could not save"); return; }
         block = room;
         is_new = 1;
@@ -393,7 +395,7 @@ static void boot_load_entry(struct CPUState* cpu, uint32_t address)
 static void state_loaded(void)
 {
     s_linked = s_settled = s_other = s_in_screen = 0;
-    if (sfex_restart_state_loaded()) s_booted = s_have_kept = s_told = 0;    /* Restart game: vuelve a cargar solo */
+    if (sfex_restart_state_loaded()) s_booted = s_have_kept = s_told = s_was_net = 0;    /* Restart game: vuelve a cargar solo */
 }
 
 static void activate(void)

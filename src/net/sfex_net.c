@@ -78,6 +78,14 @@ static int s_open_menu;                  /* sfex_net_take_menu */
 static int s_call_menu;                  /* hay que mostrarle el menu: llego el rival, o ya esta la partida */
 static uint64_t s_touched, s_reminded;   /* cuando apreto algo; cuando se le recordo */
 static int s_seconds;                    /* la cuenta que ya se mostro */
+/* Un set (FT3, FT5, FT10): lo gana quien junta antes esas victorias en VERSUS, que las cuenta el juego. */
+#define RAM_MODE    0x801EEAB0u
+#define RAM_VS_WINS 0x801EB0F0u          /* u16 por lado (docs/RAM_MAP.md) */
+enum { SET_SURE = 12, SET_REST = 90, SET_LONGEST = 60 * 12 };     /* cuadros */
+static const int k_first_to[4] = { 0, 3, 5, 10 };
+static int s_set, s_first_to;            /* el elegido por el anfitrion; el de esta partida */
+static int s_set_held, s_set_rest;       /* cuadros desde que alguien llego; y desde que se dejo de ver la pelea */
+static char s_last_set[96];
 static int s_again;                      /* prueba: SFEX_NET_AGAIN, cuantas partidas mas en la misma sala */
 
 int sfex_net_on(void) { return s_phase != OFF; }
@@ -90,6 +98,13 @@ const char* sfex_net_player(int side)
 }
 
 static void say(const char* text, int ms) { host_osd_tell(text, ms); sfex_logf("red: %s\n", text); }
+
+int sfex_net_first_to(void) { return s_phase == PLAYING ? s_first_to : 0; }
+void sfex_net_choose_set(int set)
+{
+    s_set = set & 3;
+    if (s_phase == ROOM_OPEN && s_is_host) room_set(s_set);
+}
 
 /* Lo que tiene que ser igual en los dos: version, ejecucion y disco. Las opciones no: en red las que cambian el
  * juego valen lo mismo para ambos (unlock-all si; secret-challengers y practice-stage no). */
@@ -116,7 +131,9 @@ int sfex_net_start(const SfexNetConfig* c)
     char id[SFEX_LINK_TEXT];
     if (s_phase != OFF) return 0;
     if (!identity(id, sizeof id)) return 0;
-    s_last[0] = s_rival[0] = s_code[0] = 0;
+    s_last[0] = s_rival[0] = s_code[0] = s_last_set[0] = 0;
+    s_set = c->set & 3;
+    s_first_to = 0;
     sfex_net_tune(c->delay, c->rollback);
     s_again = getenv("SFEX_NET_AGAIN") ? atoi(getenv("SFEX_NET_AGAIN")) : 0;
     s_mash = getenv("SFEX_NET_MASH") ? atoi(getenv("SFEX_NET_MASH")) : 0;
@@ -128,7 +145,7 @@ int sfex_net_start(const SfexNetConfig* c)
         room_note = room_log;
         router_may = !strcmp(sfex_setting_text("netplay.open_port"), "true");
         s_is_host = c->room == SFEX_NET_CREATE;
-        if (!(s_is_host ? room_create(s_name, 0) : room_look())) { say(room_wrong(), 5000); snprintf(s_last, sizeof s_last, "%s", room_wrong()); return 0; }
+        if (!(s_is_host ? room_create(s_name, s_set) : room_look())) { say(room_wrong(), 5000); snprintf(s_last, sizeof s_last, "%s", room_wrong()); return 0; }
         s_phase = ROOM_OPEN;
         sfex_logf("red: %s, delay %d, rollback %d\n  %s\n", s_is_host ? "sala nueva" : "buscando sala", s_delay, s_rollback, id);
         if (!s_is_host && c->code) sfex_net_call(c->code);
@@ -206,6 +223,7 @@ static int to_room(int gone)
 /* La partida no sigue: a la sala si se puede, o afuera. */
 static void match_over(const char* why)
 {
+    if (s_phase == PLAYING && s_set_held >= SET_SURE) why = s_last_set;      /* gano alguien: el otro se fue un poco antes */
     const int gone = sfex_link_called() == 2 || (sfex_link_called() != 1 && sfex_link_quiet() > 4000u);
     if (!to_room(gone)) { sfex_net_stop(why); return; }
     if (s_again > 0) s_again--;
@@ -321,6 +339,7 @@ static void begin(void)
         if (!sio_get_pad_connected(s)) sio_set_pad_connected(s, 1);
         if (sio_get_pad_analog(s)) sio_set_pad_type(s, 0, 0x80, 0x80, 0x80, 0x80);
     }
+    s_set_held = s_set_rest = 0;
     s_save = s_load = NOTHING;
     s_at = s_count = s_added = s_replaying = s_most_back = 0;
     s_frames = s_waits = s_reported = 0;
@@ -335,6 +354,10 @@ static void begin(void)
     snprintf(text, sizeof text, "Netplay: %s%s, you are P%d (delay %d)", s_from_room ? "playing with " : "connected", s_rival,
              s_is_host ? 1 : 2, s_delay);
     say(text, 3500);
+    if (s_first_to) {
+        snprintf(text, sizeof text, "FT%d: %d wins in VERSUS. P2 joins with START", s_first_to, s_first_to);
+        say(text, 7000);
+    }
 }
 
 static void playing(void);
@@ -388,6 +411,8 @@ static void in_room(void)
     if (s == ROOM_FAILED) { sfex_net_stop(room_wrong()); return; }
     if (s == ROOM_FOUND && !s_met) {
         s_met = 1;
+        s_last_set[0] = 0;
+        (void)room_turned();                                  /* el que ya tenia no es un cambio */
         snprintf(s_rival, sizeof s_rival, "%s", room_rival());
         snprintf(text, sizeof text, s_is_host ? "%s is here" : "Netplay: you are in %s's room", s_rival);
         say(text, 6000);
@@ -400,6 +425,12 @@ static void in_room(void)
         say(text, 5000);
     }
     if (s == ROOM_FOUND) {
+        if (room_turned() && !s_is_host) {
+            const int to = k_first_to[room_mine()->set & 3];
+            if (to) snprintf(text, sizeof text, "%s chose FT%d: say READY again", s_rival, to);
+            else snprintf(text, sizeof text, "%s chose no set: say READY again", s_rival);
+            say(text, 5000);
+        }
         const int left = room_seconds();
         if (left && left != s_seconds) { snprintf(text, sizeof text, "The match starts in %d", left); host_osd_tell(text, 1100); }
         s_seconds = left;
@@ -411,6 +442,7 @@ static void in_room(void)
         if (!room_line(&line)) return;
         s_phase = FINDING;
         s_is_host = line.host;
+        s_first_to = k_first_to[room_mine()->set & 3];
         s_told = 0;
         const int good = identity(id, sizeof id);
         sfex_link_take(&line, good ? id : "");
@@ -462,7 +494,10 @@ static void connecting(void)
     case LOADING: {
         const int r = replay_host_take_load_result();
         if (r < 0) match_over("Netplay: the starting state does not load");
-        if (r > 0) begin();
+        if (r > 0) {                               /* lo que el anfitrion hubiera ganado antes no cuenta */
+            for (int p = 0; p < 2 && !s_tape.frames; p++) psx_mod_write_half(RAM_VS_WINS + 2u * (uint32_t)p, 0);
+            begin();
+        }
         if (s_phase == PLAYING) playing();         /* este ya es el cuadro 0 */
         break;
     }
@@ -576,9 +611,26 @@ static void time_frame(void)
     s_t_frame = now;
 }
 
+/* Una vez por cuadro nuevo. Una victoria puede ser de un cuadro adivinado: vale cuando dura mas de lo que se puede
+ * volver atras. Se sigue jugando hasta que pasa la pose del ganador, y ahi los dos vuelven a la sala. */
+static int set_over(void)
+{
+    if (!s_first_to || psx_mod_read_byte(RAM_MODE) != 1) return 0;
+    int won[2];
+    for (int p = 0; p < 2; p++) won[p] = psx_mod_read_byte(RAM_VS_WINS + 2u * (uint32_t)p) | psx_mod_read_byte(RAM_VS_WINS + 2u * (uint32_t)p + 1u) << 8;
+    const int who = won[0] >= s_first_to ? 0 : won[1] >= s_first_to ? 1 : -1;
+    if (who < 0) { s_set_held = s_set_rest = 0; return 0; }
+    if (++s_set_held == SET_SURE) {
+        snprintf(s_last_set, sizeof s_last_set, "%s wins the FT%d: %d - %d", sfex_net_player(who), s_first_to, won[who], won[!who]);
+        say(s_last_set, 8000);
+    }
+    s_set_rest = sfex_fight_on_screen() ? 0 : s_set_rest + 1;
+    return s_set_held > SET_SURE && (s_set_rest > SET_REST || s_set_held > SET_LONGEST);
+}
 static int leaves(void);
 static void playing(void)
 {
+    if (s_set_held > SET_SURE && s_leave) s_leave = 0;             /* ya termino: se vuelve igual, con el resultado */
     uint64_t waiting = 0;
     if (g_sfex_resimulating && !s_replaying) sfex_moment_live();    /* paso un cuadro sin ningun punto entre bloques */
     if (s_save != NOTHING) sfex_logf("red: el cuadro %d quedo sin guardar\n", s_save);
@@ -598,7 +650,10 @@ static void playing(void)
                 s_hands[1] = v->hands[1];
                 s_replaying = v->again;
                 memcpy(s_played[(uint32_t)v->frame % PLAYED], s_hands, sizeof s_hands);
-                if (!v->again) time_frame();
+                if (!v->again) {
+                    time_frame();
+                    if (set_over()) { match_over(s_last_set); return; }
+                }
                 s_frames = (uint32_t)v->frame + 1u;
                 give();
                 if (s_save != NOTHING || s_load != NOTHING || g_sfex_resimulating) sfex_state_wake();
@@ -627,6 +682,8 @@ void sfex_net_room(SfexNetRoom* out)
     snprintf(out->rival, sizeof out->rival, "%s", s_rival);
     if (s_phase == OFF) { snprintf(out->text, sizeof out->text, "%s", s_last); return; }
     out->host = s_is_host;
+    out->set = s_from_room && s_phase >= ROOM_OPEN ? s_is_host ? s_set : room_mine()->set & 3 : 0;
+    snprintf(out->last_set, sizeof out->last_set, "%s", s_last_set);
     out->at_menu = !s_is_host || s_menu != NULL;
     if (s_phase == PLAYING) { out->state = SFEX_ROOM_PLAYS; sfex_net_status(out->text, sizeof out->text); return; }
     if (s_phase == ROOM_OPEN && !s_met) {

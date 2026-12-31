@@ -78,7 +78,7 @@ Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
 | CONTROLS | Player, Device, Quick remap, Test controller, Menu button, Controller 1 port; **BUTTONS**: una linea por boton y Reset this device |
 | SYSTEM | Volume, Audio buffer, Low latency input, Graphics card (solo Windows, sfex_card.h), Pause while this menu is open, Save log; **KEYBOARD SHORTCUTS** |
 | REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
-| NETPLAY | Create room, Join with a code, Your name, Input delay, Max rollback. Con una sala abierta: Room code, el estado y Close the room. Con rival: You (READY / NOT READY), el, Ping, Input delay, Max rollback y salir; el menu se abre ahi solo al terminar una partida (`psx_menu_netplay.cpp`) |
+| NETPLAY | Create room, Join with a code, Your name, Input delay, Max rollback. Con una sala abierta: el codigo, Match set (No set, FT3, FT5, FT10; lo elige P1) y Close the room. Con rival: READY, Match set, el, Ping, Input delay y salir; abajo, los pasos que faltan y como termino el ultimo set; el menu se abre ahi solo al terminar una partida (`psx_menu_netplay.cpp`) |
 
 Al conectar o sacar un control sale "P1 controller connected" o "P1 controller disconnected" (P2 igual),
 tambien con el menu abierto. Con Notifications en IMPORTANT ONLY queda solo el de desconexion.

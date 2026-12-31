@@ -26,12 +26,13 @@ const PsxMenuHost *g_host;
 SfexNetRoom g_room;
 int g_was;                               // the state of the last drawn frame
 char g_name[ROOM_NAME + 1] = "Player";
-int g_delay = -1, g_rollback = 6;
+int g_delay = -1, g_rollback = 6, g_set;
 char g_label[3][96];                     // 1: the rival, 2: READY
 
 char g_leave[32];
 bool g_go_ready;                         // the cursor goes to READY when it is drawn
 const char *const kReady[] = {"NOT READY", "READY"};
+const char *const kSets[] = {"No set", "FT3", "FT5", "FT10"};
 const char *const kDelay[] = {"Auto", "0", "1", "2", "3", "4", "5"};
 
 // ---- writing a code or a name ----
@@ -71,6 +72,7 @@ bool start(int how) {
     SfexNetConfig c{};
     c.room = how;
     c.name = g_name;
+    c.set = g_set;
     c.delay = g_delay;
     c.rollback = g_rollback;
     const bool ok = sfex_net_start(&c) != 0;
@@ -146,6 +148,7 @@ void net_attach(const PsxMenuHost *host) {
     std::snprintf(g_name, sizeof g_name, "%s", sfex_setting_text("netplay.name"));
     g_delay = std::atoi(sfex_setting_text("netplay.delay"));
     g_rollback = std::atoi(sfex_setting_text("netplay.rollback"));
+    g_set = std::atoi(sfex_setting_text("netplay.set")) & 3;
 }
 void net_add_items(std::vector<RecompRuntimeUiItem> &items) {
     auto add = [&](const char *k, const char *label, const char *desc, RecompRuntimeUiItemType type) -> RecompRuntimeUiItem & {
@@ -158,6 +161,9 @@ void net_add_items(std::vector<RecompRuntimeUiItem> &items) {
     add("net.join", "Join with a code (you are P2)", "Write or paste the code your rival sent you.", RECOMP_RUNTIME_UI_ACTION);
     add("net.code", "Copy the code again", "It is already copied: paste it in the chat you use with your rival.", RECOMP_RUNTIME_UI_ACTION);
     add("net.ready", g_label[2], "When you both are READY, 3 seconds are counted and the match starts in MODE SELECT. P1 chooses the mode.", RECOMP_RUNTIME_UI_ACTION);
+    RecompRuntimeUiItem &f = add("net.set", "Match set", "FT3: the first to win 3 matches in VERSUS wins the set, and you both come back here. If you change it, you both choose READY again.", RECOMP_RUNTIME_UI_CHOICE);
+    f.minimum = 0; f.maximum = 3; f.step = 1; f.choices = kSets; f.choice_count = 4;
+    add("net.rule", "Match set", "P1 chooses it. FT3: the first to win 3 matches in VERSUS wins the set, and you both come back here.", RECOMP_RUNTIME_UI_ACTION);
     add("net.rival", g_label[1], "Your rival. After the match you both come back here, with the same code.", RECOMP_RUNTIME_UI_ACTION);
     add("net.ping", "Ping", "How long it takes to go and come back between the two PCs. Up to 100 ms feels like at home; from 200 it is felt.", RECOMP_RUNTIME_UI_ACTION);
     add("net.name", "Your name", "What the other player sees. Up to 24 letters.", RECOMP_RUNTIME_UI_ACTION);
@@ -200,6 +206,8 @@ void net_tick(RecompRuntimeUi *ui) {
         if (key(&it, "net.create") || key(&it, "net.join")) shown = idle;
         else if (key(&it, "net.code")) shown = s == SFEX_ROOM_WAITS && g_room.code[0];
         else if (key(&it, "net.leave")) shown = !idle;
+        else if (key(&it, "net.set")) shown = g_room.host && (met || (s == SFEX_ROOM_WAITS && g_room.code[0]));
+        else if (key(&it, "net.rule")) shown = met && !g_room.host;
         else if (key(&it, "net.ready") || key(&it, "net.rival") || key(&it, "net.ping")) shown = met;
         else if (key(&it, "net.name")) shown = idle;
         else shown = idle || (met && key(&it, "net.delay"));
@@ -214,12 +222,13 @@ void net_tick(RecompRuntimeUi *ui) {
 int net_get_text(const RecompRuntimeUiItem *item, char *buf, size_t size) {
     if (!item || !item->key || std::strncmp(item->key, "net.", 4)) return 0;
     if (key(item, "net.ping")) std::snprintf(buf, size, g_room.ping < 0 ? "..." : "%d ms", g_room.ping);
-    else std::snprintf(buf, size, "%s", key(item, "net.ready") ? (g_room.at_menu ? kReady[g_room.ready != 0] : "") : key(item, "net.name") ? g_name : key(item, "net.rival") ? kReady[g_room.he_is != 0] : "");
+    else std::snprintf(buf, size, "%s", key(item, "net.ready") ? (g_room.at_menu ? kReady[g_room.ready != 0] : "") : key(item, "net.name") ? g_name : key(item, "net.rule") ? kSets[g_room.set & 3] : key(item, "net.rival") ? kReady[g_room.he_is != 0] : "");
     return 1;
 }
 int net_get(const RecompRuntimeUiItem *item, int *out) {
     if (key(item, "net.delay")) *out = g_delay + 1;
     else if (key(item, "net.rollback")) *out = g_rollback;
+    else if (key(item, "net.set")) *out = g_set;
     else return 0;
     return 1;
 }
@@ -227,6 +236,7 @@ int net_set(const RecompRuntimeUiItem *item, int v) {
     char t[16];
     if (key(item, "net.delay")) { g_delay = v - 1; std::snprintf(t, sizeof t, "%d", g_delay); save("netplay.delay", t); }
     else if (key(item, "net.rollback")) { g_rollback = v; std::snprintf(t, sizeof t, "%d", v); save("netplay.rollback", t); }
+    else if (key(item, "net.set")) { g_set = v; std::snprintf(t, sizeof t, "%d", v); save("netplay.set", t); sfex_net_choose_set(v); return 1; }
     else return 0;
     sfex_net_tune(g_delay, g_rollback);
     return 1;
@@ -366,8 +376,7 @@ void net_page_draw(const PixelPen &pen, float x, float y, float w) {
     }
     case SFEX_ROOM_MET:
         head(g_room.text, kColTitle);
-        std::snprintf(t, sizeof t, "Connected with %s.", g_room.rival);
-        step(DONE, t, nullptr);
+        if (g_room.last_set[0]) { pen.text(x, y, g_room.last_set, kColGreen); y += 16; }
         if (g_room.host) step(g_room.at_menu ? DONE : NOW, "Go to MODE SELECT: the match starts from there.", "Close this menu and press START until you see it. It opens again there.");
         step(!g_room.at_menu ? TODO : g_room.ready ? DONE : NOW, "Choose READY.", nullptr);
         std::snprintf(t, sizeof t, "%s chooses READY.", g_room.rival);

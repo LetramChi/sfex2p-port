@@ -100,6 +100,8 @@ void sfex_panel_set_motion(int side, int frames);
 /* Nombre a mostrar sobre el panel de cada jugador (NULL = nada). */
 void sfex_panel_set_name(int side, const char* name);
 /* Jugando en red: el nombre del jugador, en lugar del personaje (NULL = sin red). Se guarda una copia. */
+/* Jugando un set: a cuantas victorias (0 = sin set). Un cuadro por cada una, lleno si ya se gano. */
+void sfex_panel_set_first_to(int wins);
 void sfex_panel_set_player(int side, const char* name);
 
 /* Estilo de los botones en el historial. */

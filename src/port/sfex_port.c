@@ -726,6 +726,12 @@ static void gold_highlight_vblank(void)
 /* En red va siempre, y los retadores secretos nunca: los dos juegos hacen lo mismo elija lo que elija cada uno. */
 static void unlock_vblank(void)
 {
+    static int fast = -1;                /* prueba: SFEX_NET_FAST=1, en los dos: gana siempre P1, a los pocos segundos */
+    if (fast < 0) fast = getenv("SFEX_NET_FAST") != NULL;
+    if (fast && psx_netplay_active() && psx_mod_read_byte(0x801E667Cu) > 1 && psx_mod_read_byte(0x801E667Cu) < 0x97 && psx_mod_read_byte(0x801EAFE4u + 0x14u) == 200) {
+        psx_mod_write_byte(0x801EAFE4u + 0x14u, 100);
+        psx_mod_write_byte(0x801E667Cu, 1);
+    }
     if (!psx_netplay_active() && !psx_mod_feature_active("sfex.port", "unlock-all")) return;
     for (uint32_t i = 0; i < UNLOCK_COMBO_LEN; i++) {
         if (psx_mod_read_byte(UNLOCK_COMBO_ADDR + i) != 0xFF) {

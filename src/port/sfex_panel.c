@@ -459,6 +459,8 @@ static const char* s_name[2];
 void sfex_panel_set_name(int side, const char* name) { s_name[side ? 1 : 0] = name; }
 static char s_player[2][32];
 void sfex_panel_set_player(int side, const char* name) { snprintf(s_player[side ? 1 : 0], sizeof s_player[0], "%s", name ? name : ""); }
+static int s_first_to;
+void sfex_panel_set_first_to(int wins) { s_first_to = wins; }
 static int s_wins[2] = { -1, -1 };
 void sfex_panel_set_wins(int side, int wins) { s_wins[side ? 1 : 0] = wins; }
 static int s_motion[2];
@@ -547,6 +549,7 @@ static const GameShow GAME_ORDER[] = {
 #define ROW_CELLS 10
 
 /* encabezado de la tarjeta: P1 / P2 grande y las peleas ganadas al otro lado */
+#define SET_H  12      /* la linea del set, si hay */
 #define HEAD_H 32      /* alto del marcador, en unidades de la tarjeta */
 /* Numeros de 6x8 de trazo grueso: el 0 rayado de la letra comun, a este tamano, es una mancha. */
 static const uint8_t k_digit[10][8] = {
@@ -586,6 +589,14 @@ static void draw_header(Canvas* c, int side, int x, int w, int y, int s, Rgba ac
     const float full = (float)((n * 7 - 1) * HEAD_H * s) / 8.0f, room = (float)(w - 38 * s);  /* lo que deja "WINS" */
     const float nw = full < room ? full : room;
     draw_number(c, side ? x : x + w - (int)(nw + 0.5f), y, nw, HEAD_H * s, num, C_TEXT);
+    if (!s_first_to) return;
+    const Rgba empty = { 60, 66, 84, 255 };
+    const int ty = y + (HEAD_H + 4) * s, step = (w - 36 * s) / s_first_to;
+    char ft[8];
+    snprintf(ft, sizeof ft, "FT%d", s_first_to);
+    draw_text(c, side ? out - (int)strlen(ft) * 8 * s : out, ty, s, ft, C_DIM);
+    for (int i = 0; i < s_first_to; i++)                  /* se llenan desde el centro de la pantalla */
+        fill(c, side ? x + i * step : x + w - (i + 1) * step + s, ty, step - s, 7 * s, i < s_wins[side] ? acc : empty);
 }
 
 /* una fila del historial en (cx, y) a escala entera s */
@@ -778,7 +789,7 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
      * resolucion. Si f es entera no hay reduccion y queda nitida. */
     int card_y = top;
     float f = (float)(card_w - pad) / (float)(ROW_CELLS * 8);
-    const int units_h = 2 + 4 + HEAD_H + 7 + 8 + 3 + 1 + 3 + SFEX_HIST_MAX * 10 + 4;
+    const int units_h = 2 + 4 + HEAD_H + 7 + (s_first_to ? SET_H : 0) + 8 + 3 + 1 + 3 + SFEX_HIST_MAX * 10 + 4;
     float fh = (float)(h - 2 * top) / (float)units_h;
     if (fh < f) f = fh;
     if (f < 1.0f) f = 1.0f;
@@ -821,7 +832,7 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     int cx = (bw - content_w) / 2;
     int hy = 6 * si;
     draw_header(&lc, side, cx, content_w, hy, si, acc);
-    int ly = hy + (HEAD_H + 7) * si;
+    int ly = hy + (HEAD_H + 7 + (s_first_to ? SET_H : 0)) * si;
     draw_text(&lc, cx, ly, si, "INPUTS", C_DIM);
     if (s_motion[side] > 0) {          /* ultimo super / Meteor, a la derecha */
         char t[16];

@@ -14,6 +14,7 @@ typedef struct SfexNetConfig {
     const char* name;          /* de este jugador */
     const char* peer;          /* DIRECT: NULL = anfitrion (P1); "ip" o "ip:puerto" = invitado (P2) */
     uint16_t port;
+    int set;                   /* CREATE: 0 sin set, 1 a 3: FT3, FT5, FT10 */
     int delay;                 /* cuadros entre apretar y que el juego lo use, 0..8; -1 = segun el ping */
     int rollback;              /* cuantos cuadros se puede adelantar al rival, 1..8 */
     const char* tape;          /* prueba: jugar con los botones de una repeticion y comparar el final */
@@ -32,12 +33,16 @@ typedef struct SfexNetRoom {
     int  state;
     int  host, ready, he_is, ping;             /* MET: soy P1; dije READY; lo dijo el; ms, o -1 */
     int  at_menu;              /* P1: ya paso por MODE SELECT, de donde parte la partida */
+    int  set;                  /* el de la sala, como en SfexNetConfig */
+    char last_set[96];         /* como termino el ultimo, o "" */
     char code[8], rival[32], text[96];         /* text: como va, o por que termino */
     int  near_count;           /* salas de esta red */
     char near_code[4][8], near_name[4][32];
 } SfexNetRoom;
 /* El nombre de cada jugador durante la partida; NULL si no se juega en red. */
 const char* sfex_net_player(int side);
+int    sfex_net_first_to(void);                 /* jugando un set: a cuantas victorias (3, 5, 10); 0 = sin set */
+void   sfex_net_choose_set(int set);            /* el anfitrion, en la sala: los dos tienen que decir READY otra vez */
 void   sfex_net_room(SfexNetRoom* out);
 int    sfex_net_ready(int yes);                /* 0 = todavia no se puede: sfex_net_room().text dice por que */
 void   sfex_net_tune(int delay, int rollback); /* para la proxima partida; como en SfexNetConfig */

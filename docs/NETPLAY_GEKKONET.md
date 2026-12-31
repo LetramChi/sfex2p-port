@@ -17,7 +17,11 @@ Los dos PC con la misma version y el mismo disco. Las opciones de F1 > GAME pued
    pasado una vez por MODE SELECT con la sala abierta: el menu se lo pide, y se vuelve a abrir solo al llegar.
    El menu tambien se abre solo cuando llega el rival; si esta en plena pelea se le avisa y se abre al terminar.
    Los avisos de NETPLAY se ven aunque Notifications este en None.
-4. **Leave the match** devuelve a los dos a la sala, con el mismo codigo: READY otra vez, y otra partida. Si se va el
+4. **Match set** (lo elige P1 en la sala): No set, FT3, FT5 o FT10. Cuentan las victorias de VERSUS, que lleva el
+   propio juego (P2 entra con START en la seleccion; si no, lo maneja la CPU); entre peleas sigue su menu CONTINUE / CHARACTER CHANGE. Cada partida en red parte 0 a 0. Cuando
+   alguien completa el set se ve el resultado y los dos vuelven a la sala; READY empieza otro. Cambiar el set quita
+   el READY de los dos. Si alguien se va antes, el set no cuenta.
+5. **Leave the match** devuelve a los dos a la sala, con el mismo codigo: READY otra vez, y otra partida. Si se va el
    invitado, la sala sigue abierta; si la cierra P1, se acaba para los dos.
 
 Por IP, sin servidor, siguen `netplay-host.bat` y `netplay-join.bat`, o:
@@ -81,6 +85,7 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
 - `SFEX_NET_MASH=9000`: botones al azar por esos cuadros, desde MODE SELECT.
 - `SFEX_NET_AGAIN=2`, con lo anterior y una sala: dos partidas mas, volviendo a la sala entre una y otra. Con `SFEX_NET_MASH`
   los dos dicen READY solos.
+- `SFEX_NET_FAST=1`, en los dos: cada round termina a los segundos y lo gana P1, para probar un set entero.
 - `SFEX_NET_LAG`, `SFEX_NET_JITTER` (ms) y `SFEX_NET_LOSS` (%): red mala simulada.
 
 - `SFEX_NET_UPLOAD` (KB/s): subida de la casa, con la cola de un router.

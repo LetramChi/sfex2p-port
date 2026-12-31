@@ -26,7 +26,7 @@ Al 25 dic 2026. El detalle de lo hecho esta en [NATIVO.md](NATIVO.md); el plan a
      3. Grabar las peleas en red. Alla son unos KB; aca cada archivo lleva el estado inicial, y hay que anotar los
         botones de cada cuadro de nuevo cuando se rehace.
      4. Mirar una pelea (`hall.c`, por el servidor de codigos) y chat. Pide lo anterior.
-     5. Marcador FT3 / FT5 / FT10.
+     5. Marcador FT3 / FT5 / FT10: **hecho** el 31 dic (en VERSUS).
    - **NETPLAY en MODE SELECT**, en el lugar de DIRECTOR (idea de LetramChi, 30 dic; falta que decida). El menu escribe sus
      lineas con la letra del juego: " DIRECTOR " son 10 letras en MENU.OVL + 0x1D8A4, y al lado esta la tabla de lo que
      abre cada una. Hay que decidir por donde se entra a Director, y que hace esa linea dentro de una partida en red.
