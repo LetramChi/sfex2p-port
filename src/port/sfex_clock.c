@@ -1,5 +1,5 @@
-/* sfex2p-port: el reloj de la computadora. Espera hasta que toque el cuadro siguiente y
- * mide cada cuanto se muestra uno (el contador de FPS). */
+/* sfex2p-port: the computer's clock. It waits until the next frame is due and
+ * measures how often one is shown (the FPS counter). */
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE 1
 #endif
@@ -20,10 +20,10 @@
 #include <time.h>
 #endif
 
-/* --- dormir -------------------------------------------------------------------------- */
+/* --- sleeping ------------------------------------------------------------------------ */
 #ifdef _WIN32
-/* Sleep() despierta de a 15 ms; un temporizador de alta resolucion, a tiempo. Lo usan
- * varios hilos: cada uno crea el suyo. */
+/* Sleep() wakes up in steps of 15 ms; a high resolution timer, on time. Several
+ * threads use it: each one creates its own. */
 void sfex_sleep_us(unsigned us)
 {
     static _Thread_local HANDLE timer;
@@ -31,7 +31,7 @@ void sfex_sleep_us(unsigned us)
     if (!us) return;
     if (!timer) timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (!timer) timer = CreateWaitableTimerW(NULL, FALSE, NULL);
-    /* Con limite: una senal perdida cuesta 2 ms, no un juego detenido. */
+    /* With a limit: a lost signal costs 2 ms, not a stopped game. */
     if (timer && SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE)) WaitForSingleObject(timer, us / 1000u + 2u);
     else Sleep(us < 1000u ? 1u : us / 1000u);
 }
@@ -43,9 +43,9 @@ void sfex_sleep_us(unsigned us)
 }
 #endif
 
-/* --- el paso de los cuadros ---------------------------------------------------------- */
-/* Un cuadro que se atrasa no corre los siguientes: se recuperan. Con mas de CATCH_UP
- * cuadros de atraso (una pausa, una carga) se empieza de nuevo desde ahora. */
+/* --- the pace of the frames --------------------------------------------------------- */
+/* A late frame does not move the next ones: they catch up. More than CATCH_UP
+ * frames behind (a pause, a load) and it starts again from now. */
 #define CATCH_UP 12u
 
 double g_sfex_slept_ms;
@@ -61,8 +61,8 @@ void sfex_pace(uint64_t* next, double period_ms)
     uint64_t until = *next;
     *next += period;
     if (now >= until) return;
-    if (until - now > period) until = now + period;     /* nunca mas de un cuadro */
-    /* Dormir hasta 0,2 ms antes; lo que falta, mirando el reloj. */
+    if (until - now > period) until = now + period;     /* never more than one frame */
+    /* Sleep until 0.2 ms before; the rest, watching the clock. */
     const uint64_t began = now;
     while (now < until) {
         const double us = (double)(until - now) * 1e6 / (double)freq;
@@ -72,7 +72,7 @@ void sfex_pace(uint64_t* next, double period_ms)
     g_sfex_slept_ms += (double)(now - began) * 1000.0 / (double)freq;
 }
 
-/* --- del control a la imagen ---------------------------------------------------------- */
+/* --- from the controller to the picture ----------------------------------------------- */
 static uint64_t s_read_at, s_used_at;
 static double s_lag_sum, s_lag_most;
 static unsigned s_lag_count;
@@ -83,7 +83,7 @@ void sfex_lag_shown(void)
 {
     if (!s_used_at) return;
     const double ms = (double)(SDL_GetPerformanceCounter() - s_used_at) * 1000.0 / (double)SDL_GetPerformanceFrequency();
-    if (ms > 200.0) return;                              /* una pausa */
+    if (ms > 200.0) return;                              /* a pause */
     s_lag_sum += ms;
     s_lag_count++;
     if (ms > s_lag_most) s_lag_most = ms;
@@ -98,8 +98,8 @@ int sfex_lag_take(double* mean_ms, double* most_ms)
     return 1;
 }
 
-/* --- cada cuanto se muestra ---------------------------------------------------------- */
-/* Escribe el hilo que muestra; lee el del juego, una vez por segundo. */
+/* --- how often one is shown ----------------------------------------------------------- */
+/* The thread that shows writes; the game's reads, once per second. */
 #define SHOWN 1024u
 static _Atomic uint32_t s_gap[SHOWN];
 static _Atomic uint32_t s_gaps;
@@ -127,7 +127,7 @@ void sfex_present_rate(double* fps, unsigned* hitches, unsigned* worst_ms)
     const uint32_t end = atomic_load(&s_gaps);
     *fps = 0;
     *hitches = *worst_ms = 0;
-    while (n < SHOWN / 2u && n < end) {                  /* el ultimo segundo */
+    while (n < SHOWN / 2u && n < end) {                  /* the last second */
         const uint32_t us = atomic_load(&s_gap[(end - 1u - n) % SHOWN]);
         if (sum + us > 1e6) break;
         sum += us;

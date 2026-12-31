@@ -1,5 +1,5 @@
-/* panel_test.c - historial y dibujo de paneles (sin SDL/GL).
- * Uso: panel_test [salida.ppm]  -> escribe una vista previa de ambos paneles. */
+/* panel_test.c - history and drawing of the panels (without SDL/GL).
+ * Usage: panel_test [output.ppm]  -> writes a preview of both panels. */
 #include "sfex_panel.h"
 #include <assert.h>
 #include <stdio.h>
@@ -23,7 +23,7 @@ int main(int argc, char** argv)
     sfex_hist_clear(&h);
     for (int i = 0; i < 30; i++) sfex_hist_push(&h, 5, 0);
     assert(h.count == 1 && h.e[0].frames == 30);
-    /* hadoken: 2 3 6 + golpe */
+    /* hadoken: 2 3 6 + punch */
     for (int i = 0; i < 3; i++) sfex_hist_push(&h, 2, 0);
     for (int i = 0; i < 2; i++) sfex_hist_push(&h, 3, 0);
     for (int i = 0; i < 2; i++) sfex_hist_push(&h, 6, 0);

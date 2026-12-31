@@ -1,15 +1,15 @@
 /* sfex2p-port: savestates.
  *
- * Reemplaza boot_state.c, savestate.c y mod_snapshot.c de psxrecomp. El archivo es el
- * mismo de siempre, asi que los estados y repeticiones ya guardados abren:
+ * It replaces psxrecomp's boot_state.c, savestate.c and mod_snapshot.c. The file is the
+ * same as always, so states and replays already saved open:
  *
- *   9 palabras: "PSXB", 15, nucleo, entrada del juego, traductor, 0x29, 18, cuantos
- *   bloques, identidad (sfex_execution.h). Despues los bloques: tipo, 1 si va
- *   comprimido, largo (64 bits) y los datos (comprimidos: largo real + zlib).
+ *   9 words: "PSXB", 15, core, the game's entry, translator, 0x29, 18, how many
+ *   blocks, identity (sfex_execution.h). Then the blocks: type, 1 if it is
+ *   compressed, length (64 bits) and the data (compressed: real length + zlib).
  *
- * Primero se revisa el archivo entero y despues se aplica. Guardar y cargar esperan a
- * un punto entre dos bloques de codigo (savestate_poll, que llama sfex_irq.c); si una
- * carga falla a mitad de camino vuelve a como estaba. */
+ * First the whole file is checked and then it is applied. Saving and loading wait for
+ * a point between two blocks of code (savestate_poll, called by sfex_irq.c); if a
+ * load fails halfway it goes back to how it was. */
 #include "sfex_file.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -36,11 +36,11 @@
 #define CPU_BYTES     524u
 #define TIMER_BYTES   48u
 #define WAIT_BYTES    48u
-#define LOAD_BYTES    36u               /* lectura a medias del interprete: siempre en cero */
+#define LOAD_BYTES    36u               /* the interpreter's half-done read: always zero */
 #define HEADER        36u
 #define MOST          (64u * 1024u * 1024u)
-#define TRANSLATOR    0x729ED52Cu       /* solo se escribe: lo miraban las versiones anteriores */
-#define GIVE_UP       (2ull * 33868800ull)   /* 2 segundos del juego */
+#define TRANSLATOR    0x729ED52Cu       /* only written: earlier versions looked at it */
+#define GIVE_UP       (2ull * 33868800ull)   /* 2 seconds of the game */
 
 extern uint32_t i_stat, i_mask, g_psx_icache_tv[1024];
 extern uint8_t* memory_get_ram_ptr(void);
@@ -58,10 +58,10 @@ extern int cdrom_snapshot_validate(const uint8_t*, uint32_t), sio_snapshot_valid
 extern int mdec_snapshot_validate(const uint8_t*, uint32_t);
 
 int g_psx_savestate_pending;
-int g_boot_state_cpu_timing_restored;    /* el estado traia las esperas del procesador (sfex_time.c) */
+int g_boot_state_cpu_timing_restored;    /* the state brought the processor's waits (sfex_time.c) */
 const SfexStateProbe* g_sfex_state_probe;
 
-/* --- armar un estado ------------------------------------------------------------------------- */
+/* --- building a state ------------------------------------------------------------------------ */
 typedef struct { uint8_t* data; size_t len, cap; int failed; } Out;
 
 static uint8_t* room(Out* o, size_t n)
@@ -96,7 +96,7 @@ static void block_part(Out* o, uint32_t tag, uint32_t n, void (*write)(uint8_t*)
     if (p) write(p);
 }
 
-/* big: tambien la memoria del juego, la de video y la de sonido. */
+/* big: also the game's memory, the video's and the sound's. */
 static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry, int big)
 {
     psx_devices_service_to_now();
@@ -112,7 +112,7 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry,
         memcpy(w + 35, cpu->cop0, 128);
         memcpy(w + 67, cpu->gte_data, 128);
         memcpy(w + 99, cpu->gte_ctrl, 128);
-        uint32_t bits = w[67 + 30], zeros = 0;          /* el registro 31 se calcula del 30 */
+        uint32_t bits = w[67 + 30], zeros = 0;          /* register 31 is computed from 30 */
         if (bits & 0x80000000u) bits = ~bits;
         while (zeros < 32u && !(bits & 0x80000000u >> zeros)) zeros++;
         w[67 + 31] = zeros;
@@ -131,7 +131,7 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry,
     }
     block_from(o, BS_SEC_CLOCK, &psx_cycle_count, 8);
     block_part(o, BS_SEC_GPU, gpu_snapshot_bytes(), gpu_snapshot_write);
-    /* Las filas de video se copian de a 16 bits y un bloque puede caer en direccion impar. */
+    /* Video rows are copied 16 bits at a time and a block can fall on an odd address. */
     if (big && (p = block(o, BS_SEC_VRAM, VRAM_BYTES))) {
         static uint16_t picture[VRAM_BYTES / 2u];
         sfex_draw->get_all(picture);
@@ -164,7 +164,7 @@ static int capture(Out* o, const CPUState* cpu, uint32_t kernel, uint32_t entry,
     return !o->failed;
 }
 
-/* Lo mismo con los bloques comprimidos. */
+/* The same with the compressed blocks. */
 static int pack(const Out* raw, Out* o)
 {
     uint8_t* const head = room(o, HEADER);
@@ -202,7 +202,7 @@ static int packed_state(const CPUState* cpu, uint32_t kernel, uint32_t entry, Ou
     memset(o, 0, sizeof *o);
     return 0;
 }
-/* Sin comprimir, reusando la memoria de la vez anterior. */
+/* Uncompressed, reusing the memory from the previous time. */
 int boot_state_capture_raw(const CPUState* cpu, uint32_t kernel, uint32_t entry, uint8_t** data, size_t* cap, size_t* len)
 {
     Out o = { *data, 0, *cap, 0 };
@@ -213,7 +213,7 @@ int boot_state_capture_raw(const CPUState* cpu, uint32_t kernel, uint32_t entry,
     return ok;
 }
 
-/* --- abrir un estado -------------------------------------------------------------------------- */
+/* --- opening a state -------------------------------------------------------------------------- */
 typedef struct { const uint8_t* p; uint32_t len; uint8_t* own; } Part;
 
 int boot_state_check_buffer(const uint8_t* file, size_t len, uint32_t kernel, uint32_t entry, char* why, size_t room_)
@@ -253,7 +253,7 @@ static int part_ok(uint32_t tag, const uint8_t* p, uint32_t n)
     case BS_SEC_SPUCD:      return n >= 4u && !(n & 3u);
     case BS_SEC_CPUTIM:     return n == WAIT_BYTES;
     case BS_SEC_CPU_EXEC:   return n == LOAD_BYTES;
-    default:                return 1;                    /* de otra epoca: se pasa por alto */
+    default:                return 1;                    /* from another time: skipped */
     }
 }
 static int open_parts(const uint8_t* file, size_t len, Part part[32], int big)
@@ -284,7 +284,7 @@ static int open_parts(const uint8_t* file, size_t len, Part part[32], int big)
         }
         if (!part_ok(h[0], s->p, s->len)) return 0;
     }
-    /* Todos menos tres: sin ellos el juego sigue igual, solo cambia algun tiempo. */
+    /* All but three: without them the game goes on the same, only some timing changes. */
     for (uint32_t tag = BS_SEC_CPU; tag <= BS_SEC_MDEC; tag++)
         if (!part[tag].p && (big || (tag != BS_SEC_RAM && tag != BS_SEC_VRAM && tag != BS_SEC_SPURAM))) return 0;
     return part[BS_SEC_GAME_START].p && part[BS_SEC_CPU_EXEC].p;
@@ -351,17 +351,17 @@ int boot_state_load_buffer_checked(const uint8_t* file, size_t len, uint32_t ker
     Part part[32];
     memset(part, 0, sizeof part);
     if (!boot_state_check_buffer(file, len, kernel, entry, why, sizeof why)) {
-        sfex_logf("sfex: estado: no se puede abrir (%s)\n", why);
+        sfex_logf("sfex: state: cannot be opened (%s)\n", why);
         return 0;
     }
     int ok = open_parts(file, len, part, 1);
-    if (!ok) sfex_logf("sfex: estado: archivo danado\n");
+    if (!ok) sfex_logf("sfex: state: damaged file\n");
     ok = ok && apply(part, cpu) && (!accept || accept(cpu->pc));
     for (int i = 0; i < 32; i++) free(part[i].own);
     return ok;
 }
 
-/* --- lo que no son paginas de memoria (sfex_rollback.c) ----------------------------------------- */
+/* --- what is not pages of memory (sfex_rollback.c) ------------------------------------------------ */
 int sfex_state_rest_save(const CPUState* cpu, uint8_t** data, size_t* cap, size_t* len)
 {
     Out o = { *data, 0, *cap, 0 };
@@ -378,14 +378,14 @@ int sfex_state_rest_load(const uint8_t* data, size_t len, CPUState* cpu)
 }
 void sfex_state_rest_diff(const uint8_t* a, size_t a_len, const uint8_t* b, size_t b_len, char* out, size_t room_)
 {
-    static const char* const names[32] = { [BS_SEC_CPU] = "procesador", [BS_SEC_SPAD] = "scratchpad", [BS_SEC_IRQ] = "interrupciones",
-        [BS_SEC_TIMER] = "timers", [BS_SEC_CLOCK] = "reloj", [BS_SEC_GPU] = "video", [BS_SEC_SPU] = "sonido", [BS_SEC_CDROM] = "cd",
-        [BS_SEC_DMA] = "dma", [BS_SEC_SIO] = "controles", [BS_SEC_MDEC] = "mdec", [BS_SEC_DIRTY] = "paginas", [BS_SEC_SPUCD] = "musica",
-        [BS_SEC_CPUTIM] = "esperas", [BS_SEC_ICACHE] = "icache" };
+    static const char* const names[32] = { [BS_SEC_CPU] = "processor", [BS_SEC_SPAD] = "scratchpad", [BS_SEC_IRQ] = "interrupts",
+        [BS_SEC_TIMER] = "timers", [BS_SEC_CLOCK] = "clock", [BS_SEC_GPU] = "video", [BS_SEC_SPU] = "sound", [BS_SEC_CDROM] = "cd",
+        [BS_SEC_DMA] = "dma", [BS_SEC_SIO] = "controllers", [BS_SEC_MDEC] = "mdec", [BS_SEC_DIRTY] = "pages", [BS_SEC_SPUCD] = "music",
+        [BS_SEC_CPUTIM] = "waits", [BS_SEC_ICACHE] = "icache" };
     Part x[32] = { { 0 } }, y[32] = { { 0 } };
     size_t n = 0;
     out[0] = 0;
-    if (!open_parts(a, a_len, x, 0) || !open_parts(b, b_len, y, 0)) { snprintf(out, room_, " bloques"); return; }
+    if (!open_parts(a, a_len, x, 0) || !open_parts(b, b_len, y, 0)) { snprintf(out, room_, " blocks"); return; }
     for (int i = 0; i < 32; i++) {
         if (x[i].len == y[i].len && (!x[i].len || !memcmp(x[i].p, y[i].p, x[i].len))) continue;
         uint32_t at = 0;
@@ -395,15 +395,15 @@ void sfex_state_rest_diff(const uint8_t* a, size_t a_len, const uint8_t* b, size
     }
 }
 
-/* --- pedidos ------------------------------------------------------------------------------------- */
+/* --- requests ------------------------------------------------------------------------------------ */
 static char s_root[512], s_dir[528];
 static uint32_t s_kernel, s_entry;
 static int s_ready, s_blocked;
 
-enum { NOTHING = -1, MEMORY = -2 };      /* que hay pedido: una ranura, un estado en memoria o nada */
+enum { NOTHING = -1, MEMORY = -2 };      /* what is requested: a slot, a state in memory or nothing */
 static int s_save = NOTHING, s_load = NOTHING;
 static uint64_t s_save_since;
-static uint8_t* s_blob;                  /* estado en memoria por cargar */
+static uint8_t* s_blob;                  /* state in memory to be loaded */
 static size_t s_blob_len;
 static int s_quiet;
 static struct { int saving, loading, result; uint8_t* data; size_t len; uint8_t cards[2u * MEMCARD_SIZE]; uint32_t mask; } s_anchor;
@@ -486,7 +486,7 @@ static uint8_t* read_file(const char* path, size_t* len)
     return data;
 }
 int savestate_pending(void) { return s_save != NOTHING || s_load != NOTHING; }
-/* Guardar en memoria y cargar eso mismo: la repeticion parte exactamente de ahi. */
+/* Save in memory and load that very thing: the replay starts exactly from there. */
 int savestate_request_anchor(void)
 {
     if (savestate_pending() || !request(0, 0)) return 0;
@@ -511,7 +511,7 @@ int savestate_take_anchor(uint8_t** data, size_t* len, uint8_t* cards, uint32_t*
 int savestate_take_load_completed(void) { const int v = s_loaded; s_loaded = 0; return v; }
 int savestate_take_load_failed(void) { const int v = s_load_failed; s_load_failed = 0; return v; }
 
-/* --- archivos --------------------------------------------------------------------------------------- */
+/* --- files ------------------------------------------------------------------------------------------ */
 void savestate_configure(const char* dir, uint32_t kernel, uint32_t entry, const char* folder, uint32_t unused)
 {
     (void)unused;
@@ -537,7 +537,7 @@ void savestate_configure(const char* dir, uint32_t kernel, uint32_t entry, const
     }
 }
 const char* savestate_root_dir(void) { return s_root; }
-/* Con archivos del juego cambiados (mods de contenido) los estados llevan su firma en el nombre. */
+/* With changed game files (content mods) states carry their signature in the name. */
 static int slot_file(int slot, const char* kind, char* out, size_t cap)
 {
     char name[16];
@@ -561,7 +561,7 @@ int savestate_slot_mtime(int slot, int64_t* when)
     return ok;
 }
 int savestate_slot_exists(int slot) { return savestate_slot_mtime(slot, NULL); }
-/* La miniatura: "PSTH", ancho, alto y los pixeles. */
+/* The thumbnail: "PSTH", width, height and the pixels. */
 typedef struct { char magic[4]; uint32_t w, h, px[SAVESTATE_THUMB_W * SAVESTATE_THUMB_H]; } Thumb;
 static void save_thumb(int slot)
 {
@@ -589,7 +589,7 @@ int savestate_read_thumb(int slot, uint32_t* out, int w, int h)
     return ok;
 }
 
-/* --- entre dos bloques ------------------------------------------------------------------------------- */
+/* --- between two blocks ------------------------------------------------------------------------------ */
 static int can_resume(uint32_t pc)
 {
     return pc && !(pc & 3u) && pc != 0x80000080u && pc != 0xBFC00180u && pc != 0x80000000u && psx_is_dispatchable(pc);
@@ -681,4 +681,4 @@ void savestate_poll(CPUState* cpu, uint32_t hint)
     update_pending();
 }
 
-/* --- llamadas del programa al juego en curso --- */
+/* --- calls from the program to the current game --- */

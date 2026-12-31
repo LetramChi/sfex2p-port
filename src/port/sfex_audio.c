@@ -1,10 +1,10 @@
-/* sfex2p-port: el sonido, desde el juego hasta el parlante.
+/* sfex2p-port: the sound, from the game to the speaker.
  *
- * El juego produce sonido a su ritmo (un cuadro por vez) y la placa lo consume al suyo;
- * los dos relojes nunca coinciden. Entre ambos hay una reserva: si crece se lee apenas
- * mas rapido y si baja, apenas mas lento (hasta 0,5 %, no se nota). Para leer entre dos
- * muestras se usa un filtro de 32 puntos. Si la reserva se vacia, el sonido baja en 3 ms,
- * espera a llenarse otra vez y vuelve igual: sin chasquidos. */
+ * The game produces sound at its own pace (one frame at a time) and the card uses it up at its own;
+ * the two clocks never agree. Between them there is a reserve: if it grows it is read slightly
+ * faster and if it goes down, slightly slower (up to 0.5%, not noticeable). To read between two
+ * samples a 32-point filter is used. If the reserve runs out, the sound goes down in 3 ms,
+ * waits for it to fill again and comes back the same way: no clicks. */
 #include "sfex_audio.h"
 
 #include <math.h>
@@ -18,18 +18,18 @@
 #define TAPS     32
 #define HALF     (TAPS / 2)
 #define PHASES   512
-#define RING_MAX (SFEX_AUDIO_RATE)      /* un segundo */
+#define RING_MAX (SFEX_AUDIO_RATE)      /* one second */
 #define PI       3.14159265358979323846
 
 static float    s_filter[PHASES][TAPS];
 static float    s_ring[RING_MAX][2];
-static int64_t  s_cap;                  /* lo que se usa de s_ring */
-static double   s_target;               /* reserva buscada, en ms */
-static uint64_t s_in;                   /* muestras recibidas en total */
-static double   s_out;                  /* por donde va la lectura */
-static double   s_level, s_nudge;       /* error suavizado de la reserva y ajuste del ritmo */
+static int64_t  s_cap;                  /* how much of s_ring is used */
+static double   s_target;               /* reserve aimed for, in ms */
+static uint64_t s_in;                   /* samples received in total */
+static double   s_out;                  /* where the reading is */
+static double   s_level, s_nudge;       /* smoothed error of the reserve and pace adjustment */
 static double   s_gain;
-static int      s_ready;                /* la reserva se lleno: se puede sonar */
+static int      s_ready;                /* the reserve is full: sound can start */
 static float    s_last[2];
 static SDL_AudioStream* s_stream;
 
@@ -62,7 +62,7 @@ static void put(const int16_t* in, int frames)
 {
     double fill = (double)s_in - s_out;
     for (int f = 0; f < frames; f++) {
-        if (fill >= (double)(s_cap - 1)) {          /* llena: se pierde lo mas viejo */
+        if (fill >= (double)(s_cap - 1)) {          /* full: the oldest is lost */
             s_out += 1.0;
             fill -= 1.0;
         }
@@ -75,7 +75,7 @@ static void put(const int16_t* in, int frames)
 
 static double limit(double v, double most) { return v > most ? most : v < -most ? -most : v; }
 
-/* El ritmo de lectura para los proximos `frames`. */
+/* The reading pace for the next `frames`. */
 static double read_step(int frames)
 {
     double fill = (double)s_in - s_out;
@@ -110,7 +110,7 @@ static void take(int16_t* out, int frames)
             s_last[1] = r;
             s_out += step;
         } else if (!enough) {
-            s_ready = 0;                            /* vacia: a llenarla de nuevo */
+            s_ready = 0;                            /* empty: fill it again */
         }
         if (have) { s_gain += fade; if (s_gain > 1.0) s_gain = 1.0; }
         else      { s_gain -= fade; if (s_gain < 0.0) s_gain = 0.0; }
@@ -123,7 +123,7 @@ static void take(int16_t* out, int frames)
     }
 }
 
-/* SDL pide `more` bytes, desde su hilo y con el flujo ya bloqueado. */
+/* SDL asks for `more` bytes, from its own thread and with the stream already locked. */
 static void SDLCALL feed(void* user, SDL_AudioStream* stream, int more, int total)
 {
     int16_t part[2048 * 2];
@@ -146,7 +146,7 @@ int sfex_audio_open(int target_ms)
     reset(target_ms);
     s_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, feed, NULL);
     if (!s_stream) {
-        sfex_logf("sfex: sin sonido: %s\n", SDL_GetError());
+        sfex_logf("sfex: no sound: %s\n", SDL_GetError());
         return 0;
     }
     SDL_ResumeAudioStreamDevice(s_stream);
@@ -164,8 +164,8 @@ void sfex_audio_pause(int on)
     else SDL_ResumeAudioStreamDevice(s_stream);
 }
 
-/* --- del juego a la reserva ----------------------------------------------------------- */
-#define FADE (SFEX_AUDIO_RATE * 40 / 1000)     /* entrada suave despues de un silencio */
+/* --- from the game to the reserve ---------------------------------------------------- */
+#define FADE (SFEX_AUDIO_RATE * 40 / 1000)     /* soft start after a silence */
 static int s_muted, s_restart, s_fade_left;
 
 void sfex_audio_restart(void) { s_restart = 1; s_fade_left = 0; }
@@ -173,7 +173,7 @@ void sfex_audio_restart(void) { s_restart = 1; s_fade_left = 0; }
 void sfex_audio_pump(void)
 {
     int16_t part[2048 * 2];
-    /* El sonido avanza con el reloj del juego, haya parlante o no: aqui solo se retira. */
+    /* The sound advances with the game's clock, speaker or not: here it is only taken out. */
     spu_catch_up();
     if (s_restart) {
         s_restart = 0;

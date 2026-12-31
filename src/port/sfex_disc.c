@@ -1,31 +1,31 @@
-/* sfex_disc.c - lo que queda del lector de CD: contestar que esta listo.
+/* sfex_disc.c - what is left of the CD reader: answering that it is ready.
  *
- * Reemplaza cdrom.c de psxrecomp (4.100 lineas que imitan el lector). Los archivos
- * y la musica los entrega sfex_cd.c; el juego solo le habla al lector al arrancar
- * (CdInit: estado, inicio y quitar silencio) y espera dos interrupciones.
+ * It replaces psxrecomp's cdrom.c (4,100 lines that imitate the reader). The files
+ * and the music are delivered by sfex_cd.c; the game only talks to the reader at start
+ * (CdInit: status, init and unmute) and waits for two interrupts.
  *
- * Los nombres cdrom_* son los que usa el resto de psxrecomp: casi todas las
- * respuestas son "no hay lectura en curso". */
+ * The cdrom_* names are the ones the rest of psxrecomp uses: almost all the
+ * answers are "no read in progress". */
 #include "sfex_console.h"
 
 #include "sfex_log.h"
 
 #include <string.h>
 
-#define IDLE      0x02u             /* estado: motor andando, nada mas */
+#define IDLE      0x02u             /* state: motor running, nothing else */
 #define IRQ_CD    2u
-#define ACK_WAIT  50000             /* ciclos hasta el "recibido", como un lector */
-#define DONE_WAIT 80000             /* y hasta el "terminado" */
+#define ACK_WAIT  50000             /* cycles until the "received", like a reader */
+#define DONE_WAIT 80000             /* and until the "finished" */
 
 extern void* iso_open(const char* path);
 extern void  iso_close(void* image);
 extern void  psx_irq_raise(uint32_t bit, uint32_t detail);
 
 typedef struct Drive {
-    uint8_t index, enable, flag, unread;    /* flag: 3 = recibido, 2 = terminado */
-    uint8_t waiting, then;                  /* proximo aviso y el que le sigue */
+    uint8_t index, enable, flag, unread;    /* flag: 3 = received, 2 = finished */
+    uint8_t waiting, then;                  /* next notice and the one after it */
     uint8_t request, spare;
-    int32_t wait;                           /* ciclos que faltan para `waiting` */
+    int32_t wait;                           /* cycles left for `waiting` */
 } Drive;
 
 static Drive s_drive;
@@ -35,9 +35,9 @@ static void* s_image;
 static void command(uint8_t code)
 {
     if (code != 1 && code != 0x0A && code != 0x0C && code != 0x0B && code != 9)
-        sfex_logf("sfex: comando de CD sin respuesta propia: %02X\n", (unsigned)code);
+        sfex_logf("sfex: CD command without an answer of our own: %02X\n", (unsigned)code);
     s_drive.waiting = 3;
-    s_drive.then = code == 0x0A || code == 9 ? 2 : 0;       /* iniciar y pausar avisan dos veces */
+    s_drive.then = code == 0x0A || code == 9 ? 2 : 0;       /* init and pause notify twice */
     s_drive.wait = ACK_WAIT;
 }
 
@@ -46,7 +46,7 @@ void cdrom_advance(uint32_t cycles)
     Drive* d = &s_drive;
     if (!d->waiting) return;
     if (d->wait > 0) d->wait -= (int32_t)(cycles > 0x7FFFFFu ? 0x7FFFFFu : cycles);
-    if (d->wait > 0 || d->flag) return;     /* el aviso anterior aun no se atiende */
+    if (d->wait > 0 || d->flag) return;     /* the previous notice has not been handled yet */
     d->flag = d->waiting;
     d->unread = 1;
     d->waiting = d->then;
@@ -84,14 +84,14 @@ void cdrom_write(uint32_t addr, uint32_t value)
 
 void cdrom_init(const char* path)
 {
-    /* La imagen (o data/) queda montada: de ahi leen sfex_cd.c y sfex_kernel.c. */
+    /* The image (or data/) stays mounted: sfex_cd.c and sfex_kernel.c read from there. */
     if (path && s_image) iso_close(s_image);
     if (path) s_image = iso_open(path);
     memset(&s_drive, 0, sizeof(s_drive));
     s_drive.enable = 0x1F;
 }
 
-/* --- estados guardados: los de antes traen el lector entero, en reposo ---------------- */
+/* --- save states: the earlier ones bring the whole reader, at rest -------------------- */
 uint32_t cdrom_snapshot_bytes(void) { return sizeof(Drive); }
 void     cdrom_snapshot_write(uint8_t* out) { memcpy(out, &s_drive, sizeof(s_drive)); }
 int      cdrom_snapshot_validate(const uint8_t* in, uint32_t len) { return in && len >= sizeof(Drive); }
@@ -103,12 +103,12 @@ int      cdrom_snapshot_read(const uint8_t* in, uint32_t len)
         s_drive.index &= 3u;
     } else {
         memset(&s_drive, 0, sizeof(s_drive));
-        s_drive.enable = 7;                 /* lo que deja CdInit */
+        s_drive.enable = 7;                 /* what CdInit leaves */
     }
     return 1;
 }
 
-/* --- el disco, para el launcher y el menu -------------------------------------------- */
+/* --- the disc, for the launcher and the menu ------------------------------------------ */
 int  cdrom_has_disc(void) { return s_image != NULL; }
 
-/* --- lo que ya no hay ------------------------------------------------------------------- */
+/* --- what is no longer there ------------------------------------------------------------ */

@@ -1,21 +1,21 @@
-/* sfex2p-port: el disco como una carpeta con sus archivos (data/).
+/* sfex2p-port: the disc as a folder with its files (data/).
  *
- *   disc.map        donde va cada cosa (texto; se escribe al final)
- *   disc.bin        los sectores que no son de ningun archivo, enteros (2352 bytes)
- *   files/<nombre>  los archivos del disco, con sus nombres
+ *   disc.map        where each thing goes (text; written at the end)
+ *   disc.bin        the sectors that belong to no file, whole (2352 bytes)
+ *   files/<name>    the disc's files, with their names
  *
- * Cada sector se puede rehacer bit por bit, asi que da lo mismo jugar desde la carpeta o
- * desde la imagen. disc.map, una cosa por linea:
+ * Each sector can be rebuilt bit by bit, so it is the same to play from the folder or
+ * from the image. disc.map, one thing per line:
  *
  *   psx-disc-folder 1
- *   disc <sectores> <sha256 de la imagen> <bytes de la imagen> <su fecha>
- *   file <d|x> <lba> <sectores> <bytes> <subcabecera> <la del ultimo> <nombre>
- *   raw <lba> <sectores> <primer sector en disc.bin>
+ *   disc <sectors> <sha256 of the image> <bytes of the image> <its date>
+ *   file <d|x> <lba> <sectors> <bytes> <subheader> <the last one's> <name>
+ *   raw <lba> <sectors> <first sector in disc.bin>
  *   end
  *
- * d: datos (se calculan la cabecera y los codigos de error). x: 2336 bytes por sector, todo
- * lo que sigue a la cabecera (musica y voces). Un raw gana sobre un archivo: tiene tambien
- * los sectores que esas reglas no reproducen. */
+ * d: data (the header and the error codes are computed). x: 2336 bytes per sector, everything
+ * that follows the header (music and voices). A raw wins over a file: it also has
+ * the sectors those rules do not reproduce. */
 #pragma once
 
 #include <algorithm>

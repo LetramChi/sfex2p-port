@@ -1,13 +1,14 @@
-/* sfex2p-port: el arranque sin launcher (docs/NATIVE.md).
+/* sfex2p-port: the start without a launcher (docs/NATIVE.md).
  *
- * sfex_host.cpp llama a sfex_setup_run() antes de cada partida. Con los archivos en data/ contesta de inmediato y no se ve nada. Si no:
+ * sfex_host.cpp calls sfex_setup_run() before each session. With the files in data/ it answers at once and nothing is seen.
+ * If not:
  *
- *   - conoce la imagen del disco: la copia a data/ y muestra el avance;
- *   - no la conoce, o es de otro juego: la pide (boton, o soltarla en la ventana);
- *   - la copia no se puede hacer: dice por que y deja jugar desde la imagen.
+ *   - it knows the disc image: it copies it to data/ and shows the progress;
+ *   - it does not know it, or it is from another game: it asks for it (button, or drop it on the window);
+ *   - the copy cannot be made: it says why and lets you play from the image.
  *
- * Se maneja con mouse, teclado o control. La ventana es propia y se cierra antes
- * de que el juego abra la suya. */
+ * It works with mouse, keyboard or controller. The window is its own and closes before
+ * the game opens its own. */
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -31,7 +32,7 @@ extern "C" {
 namespace fs = std::filesystem;
 namespace {
 
-/* --- dibujo ---------------------------------------------------------------- */
+/* --- drawing ---------------------------------------------------------------- */
 struct Color { uint8_t r, g, b; };
 constexpr Color kPanel{20, 14, 30}, kLine{190, 40, 44}, kTitle{240, 150, 60}, kText{236, 236, 240},
     kDim{150, 146, 165}, kBad{255, 120, 100}, kButton{44, 34, 60}, kTrack{40, 32, 54};
@@ -69,7 +70,7 @@ std::vector<std::string> wrap(const std::string& t, size_t width) {
     std::vector<std::string> out;
     std::string line, word;
     auto flush_word = [&] {
-        while (word.size() > width) {              /* una ruta larga */
+        while (word.size() > width) {              /* a long path */
             if (!line.empty()) { out.push_back(line); line.clear(); }
             out.push_back(word.substr(0, width));
             word.erase(0, width);
@@ -88,7 +89,7 @@ std::vector<std::string> wrap(const std::string& t, size_t width) {
     return out;
 }
 
-/* --- selector de archivos: contesta desde otro hilo ------------------------ */
+/* --- file picker: it answers from another thread ----------------------------- */
 struct Picked {
     std::mutex lock;
     bool open = false, answered = false;
@@ -119,7 +120,7 @@ public:
             choose("");
         }
         if (!open()) {
-            sfex_logf("sfex: primera vez: sin ventana (%s)\n", SDL_GetError());
+            sfex_logf("sfex: first time: no window (%s)\n", SDL_GetError());
             sfex_data_cancel();
             return image_known() ? image_ : fs::path{};
         }
@@ -136,7 +137,7 @@ public:
 private:
     bool image_known() const { return sfex_data_image_here(image_); }
 
-    /* --- pasos ------------------------------------------------------------- */
+    /* --- steps ------------------------------------------------------------- */
     void choose(const std::string& error) { page_ = Page::Ask; error_ = error; focus_ = 0; }
     void copy() {
         page_ = Page::Copy; error_.clear(); focus_ = 0;
@@ -146,7 +147,7 @@ private:
     void take(const std::string& utf8) {
         fs::path p = fs::u8path(utf8);
         const std::string why = sfex_image_check(p);
-        sfex_logf("sfex: primera vez: %s\n", why.empty() ? "disco aceptado" : why.c_str());
+        sfex_logf("sfex: first time: %s\n", why.empty() ? "disc accepted" : why.c_str());
         if (!why.empty()) return choose(why);
         image_ = p;
         ask_.remember(p);
@@ -195,11 +196,11 @@ private:
         }
     }
 
-    /* --- ventana ------------------------------------------------------------ */
+    /* --- window ------------------------------------------------------------- */
     bool open() {
         SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return false;
-        /* El tamano que tendra la del juego (16:9, tres cuartos del alto). */
+        /* The size the game's window will have (16:9, three quarters of the height). */
         int w = 1280, h = 720;
         const SDL_DisplayID d = SDL_GetPrimaryDisplay();
         SDL_Rect u;
@@ -230,7 +231,7 @@ private:
         if (renderer_) SDL_DestroyRenderer(renderer_);
         if (window_) SDL_DestroyWindow(window_);
         texture_ = nullptr; renderer_ = nullptr; window_ = nullptr;
-        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);   /* nada pasa al juego */
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);   /* nothing goes to the game */
     }
     void add_pad(SDL_JoystickID id) {
         if (SDL_GetGamepadFromID(id)) return;
@@ -354,7 +355,7 @@ private:
         shown_ = buttons();
         focus_ = std::min(focus_, (int)shown_.size() - 1);
         int bx = left, by = y + bh - 34 * s;
-        if (page_ == Page::Failed) by -= 26 * s;        /* dos filas */
+        if (page_ == Page::Failed) by -= 26 * s;        /* two rows */
         for (size_t i = 0; i < shown_.size(); ++i) {
             Button& b = shown_[i];
             const int n = (int)std::strlen(b.label), wide = (n * 8 + 20) * s;
@@ -369,7 +370,7 @@ private:
         SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
         SDL_RenderPresent(renderer_);
     }
-    std::string shown_path() const {          /* completa: puede venir recordada */
+    std::string shown_path() const {          /* whole: it may come remembered */
         fs::path p = image_;
         const auto u = p.make_preferred().u8string();
         return "From: " + std::string(u.begin(), u.end());
@@ -392,11 +393,11 @@ private:
 }  // namespace
 
 fs::path sfex_setup_run(const SfexFirstRun& ask) {
-    /* Un disc.map recordado es el de data/: vale si los archivos siguen ahi. */
+    /* A remembered disc.map is data/'s: it is good if the files are still there. */
     const bool kept = PS1::DiscFolder::is_map(ask.disc);
     fs::path map = sfex_data_ready(ask.saves, kept ? fs::path{} : ask.disc);
     if (map.empty() && sfex_data_image_here(ask.disc)) {
-        /* La imagen recordada es de otro juego, pero los archivos ya estan. */
+        /* The remembered image is from another game, but the files are already here. */
         if (!sfex_image_check(ask.disc).empty()) map = sfex_data_ready(ask.saves, {});
     }
     return map.empty() ? Setup(ask).run() : map;

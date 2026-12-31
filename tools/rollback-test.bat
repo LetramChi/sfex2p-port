@@ -1,6 +1,6 @@
 @echo off
-rem Mide el rollback en este PC con la ultima repeticion guardada (docs/NETPLAY_GEKKONET.md).
-rem Copiar junto a Street_Fighter_EX2_Plus.exe y ejecutar; el resultado queda en rollback-result.txt
+rem Measures the rollback on this PC with the last saved replay (docs/NETPLAY_GEKKONET.md).
+rem Copy next to Street_Fighter_EX2_Plus.exe and run; the result goes to rollback-result.txt
 setlocal
 cd /d "%~dp0"
 if not exist Street_Fighter_EX2_Plus.exe echo Copy this file next to Street_Fighter_EX2_Plus.exe & pause & exit /b 1

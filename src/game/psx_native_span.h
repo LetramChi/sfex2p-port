@@ -1,2 +1,2 @@
-/* Lo que incluye el juego traducido (generated/); el nombre lo pone el traductor. */
+/* What the translated game (generated/) includes; the translator sets the name. */
 #include "../port/sfex_cpu.h"

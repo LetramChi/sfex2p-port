@@ -1,5 +1,5 @@
-/* sfex2p-port: las partes de la consola, como las ven la memoria, el reloj y el programa: leer y
- * escribir sus registros, avanzar ciclos y preguntar cuanto falta para su proximo aviso. */
+/* sfex2p-port: the parts of the console, as memory, the clock and the program see them: reading and
+ * writing their registers, advancing cycles and asking how long until their next notice. */
 #ifndef SFEX_CONSOLE_H
 #define SFEX_CONSOLE_H
 #include <stddef.h>
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-/* --- tiempo (sfex_time.c) y avisos (sfex_irq.c) --- */
+/* --- time (sfex_time.c) and notices (sfex_irq.c) --- */
 void psx_devices_mmio_sync(void);
 uint64_t psx_get_cycle_count(void);
 void psx_cycles_resync_after_restore(CPUState *cpu);
@@ -26,7 +26,7 @@ uint32_t interrupts_get_cycles_since_vblank(void);
 void     interrupts_set_cycles_since_vblank(uint32_t v);
 int psx_get_in_exception(void);
 
-/* --- pantalla: 60 cuadros por segundo en NTSC, 50 en PAL --- */
+/* --- screen: 60 frames per second in NTSC, 50 in PAL --- */
 #define PSX_VBLANK_CYCLES_NTSC   564480u
 #define PSX_VBLANK_CYCLES_PAL    677376u
 #define PSX_LINES_PER_FRAME_NTSC 263u
@@ -51,7 +51,7 @@ static inline void psx_vblank_consume_edge(uint32_t *cycles_since_vblank) {
     *cycles_since_vblank -= g_psx_vblank_cycles;
 }
 
-/* --- tareas (sfex_threads.c) --- */
+/* --- tasks (sfex_threads.c) ---- */
 typedef enum {
     PSX_RUN_CONTINUE = 0,
     PSX_RUN_YIELD_TO_TCB,
@@ -98,7 +98,7 @@ typedef void (*gpu_vblank_cb)(void);
 void gpu_set_vblank_callback(gpu_vblank_cb cb);
 void gpu_submit_gp0_node(uint32_t addr, uint32_t count, const uint32_t *words);
 
-/* --- sonido (sfex_sound.c) --- */
+/* --- sound (sfex_sound.c) ---- */
 void spu_init(void);
 void spu_catch_up(void);
 uint32_t spu_output_available(void);
@@ -109,7 +109,7 @@ uint32_t spu_read(uint32_t addr);
 void spu_write(uint32_t addr, uint32_t value);
 void spu_cd_audio_push(const int16_t* stereo, int frames);
 
-/* --- controles (sfex_input.c) --- */
+/* --- controls (sfex_input.c) ---- */
 enum {
     SIO_PAD_DIGITAL = 0,
     SIO_PAD_DUALSHOCK = 1,
@@ -135,7 +135,7 @@ int sio_get_pad_analog(int slot);
 int sio_get_pad_config_capable(int slot);
 void sio_get_pad_sticks(int slot, uint8_t out[4]);
 
-/* --- disco (sfex_disc.c), copias a memoria (sfex_dma.c) y relojes (sfex_timers.c) --- */
+/* --- disc (sfex_disc.c), copies to memory (sfex_dma.c) and clocks (sfex_timers.c) --- */
 void cdrom_init(const char* cue_path);
 int cdrom_has_disc(void);
 uint32_t cdrom_read(uint32_t addr);
@@ -146,7 +146,7 @@ uint32_t dma_read(uint32_t addr);
 void     dma_write_masked(uint32_t addr, uint32_t val, uint32_t mask);
 void     dma_advance(uint32_t cycles);
 uint32_t dma_cycles_to_internal_event(void);
-extern int g_dma_exec_depth;                       /* copiando: escribe el chip, no el juego */
+extern int g_dma_exec_depth;                       /* copying: the chip writes, not the game */
 int      dma_host_cdrom_write(uint32_t dest, const uint8_t* src, uint32_t bytes, int lba);
 #define TIMER_BASE 0x1F801100
 uint32_t timers_read(uint32_t addr);
@@ -154,7 +154,7 @@ void     timers_write(uint32_t addr, uint32_t value);
 void timers_advance(uint32_t cycles);
 uint32_t timers_cycles_to_irq(uint32_t i_mask);
 
-/* --- codigo que cambia mientras corre (sfex_memory.c) --- */
+/* --- code that changes while running (sfex_memory.c) --- */
 #define DIRTY_RAM_KERNEL_WINDOW_END 0x00010000u
 extern uint32_t g_overlay_region_floor;
 extern uint32_t g_text_image_lo;

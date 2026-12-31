@@ -1,12 +1,12 @@
-/* sfex2p-port: tamano de la ventana, pantalla completa, resolucion interna y VSync. Solo para
- * sfex_host.cpp y sfex_settings.cpp. */
+/* sfex2p-port: window size, full screen, internal resolution and VSync. Only for
+ * sfex_host.cpp and sfex_settings.cpp. */
 #ifndef SFEX_WINDOW_H
 #define SFEX_WINDOW_H
 #include <cmath>
 #include <cstdlib>
 #include "sfex_sdl.h"
 
-/* --- resolucion interna: un factor, o la altura que se quiere en pixeles --- */
+/* --- internal resolution: a factor, or the height wanted in pixels --- */
 #define PSX_IR_UNSET     0
 #define PSX_IR_NATIVE    1
 #define PSX_IR_DISPLAY  (-1)
@@ -150,7 +150,7 @@ static inline int psx_resolve_internal_scale_ss_cap(int value, int ref_lines,
     return s;
 }
 
-/* --- ventana --- */
+/* --- window ---- */
 #define PSX_WINDOW_NATIVE_LINES 240
 #define PSX_WINDOW_DEFAULT_HEIGHT_NUM 2
 #define PSX_WINDOW_DEFAULT_HEIGHT_DEN 3

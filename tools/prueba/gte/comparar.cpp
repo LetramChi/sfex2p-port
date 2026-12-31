@@ -1,6 +1,6 @@
-// Pasa los mismos registros y operaciones, al azar, por gte.cpp de psxrecomp y
-// por src/port/sfex_gte.c, y compara todos los registros. Las posiciones exactas
-// (PGXP), aparte: ../exacto. Uso: comparar.sh [millones]
+// Passes the same registers and operations, at random, through psxrecomp's gte.cpp and
+// through src/port/sfex_gte.c, and compares all the registers. The exact positions
+// (PGXP), apart: ../exacto. Usage: comparar.sh [millions]
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -16,7 +16,7 @@ BOTH(void, gte_write_data, (CPUState*, uint8_t, uint32_t))
 BOTH(void, gte_write_ctrl, (CPUState*, uint8_t, uint32_t))
 BOTH(void, gte_canonicalize_cpu_state, (CPUState*))
 
-// --- PGXP de mentira: anota cada llamada ---
+// --- fake PGXP: writes down each call ---
 static uint8_t g_log[2][4096];
 static size_t g_len[2];
 static int g_who, g_active, g_preserve, g_tracking, g_fallback = 1;
@@ -65,7 +65,7 @@ int sfex_exact_on;
 void sfex_exact_vertex(const void*) {}
 void sfex_exact_written(int, uint32_t) {}
 void sfex_exact_forget(void) {}
-// lo demas que pide gte.cpp, apagado como en el port
+// the rest that gte.cpp asks for, turned off as in the port
 uint32_t g_debug_last_store_pc; uint64_t s_frame_count;
 int gpu_render_projective_enabled(void) { return 0; }
 void gpu_ws_note_gte_sxy(int32_t, int32_t) {}
@@ -85,12 +85,12 @@ void psx_mod_counter_add(const char*, uint64_t) {}
 int psx_netplay_active(void) { return 0; }
 int psx_overlay_shadow_diff_active(void) { return 0; }
 void psx_ws_note_gte_project(int) {}
-void sfex_logf(const char* f, ...) { printf("AVISO: %s", f); }
+void sfex_logf(const char* f, ...) { printf("WARNING: %s", f); }
 }
 
 static uint64_t g_seed = 88172645463325252ull;
 static uint32_t rnd() { g_seed ^= g_seed << 13; g_seed ^= g_seed >> 7; g_seed ^= g_seed << 17; return (uint32_t)(g_seed >> 16); }
-static uint32_t value()          // mezcla: cualquiera, chicos (lo normal del juego) y limites
+static uint32_t value()          // mix: anything, small ones (the usual in the game) and limits
 {
     static const uint32_t edge[] = { 0, 1, 0xFFFFFFFFu, 0x7FFFFFFFu, 0x80000000u, 0x7FFF, 0x8000, 0x7FFF7FFFu,
                                      0x80008000u, 0x1000, 0xF000F000u, 0x10001000u, 0xFFFF, 0x03FF03FFu, 0xFC00FC00u };
@@ -102,7 +102,7 @@ static uint32_t value()          // mezcla: cualquiera, chicos (lo normal del ju
     default: return (uint32_t)(((int32_t)rnd() >> 22) & 0xFFFF) | (uint32_t)((int32_t)rnd() >> 22) << 16;
     }
 }
-static const uint32_t k_ops[] = {       // las 17 variantes del juego
+static const uint32_t k_ops[] = {       // the game's 17 variants
     0x0180001, 0x0280030, 0x1400006, 0x158002D, 0x168002E, 0x049E012, 0x0480012, 0x0486012, 0x041E012,
     0x108041B, 0x118043F, 0x108043F, 0x170000C, 0x178000C, 0x0A00428, 0x190003D, 0x198003D };
 
@@ -112,9 +112,9 @@ int main(int argc, char** argv)
     const uint64_t rounds = (uint64_t)(argc > 1 ? atof(argv[1]) * 1e6 : 20e6);
     uint64_t done[17] = {};
     for (uint64_t n = 0; n < rounds; n++) {
-        if (n % 64u == 0) {                               // estado nuevo
+        if (n % 64u == 0) {                               // new state
             for (int i = 0; i < 32; i++) { a.gte_data[i] = value(); a.gte_ctrl[i] = value(); }
-            if (rnd() & 1u) {                             // parecido al juego: centro, distancia, profundidad
+            if (rnd() & 1u) {                             // similar to the game: center, distance, depth
                 a.gte_ctrl[24] = 160u << 16; a.gte_ctrl[25] = 120u << 16; a.gte_ctrl[26] = 200 + rnd() % 800;
                 for (int i = 5; i < 8; i++) a.gte_ctrl[i] = (uint32_t)((int32_t)rnd() >> 18);
                 a.gte_ctrl[7] = 500 + rnd() % 8000;
@@ -137,7 +137,7 @@ int main(int argc, char** argv)
             else if (what == 5u) (g_who ? new_gte_write_ctrl : gte_write_ctrl)(c, (uint8_t)reg, v);
             else if (what == 6u) {}
             else {
-                static const uint8_t raw[] = { 0, 2, 4, 6 };        // lo que el codigo escribe directo
+                static const uint8_t raw[] = { 0, 2, 4, 6 };        // what the code writes directly
                 c->gte_data[raw[reg & 3u]] = v;
                 c->gte_ctrl[reg % 4u] = v ^ 0x1357u;
             }
@@ -148,17 +148,17 @@ int main(int argc, char** argv)
             ok = gte_read_data(&a, (uint8_t)i) == new_gte_read_data(&b, (uint8_t)i) &&
                  gte_read_ctrl(&a, (uint8_t)i) == new_gte_read_ctrl(&b, (uint8_t)i);
         if (!ok) {
-            printf("DISTINTO en %llu: tipo %u op %08X reg %u valor %08X (avisos a PGXP %zu / %zu)\n",
+            printf("DIFFERENT at %llu: type %u op %08X reg %u value %08X (notices to PGXP %zu / %zu)\n",
                    (unsigned long long)n, what, k_ops[op], reg, v, g_len[0], g_len[1]);
             for (int i = 0; i < 32; i++) {
-                if (a.gte_data[i] != b.gte_data[i]) printf("  dato %d: %08X / %08X\n", i, a.gte_data[i], b.gte_data[i]);
+                if (a.gte_data[i] != b.gte_data[i]) printf("  data %d: %08X / %08X\n", i, a.gte_data[i], b.gte_data[i]);
                 if (a.gte_ctrl[i] != b.gte_ctrl[i]) printf("  control %d: %08X / %08X\n", i, a.gte_ctrl[i], b.gte_ctrl[i]);
             }
             return 1;
         }
         g_len[0] = g_len[1] = 0;
     }
-    printf("%llu pasos, 0 distintos; por variante:", (unsigned long long)rounds);
+    printf("%llu steps, 0 different; by variant:", (unsigned long long)rounds);
     for (int i = 0; i < 17; i++) printf(" %07X:%llu", k_ops[i], (unsigned long long)done[i]);
     printf("\n");
     return 0;

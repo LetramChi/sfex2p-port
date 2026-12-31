@@ -1,8 +1,8 @@
-/* sfex2p-port: ventana, opciones, controles, sonido de salida y arranque del .exe.
+/* sfex2p-port: window, options, controls, sound output and start of the .exe.
  *
- * Es main.cpp de psxrecomp (d5cab160, con cambios; PolyForm Noncommercial,
- * ver psxrecomp/LICENSE) sin lo que este juego no usa: de 25.654 lineas quedaron
- * unas 4.000. */
+ * It is psxrecomp's main.cpp (d5cab160, with changes; PolyForm Noncommercial,
+ * see psxrecomp/LICENSE) without what this game does not use: of 25,654 lines about
+ * 4,000 were left. */
 
 #include "../menu/menu_data.h"
 #include "sfex_audio.h"
@@ -39,10 +39,10 @@
 #include "sfex_training.h"
 #include "sfex_wide.h"
 #include "sfex_window.h"
-#define STBI_NO_STDIO                   /* lo implementa sfex_icon.cpp */
+#define STBI_NO_STDIO                   /* implemented by sfex_icon.cpp */
 #include "../third_party/stb/stb_image.h"
 
-#include <SDL3/SDL_main.h>              /* solo aqui: trae WinMain */
+#include <SDL3/SDL_main.h>              /* only here: it brings WinMain */
 
 #include <algorithm>
 #include <atomic>
@@ -68,7 +68,7 @@
 enum { PSX_MAX_PLAYERS = 2 };
 static bool s_replay_terminal_boundary;
 
-/* Adelantar: cuantas veces mas rapido, de 1.0 a 5.0. */
+/* Fast forward: how many times faster, from 1.0 to 5.0. */
 static inline double psx_fast_forward_preference(double value) {
     if (!std::isfinite(value)) return 4.0;
     if (value < 1.0) value = 1.0;
@@ -76,7 +76,7 @@ static inline double psx_fast_forward_preference(double value) {
     return floor(value * 10.0 + 0.5) / 10.0;
 }
 
-/* Atajos en el control: un boton, un eje (100 y mas) o varios botones juntos (1000 + mascara). */
+/* Shortcuts on the controller: a button, an axis (100 and up) or several buttons together (1000 + mask). */
 #define PSX_HOTKEY_PAD_COMBO_BASE 1000
 typedef int (*PsxHotkeyButtonDown)(void *ctx, int sdl_button);
 typedef int (*PsxHotkeyAxisValue)(void *ctx, int sdl_axis);
@@ -221,12 +221,12 @@ static PsxWindowFullscreen s_window_fullscreen;
 static SDL_Renderer* sdl_renderer;
 static SDL_Texture*  sdl_texture;
 struct PlayerInput {
-    int   kind = 0;            /* 0 nada, 1 teclado, 2 control */
+    int   kind = 0;            /* 0 nothing, 1 keyboard, 2 controller */
     char  guid[40] = {0};      /* SDL joystick GUID string when kind==controller */
     int   deadzone = 3277;  /* raw SDL axis units, ~10% default */
     SDL_GameController* handle = nullptr;
     SDL_JoystickID      instance = -1;
-    SDL_JoystickID      preferred_instance = -1; /* elegido en el menu */
+    SDL_JoystickID      preferred_instance = -1; /* chosen in the menu */
     bool    rumbling = false;
     bool    rumble_warned = false;
     /* Keyboard seat temporarily driving an adopted pad (kind 1 -> 2);
@@ -259,8 +259,8 @@ static void present_session_reset(void) {
     s_sw_hold_valid = 0;
     s_fps_last_time = 0;
     s_fps_last_frame = 0;
-    /* sfex2p-port: devolver el titulo sin la lectura de FPS antes de olvidarlo;
-     * si no, el siguiente lo toma ya decorado y queda "[Game ...] [Game ...]". */
+    /* sfex2p-port: give the title back without the FPS reading before forgetting it;
+     * if not, the next one takes it already decorated and it ends up "[Game ...] [Game ...]". */
     if (sdl_window && !s_fps_base_title.empty())
         SDL_SetWindowTitle(sdl_window, s_fps_base_title.c_str());
     s_fps_base_title.clear();
@@ -279,8 +279,8 @@ static void fps_telemetry_toggle(void) {
     host_osd_push(enabled ? "FPS readout on" : "FPS readout off", 1500);
 }
 
-/* Si la ventana pierde el foco con una tecla apretada (Alt+Tab), SDL la sigue dando por apretada:
- * las que se mantienen solo valen con la ventana al frente. */
+/* If the window loses focus with a key pressed (Alt+Tab), SDL still reports it as pressed:
+ * the ones that are held only count with the window in front. */
 static bool host_hotkey_input_focused(void) {
     if (!sdl_window) return true;
     return (SDL_GetWindowFlags(sdl_window) & SDL_WINDOW_INPUT_FOCUS) != 0;
@@ -351,7 +351,7 @@ static bool          g_video_aa    = true;
 static int           g_video_post_aa = 0;   /* [video] antialiasing_mode / PSX_AA_MODE (GL_POST_AA_*) */
 static float         g_video_bloom = 0.0f;
 static int match_display_px_h(SDL_Window *window) { return psx_sdl_display_pixel_height(window); }
-/* Filtro de pantalla ("video.screen"): 0 nada, 1 a 3 lineas suaves, medias y fuertes, 4 televisor. */
+/* Screen filter ("video.screen"): 0 none, 1 to 3 soft, medium and strong lines, 4 television. */
 static int           g_video_screen = 0;
 static void screen_filter_apply(void) {
     static const float strength[] = {0.0f, 0.25f, 0.5f, 0.75f, 0.4f};
@@ -369,7 +369,7 @@ static int           g_video_texture_lod = 0, g_video_aniso = 1;
 static int           g_video_dithering = 1;   /* [video] dithering / PSX_DITHERING */
 static int           g_video_renderer = 1;
 
-/* Resolucion interna elegida (internal_resolution.h). Auto es la de la pantalla. */
+/* Chosen internal resolution (internal_resolution.h). Auto is the screen's. */
 static int           g_video_internal_res = PSX_IR_SCALE(4);
 
 static int           g_video_requested_scale = 1;
@@ -781,9 +781,9 @@ static void launcher_warning(const char* title, const std::string& msg) {
 
 static bool s_start_interactive = false;
 
-/* El juego no puede empezar. `seq_before` es s_player_message_seq antes de la
- * comprobacion: si ella ya mostro su aviso, no se abre otro. El motivo queda en
- * el log. Devuelve el codigo de salida de main(). */
+/* The game cannot start. `seq_before` is s_player_message_seq before the
+ * check: if it already showed its message, no other is opened. The reason stays in
+ * the log. Returns main()'s exit code. */
 static int refuse_start(const char* kind, const char* title,
                         const std::string& sentence, unsigned seq_before,
                         int code = 1) {
@@ -814,7 +814,7 @@ static bool pick_runtime_file(const char* title, const char* filter,
         return false;
     }
 #ifdef _WIN32
-    size_t filter_size = 0;                     // pares de textos, hasta uno vacio
+    size_t filter_size = 0;                     // pairs of texts, up to an empty one
     while (filter && filter[filter_size]) filter_size += std::strlen(filter + filter_size) + 1;
     const auto wide = [](const char* text, size_t size) {
         std::wstring w((size_t)MultiByteToWideChar(CP_UTF8, 0, text, (int)size, nullptr, 0), L'\0');
@@ -1554,9 +1554,9 @@ static void update_controller_rumble(void) {
     }
 }
 
-/* El juego solo entiende el control digital: todos se presentan asi. */
+/* The game only understands the digital controller: they are all presented like that. */
 static void connect_pad(int s) {
-    if (psx_netplay_active()) return;    /* en red los dos lados ven siempre dos controles */
+    if (psx_netplay_active()) return;    /* online both sides always see two controllers */
     sio_set_pad_connected(s, g_players[s].kind != 0);
     sio_set_pad_config_capable(s, 0);
     sio_set_pad_type(s, SIO_PAD_DIGITAL, 0x80, 0x80, 0x80, 0x80);
@@ -1607,8 +1607,8 @@ static void refresh_player_devices(void) {
     }
 }
 
-/* Se conecto o se saco un control: reparte de nuevo y avisa en pantalla por
- * cada jugador que gano o perdio el suyo. Cambiarlo desde el menu no pasa por aqui. */
+/* A controller was plugged in or out: it shares them out again and tells on screen for
+ * each player who gained or lost theirs. Changing it from the menu does not go through here. */
 static void pads_changed(bool removed) {
     SDL_JoystickID before[PSX_MAX_PLAYERS];
     for (int s = 0; s < PSX_MAX_PLAYERS; s++)
@@ -1708,7 +1708,7 @@ static uint16_t pad_buttons_for(const PlayerInput& p, int player, bool suppress_
     return 0xFFFF;
 }
 
-/* De donde salen los botones de un jugador en este cuadro. */
+/* Where a player's buttons come from on this frame. */
 struct PadSources {
     bool device;    /* the slot's own assigned device (keyboard or controller) */
     bool keybinds;  /* keybinds.ini keyboard/mouse binds for this player       */
@@ -1814,15 +1814,15 @@ static int savestate_input_guard_active(void) {
     return 1;
 }
 
-/* Los botones del jugador `s` en este momento, como los lee el juego (activo en bajo).
- * 0 = no tiene control. */
+/* The buttons of player `s` right now, as the game reads them (active low).
+ * 0 = has no controller. */
 static int capture_pad(int s, uint16_t* out) {
-    static bool s_dummy;                    /* Practice manejaba a P2 (sfex_training.c) */
+    static bool s_dummy;                    /* Practice was driving P2 (sfex_training.c) */
     uint16_t dummy = 0xFFFFu;
     const bool from_dummy = s == 1 && sfex_training_p2(&dummy);
     const PlayerInput& p = g_players[s];
     const bool has_pad = p.kind == 1 || p.kind == 2;
-    /* Se acaba de volver de un menu, o hay uno abierto: nada apretado. */
+    /* Just back from a menu, or one is open: nothing pressed. */
     const bool quiet = savestate_input_guard_active() || psx_host_ui_capture_active();
 
     if (from_dummy != s_dummy && s == 1) {
@@ -1837,7 +1837,7 @@ static int capture_pad(int s, uint16_t* out) {
         const PadSources src = pad_sources_for(p);
         const uint16_t keys = src.keybinds ? pad_from_keyboard(s + 1) : (uint16_t)0xFFFFu;
         held = pad_buttons_for(p, s + 1, true) & keys;
-        word &= pad_buttons_for(p, s + 1, false) & keys;    /* con la palanca en la cruz */
+        word &= pad_buttons_for(p, s + 1, false) & keys;    /* with the stick on the d-pad */
     }
     if (from_dummy) held = word;
     sfex_pad_filter(s, held, &word);
@@ -1871,14 +1871,14 @@ static void controller_port_swap_sync(void) {
     sio_set_pads_swapped(g_controller_ports_swapped);
 }
 
-/* En red, el jugador de este PC usa su control 1, sea P1 o P2 en la partida. */
+/* Online, this PC's player uses their controller 1, whether P1 or P2 in the match. */
 extern "C" uint16_t sfex_host_local_pad(void) {
     uint16_t word;
     return !g_headless && capture_pad(0, &word) ? word : (uint16_t)0xFFFFu;
 }
 
 static void sample_pad_into_sio(void) {
-    if (psx_netplay_active()) return;    /* los pone sfex_net.c */
+    if (psx_netplay_active()) return;    /* sfex_net.c sets them */
     controller_port_swap_sync();
     if (replay_session_owns_p1()) { apply_replay_p1_to_sio(); return; }
     if (g_headless) {
@@ -1925,7 +1925,7 @@ static int normalize_hotkey_pad_binding(int binding, int fallback) {
     return fallback;
 }
 
-/* El control de P1, para los atajos. */
+/* P1's controller, for the shortcuts. */
 static int p1_host_button_down(void*, int code) {
     SDL_GameController* h = g_players[0].handle;
     if (!h || code < 0 || code >= SDL_CONTROLLER_BUTTON_MAX) return 0;
@@ -2587,7 +2587,7 @@ static void replay_record_sampled_input(void) {
     replay_frontend_observe(sio_get_pad_buttons_slot(0), sticks);
 }
 
-/* Esperando al rival: la ventana sigue viva, el juego no avanza. */
+/* Waiting for the rival: the window stays alive, the game does not advance. */
 extern "C" void sfex_host_net_wait(unsigned waited_ms) {
     static uint64_t last;
     const uint64_t now = SDL_GetTicks();
@@ -2595,14 +2595,14 @@ extern "C" void sfex_host_net_wait(unsigned waited_ms) {
     if (g_headless || now - last < 16u) return;
     last = now;
     drain_host_events();
-    if (waited_ms > 500u) {              /* que se vea por que esta quieto */
+    if (waited_ms > 500u) {              /* so that it can be seen why it is still */
         host_osd_push("Netplay: waiting for the other player", 300);
         present_paused();
     }
-    sfex_crash_pause(1);                 /* no es que el juego se haya trabado */
+    sfex_crash_pause(1);                 /* it is not that the game got stuck */
     sfex_crash_pause(0);
 }
-/* El menu: se puede abrir una sala o buscar una? */
+/* The menu: can a room be opened or looked for? */
 extern "C" int sfex_net_can_start(void) { return psx_mod_game_started() && replay_session_state() != REPLAY_PLAYING; }
 extern "C" int sfex_host_at_mode_select(void) {
     return psx_mod_read_byte(0x801DDEBDu) == 4 && psx_mod_read_byte(0x800D0553u) == 0;    /* docs/RAM_MAP.md */
@@ -2633,7 +2633,7 @@ static bool host_slow_hold(void) {
     return true;
 }
 
-/* La imagen del cuadro que el juego acaba de terminar. */
+/* The picture of the frame the game just finished. */
 static void show_frame(void) {
     if (s_host_hold_image > 0) {
         s_host_hold_image--;
@@ -2813,7 +2813,7 @@ static void present_frame(void) {
     if (!g_headless) update_controller_rumble();
 
     memcard_service();   /* sfex2p-port: pending save files */
-    if (sfex_rewind_pending()) return;   /* se vuelve atras: este cuadro no se muestra */
+    if (sfex_rewind_pending()) return;   /* going back: this frame is not shown */
 
     bool manual_turbo_requested = false;
     const int title_speed = psx_host_speed_percent();
@@ -2828,7 +2828,7 @@ static void present_frame(void) {
             (kb_turbo || hotkey_shortcut_down(g_hotkey_pad_fast_forward))));
     }
 
-    /* En camara lenta o rapida, sin sonido. */
+    /* In slow or fast motion, no sound. */
     sfex_audio_frame(title_speed != 100 || sfex_rewind_busy());
 
     if (g_headless) {
@@ -2839,7 +2839,7 @@ static void present_frame(void) {
 
     bool manual_turbo_active = false;
 
-    /* Adelantar: se muestra un cuadro de cada tantos. */
+    /* Fast forward: one frame of every few is shown. */
     {
         static int turbo_skip = 0;
         static int turbo_was_down = 0;
@@ -2868,8 +2868,8 @@ static void present_frame(void) {
     }
 
     {
-        /* Primero la imagen y despues la espera: lo que se apreto se ve apenas esta calculado, no un
-         * cuadro despues. Con "Low latency input" apagado, al reves (cuadros mas parejos). */
+        /* First the picture and then the wait: what was pressed is seen as soon as it is computed, not one
+         * frame later. With "Low latency input" off, the other way round (steadier frames). */
         if (g_low_latency_input) { show_frame(); sfex_lag_shown(); }
         if (!manual_turbo_active && present_should_wall_pace()) {
             sfex_pace(&s_next_frame, g_frame_period_ms * sfex_net_pace());
@@ -2901,7 +2901,7 @@ static PsxHostVideoSettings video_now(void) {
     return { s_window_fullscreen.mode, g_video_renderer, g_video_internal_res, g_video_vsync };
 }
 
-/* Lo que se cambio en el menu: se aplica ahora y se guarda. Quien dibuja, al reiniciar. */
+/* What was changed in the menu: applied now and saved. Who draws, on restarting. */
 static void video_apply(const PsxHostVideoSettings& next) {
     const PsxHostVideoSettings now = video_now();
     if (next.fullscreen != now.fullscreen &&
@@ -2931,7 +2931,7 @@ static void video_apply(const PsxHostVideoSettings& next) {
     (void)us.save(g_overlay_settings_path);
 }
 
-/* ---- Los ajustes de settings.toml que rigen al momento ---- (su valor de fabrica: sfex_settings.cpp) */
+/* ---- The settings.toml settings that apply at once ---- (their default value: sfex_settings.cpp) */
 static int g_audio_buffer_ms = 60;
 static int setting_index(const SfexSettings& s, const char* id, std::initializer_list<const char*> values) {
     int n = 0;
@@ -2962,7 +2962,7 @@ static void push_live_settings(void) {
     gl_renderer_set_bloom(g_video_bloom);
     screen_filter_apply();
 }
-/* Desde el menu, en el hilo principal: lo que se acaba de guardar rige ya. */
+/* From the menu, on the main thread: what was just saved applies now. */
 static void settings_now(void) {
     const int corrected = g_video_geometry_correction, buffer = g_audio_buffer_ms;
     read_live_settings(SfexSettings::load(g_overlay_settings_path));
@@ -3051,7 +3051,7 @@ std::vector<OvlModSet> g_ovl_mod_posts;
 int mh_mod_set(const char* p, const char* f, const char* o, const char* v) {
     if (!p || !f || !v) return 0;
     const bool picture = !std::strcmp(p, "psx.runtime.settings") && !std::strcmp(f, "Display");
-    if (psx_netplay_active() && !picture) return 0;          /* cambian el juego: en red, los dos iguales */
+    if (psx_netplay_active() && !picture) return 0;          /* they change the game: online, both the same */
     std::lock_guard<std::mutex> lk(g_ovl_mu);
     g_ovl_mod_posts.push_back({p, f, o ? o : "", v});
     return o ? psx_mod_option_live_capable(p, f) : 0;
@@ -3087,7 +3087,7 @@ int mh_state_load(int slot) { return mh_state_request(slot, 0); }
 void mh_devices_get(MenuDevices* out) {
     for (int i = 0; i < PSX_MAX_PLAYERS; ++i) {
         const PlayerInput& p = g_players[i];
-        out->kind[i] = p.adopted_pad ? 1 : p.kind;      /* un control prestado al teclado no se guarda */
+        out->kind[i] = p.adopted_pad ? 1 : p.kind;      /* a controller lent to the keyboard is not saved */
         std::snprintf(out->guid[i], sizeof out->guid[i], "%s", p.guid);
         out->instance[i] = p.preferred_instance;
     }
@@ -3171,8 +3171,8 @@ int mh_session_set(int setting, int value) {
     }
     return 0;
 }
-/* La ventana con ese alto y la forma que corresponde (16:9 con paneles, o la del juego), sin
- * salirse de la pantalla y sin moverse del lugar. */
+/* The window with that height and the shape it should have (16:9 with panels, or the game's), without
+ * going off the screen and without moving from its place. */
 void window_shape(int h) {
     if (!sdl_window || s_window_fullscreen.mode != 0 ||
         ((Uint64)SDL_GetWindowFlags(sdl_window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED))) return;
@@ -3189,7 +3189,7 @@ void window_shape(int h) {
     y += (was_h - h) / 2;
     if (have) {
         x = std::max(ub.x, std::min(x, ub.x + ub.w - w));
-        y = std::max(ub.y + 32, std::min(y, ub.y + ub.h - h));       /* 32: la barra del titulo */
+        y = std::max(ub.y + 32, std::min(y, ub.y + ub.h - h));       /* 32: the title bar */
     }
     SDL_SetWindowSize(sdl_window, w, h);
     SDL_SetWindowPosition(sdl_window, x, y);
@@ -3348,7 +3348,7 @@ static void host_pause_service(void) {
     }
 }
 
-/* El arte de los lados, el del port o la imagen del jugador, a la tarjeta. */
+/* The art at the sides, the port's or the player's image, to the card. */
 static void bezel_to_gl(const char* argv0) {
     if (!g_bezel_pixels.empty()) {
         gl_renderer_set_bezel(g_bezel_pixels.data(), g_bezel_pixels_w, g_bezel_pixels_h);
@@ -3357,7 +3357,7 @@ static void bezel_to_gl(const char* argv0) {
     }
     if (g_bezel_path.empty()) return;
     const std::filesystem::path bp = host_resolve(exe_dir_from_argv(argv0), std::filesystem::path(g_bezel_path));
-    /* Por fs::path: la carpeta puede tener letras que fopen() no abre en Windows. */
+    /* Through fs::path: the folder may have letters that fopen() does not open on Windows. */
     std::ifstream in(bp, std::ios::binary);
     const std::vector<unsigned char> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     int w = 0, h = 0, parts = 0;
@@ -3378,7 +3378,7 @@ extern "C" void sfex_window_shape_now(int num, int den, int side_art) {
     if (g_gl_active) gl_renderer_show_again(g_video_aa);
 }
 
-/* Los de imagen, al abrir. */
+/* The image ones, on opening. */
 static void apply_picture_settings(const SfexSettings& s) {
     g_video_renderer = setting_index(s, "video.renderer", {"software", "opengl"});
     g_video_vsync = setting_index(s, "video.vsync", {"off", "on", "vrr", "adaptive"});
@@ -3390,10 +3390,10 @@ static void apply_picture_settings(const SfexSettings& s) {
 static std::filesystem::path setting_path(const SfexSettings& s, const char* id) {
     const std::string text = s.text(id);
     try { return std::filesystem::u8path(text); }
-    catch (const std::exception&) { return std::filesystem::path(text); }   /* de antes, en la pagina de Windows */
+    catch (const std::exception&) { return std::filesystem::path(text); }   /* from before, in Windows' code page */
 }
-/* La carpeta del juego: la del ejecutable en el paquete portable; en una copia del repositorio,
- * la de mas arriba que lo es (el ejecutable queda en build-release/, y disc/ y saves/ fuera). */
+/* The game's folder: the executable's in the portable package; in a copy of the repository,
+ * the topmost one that is one (the executable goes to build-release/, and disc/ and saves/ outside). */
 static std::filesystem::path game_root(const char* argv0) {
     const std::filesystem::path base = exe_dir_from_argv(argv0);
     std::error_code ec;
@@ -3427,7 +3427,7 @@ int main(int argc, char** argv) {
                  PSX_EXECUTION_NAME, PSX_EXECUTION_ID);
     std::fflush(stderr);
 
-    /* Lo antes posible: tambien informa lo que falle al arrancar. */
+    /* As early as possible: it also reports what fails at start. */
     sfex_crash_install();
 
   /* Explicit firmware diagnostic; no title config. */
@@ -3530,7 +3530,7 @@ int main(int argc, char** argv) {
         !g_headless && !force_no_launcher;
 
   
-    /* disc/ y saves/ parten de aqui. */
+    /* disc/ and saves/ start from here. */
     const std::filesystem::path root = game_root(argv[0]);
     std::filesystem::path memcard_dir = root / "saves";
     std::filesystem::path memcard1_path;   /* explicit slot-1 .mcd (empty => dir/card1.mcd) */
@@ -3548,12 +3548,12 @@ int main(int argc, char** argv) {
     std::filesystem::path resolved_disc = root / "disc" / "Street Fighter EX2 Plus (USA).cue";
     s_picker_game_name = window_title;
 
-    /* Los ajustes del jugador (sfex_settings.cpp). */
+    /* The player's settings (sfex_settings.cpp). */
     const std::filesystem::path settings_path = exe_dir_from_argv(argv[0]) / "settings.toml";
     g_overlay_settings_path = settings_path;
     const SfexSettings us = SfexSettings::load(settings_path);
-    /* La tarjeta de video se elige al abrir el programa: si recien ahora quedo escrita (ajustes
-     * copiados de otro PC), se abre de nuevo y este proceso solo espera. */
+    /* The video card is chosen when the program opens: if it was only written now (settings
+     * copied from another PC), it opens again and this process just waits. */
     if (!us.is("video.gpu", "auto") && sfex_card_set(us.text("video.gpu").c_str())) {
         const int code = sfex_card_reopen();
         if (code >= 0) return code;
@@ -3609,12 +3609,12 @@ int main(int argc, char** argv) {
         if (kept != found) resolved_disc = kept;
     }
 
-    /* Lo que el jugador eligio (sfex_options.cpp). */
+    /* What the player chose (sfex_options.cpp). */
     {
         sfex_options_initialize(exe_dir_from_argv(argv[0]) / "mods");
     }
 
-    /* Steam Deck en modo juego: a pantalla completa. */
+    /* Steam Deck in game mode: full screen. */
     if (cli_game_mode < 0) {
         const char *desktop = std::getenv("XDG_CURRENT_DESKTOP"), *deck = std::getenv("GAMESCOPE_WAYLAND_DISPLAY"),
                    *pad_ui = std::getenv("SteamGamepadUI");
@@ -3879,7 +3879,7 @@ int main(int argc, char** argv) {
     clamp_window_aspect(&game_w, &game_h, g_video_aspect_num, g_video_aspect_den);
     if (g_mod_window_aspect_num > 0 && game_h > 0 &&
         (int64_t)game_w * g_mod_window_aspect_den < (int64_t)game_h * g_mod_window_aspect_num) {
-        /* Misma altura, ventana mas ancha; si no cabe, se achica entera. */
+        /* Same height, wider window; if it does not fit, it shrinks as a whole. */
         game_w = (int)((int64_t)game_h * g_mod_window_aspect_num / g_mod_window_aspect_den);
         SDL_Rect ub;
         if (SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && game_w > ub.w * 95 / 100) {
@@ -4057,8 +4057,8 @@ int main(int argc, char** argv) {
 
     psx_scheduler_run(&cpu);
 
-    /* El juego es un lazo sin fin: llegar aqui es que una funcion salto a la
-     * direccion 0. */
+    /* The game is an endless loop: getting here means a function jumped to
+     * address 0. */
     psx_fatal_halt("the game code ended (jump to address 0)");
     return 1;
 }

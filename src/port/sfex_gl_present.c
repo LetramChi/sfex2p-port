@@ -1,9 +1,9 @@
-/* La imagen del juego en la ventana, con OpenGL.
+/* The game's picture in the window, with OpenGL.
  *
- * Cada cuadro: paneles laterales, imagen del juego en su proporcion (con
- * scanlines si se piden), efectos (bloom, antialiasing), capa del port (panel,
- * dialogos), textos y barras del programa, menu de F1 y por ultimo el cambio de
- * imagen. Si nada cambio desde el cuadro anterior no se hace nada. */
+ * Each frame: side panels, the game's picture in its proportions (with
+ * scanlines if requested), effects (bloom, antialiasing), the port's layer (panel,
+ * dialogs), the program's texts and bars, the F1 menu and finally the change of
+ * picture. If nothing changed since the previous frame nothing is done. */
 #include "sfex_log.h"
 #include "sfex_gl.h"
 
@@ -22,7 +22,7 @@
 #pragma GCC diagnostic pop
 
 
-typedef struct Box { int x, y, w, h; } Box;   /* pixeles de la ventana; y desde arriba salvo aviso */
+typedef struct Box { int x, y, w, h; } Box;   /* window pixels; y from the top unless stated */
 
 static SDL_Window *s_win;
 static SDL_GLContext s_ctx;
@@ -32,7 +32,7 @@ static _Atomic int s_vsync_off;
 
 static int   s_aspect[2] = { 4, 3 }, s_picture[2];
 static int   s_shift_rows, s_osd_in_game, s_osd_in_band;
-static int   s_band_px, s_band_y;             /* franja negra de arriba, en la ventana */
+static int   s_band_px, s_band_y;             /* black band at the top, in the window */
 static int   s_scanlines, s_aa, s_crt;
 static float s_scan_strength = 0.5f, s_bloom;
 
@@ -40,15 +40,15 @@ static GLuint s_quad_prog, s_bezel, s_osd_tex;
 static int    s_osd_w, s_osd_h;
 static struct { GLint tex, uv_rect, area, tex_size, ratio, lines, strength, pitch, dots; } q;
 
-static GLuint s_hold_tex;                     /* la ultima imagen mostrada */
+static GLuint s_hold_tex;                     /* the last picture shown */
 static int    s_hold_w, s_hold_h, s_hold_ok;
 
-static struct { int on, x, y, w, h, linear; } s_last; /* zona mostrada por ultima vez */
-static int      s_force;                      /* cuadros que se muestran si o si */
+static struct { int on, x, y, w, h, linear; } s_last; /* area shown the last time */
+static int      s_force;                      /* frames that are shown no matter what */
 static uint64_t s_skipped, s_swapped;
 
 /* ------------------------------------------------------------------------ */
-/* Programas                                                                */
+/* Programs                                                                 */
 
 static const char *QUAD_VS =
     "#version 330\n"
@@ -65,8 +65,8 @@ static const char *QUAD_FS =
     "uniform sampler2D u_tex; uniform vec4 u_uv_rect;\n"
     "uniform int u_area; uniform vec2 u_tex_size, u_ratio;\n"
     "uniform float u_lines, u_strength, u_pitch, u_dots;\n"
-    /* La imagen interna es mas grande que la ventana: promedio de lo que cae
-     * en cada pixel, que es el suavizado de "Internal resolution". */
+    /* The internal picture is larger than the window: average of what falls
+     * on each pixel, which is the smoothing of "Internal resolution". */
     "vec4 average(){\n"
     "  vec2 foot = 1.0 / max(u_ratio, vec2(1e-6)), n = clamp(ceil(foot * 0.5), 1.0, 8.0), st = foot / n;\n"
     "  vec2 base = v_uv * u_tex_size - 0.5 * foot + 0.5 * st;\n"
@@ -78,11 +78,11 @@ static const char *QUAD_FS =
     "}\n"
     "void main(){\n"
     "  frag = u_area != 0 ? average() : texture(u_tex, v_uv);\n"
-    /* u_lines: lineas de la textura entera; u_pitch: pixeles de ventana por linea */
+    /* u_lines: lines of the whole texture; u_pitch: window pixels per line */
     "  float gate = clamp(u_pitch - 1.0, 0.0, 1.0);\n"
     "  if (u_lines > 0.0 && gate > 0.0)\n"
     "    frag.rgb *= 1.0 - u_strength * gate * (1.0 - sin(3.14159265 * fract(v_uv.y * u_lines)));\n"
-    /* televisor: franjas de rojo, verde y azul, y algo mas de brillo por lo que quitan */
+    /* television: red, green and blue stripes, and a bit more brightness for what they take away */
     "  if (u_dots > 0.0) {\n"
     "    float at = mod(floor(gl_FragCoord.x / u_dots), 3.0);\n"
     "    vec3 dots = vec3(at < 0.5 ? 1.0 : 0.72, at > 0.5 && at < 1.5 ? 1.0 : 0.72, at > 1.5 ? 1.0 : 0.72);\n"
@@ -90,7 +90,7 @@ static const char *QUAD_FS =
     "  }\n"
     "}\n";
 
-/* FXAA 3.11 (Timothy Lottes): suaviza los bordes de la imagen ya armada. */
+/* FXAA 3.11 (Timothy Lottes): smooths the edges of the finished picture. */
 static const char *FXAA_FS =
     "#version 330\n"
     "in vec2 v_uv; out vec4 o; uniform sampler2D u_tex; uniform vec2 u_px; uniform int u_high;\n"
@@ -128,8 +128,8 @@ static const char *FXAA_FS =
     "  o = vec4(textureLod(u_tex, v_uv + (horz ? vec2(0.0, f) : vec2(f, 0.0)), 0.0).rgb, 1.0);\n"
     "}\n";
 
-/* Bloom: lo brillante de lo marcado (3D y aditivo), desenfocado y sumado solo
- * sobre lo marcado, para que los textos queden como estan. */
+/* Bloom: the bright part of what is marked (3D and additive), blurred and added only
+ * over what is marked, so that the texts stay as they are. */
 static const char *MARK_FS =
     "#version 330\n"
     "in vec2 v_uv; out vec4 o; uniform float u_v; void main(){ o = vec4(u_v); }\n";
@@ -222,10 +222,10 @@ static void window_begin(int ww, int wh)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Dibujar una textura en la ventana                                        */
+/* Drawing a texture in the window */
 
-/* v: glViewport (y desde abajo). lines: lineas de consola en la textura entera
- * y shown las que se ven, para las scanlines (0 = sin). */
+/* v: glViewport (y from the bottom). lines: console lines in the whole texture
+ * and shown the ones seen, for the scanlines (0 = none). */
 static void quad(GLuint tex, Box v, float u0, float v0, float u1, float v1, int linear, float lines, int shown)
 {
     glViewport(v.x, v.y, v.w, v.h);
@@ -280,13 +280,13 @@ static void draw_image(const uint32_t *px, int w, int h, int dw, int dh, int x, 
 }
 
 /* ------------------------------------------------------------------------ */
-/* Efectos                                                                  */
+/* Effects                                                                  */
 
 typedef struct Target { GLuint tex, fbo; int w, h; } Target;
 static Target s_copy, s_marks, s_mask, s_small, s_half[2];
 static GLuint s_marks_rb;
 
-/* Devuelve 1 si la textura es nueva o cambio de tamano. */
+/* Returns 1 if the texture is new or changed size. */
 static int target(Target *t, int w, int h, GLenum internal, GLint filter, GLuint depth_stencil)
 {
     if (t->tex && t->w == w && t->h == h) return 0;
@@ -326,7 +326,7 @@ static void fxaa(Box b)
     triangle();
 }
 
-/* sx..sy2: la zona mostrada, en pixeles de sfex_gl_vram (y1 = primera fila). */
+/* sx..sy2: the area shown, in pixels of sfex_gl_vram (y1 = first row). */
 static void bloom(Box b, int sx, int sy, int sx2, int sy2)
 {
     const SfexGlVram *V = &sfex_gl_vram;
@@ -338,7 +338,7 @@ static void bloom(Box b, int sx, int sy, int sx2, int sy2)
     target(&s_half[0], w, h, GL_RGBA16F, GL_LINEAR, 0);
     target(&s_half[1], w, h, GL_RGBA16F, GL_LINEAR, 0);
 
-    /* de la plantilla a una textura, y de ahi al tamano de la ventana */
+    /* from the stencil to a texture, and from there to the window's size */
     if (!fx_use(&s_mark)) return;
     draw_to(s_marks.fbo, sx, sy, sx2 - sx, sy2 - sy);
     gl.Uniform1f(s_mark.v, 0.0f);
@@ -387,10 +387,10 @@ static void bloom(Box b, int sx, int sy, int sx2, int sy2)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Textos, capturas y cambio de imagen                                      */
+/* Texts, screenshots and change of picture */
 
-/* El status (indicador de carga, etc.) va en el panel de la izquierda si entra;
- * si no, en la franja de arriba o sobre el juego. */
+/* The status (loading mark, etc.) goes in the left panel if it fits;
+ * if not, in the top band or over the game. */
 static void draw_status(const uint32_t *px, int w, int h, int unit_px, int osd_x, int band_used, Box g, int ww, int wh)
 {
     const int pad = ww / 200 > 2 ? ww / 200 : 2, room_w = g.x - 2 * pad, room_h = wh / 14 - 2 * pad;
@@ -452,7 +452,7 @@ static void swap_window(void)
     sfex_presented();
     const Uint64 freq = SDL_GetPerformanceFrequency();
     const Uint64 ms = freq ? (SDL_GetPerformanceCounter() - t0) * 1000u / freq : 0;
-    /* Hay controladores que se traban esperando a la pantalla (ventana tapada). */
+    /* Some drivers get stuck waiting for the screen (covered window). */
     if (ms > 250 && s_swap_interval != 0 && !psx_present_vsync_disabled() &&
         psx_present_note_slow() >= 3 && SDL_GL_SetSwapInterval(0) == 0) {
         psx_present_disable_vsync();
@@ -462,7 +462,7 @@ static void swap_window(void)
     if (s_force > 0) s_force--;
 }
 
-/* Copia de la ventana antes de los textos, para repetirla mas tarde. */
+/* Copy of the window before the texts, to repeat it later. */
 static void keep_window(void)
 {
     int ww, wh;
@@ -483,7 +483,7 @@ static void keep_window(void)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Lo que muestra main.cpp                                                  */
+/* What main.cpp shows */
 
 void gl_renderer_present_vram(int x, int y, int w, int h, int linear)
 {
@@ -505,7 +505,7 @@ void gl_renderer_present_vram(int x, int y, int w, int h, int linear)
     Box b = game_box(ww, wh);
     window_begin(ww, wh);
     draw_bezel(ww, wh, b);
-    /* Franja negra de arriba (el overscan): la imagen empieza mas abajo. */
+    /* Black band at the top (the overscan): the picture starts lower. */
     s_band_px = 0;
     if (s_shift_rows > 0 && h > s_shift_rows * 4 && b.h > 0) {
         const int cut = (int)((int64_t)b.h * s_shift_rows / h);
@@ -537,15 +537,15 @@ void gl_renderer_present_vram(int x, int y, int w, int h, int linear)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         if (s_bloom > 0.0f)
             bloom(b, x * V->scale, y * V->scale, (x + w) * V->scale, (y + h) * V->scale);
-        if (s_aa && !s_crt) fxaa(b);          /* borraria las franjas del televisor */
+        if (s_aa && !s_crt) fxaa(b);          /* it would erase the television stripes */
     }
     gl.UseProgram(0);
     keep_window();
     swap_window();
 }
 
-/* Imagen armada por la CPU (sin uso normal: queda para partidas en red sin GPU). */
-/* Sin imagen del juego: los paneles y el recuadro negro. */
+/* Picture built by the CPU (no normal use: kept for online matches without a GPU). */
+/* Without the game's picture: the panels and the black box. */
 void gl_renderer_present_blank(void)
 {
     int ww, wh;
@@ -566,19 +566,19 @@ void gl_renderer_present_blank(void)
     swap_window();
 }
 
-/* Otra vez la ultima imagen, con los textos y menus de ahora. */
+/* The last picture again, with the current texts and menus. */
 int gl_renderer_present_hold_last(void)
 {
     int ww, wh;
     if (!sfex_gl_vram.ready || !s_hold_ok) return 0;
     window_size(&ww, &wh);
     if (ww < 1 || wh < 1) return 0;
-    if (s_last.on && (ww != s_hold_w || wh != s_hold_h)) {      /* cambio la ventana: armada para la de ahora */
+    if (s_last.on && (ww != s_hold_w || wh != s_hold_h)) {      /* the window changed: built for the current one */
         gl_renderer_show_again(s_last.linear);
         return 1;
     }
     window_begin(ww, wh);
-    Box b = { 0, 0, ww, wh };                 /* si la ventana cambio, sin deformar */
+    Box b = { 0, 0, ww, wh };                 /* if the window changed, without distorting */
     if ((int64_t)ww * s_hold_h > (int64_t)wh * s_hold_w) b.w = (int)((int64_t)wh * s_hold_w / s_hold_h);
     else b.h = (int)((int64_t)ww * s_hold_h / s_hold_w);
     b.x = (ww - b.w) / 2;
@@ -600,7 +600,7 @@ void gl_renderer_invalidate_present(void)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Opciones                                                                 */
+/* Options                                                                  */
 
 void gl_renderer_set_display_aspect(int num, int den)
 {
@@ -612,7 +612,7 @@ void gl_renderer_set_present_shift_y(int rows) { s_shift_rows = rows > 0 ? rows 
 void gl_renderer_set_osd_in_game(int on) { s_osd_in_game = on; }
 void gl_renderer_set_osd_in_band(int on) { s_osd_in_band = on; }
 void gl_renderer_set_crt(int on) { s_crt = on != 0; }
-/* Tras cambiar un ajuste con el juego en pausa: la misma imagen, armada de nuevo. */
+/* After changing a setting with the game paused: the same picture, built again. */
 void gl_renderer_show_again(int linear)
 {
     s_force = 3;
@@ -655,7 +655,7 @@ uint32_t psx_present_note_slow(void) { return atomic_fetch_add(&s_slow_swaps, 1)
 void gl_renderer_set_swap_interval(int interval)
 {
     s_swap_interval = psx_present_vsync_disabled() ? 0 : interval;
-    /* -1 (adaptativo) no esta en todos lados: queda el comun. */
+    /* -1 (adaptive) is not available everywhere: the ordinary one stays. */
     if (s_ctx && SDL_GL_SetSwapInterval(s_swap_interval) != 0 && s_swap_interval < 0) {
         SDL_GL_SetSwapInterval(1);
         s_swap_interval = 1;
@@ -663,7 +663,7 @@ void gl_renderer_set_swap_interval(int interval)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Inicio y cierre                                                          */
+/* Start and close */
 
 int gl_renderer_init_context(SDL_Window *win)
 {
@@ -708,7 +708,7 @@ void gl_renderer_shutdown(void)
     psx_host_set_hud_draw_cb(NULL, NULL);
     if (!s_ctx) return;
     sfex_gl_core_shutdown();
-    SDL_GL_DeleteContext(s_ctx);              /* se lleva texturas y programas */
+    SDL_GL_DeleteContext(s_ctx);              /* takes textures and programs with it */
     s_ctx = NULL;
     s_quad_prog = s_bezel = s_osd_tex = s_hold_tex = s_marks_rb = 0;
     s_osd_w = s_osd_h = 0;

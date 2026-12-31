@@ -1,6 +1,6 @@
-/* sfex2p-port: guardar sin riesgo. Se escribe al lado, con otro nombre, se espera a que
- * este en el disco y recien ahi ocupa el lugar del anterior: un corte de luz deja el viejo
- * o el nuevo, nunca uno a medias. */
+/* sfex2p-port: saving without risk. It is written next to it, under another name, it waits until
+ * it is on the disk and only then takes the place of the previous one: a power cut leaves the old
+ * one or the new one, never a half-done one. */
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE 1
 #endif
@@ -31,7 +31,7 @@ int sfex_write_file(const char* path, const void* data, size_t size)
     }
     ok = ok && FlushFileBuffers(f);
     if (!CloseHandle(f)) ok = 0;
-    /* Un antivirus o un respaldo pueden tener abierto el anterior un momento. */
+    /* An antivirus or a backup may have the previous one open for a moment. */
     for (int i = 0; ok; i++) {
         if (MoveFileExW(tmp, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return 1;
         const DWORD why = GetLastError();
@@ -65,7 +65,7 @@ int sfex_write_file(const char* path, const void* data, size_t size)
     ok = ok && fsync(f) == 0;
     if (close(f) != 0) ok = 0;
     if (ok && rename(tmp, path) == 0) {
-        /* Que el cambio de nombre tambien quede en el disco. */
+        /* So that the change of name is on the disk too. */
         char* const slash = strrchr(tmp, '/');
         if (slash) slash[slash == tmp] = 0;
         const int d = open(slash ? tmp : ".", O_RDONLY | O_CLOEXEC);

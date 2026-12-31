@@ -1,10 +1,10 @@
-/* sfex_prof.h - perfil por muestreo del hilo del juego (SFEX_PROFILE=1). */
+/* sfex_prof.h - sampling profile of the game's thread (SFEX_PROFILE=1). */
 #ifndef SFEX_PROF_H
 #define SFEX_PROF_H
 
-/* Llamar una vez por cuadro desde el hilo del juego; in_fight = contar,
- * resim = cuadro re-simulado (va a un perfil aparte). La primera llamada
- * arranca el muestreador si SFEX_PROFILE=1. */
+/* Call once per frame from the game's thread; in_fight = count,
+ * resim = re-simulated frame (goes to a separate profile). The first call
+ * starts the sampler if SFEX_PROFILE=1. */
 void sfex_prof_frame(int in_fight, int resim);
 
 #endif

@@ -1,5 +1,5 @@
-/* sfex2p-port: grabar y reproducir partidas (sfex_record.c): el archivo .psxrpl, la sesion y lo
- * que le pide al programa (replay_host_*, en sfex_host.cpp). El menu es sfex_replay.c. */
+/* sfex2p-port: recording and playing back games (sfex_record.c): the .psxrpl file, the session and what
+ * it asks of the program (replay_host_*, in sfex_host.cpp). The menu is sfex_replay.c. */
 #ifndef SFEX_RECORD_H
 #define SFEX_RECORD_H
 #include <stddef.h>
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-/* --- el archivo --- */
+/* --- the file --- */
 #define REPLAY_FILE_HEADER_BYTES 28u
 #define REPLAY_FILE_RECORD_BYTES 12u
 #define REPLAY_FILE_TEXT 128u
@@ -58,7 +58,7 @@ static inline uint32_t replay_file_card_count(uint32_t mask)
     return (mask & 1u) + ((mask >> 1) & 1u);
 }
 
-/* Lo que hay en un .psxrpl, para la prueba del juego en red. NULL o que tiene de malo. */
+/* What is in a .psxrpl, for the online play test. NULL or what is wrong with it. */
 typedef struct {
     uint32_t frames, mask;
     uint16_t *p1, *p2;
@@ -69,7 +69,7 @@ typedef struct {
 } ReplayInputs;
 const char* replay_file_inputs(const char* path, ReplayInputs* out);
 
-/* --- contra que se grabo --- */
+/* --- what it was recorded against --- */
 void replay_identity_set_product(const char *disc_serial, const char *disc_path, const char *bios_path);
 int replay_identity_current(ReplayIdentity *id, int call_hle, int boot_skip, char *why, size_t why_size);
 typedef int (*ReplayContentHasher)(const char *path, uint8_t out[32]);
@@ -80,7 +80,7 @@ uint32_t netplay_av_digest(void);
 uint32_t netplay_aux_digest(void);
 uint32_t netplay_baseline_ext_digest(void);
 
-/* --- la sesion --- */
+/* --- the session --- */
 typedef enum {
     REPLAY_IDLE = 0,
     REPLAY_ARMING,
@@ -108,20 +108,20 @@ int replay_session_p2(uint16_t *buttons, uint8_t sticks[4]);
 void replay_session_set_takeover(int on);
 int replay_session_take_seat(int side);
 int replay_session_seat(void);
-uint32_t replay_session_position(void);         /* cuadros de la cinta ya entregados */
+uint32_t replay_session_position(void);         /* frames of the tape already delivered */
 uint32_t replay_session_frames(void);
 void replay_session_go_to(uint32_t at);
 void replay_session_amend_boundary(uint16_t p1, const uint8_t p1_sticks[4], uint16_t p2,
                                    const uint8_t p2_sticks[4]);
 int replay_session_owns_p1(void);
-/* Cada cuantos cuadros se compara, y que partes: el procesador, imagen y sonido, controles, el resto. */
+/* Every how many frames it is compared, and which parts: the processor, picture and sound, controls, the rest. */
 #define REPLAY_DIGEST_INTERVAL 60u
 enum { REPLAY_DIGEST_CORE = 1, REPLAY_DIGEST_AV = 2, REPLAY_DIGEST_AUX = 4, REPLAY_DIGEST_EXT = 8 };
 int replay_session_first_divergence(uint32_t *frame, unsigned *parts);
 void replay_session_shutdown(void);
 void replay_session_on_state_restore(void);
 
-/* --- lo que hace el programa --- */
+/* --- what the program does --- */
 void replay_host_osd(const char *text, int ms);
 int replay_host_identity(ReplayIdentity *id, char *why, size_t cap);
 int replay_host_load_anchor(const void *data, size_t size);

@@ -1,4 +1,4 @@
-/* sfex2p-port: teclas de atajos, [KeyMap] de config.ini (sfex_hotkeys.c). */
+/* sfex2p-port: shortcut keys, [KeyMap] of config.ini (sfex_hotkeys.c). */
 #ifndef SFEX_HOTKEYS_H
 #define SFEX_HOTKEYS_H
 #include <stddef.h>

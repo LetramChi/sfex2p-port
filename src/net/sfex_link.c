@@ -1,17 +1,17 @@
-/* sfex2p-port: ver sfex_link.h.
+/* sfex2p-port: see sfex_link.h.
  *
- * El puerto y el cifrado son de room/line.c. Con sala, todo va cerrado con la clave que hicieron los dos;
- * por IP (red local), abierto.
+ * The port and the encryption belong to room/line.c. With a room, everything is sealed with the key the two made;
+ * by IP (local network), open.
  *
- * Paquetes propios: "SFXN", tipo, datos. Todo lo demas que llega del rival es de GekkoNet.
- *   HELLO    invitado, cada 200 ms: version e id
- *   REFUSE   anfitrion: por que no
- *   WELCOME  anfitrion: si, cada vez que llega un HELLO
- *   PIECE    anfitrion: largo total, numero, pedazo
- *   GOT      invitado: cuantos pedazos seguidos tiene, y cuales de los 256 que siguen
- *   PING/PONG  la hora del anfitrion, de vuelta. Tambien mantienen abierto el camino en el router
- * El estado (~1,5 MB) sale a la velocidad que aguante la subida de cada casa: sube de a poco, baja si se
- * pierden pedazos, y solo se repiten los que faltan. */
+ * Our own packets: "SFXN", type, data. Everything else that comes from the rival is GekkoNet's.
+ *   HELLO    guest, every 200 ms: version and id
+ *   REFUSE   host: why not
+ *   WELCOME  host: yes, every time a HELLO arrives
+ *   PIECE    host: total length, number, piece
+ *   GOT      guest: how many pieces in a row it has, and which of the next 256
+ *   PING/PONG  the host's time, back again. They also keep the way open in the router
+ * The state (~1.5 MB) goes out at the speed each house's upload can take: it goes up little by little, down if
+ * pieces are lost, and only the missing ones are repeated. */
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -39,25 +39,25 @@ enum { PINGS = 32, PING_EVERY = 50, PING_WAIT = 2000, HELLO_EVERY = 200, QUIET_M
 
 static DOORS s_doors = { -1, -1 };
 static NETPLACE s_rival;
-static SEAL s_seal;                      /* on = 0: abierto */
+static SEAL s_seal;                      /* on = 0: open */
 static int  s_is_host, s_have_peer, s_ready, s_failed;
 static char s_id[SFEX_LINK_TEXT], s_error[SFEX_LINK_TEXT + 64], s_peer_text[80];
 static uint64_t s_hello_at, s_heard_at;
 
-static uint8_t* s_block;                 /* el que sale, o el que llega */
-static uint32_t s_len, s_have, s_next;   /* s_have: seguidos que tiene el invitado; s_next: el primero sin mandar */
-static uint8_t* s_seen;                  /* que pedazos tiene el invitado */
-static uint64_t* s_sent_at;              /* anfitrion: cuando salio cada uno */
+static uint8_t* s_block;                 /* the one going out, or the one coming in */
+static uint32_t s_len, s_have, s_next;   /* s_have: how many in a row the guest has; s_next: the first one not sent */
+static uint8_t* s_seen;                  /* which pieces the guest has */
+static uint64_t* s_sent_at;              /* host: when each one went out */
 static uint64_t s_flow_at, s_round_at;
-static double s_rate, s_tokens;          /* bytes por ms */
+static double s_rate, s_tokens;          /* bytes per ms */
 static uint32_t s_round_sent, s_round_again, s_again;
-static int s_answer;                     /* invitado: hay que mandar GOT */
+static int s_answer;                     /* guest: a GOT has to be sent */
 static int s_ping[PINGS], s_pings;
 static uint64_t s_ping_at, s_ready_at;
 static int s_called;                     /* sfex_link_called */
 
-/* Para pruebas: SFEX_NET_LAG=ms de ida, SFEX_NET_JITTER=ms, SFEX_NET_LOSS=% que se pierde,
- * SFEX_NET_UPLOAD=KB/s de subida (lo que no cabe en 200 ms de cola se pierde). */
+/* For tests: SFEX_NET_LAG=ms one way, SFEX_NET_JITTER=ms, SFEX_NET_LOSS=% lost,
+ * SFEX_NET_UPLOAD=KB/s of upload (what does not fit in a 200 ms queue is lost). */
 typedef struct Late { struct Late* next; uint64_t at; int len; NETPLACE from; uint8_t data[]; } Late;
 static Late* s_late;
 static int s_lag, s_jitter, s_loss, s_upload;
@@ -103,7 +103,7 @@ static int is_own(const uint8_t* p, int n) { return n >= HEAD && !memcmp(p, "SFX
 static uint32_t pieces(void) { return (s_len + PIECE_BYTES - 1u) / PIECE_BYTES; }
 static uint32_t piece_len(uint32_t i) { return i + 1u < pieces() ? PIECE_BYTES : s_len - i * PIECE_BYTES; }
 
-/* El id es "version ejecucion disco" (sfex_net.c): que es lo primero que difiere. */
+/* The id is "version execution disc" (sfex_net.c): which is the first one that differs. */
 static const char* why_not(const char* mine, const char* his)
 {
     static const char* const what[] = { "The two PCs have different versions of the port", "The two PCs have different versions of the port",
@@ -120,7 +120,7 @@ static void set_peer(const NETPLACE* from)
 {
     s_rival = *from;
     s_have_peer = 1;
-    if (s_seal.on) snprintf(s_peer_text, sizeof s_peer_text, "rival");   /* su direccion no se anota */
+    if (s_seal.on) snprintf(s_peer_text, sizeof s_peer_text, "rival");   /* their address is not written down */
     else place_write(from, s_peer_text, sizeof s_peer_text);
 }
 
@@ -132,7 +132,7 @@ static void own(const uint8_t* p, int n, const NETPLACE* from)
     if (s_is_host && type == HELLO && n >= 4 && n < 4 + SFEX_LINK_TEXT) {
         char id[SFEX_LINK_TEXT] = "";
         uint32_t version;
-        if (s_ready && !place_same(from, &s_rival)) return;  /* ya hay rival */
+        if (s_ready && !place_same(from, &s_rival)) return;  /* there is already a rival */
         memcpy(&version, d, 4);
         memcpy(id, d + 4, (size_t)n - 4u);
         id[sizeof id - 1] = 0;
@@ -142,13 +142,13 @@ static void own(const uint8_t* p, int n, const NETPLACE* from)
         if (version != VERSION || strcmp(id, s_id)) {
             const char* const why = version != VERSION ? "The two PCs have different versions of the port" : why_not(s_id, id);
             send_own(REFUSE, why, strlen(why) + 1u, NULL, 0);
-            sfex_logf("red: rechazado %s\n  aca: %s\n  alla: %s\n", s_peer_text, s_id, id);
+            sfex_logf("net: rejected %s\n  here: %s\n  there: %s\n", s_peer_text, s_id, id);
             s_rival = was;
             s_have_peer = had;
-            if (s_seal.on) fail(why);                        /* en una sala no va a llegar otro */
+            if (s_seal.on) fail(why);                        /* in a room no other one is going to arrive */
             return;
         }
-        if (!s_ready) sfex_logf("red: llego %s\n", s_peer_text);
+        if (!s_ready) sfex_logf("net: %s arrived\n", s_peer_text);
         s_ready = 1;
         send_own(WELCOME, NULL, 0, NULL, 0);
     } else if (!s_is_host && type == REFUSE && n > 0) {
@@ -200,7 +200,7 @@ int sfex_link_ping(void)
     return v[n / 2];
 }
 
-/* Lee lo que llego. Lo propio se atiende aca; lo de GekkoNet va a `other`. */
+/* Reads what arrived. Our own is handled here; GekkoNet's goes to `other`. */
 typedef void (*Other)(const uint8_t* p, int n);
 static void handle(const uint8_t* p, int n, const NETPLACE* from, Other other)
 {
@@ -213,7 +213,7 @@ static void handle(const uint8_t* p, int n, const NETPLACE* from, Other other)
             return;
         }
         p = clear;
-        s_rival = *from;                 /* es el: si su router le cambio la direccion, se lo sigue */
+        s_rival = *from;                 /* it is them: if their router changed their address, we follow it */
     }
     if (!s_have_peer || place_same(from, &s_rival)) s_heard_at = SDL_GetTicks();
     if (is_own(p, n)) own(p, n, from);
@@ -265,7 +265,7 @@ int sfex_link_open(const char* peer, uint16_t port, const char* id)
 {
     sfex_link_close();
     start(id, !peer);
-    if (line_open(&s_doors, s_is_host ? port : 0)) return fail("The network port is in use");    /* el invitado, cualquiera: pueden ser dos en un PC */
+    if (line_open(&s_doors, s_is_host ? port : 0)) return fail("The network port is in use");    /* the guest, anyone: there can be two on one PC */
     if (peer) {
         char name[128];
         struct addrinfo want = { 0 }, *found = NULL;
@@ -334,7 +334,7 @@ static void push_pieces(void)
     const uint64_t now = SDL_GetTicks();
     const int ping = sfex_link_ping() < 0 ? 100 : sfex_link_ping();
     const uint64_t again = (uint64_t)ping + (uint64_t)ping / 2u + 60u;
-    if (now - s_round_at >= (uint64_t)ping + 30u) {      /* una vuelta: ajustar la velocidad */
+    if (now - s_round_at >= (uint64_t)ping + 30u) {      /* one round trip: adjust the speed */
         if (s_round_sent) s_rate *= s_round_again * 7u > s_round_sent ? 0.7 : 1.25;
         s_rate = s_rate < 40 ? 40 : s_rate > 8000 ? 8000 : s_rate;
         s_round_at = now;
@@ -342,7 +342,7 @@ static void push_pieces(void)
     }
     s_tokens += (double)(now - s_flow_at) * s_rate;
     s_flow_at = now;
-    if (s_tokens > 40 * s_rate) s_tokens = 40 * s_rate;  /* sin rafagas de mas de 40 ms */
+    if (s_tokens > 40 * s_rate) s_tokens = 40 * s_rate;  /* no bursts of more than 40 ms */
     for (uint32_t i = s_have; i < s_next && s_tokens > 0; i++)
         if (!s_seen[i] && now - s_sent_at[i] >= again) { send_piece(i, now); s_round_again++; s_again++; }
     while (s_next < pieces() && s_next < s_have + WINDOW && s_tokens > 0) send_piece(s_next++, now);
@@ -374,7 +374,7 @@ int sfex_link_poll(void)
     }
     push_pieces();
     if ((s_ready || s_seal.on) && now - s_heard_at > QUIET_MS && now >= s_heard_at) { fail("The other player left"); return -1; }
-    if (s_is_host && s_ready && s_pings < 8) {           /* medio segundo, para saber el ping */
+    if (s_is_host && s_ready && s_pings < 8) {           /* half a second, to know the ping */
         if (!s_ready_at) s_ready_at = now;
         if (now - s_ready_at < PING_WAIT) return 0;
     }
@@ -391,7 +391,7 @@ void sfex_link_send(const uint8_t* data, size_t len)
     memcpy(s_block, data, len);
     s_have = s_next = s_again = s_round_sent = s_round_again = 0;
     s_flow_at = s_round_at = SDL_GetTicks();
-    s_rate = 400;                                        /* ~3 Mbit/s para empezar */
+    s_rate = 400;                                        /* ~3 Mbit/s to start with */
     s_tokens = 0;
 }
 int sfex_link_sent(void) { return s_is_host && s_block && s_have == pieces(); }
@@ -430,7 +430,7 @@ static GekkoNetResult** gekko_receive(int* count)
 {
     s_results = 0;
     receive(keep);
-    answer();                            /* el ultimo GOT se pudo perder */
+    answer();                            /* the last GOT may have been lost */
     *count = s_results;
     return s_result;
 }

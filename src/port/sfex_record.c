@@ -1,16 +1,16 @@
-/* sfex2p-port: grabar y reproducir peleas (.psxrpl).
+/* sfex2p-port: recording and playing back fights (.psxrpl).
  *
- * Reemplaza de psxrecomp replay_session.c, replay_file.c, replay_identity.c,
+ * It replaces psxrecomp's replay_session.c, replay_file.c, replay_identity.c,
  * replay_frontend.cpp, replay_checkpoint.cpp, replay_input_scope.c,
- * replay_recording_policy.c y netplay_state_digest.c. Cuando grabar, los nombres y el
- * menu son de sfex_replay.c. El archivo es el mismo: los de versiones anteriores se ven.
+ * replay_recording_policy.c and netplay_state_digest.c. When to record, the names and the
+ * menu belong to sfex_replay.c. The file is the same: those of earlier versions can be watched.
  *
- * Un .psxrpl es un savestate (de donde parte), las memory cards y los botones de los dos
- * jugadores en cada cuadro. Para saber si salio igual lleva ademas, cada 60 cuadros, cuatro
- * sumas del estado, y al final la firma de la memoria y el ciclo.
+ * A .psxrpl is a savestate (where it starts from), the memory cards and the buttons of both
+ * players on each frame. To know whether it came out the same it also has, every 60 frames, four
+ * checksums of the state, and at the end the signature of the memory and the cycle.
  *
- *   "PSXRTI3", 3, 12, cuadros, 0, largo de las entradas; entradas {tipo, largo, datos hasta
- *   multiplo de 4}; y por cuadro {numero, botones, palancas LY LX RY RX, 0}. */
+ *   "PSXRTI3", 3, 12, frames, 0, length of the entries; entries {type, length, data up to a
+ *   multiple of 4}; and per frame {number, buttons, sticks LY LX RY RX, 0}. */
 #include "sfex_file.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -24,7 +24,7 @@
 #include "sfex_rollback.h"
 #include "sfex_log.h"
 
-/* El sistema en que se grabo; en otro, el .exe es otro y no hay por que avisar. */
+/* The system it was recorded on; on another one, the .exe is different and there is no reason to warn. */
 static const char *replay_platform_name(void)
 {
 #if defined(__x86_64__)
@@ -50,18 +50,18 @@ static const char *replay_platform_name(void)
 #define CARD_BYTES  REPLAY_FILE_CARD_BYTES
 #define MOST_FRAMES REPLAY_FILE_MAX_FRAMES
 #define MOST_SUMS   (MOST_FRAMES / REPLAY_DIGEST_INTERVAL + 2u)
-#define KERNEL_TEXT "bios_crc32=53464b31"     /* KERNEL_ID de sfex_kernel_dispatch.c */
-#define SUMS_THAT_COUNT (REPLAY_DIGEST_AUX | REPLAY_DIGEST_EXT)   /* las otras dos incluyen la imagen y la cache simulada */
+#define KERNEL_TEXT "bios_crc32=53464b31"     /* KERNEL_ID of sfex_kernel_dispatch.c */
+#define SUMS_THAT_COUNT (REPLAY_DIGEST_AUX | REPLAY_DIGEST_EXT)   /* the other two include the picture and the simulated cache */
 
 static ReplayState s_state;
 static ReplayResult s_result;
-static int s_pair, s_takeover = 1;       /* opciones de sfex_replay.c */
+static int s_pair, s_takeover = 1;       /* options of sfex_replay.c */
 
-/* La grabacion o la repeticion en curso: nunca hay dos. */
+/* The recording or replay in progress: there are never two. */
 typedef struct {
     uint32_t frames, sums, mask;
-    ReplayWord *p1, *p2;                 /* uno por cuadro */
-    uint32_t (*sum)[5];                  /* cuadro, nucleo, imagen, sonido, resto */
+    ReplayWord *p1, *p2;                 /* one per frame */
+    uint32_t (*sum)[5];                  /* frame, core, picture, sound, rest */
     uint8_t *start, *cards;
     size_t start_len;
     char settings[REPLAY_FILE_SETTINGS_MAX + 1];
@@ -87,7 +87,7 @@ static void word_to(const ReplayWord* w, uint16_t* buttons, uint8_t stick[4])
 static int same(const ReplayWord* a, const ReplayWord* b) { return a->buttons == b->buttons && !memcmp(a->axes_ly_lx_ry_rx, b->axes_ly_lx_ry_rx, 4); }
 static const ReplayWord k_none = { 0xFFFFu, { 0x80, 0x80, 0x80, 0x80 } };
 
-/* --- sumas del estado -------------------------------------------------------------------------- */
+/* --- checksums of the state --------------------------------------------------------------------- */
 extern uint32_t i_stat, i_mask, g_psx_icache_tv[1024];
 extern uint8_t* memory_get_scratchpad_ptr(void);
 extern uint8_t* spu_get_ram_ptr(void);
@@ -131,7 +131,7 @@ uint32_t netplay_core_digest(const CPUState* cpu)
 uint32_t netplay_av_digest(void)
 {
     const uint32_t n = part(gpu_snapshot_bytes(), gpu_snapshot_write);
-    if (n >= 12u) memset(s_part + n - 12u, 0, 12);         /* la fase del cuadro no cuenta */
+    if (n >= 12u) memset(s_part + n - 12u, 0, 12);         /* the phase of the frame does not count */
     return ~add(add(~0u, s_part, n), gpu_get_vram(), 1024u * 512u * 2u);
 }
 uint32_t netplay_aux_digest(void)
@@ -169,7 +169,7 @@ static void sign(ReplayCheckpoint* out, uint32_t frame, uint64_t cycle, const ui
     }
 }
 
-/* --- el archivo -------------------------------------------------------------------------------- */
+/* --- the file ---------------------------------------------------------------------------------- */
 typedef struct { uint8_t* data; size_t len, cap; int failed; } Out;
 static void put(Out* o, const void* p, size_t n)
 {
@@ -214,7 +214,7 @@ static void write_tape(Out* o, const Tape* t, const ReplayIdentity* id)
     entry_text(o, REPLAY_TAG_PRODUCT, text);
     entry_text(o, REPLAY_TAG_SETTINGS, t->settings);
     entry(o, REPLAY_TAG_DIGESTS, &t->sums, 4, t->sum, t->sums * sizeof *t->sum);
-    if (t->p2) {                         /* por tramos iguales: casi siempre es uno solo */
+    if (t->p2) {                         /* by equal stretches: it is almost always just one */
         const size_t at = o->len;
         uint32_t runs = 0;
         put32(o, REPLAY_TAG_P2_INPUT); put32(o, 0); put32(o, 0);
@@ -240,7 +240,7 @@ static void write_tape(Out* o, const Tape* t, const ReplayIdentity* id)
     }
 }
 static void* copy(const uint8_t* p, size_t n) { void* const d = malloc(n ? n : 1u); if (d) memcpy(d, p, n); return d; }
-/* NULL o por que no se puede ver. */
+/* NULL or why it cannot be watched. */
 static const char* read_tape(const uint8_t* d, size_t len, Tape* t, ReplayIdentity* id, int* old_kernel)
 {
     static const char* const bad = "the file is damaged";
@@ -368,7 +368,7 @@ const char* replay_file_inputs(const char* path, ReplayInputs* out)
     return NULL;
 }
 
-/* --- de que juego es ------------------------------------------------------------------------------ */
+/* --- which game it is from -------------------------------------------------------------------------- */
 static char s_serial[REPLAY_FILE_TEXT], s_disc[4096];
 static ReplayContentHasher s_hash;
 static uint8_t s_disc_sum[32];
@@ -396,9 +396,9 @@ int replay_identity_current(ReplayIdentity* id, int a, int b, char* why, size_t 
     return 1;
 }
 
-/* --- reproducir --------------------------------------------------------------------------------------- */
+/* --- playing back ------------------------------------------------------------------------------------- */
 static uint32_t s_at, s_next_sum, s_div_at;
-static unsigned s_div, s_div_all;        /* sumas distintas: la primera vez y en total */
+static unsigned s_div, s_div_all;        /* different checksums: the first time and in total */
 static int s_diverged, s_armed, s_cards_in, s_settings_in, s_seat = -1, s_seat_wait;
 static ReplayWord s_p2_now;
 static char s_verdict[1024];
@@ -418,7 +418,7 @@ int  replay_session_first_divergence(uint32_t* frame, unsigned* parts)
 }
 uint32_t replay_session_position(void) { return s_at; }
 uint32_t replay_session_frames(void) { return s_state == REPLAY_PLAYING ? s_tape.frames : 0; }
-/* Rebobinar: el estado del juego ya es el de ese cuadro. */
+/* Rewinding: the game's state is already that frame's. */
 void replay_session_go_to(uint32_t at)
 {
     s_at = at;
@@ -430,7 +430,7 @@ static void end_play(ReplayResult result, const char* text)
     sfex_rewind_stop();
     static const char* const name[] = { "incomplete", "in_sync", "diverged", "stopped_by_input", "failed" };
     FILE* const f = s_verdict[0] ? fopen(s_verdict, "wb") : NULL;
-    if (f) {                             /* --replay-verdict: para pruebas */
+    if (f) {                             /* --replay-verdict: for tests */
         fprintf(f, "{\"result\": \"%s\", \"frames_played\": %u, \"frames_total\": %u, \"first_divergence_frame\": %d}\n",
                 name[result], (unsigned)s_at, (unsigned)s_tape.frames, s_diverged ? (int)s_div_at : -1);
         fclose(f);
@@ -483,7 +483,7 @@ int replay_session_play_file(const char* path)
         replay_host_osd(text, 2600);
         return 0;
     }
-    if (differs[0]) sfex_logf("sfex: repeticion: ajustes distintos a los de la grabacion: %s\n", differs);
+    if (differs[0]) sfex_logf("sfex: replay: settings differ from the recording's: %s\n", differs);
     s_p2_now = k_none;
     s_result = REPLAY_RESULT_NONE;
     s_state = REPLAY_LOADING;
@@ -529,12 +529,12 @@ static void finish_play(void)
     if (!ok) snprintf(text, sizeof text, "Replay finished (out of sync: %u RAM pages, cycle %+lld)", pages, late);
     end_play(ok ? REPLAY_RESULT_IN_SYNC : REPLAY_RESULT_OUT_OF_SYNC, text);
 }
-/* El jugador toma un lado en medio de la repeticion; del otro siguen los botones grabados. */
+/* The player takes one side in the middle of the replay; the other keeps the recorded buttons. */
 int replay_session_take_seat(int side)
 {
     if (s_state != REPLAY_PLAYING || (side != 0 && side != 1) || s_seat >= 0) return 0;
     s_seat = side;
-    s_seat_wait = 1;                     /* hasta que suelte lo que tenia apretado */
+    s_seat_wait = 1;                     /* until they release what they had pressed */
     fprintf(stdout, "replay_seat_taken: side=%d frame=%u\n", side + 1, (unsigned)s_at);
     fflush(stdout);
     return 1;
@@ -568,13 +568,13 @@ int replay_session_p2(uint16_t* buttons, uint8_t stick[4])
     return 1;
 }
 
-/* --- grabar ----------------------------------------------------------------------------------------------- */
+/* --- recording -------------------------------------------------------------------------------------------- */
 static char s_path[1024];
 static ReplayIdentity s_id;
 static uint64_t s_pads;
 static int s_stop, s_ready, s_amend;
 static ReplayWord s_p2_note;
-/* El ultimo punto donde la grabacion se puede cortar. La firma se calcula al terminar. */
+/* The last point where the recording can be cut. The signature is computed at the end. */
 static uint8_t s_ram_then[RAM_BYTES];
 static uint64_t s_cycle_then;
 static uint32_t s_frames_then;
@@ -651,7 +651,7 @@ static void finish_record(void)
     drop(&s_tape);
     replay_host_osd(text, 2200);
 }
-/* Cargar un estado corta la linea de tiempo: se guarda hasta el ultimo punto. */
+/* Loading a state cuts the timeline: what goes up to the last point is saved. */
 void replay_session_on_state_restore(void)
 {
     if (s_state != REPLAY_RECORDING) return;
@@ -676,7 +676,7 @@ static int start_ready(void)
     fflush(stdout);
     return 1;
 }
-/* Antes de leer los controles: el cuadro anterior ya termino. */
+/* Before reading the controllers: the previous frame already ended. */
 void replay_session_prepare_record_boundary(void)
 {
     s_amend = 0;
@@ -708,7 +708,7 @@ static void record_frame(uint16_t buttons, const uint8_t stick[4])
     s_ready = 0;
 }
 void replay_session_note_p2(uint16_t buttons, const uint8_t stick[4]) { word_from(&s_p2_note, buttons, stick); }
-/* Se volvieron a leer los controles para este mismo cuadro. */
+/* The controllers were read again for this same frame. */
 void replay_session_amend_boundary(uint16_t b1, const uint8_t st1[4], uint16_t b2, const uint8_t st2[4])
 {
     if (s_state != REPLAY_RECORDING || !s_amend || !s_tape.frames) return;
@@ -722,10 +722,10 @@ void replay_session_shutdown(void)
     else if (s_state != REPLAY_IDLE) end_play(s_seat >= 0 ? REPLAY_RESULT_TAKEN_OVER : REPLAY_RESULT_NONE, NULL);
 }
 
-/* --- una vez por cuadro, desde main.cpp ------------------------------------------------------------------------- */
+/* --- once per frame, from main.cpp ------------------------------------------------------------------------------- */
 static int s_configured, s_exit, s_fast, s_fast_before = -1;
 static uint64_t s_frame = UINT64_MAX;
-static char s_play_first[1024];          /* --replay archivo */
+static char s_play_first[1024];          /* --replay file */
 int      replay_frontend_configured(void) { return s_configured; }
 static void normal_speed(void) { if (s_fast_before >= 0) replay_host_set_fast_forward(s_fast_before); s_fast_before = -1; }
 void replay_frontend_shutdown(void)
@@ -753,7 +753,7 @@ void replay_frontend_configure(const ReplayFrontendConfig* c)
 int replay_frontend_prepare(uint16_t live, const uint8_t stick[4], uint16_t* buttons, uint8_t out[4])
 {
     if (!s_configured) return 0;
-    if (sfex_rewind_pending()) return 0;  /* este cuadro se descarta */
+    if (sfex_rewind_pending()) return 0;  /* this frame is discarded */
     s_frame++;
     if (s_play_first[0]) {
         const int ok = replay_session_play_file(s_play_first);
@@ -786,5 +786,5 @@ void replay_frontend_observe(uint16_t buttons, const uint8_t stick[4])
     was_playing = playing;
 }
 
-/* --- lo que pregunta main.cpp y el port no usa ---------------------------------------------------------------------- */
-int  replay_recording_requested(void) { return 0; }      /* grabar desde el arranque */
+/* --- what main.cpp asks and the port does not use ------------------------------------------------------------------- */
+int  replay_recording_requested(void) { return 0; }      /* record from the start */

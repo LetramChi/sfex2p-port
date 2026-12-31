@@ -1,4 +1,4 @@
-/* sfex2p-port: que tecla es cada boton de los jugadores, keybinds.ini (sfex_keybinds.c). */
+/* sfex2p-port: which key is each of the players' buttons, keybinds.ini (sfex_keybinds.c). */
 #ifndef SFEX_KEYBINDS_H
 #define SFEX_KEYBINDS_H
 #include <stdint.h>

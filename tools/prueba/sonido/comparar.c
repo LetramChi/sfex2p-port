@@ -1,8 +1,8 @@
-/* Pasa por sfex_sound.c lo que el juego le pidio al sonido (grabado con sus tiempos
- * desde un build con spu.c original) y compara cada muestra y cada lectura.
+/* Passes through sfex_sound.c what the game asked of the sound (recorded with its timing
+ * from a build with the original spu.c) and compares each sample and each read.
  *   cc -O2 -DPSX_MAX_PLAYERS=2 -Isrc/port -Ipsxrecomp/runtime/include \
  *      tools/prueba/sonido/comparar.c src/port/sfex_sound.c -o comparar && ./comparar x   (x.log, x.pcm)
- * Registros del .log: u64 ciclo, u8 tipo, u32 a, u32 b y datos. */
+ * Records of the .log: u64 cycle, u8 type, u32 a, u32 b and data. */
 #include "spu.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,7 +23,7 @@ int main(int argc, char** argv)
         FILE* log = fopen(name, "rb");
         snprintf(name, sizeof(name), "%s.pcm", argv[k]);
         FILE* pcm = fopen(name, "rb");
-        if (!log || !pcm) { fprintf(stderr, "falta %s\n", name); return 2; }
+        if (!log || !pcm) { fprintf(stderr, "%s is missing\n", name); return 2; }
         uint64_t total = 0, bad = 0, reads = 0, bad_reads = 0, loud = 0, first = 0;
         uint8_t op;
         uint32_t a, b;
@@ -40,13 +40,13 @@ int main(int argc, char** argv)
             case 'd': spu_dma_write(a); break;
             case 'e': spu_dma_read(); break;
             case 'p': spu_cd_audio_push((int16_t*)data, (int)a); break;
-            case 'S': {     /* se grabo con muestras pendientes: van desde el ciclo anterior */
+            case 'S': {     /* it was recorded with pending samples: they go from the previous cycle */
                 const uint64_t now = s_now;
                 uint32_t owed;
                 memcpy(&owed, data + a - 4u, 4);
                 memset(data + a - 4u, 0, 4);
                 s_now -= owed;
-                if (!spu_snapshot_read(data, a)) printf("no abre un estado de %u bytes\n", a);
+                if (!spu_snapshot_read(data, a)) printf("does not open a state of %u bytes\n", a);
                 memcpy(spu_get_ram_ptr(), data + a, 524288u);
                 s_now = now;
                 break;
@@ -63,8 +63,8 @@ int main(int argc, char** argv)
                 total += n;
             }
         }
-        printf("%s: %.0f s, %llu muestras con sonido, %llu distintas (primera %llu); "
-               "%llu lecturas, %llu distintas\n", argv[k], total / 44100.0, (unsigned long long)loud,
+        printf("%s: %.0f s, %llu samples with sound, %llu different (first %llu); "
+               "%llu reads, %llu different\n", argv[k], total / 44100.0, (unsigned long long)loud,
                (unsigned long long)bad, (unsigned long long)first, (unsigned long long)reads,
                (unsigned long long)bad_reads);
         bad_all |= bad || bad_reads;

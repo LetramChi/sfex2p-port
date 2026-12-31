@@ -1,5 +1,5 @@
-/* sfex2p-port: estados guardados (sfex_state.c). Se piden desde cualquier parte y se hacen en el
- * proximo punto en que el juego se puede cortar. */
+/* sfex2p-port: save states (sfex_state.c). They are requested from anywhere and done at the
+ * next point where the game can be cut. */
 #ifndef SFEX_STATE_H
 #define SFEX_STATE_H
 #include <stddef.h>
@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-/* --- ranuras: las 12 del visor (F7) y la rapida (F5) --- */
+/* --- slots: the viewer's 12 (F7) and the quick one (F5) --- */
 #define SAVESTATE_SLOTS 12
 #define SAVESTATE_QUICK_SLOT SAVESTATE_SLOTS
 #define SAVESTATE_THUMB_W 128
@@ -29,7 +29,7 @@ int savestate_request_load_blob_quiet(const void* data, size_t size);
 int savestate_request_anchor(void);
 int savestate_take_anchor(uint8_t** data, size_t* size, uint8_t* cards, uint32_t* mask);
 int savestate_pending(void);
-extern int g_psx_savestate_pending;           /* sfex_irq.c: hay algo que hacer */
+extern int g_psx_savestate_pending;           /* sfex_irq.c: there is something to do */
 typedef struct PSXSavestateStatus {
     uint32_t generation;
     int pending, last_ok, last_load, last_slot;
@@ -41,7 +41,7 @@ void psx_frontend_on_savestate_notify(int is_load, int slot, int ok);
 void psx_frontend_on_savestate_refused(int is_load, int slot, const char *reason);
 void savestate_poll(CPUState* cpu, uint32_t resume_pc);
 
-/* --- el estado en memoria: bloques con numero, en este orden --- */
+/* --- the state in memory: numbered blocks, in this order --- */
 #define BOOT_STATE_MAGIC   0x50535842u
 enum {
     BS_SEC_CPU_EXEC   = 0x17,
@@ -78,18 +78,18 @@ typedef int (*BootStateResumeAccept)(uint32_t pc);
 int boot_state_load_buffer_checked(const uint8_t* file, size_t file_len,
                                    uint32_t bios_checksum, uint32_t entry_pc, CPUState* cpu, BootStateResumeAccept accept);
 
-/* Un estado sin la memoria del juego, la de video ni la de sonido (sfex_rollback.c). */
+/* A state without the game's memory, the video's or the sound's (sfex_rollback.c). */
 int  sfex_state_rest_save(const CPUState* cpu, uint8_t** data, size_t* cap, size_t* len);
 int  sfex_state_rest_load(const uint8_t* data, size_t len, CPUState* cpu);
 void sfex_state_rest_diff(const uint8_t* a, size_t a_len, const uint8_t* b, size_t b_len, char* out, size_t room);
 
-/* Trabajo en el punto donde se guarda o se carga (sfex_rollback.c). */
+/* Work at the point where it is saved or loaded (sfex_rollback.c). */
 typedef struct {
     int  (*due)(void);
     void (*poll)(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t));
 } SfexStateProbe;
 extern const SfexStateProbe* g_sfex_state_probe;
-void sfex_state_wake(void);              /* hay algo que hacer ahi */
+void sfex_state_wake(void);              /* there is something to do there */
 
 #ifdef __cplusplus
 }

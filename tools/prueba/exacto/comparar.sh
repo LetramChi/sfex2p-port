@@ -1,5 +1,5 @@
 #!/bin/bash
-# comparar.sh [millones de pasos] : pgxp.cpp + gte.cpp de psxrecomp contra sfex_exact.c + sfex_gte.c
+# comparar.sh [millions of steps] : psxrecomp's pgxp.cpp + gte.cpp against sfex_exact.c + sfex_gte.c
 set -e
 cd "$(dirname "$0")/../../.."
 T=${TMPDIR:-/tmp}/sfex_exacto; mkdir -p "$T"
@@ -9,7 +9,7 @@ g++ -std=c++20 $D $I -c psxrecomp/runtime/src/gte.cpp -o "$T/v1.o"
 g++ -std=c++20 $D $I -c psxrecomp/runtime/src/pgxp.cpp -o "$T/v2.o"
 gcc -std=gnu11 $D $I -c src/port/sfex_gte.c -o "$T/n1.o"
 gcc -std=gnu11 $D $I -c src/port/sfex_exact.c -o "$T/n2.o"
-for f in n1 n2; do      # los nombres nuevos que se repiten llevan new_ delante
+for f in n1 n2; do      # new names that repeat get new_ in front
     objcopy $(nm "$T/$f.o" | awk '$2=="T" && $3~/^gte_/{print "--redefine-sym " $3 "=new_" $3}') "$T/$f.o"
 done
 g++ -std=c++20 $D $I tools/prueba/exacto/comparar.cpp "$T"/{v1,v2,n1,n2}.o -o "$T/comparar"

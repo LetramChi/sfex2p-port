@@ -1,8 +1,8 @@
-/* sfex2p-port: lo propio de este juego para room.c y meet.c, que son los mismos de KOF XI United. */
+/* sfex2p-port: what belongs to this game for room.c and meet.c, which are the same as in KOF XI United. */
 #ifndef PORT_RELEASE_H
 #define PORT_RELEASE_H
-#define RELEASE     SFEX_NET_BUILD      /* la revision del port (CMakeLists.txt): hasta 15 letras */
-#define ROOM_GAME   "SFEX2Plus "        /* para el servidor de codigos, que sirve a varios juegos */
-#define ROOM_MARK   "SXR2"              /* en la red de la casa, para no ver salas de otro juego */
-#define ROOM_ROUTER "Street Fighter EX2 Plus"      /* el nombre del puerto abierto, en la pagina del router */
+#define RELEASE     SFEX_NET_BUILD      /* the port's revision (CMakeLists.txt): up to 15 letters */
+#define ROOM_GAME   "SFEX2Plus "        /* for the code server, which serves several games */
+#define ROOM_MARK   "SXR2"              /* on the house network, so as not to see rooms from another game */
+#define ROOM_ROUTER "Street Fighter EX2 Plus"      /* the name of the opened port, on the router's page */
 #endif

@@ -1,14 +1,14 @@
-/* sfex_gpu.c - las ordenes de dibujo del juego.
+/* sfex_gpu.c - the game's drawing commands.
  *
- * Reemplaza gpu.c de psxrecomp (9.100 lineas: el chip de video completo mas
- * pantalla ancha, peliculas y diagnosticos de otros juegos). El juego arma listas
- * de ordenes (poligonos, rectangulos, lineas, copias y texturas) y aqui se traducen
- * a llamadas al que dibuja (sfex_draw.h). Medido en peleas, menus, bonus y Director: no lee
- * de vuelta la memoria de video ni usa color de 24 bits; si lo hiciera queda en
+ * It replaces psxrecomp's gpu.c (9,100 lines: the whole video chip plus
+ * widescreen, movies and diagnostics for other games). The game builds lists
+ * of commands (polygons, rectangles, lines, copies and textures) and here they are translated
+ * to calls to whoever draws (sfex_draw.h). Measured in fights, menus, bonus and Director: it does not read
+ * video memory back nor use 24-bit color; if it did, it would be written to
  * sfex_port.log.
  *
- * Se conservan los nombres gpu_* porque por ahi entran las escrituras del codigo
- * traducido, los estados guardados y la presentacion en pantalla. */
+ * The gpu_* names are kept because the writes of the translated code,
+ * the save states and the presentation on screen come in through there. */
 #include "../net/sfex_net.h"
 #include "sfex_console.h"
 
@@ -21,7 +21,7 @@
 
 #include <string.h>
 
-/* El chip no dibuja lo que mide mas de 1023 x 511. */
+/* The chip does not draw what measures more than 1023 x 511. */
 static int too_big(const int32_t* x, const int32_t* y, int n)
 {
     int32_t x0 = x[0], x1 = x0, y0 = y[0], y1 = y0;
@@ -41,7 +41,7 @@ static int line_too_big(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 #define NO_ADDR   0xFFFFFFFFu
 #define VRAM_W    1024u
 #define VRAM_H    512u
-#define FULL_QUAD 256               /* ancho minimo de una franja que se sube */
+#define FULL_QUAD 256               /* minimum width of a band that is raised */
 
 extern int      gl_renderer_pgxp_render_wanted(void);
 
@@ -51,38 +51,38 @@ typedef struct Vertex { int32_t x, y; int u, v; uint32_t color; int word; } Vert
 
 static uint16_t s_vram[VRAM_W * VRAM_H];
 
-/* Orden en curso. */
+/* Command in progress. */
 static uint32_t s_cmd[16];
 static uint32_t s_state;
 static int32_t  s_have, s_need;
-static uint32_t s_next_addr = NO_ADDR, s_addr = NO_ADDR;    /* de donde salio en la memoria */
+static uint32_t s_next_addr = NO_ADDR, s_addr = NO_ADDR;    /* where it came from in memory */
 static uint64_t s_words, s_count_nop, s_count_fill, s_count_draw, s_count_env, s_count_copy;
 
-/* Ajustes de dibujo (E1 a E6). */
+/* Drawing settings (E1 to E6). */
 static uint32_t s_page_x, s_page_y, s_blend, s_page_depth, s_dither, s_to_display;
 static uint32_t s_window, s_mask_set, s_mask_check;
 static uint32_t s_left, s_top, s_right, s_bottom;
 static int32_t  s_off_x, s_off_y;
 
-/* Pantalla (GP1). */
+/* Screen (GP1). */
 static uint32_t s_hres, s_hres368, s_vres, s_pal, s_deep, s_interlace, s_reverse, s_field;
 static uint32_t s_off = 1, s_dma, s_line, s_irq;
 static uint32_t s_show_x, s_show_y, s_h1, s_h2, s_v1, s_v2;
 static uint32_t s_answer, s_answer_bus;
 static uint32_t s_power_on_pal;
 
-/* Linea de varios puntos (4C). */
+/* Line with several points (4C). */
 static uint16_t s_line_color, s_line_prev_color;
 static int32_t  s_line_x, s_line_y, s_line_semi, s_line_step;
 
-/* Textura que se esta enviando (A0). */
+/* Texture being sent (A0). */
 static uint16_t s_up_x, s_up_y, s_up_w, s_up_h, s_up_col, s_up_row;
 static uint32_t s_up_left;
 static uint16_t s_up_pixels[VRAM_W * VRAM_H];
 static uint16_t s_rd_x, s_rd_y, s_rd_w, s_rd_h, s_rd_col, s_rd_row;
 static int32_t  s_rd_active;
 
-/* Pedidos del port: filas de arriba que el original recortaba y paginas enteras. */
+/* Requests from the port: top lines the original cut off, and whole pages. */
 static uint32_t s_show_a, s_show_b, s_show_h, s_show_rows;
 static int      s_whole_pages;
 
@@ -94,7 +94,7 @@ static uint16_t rgb15(uint32_t c)
 }
 static int32_t signed11(uint32_t v) { return (int32_t)((v & 0x7FF) ^ 0x400) - 0x400; }
 
-/* --- filas de arriba reveladas (psx_mod_set_reveal_top_rows) ---------------------------- */
+/* --- revealed top lines (psx_mod_set_reveal_top_rows) -------------------------------- */
 void gpu_set_reveal_top_rows(int top_a, int top_b, int height, int rows)
 {
     s_show_a = (uint32_t)top_a;
@@ -106,11 +106,11 @@ void gpu_set_whole_page_rects(int on) { s_whole_pages = on != 0; }
 
 static int is_top(uint32_t y) { return s_show_rows && (y == s_show_a || y == s_show_b); }
 
-/* `y` es el borde de arriba original del cuadro donde se esta dibujando. */
+/* `y` is the original top edge of the frame being drawn on. */
 static int starts_at_top(int32_t y) { return y >= 0 && is_top((uint32_t)y) && s_top + s_show_rows == (uint32_t)y; }
 
-/* Una franja sin textura (titulo de menu, filtro) de media pantalla o mas que nace
- * en ese borde: se sube para cubrir las filas reveladas. */
+/* A band without a texture (menu title, filter) half a screen wide or more that starts
+ * at that edge: it is raised to cover the revealed lines. */
 static void raise_band(Vertex* v)
 {
     int first = -1, second = -1;
@@ -131,7 +131,7 @@ static void raise_band(Vertex* v)
     v[second].y -= (int32_t)s_show_rows;
 }
 
-/* --- PGXP: posiciones y profundidad exactas, si estan activas ---------------------------- */
+/* --- PGXP: exact positions and depth, if active ------------------------------------------- */
 static uint32_t word_addr(const Vertex* v) { return s_addr == NO_ADDR ? NO_ADDR : s_addr + (uint32_t)v->word * 4u; }
 
 static void precise(const Vertex* const t[3])
@@ -168,8 +168,8 @@ static void perspective(const Vertex* const t[3])
     sfex_draw->set_q(q);
 }
 
-/* Las cuatro esquinas vienen exactas del calculo 3D: es parte del escenario, no un
- * dibujo plano, aunque calce en un rectangulo. */
+/* The four corners come exact from the 3D math: it is part of the stage, not a
+ * flat drawing, even if it fits a rectangle. */
 static int is_scenery(const Vertex* v)
 {
     if (!sfex_exact_on || s_addr == NO_ADDR) return 0;
@@ -182,7 +182,7 @@ static int is_scenery(const Vertex* v)
     return 1;
 }
 
-/* --- dibujo ------------------------------------------------------------------------------- */
+/* --- drawing ------------------------------------------------------------------------------- */
 static int outside(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
     return x1 < (int32_t)s_left || x0 > (int32_t)s_right || y1 < (int32_t)s_top || y0 > (int32_t)s_bottom;
@@ -200,14 +200,14 @@ static int polygon_outside(const Vertex* v, int n)
 }
 static uint16_t page(void) { return (uint16_t)(s_page_x | s_page_y << 4 | s_blend << 5 | s_page_depth << 7); }
 
-/* Una textura que llega al borde de su pagina guarda 255 donde va 256. */
+/* A texture that reaches the edge of its page stores 255 where 256 goes. */
 static void whole_page(int* a, int* b, int size)
 {
     if (*b == 255 && size == 256 - *a) *b = 256;
-    else if (*a == 255 && size == 256 - *b) *b -= 1;        /* espejada */
+    else if (*a == 255 && size == 256 - *b) *b -= 1;        /* mirrored */
 }
 
-/* Cuatro puntas que forman un rectangulo derecho, en la pantalla y en la textura. */
+/* Four corners forming a straight rectangle, on the screen and in the texture. */
 static int textured_rect(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint16_t tpage, int raw)
 {
     if (v[0].y != v[1].y || v[2].y != v[3].y || v[0].x != v[2].x || v[1].x != v[3].x ||
@@ -228,8 +228,8 @@ static int textured_rect(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint
     return 1;
 }
 
-/* Un cuadrilatero sin textura que es un rectangulo se dibuja entero: en dos
- * triangulos, uno transparente mezclaria dos veces la diagonal. */
+/* A quad without a texture that is a rectangle is drawn whole: as two
+ * triangles, a transparent one would blend the diagonal twice. */
 static int flat_rect(const Vertex* v, int32_t* x, int32_t* y, int* w, int* h)
 {
     int32_t x0 = v[0].x, x1 = x0, y0 = v[0].y, y1 = y0;
@@ -268,8 +268,8 @@ static void triangle(const Vertex* a, const Vertex* b, const Vertex* c, int text
     }
 }
 
-/* Intro, el tigre y el dragon: las dos primeras filas de la imagen traen restos de otra textura. El
- * original las recortaba con las 12 de arriba; aqui se tapan con la tercera. */
+/* Intro, the tiger and the dragon: the first two rows of the image bring leftovers of another texture. The
+ * original cut them off with the top 12; here they are covered with the third one. */
 static void stray_rows(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint16_t tpage, int raw)
 {
     if (!s_show_rows || clut_x != 256 || clut_y != 506 || (tpage & 0x1E) != 0x1C || v[0].y != (int32_t)s_top || v[1].y != v[0].y ||
@@ -278,7 +278,7 @@ static void stray_rows(const Vertex* v, uint16_t clut_x, uint16_t clut_y, uint16
         sfex_draw->tex_rect(v[0].x, v[0].y + i, 256, 1, v[0].u, 2, v[1].u, 3, v[0].color, clut_x, clut_y, tpage, raw);
 }
 
-/* 20..3F: 3 o 4 puntas, con o sin textura, de un color o con degradado. */
+/* 20..3F: 3 or 4 corners, with or without a texture, in one color or with a gradient. */
 static void polygon(uint32_t op)
 {
     const int raw = op & 1, semi = op >> 1 & 1, textured = op >> 2 & 1, quad = op >> 3 & 1, shaded = op >> 4 & 1;
@@ -301,18 +301,18 @@ static void polygon(uint32_t op)
         clut_x = (uint16_t)((clut & 0x3F) * 16);
         clut_y = (uint16_t)(clut >> 6 & (VRAM_H - 1));
         tpage = (uint16_t)(word & 0x1FF);
-        s_page_x = word & 15;                       /* queda para los rectangulos que sigan */
+        s_page_x = word & 15;                       /* stays for the rectangles that follow */
         s_page_y = word >> 4 & 1;
         s_blend = word >> 5 & 3;
         s_page_depth = word >> 7 & 3;
     }
-    /* El chip descarta los triangulos demasiado grandes. */
+    /* The chip discards triangles that are too large. */
     const int skip_a = too_big(px, py, 3);
     const int skip_b = !quad || too_big(px + 1, py + 1, 3);
     if (skip_a && skip_b) return;
 
     if (quad && !textured && !shaded && v[0].x == v[2].x && v[1].x == v[3].x && v[0].y == v[1].y &&
-        v[2].y == v[3].y && v[0].x <= 0 && v[0].y <= 0) {   /* un filtro sobre toda la pantalla */
+        v[2].y == v[3].y && v[0].x <= 0 && v[0].y <= 0) {   /* a filter over the whole screen */
         GpuDisplayInfo d;
         gpu_get_display_info(&d);
         if (v[1].x >= (int32_t)(d.width ? d.width : 320u) && v[2].y >= (int32_t)(d.height ? d.height : 240u)) {
@@ -344,7 +344,7 @@ static void polygon(uint32_t op)
     if (quad && textured) stray_rows(v, clut_x, clut_y, tpage, raw);
 }
 
-/* 60..7F: rectangulos y sprites. */
+/* 60..7F: rectangles and sprites. */
 static void rectangle(uint32_t op)
 {
     static const int k_size[4] = { 0, 1, 8, 16 };
@@ -371,8 +371,8 @@ static void rectangle(uint32_t op)
     const uint32_t clut = s_cmd[2] >> 16, color = s_cmd[0] & 0xFFFFFFu;
     const uint16_t clut_x = (uint16_t)((clut & 0x3F) * 16), clut_y = (uint16_t)(clut >> 6 & (VRAM_H - 1));
     if (!fixed && (uint32_t)h == s_show_h && starts_at_top(y)) {
-        /* Un fondo de alto completo cubre tambien las filas reveladas: si la textura se
-         * repite parte antes; si es una imagen, se estira. */
+        /* A full-height background also covers the revealed lines: if the texture
+         * repeats it starts earlier; if it is an image, it is stretched. */
         const int up = (int)s_show_rows;
         const uint32_t mask = s_window >> 5 & 0x1F;
         if (!mask) {
@@ -387,7 +387,7 @@ static void rectangle(uint32_t op)
     sfex_draw->tex_rect(x, y, w, h, u, v, u + w, v + h, color, clut_x, clut_y, page(), raw);
 }
 
-/* 40..47 y 50..57: una linea suelta. */
+/* 40..47 and 50..57: a single line. */
 static void line(uint32_t op)
 {
     const int shaded = op >> 4 & 1;
@@ -403,8 +403,8 @@ static void line(uint32_t op)
     sfex_draw->line(x0, y0, rgb15(s_cmd[0]), x1, y1, rgb15(s_cmd[shaded ? 2 : 0]), shaded);
 }
 
-/* 48..4F y 58..5F: linea de varios puntos, hasta la marca de fin. La marca solo vale
- * desde el tercer punto. s_line_step: puntos leidos; con degradado, 1 y 3 = viene un color. */
+/* 48..4F and 58..5F: a line with several points, up to the end mark. The mark only counts
+ * from the third point. s_line_step: points read; with a gradient, 1 and 3 = a color comes next. */
 static void polyline(uint32_t word)
 {
     const int end = (word & 0xF000F000u) == 0x50005000u;
@@ -429,7 +429,7 @@ static void polyline(uint32_t word)
     s_line_y = y;
 }
 
-/* --- memoria de video ---------------------------------------------------------------------- */
+/* --- video memory -------------------------------------------------------------------------- */
 static void fill(void)
 {
     uint32_t y = s_cmd[1] >> 16 & (VRAM_H - 1), h = s_cmd[2] >> 16 & (VRAM_H - 1);
@@ -459,11 +459,11 @@ static void area(uint16_t* x, uint16_t* y, uint16_t* w, uint16_t* h)
     *w = (uint16_t)(s_cmd[2] & 0x3FF ? s_cmd[2] & 0x3FF : VRAM_W);
     *h = (uint16_t)(s_cmd[2] >> 16 & (VRAM_H - 1) ? s_cmd[2] >> 16 & (VRAM_H - 1) : VRAM_H);
 }
-/* En red. Antes de cada pelea el juego se guarda una foto de la pantalla (la de VS) y despues la vuelve
- * a subir. Esos pixeles quedarian en su memoria, que tiene que ser igual en los dos PC, y dependen de
- * la tarjeta y de si el cuadro se dibujo o se rehizo sin imagen. Entonces recibe una marca, cada par de
- * pixeles dice de donde salio, y al subirla se cambia por la foto de este PC (el juego le prende el bit
- * 15 a cada pixel: se respeta). */
+/* Online. Before each fight the game keeps a photo of the screen (the VS one) and later uploads it
+ * again. Those pixels would stay in its memory, which has to be the same on both PCs, and they depend on
+ * the card and on whether the frame was drawn or redone without a picture. So it gets a mark, each pair of
+ * pixels says where it came from, and on uploading it is swapped for this PC's photo (the game sets bit
+ * 15 on each pixel: that is respected). */
 enum { SHOT_W = 512, SHOT_H = 480 };
 static uint16_t s_shot[SHOT_H][SHOT_W];
 static int in_shot(int x, int y) { return x < SHOT_W && y < SHOT_H; }
@@ -473,12 +473,12 @@ static void shot_take(int x, int y, int w, int h)
     for (int r = y; r < y + h && r < SHOT_H; r++)
         for (int c = x; c < x + w && c < SHOT_W; c++) s_shot[r][c] = sfex_draw->read(c, r);
 }
-static int shot_give(uint16_t* p, int n)                  /* una fila que sube el juego */
+static int shot_give(uint16_t* p, int n)                  /* a row the game uploads */
 {
     int given = 0;
     for (int i = 0; i + 1 < n; ) {
         const int y = p[i] & 0x1FF, x = (p[i + 1] & 0xFF) * 2;
-        int run = 0;                                      /* cuantos seguidos: una textura puede parecerse en dos */
+        int run = 0;                                      /* how many in a row: a texture can look alike in two */
         while (i + run + 1 < n && x + run < SHOT_W && y < SHOT_H && 
                (p[i + run] & 0x7FFF) == shot_mark(0, y) && (p[i + run + 1] & 0x7FFF) == shot_mark(x + run + 1, y)) run += 2;
         if (run < 16) run = 0;
@@ -528,7 +528,7 @@ static void upload(uint32_t word)
 static void read_begin(void)
 {
     static int s_told;
-    if (!s_told++) sfex_logf("sfex: el juego leyo la memoria de video\n");
+    if (!s_told++) sfex_logf("sfex: the game read the video memory\n");
     area(&s_rd_x, &s_rd_y, &s_rd_w, &s_rd_h);
     s_rd_col = s_rd_row = 0;
     s_rd_active = 1;
@@ -550,7 +550,7 @@ uint32_t gpu_read_gpuread(void)
     return word;
 }
 
-/* --- ordenes ----------------------------------------------------------------------------------- */
+/* --- commands ---------------------------------------------------------------------------------- */
 static void set_area(void) { sfex_draw->set_area((int)s_left, (int)s_top, (int)s_right, (int)s_bottom); }
 
 static void setting(uint32_t op, uint32_t v)
@@ -592,7 +592,7 @@ static void setting(uint32_t op, uint32_t v)
     }
 }
 
-/* Palabras de cada orden; -1 = linea de varios puntos. */
+/* Words of each command; -1 = line with several points. */
 static int command_words(uint32_t op)
 {
     static const uint8_t k_rect[4] = { 3, 2, 2, 2 };
@@ -659,7 +659,7 @@ void gpu_write_gp0(uint32_t word)
     execute();
 }
 
-/* Un nodo de la lista de dibujo: casi siempre ordenes completas. */
+/* A node of the drawing list: almost always whole commands. */
 void gpu_submit_gp0_node(uint32_t addr, uint32_t count, const uint32_t* words)
 {
     for (uint32_t at = 0; at < count;) {
@@ -680,7 +680,7 @@ void gpu_submit_gp0_node(uint32_t addr, uint32_t count, const uint32_t* words)
     }
 }
 
-/* --- pantalla ------------------------------------------------------------------------------------ */
+/* --- screen -------------------------------------------------------------------------------------- */
 static void reset(int clear)
 {
     if (clear) {
@@ -741,7 +741,7 @@ static void set_display_mode(uint32_t v)
     if (!s_interlace) s_field = 0;
     (void)psx_video_timing_set_pal((int)s_pal);
     if (display_mode() == before) return;
-    if (s_deep) sfex_logf("sfex: el juego pidio video de 24 bits\n");
+    if (s_deep) sfex_logf("sfex: the game asked for 24-bit video\n");
 }
 static void get_info(uint32_t which)
 {
@@ -751,7 +751,7 @@ static void get_info(uint32_t which)
     case 4: s_answer = (s_answer_bus & 0xFFF00000u) | s_right | s_bottom << 10; break;
     case 5: s_answer = (s_answer_bus & 0xFFC00000u) | ((uint32_t)s_off_x & 0x7FF) |
                        ((uint32_t)s_off_y & 0x7FF) << 11; break;
-    case 7: s_answer = 2; break;        /* version del chip */
+    case 7: s_answer = 2; break;        /* the chip's version */
     case 8: s_answer = 0; break;
     default: return;
     }
@@ -785,14 +785,14 @@ void gpu_write_gp1(uint32_t v)
     case 8: set_display_mode(v); break;
     default:
         if (op >= 0x10 && op < 0x20) get_info(v & 15);
-        else sfex_logf("sfex: orden de pantalla desconocida: %08X\n", (unsigned)v);
+        else sfex_logf("sfex: unknown screen command: %08X\n", (unsigned)v);
     }
 }
 
 uint32_t gpu_read_gpustat(void)
 {
     uint32_t odd = s_line;
-    if (s_interlace && s_vres) {        /* 0 mientras dura el retorno vertical */
+    if (s_interlace && s_vres) {        /* 0 while the vertical blank lasts */
         const uint32_t lines = s_pal ? 314u : 263u;
         const uint32_t start = s_v1 < lines ? s_v1 : lines, end = s_v2 < lines ? s_v2 : lines;
         const uint64_t phase = interrupts_get_cycles_since_vblank();
@@ -814,7 +814,7 @@ void gpu_get_display_info(GpuDisplayInfo* out)
         w = ((s_h2 - s_h1) / clock + 2u) & ~3u;
         if (!w) w = 4;
     }
-    /* Las lineas pedidas que caen dentro de la pantalla, y cuanto se corren del centro. */
+    /* The requested lines that fall inside the screen, and how far they are from the center. */
     const int first = s_pal ? 20 : 16, last = s_pal ? 308 : 256, middle = s_pal ? 0xA3 : 0x88;
     const int y1 = (int)s_v1 < first ? first : (int)s_v1 > last ? last : (int)s_v1;
     const int y2 = (int)s_v2 < first ? first : (int)s_v2 > last ? last : (int)s_v2;
@@ -844,7 +844,7 @@ void gpu_get_gp0_stats(uint64_t* nop, uint64_t* fills, uint64_t* draw, uint64_t*
     *copies = s_count_copy;
 }
 
-/* --- un cuadro (VBlank) ------------------------------------------------------------------------------ */
+/* --- a frame (VBlank) ------------------------------------------------------------------------------- */
 void gpu_set_vblank_callback(gpu_vblank_cb present) { s_present = present; }
 
 void gpu_vblank_tick(void)
@@ -854,13 +854,13 @@ void gpu_vblank_tick(void)
     sfex_options_vblank();
     psx_irq_raise(0, 0);
     if (!s_present) return;
-    if (sfex_rollback_frame_begin() || g_sfex_resimulating) return;                        /* sin imagen ni teclado: ya pasaron */
+    if (sfex_rollback_frame_begin() || g_sfex_resimulating) return;                        /* no picture or keyboard: they already went by */
     s_present();
     sfex_rollback_frame_end();
 }
 
-/* --- estados guardados ---------------------------------------------------------------------------------
- * El mismo formato que escribia gpu.c; `skip` es lo que aqui no existe. */
+/* --- save states ---------------------------------------------------------------------------------------
+ * The same format gpu.c wrote; `skip` is what does not exist here. */
 
 #include "sfex_wire.h"
 
@@ -918,7 +918,7 @@ static void registers(Wire* s)
     w32(s, &s_up_left);
     i32(s, &s_rd_active);
     for (int i = 0; i < 6; i++) w16(s, rd[i]);
-    skip(s, 1, 0);                      /* video de 24 bits */
+    skip(s, 1, 0);                      /* 24-bit video */
     skip(s, 1, 0x200);
     skip(s, 1, 0);
     w32(s, &s_answer_bus);
@@ -943,7 +943,7 @@ int gpu_snapshot_read(const uint8_t* in, uint32_t len)
     if (!in || len != gpu_snapshot_bytes()) return 0;
     pst_r_init(&s.r, in, len);
     registers(&s);
-    if (s_have < 0 || s_have > 15) s_have = 0;      /* un archivo danado no escribe fuera de s_cmd */
+    if (s_have < 0 || s_have > 15) s_have = 0;      /* a damaged file does not write outside s_cmd */
     if (s_need < 0 || s_need > 16) s_need = 0;
     if (s_state > POLYLINE_SHADED) s_state = IDLE;
     s_hres &= 3u;

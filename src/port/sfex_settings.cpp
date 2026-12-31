@@ -1,9 +1,9 @@
-/* sfex_settings.cpp - ver sfex_settings.h
+/* sfex_settings.cpp - see sfex_settings.h
  *
- * Reemplaza config_loader.cpp de psxrecomp (4.000 lineas que leen game.toml,
- * settings.toml y la configuracion del traductor), host_enhancements.c y las paginas
- * de ajustes de su launcher. Lo propio de este juego ya no se lee de game.toml: es el
- * valor de fabrica de cada fila de kSettings, o esta en sfex_host.cpp. */
+ * It replaces psxrecomp's config_loader.cpp (4,000 lines that read game.toml,
+ * settings.toml and the translator's configuration), host_enhancements.c and the settings
+ * pages of its launcher. What belongs to this game is no longer read from game.toml: it is the
+ * default value of each row of kSettings, or it is in sfex_host.cpp. */
 #include "sfex_settings.h"
 
 #include "sfex_card.h"
@@ -25,26 +25,26 @@ struct Setting {
     const char *id, *def;
     Kind kind;
     double low, high;
-    const char* choices;                /* separadas por comas; "valor=Texto" si se muestra otra cosa */
-    const char *page, *label, *heading, *help;      /* sin page: no sale en estas paginas */
+    const char* choices;                /* separated by commas; "value=Text" if something else is shown */
+    const char *page, *label, *heading, *help;      /* without a page: not on these pages */
 };
 
 const char kScales[] = "default,1x,2x,3x,4x,5x,6x,7x,8x,9x,10x,11x,12x,13x,14x,15x,16x,17x,18x,19x,20x,21x,22x,"
                        "23x,24x,25x,26x,27x,28x,29x,30x,31x,32x,native,720p,1080p,1440p,4k,5k,8k,display,auto";
 
-/* En el orden en que se guardan y se ofrecen. */
+/* In the order in which they are saved and offered. */
 const Setting kSettings[] = {
     {"video.renderer", "opengl", Choice, 0, 0, "software,opengl"},
     {"video.window_width", "0", Integer, 320, 7680},
     {"video.fullscreen", "0", Integer, 0, 2},
-    /* En monitores de 120 Hz o mas, dejar que el vsync marque el ritmo hace que el juego corra al
-     * doble: apagado, manda el reloj interno a 59.94 Hz. */
+    /* On monitors of 120 Hz or more, letting vsync set the pace makes the game run at
+     * double speed: off, the internal clock rules at 59.94 Hz. */
     {"video.vsync", "off", Choice, 0, 0, "off,on,adaptive,vrr"},
     {"video.low_latency_input", "true", Flag, 0, 0, "", "System", "Low latency input", "",
      "Reads the controller as late as possible and shows each frame as soon as it is ready."},
     {"video.internal_resolution", "4x", Choice, 0, 0, kScales, "Display", "Internal resolution", "",
      "1x is native; 4x is used until you choose. Hardware and memory limits may reduce the effective scale."},
-    /* sfex_card.h. Fuera de Windows no se ofrece. */
+    /* sfex_card.h. Outside Windows it is not offered. */
 #ifdef _WIN32
     {"video.gpu", "auto", Choice, 0, 0, "auto=Auto,integrated=Integrated (saves battery),dedicated=Dedicated (performance)", "System", "Graphics card", "",
      "For laptops with two graphics cards. Auto lets Windows choose. It changes when you close the game and open it again."},
@@ -67,21 +67,21 @@ const Setting kSettings[] = {
      "How the picture is fitted to the window: smooth, or with hard pixels."},
     {"video.bloom", "0", Choice, 0, 0, "0=Off,0.5=Low,1=Medium,2=High", "Display", "Glow", "", "Light around flashes and fire."},
     {"audio.volume", "100", Integer, 0, 100},
-    /* 60 ms: 50-60 en cola y sin cortes en peleas; en PCs potentes 40 tambien anda limpio. */
+    /* 60 ms: 50-60 queued and no cuts in fights; on powerful PCs 40 is clean too. */
     {"audio.buffer_ms", "60", Choice, 0, 0, "30=30 ms,40=40 ms,60=60 ms,80=80 ms,120=120 ms,180=180 ms", "System", "Audio buffer", "",
      "Shorter is less delay in the sound. If it crackles, a longer one."},
     {"runtime.port_log", "true", Flag, 0, 0, "", "System", "Save log", "",
-     "What happens in the game is written in sfex_port.log, to send it if something fails. It changes the next time the game opens."},   /* lo lee sfex_log.c */
+     "What happens in the game is written in sfex_port.log, to send it if something fails. It changes the next time the game opens."},   /* sfex_log.c reads it */
     {"hotkeys.save_state_menu_pad", "0", Integer, 0, 1e9},
     {"hotkeys.fast_forward_speed", "4", Number, 1, 5},
     {"hotkeys.fast_forward_mode", "hold", Choice, 0, 0, "hold,toggle"},
     {"hotkeys.fast_forward_pad", "0", Integer, 0, 1e9},
     {"hotkeys.fast_forward_toggle_pad", "0", Integer, 0, 1e9},
     {"netplay.name", "Player", Text},
-    {"netplay.delay", "-1", Integer, -1, 8},                 /* -1: segun el ping */
+    {"netplay.delay", "-1", Integer, -1, 8},                 /* -1: by the ping */
     {"netplay.rollback", "6", Integer, 1, 8},
-    {"netplay.set", "0", Integer, 0, 3},                    /* 0 sin set, FT3, FT5, FT10 */
-    {"netplay.open_port", "true", Flag},                     /* pedirle al router que abra el puerto */
+    {"netplay.set", "0", Integer, 0, 3},                    /* 0 no set, FT3, FT5, FT10 */
+    {"netplay.open_port", "true", Flag},                     /* asking the router to open the port */
     {"disc.path", "", Text},
     {"memcard.card1", "", Text},
     {"memcard.card2", "", Text},
@@ -92,7 +92,7 @@ const Setting kSettings[] = {
 };
 const char* const kPages[][2] = {{"Display", "Picture"}, {"System", "The program"}};
 constexpr int kPageCount = 2;
-const char kPackage[] = "psx.runtime.settings";     /* el nombre que espera src/menu */
+const char kPackage[] = "psx.runtime.settings";     /* the name src/menu expects */
 
 const Setting* setting(const char* id)
 {
@@ -122,7 +122,7 @@ bool valid(const Setting& s, const std::string& value)
            (s.kind != Integer || std::floor(n) == n);
 }
 
-/* Lo que escribian versiones anteriores. */
+/* What earlier versions wrote. */
 std::string current(const std::string& id, const std::string& value)
 {
     if (id == "video.vsync") return value == "immediate" ? "off" : value == "vsync" ? "on" : value;
@@ -136,7 +136,7 @@ std::string trimmed(const std::string& v)
     const size_t a = v.find_first_not_of(" \t\r"), b = v.find_last_not_of(" \t\r");
     return a == std::string::npos ? std::string() : v.substr(a, b - a + 1);
 }
-/* "texto", 'texto', true o 30; lo que sigue (un comentario) no cuenta. */
+/* "text", 'text', true or 30; what follows (a comment) does not count. */
 std::string scalar(const std::string& v)
 {
     if (v.empty() || (v[0] != '"' && v[0] != '\'')) return trimmed(v.substr(0, v.find('#')));
@@ -156,7 +156,7 @@ std::string quoted(const std::string& v)
 
 }  // namespace
 
-/* Antes eran un numero cualquiera: el mas cercano de los que hay ahora. */
+/* They used to be any number: the closest of the ones there are now. */
 static std::string nearest(const Setting& s, const std::string& value)
 {
     const double want = std::strtod(value.c_str(), nullptr);
@@ -192,12 +192,12 @@ SfexSettings SfexSettings::load(const std::filesystem::path& file)
         else if (id == "audio.buffer_ms" || id == "video.bloom") out.set(id.c_str(), nearest(*setting(id.c_str()), value));
         else out.set(id.c_str(), current(id, value));
     }
-    /* Las scanlines eran dos ajustes. */
+    /* The scanlines were two settings. */
     if (lines && !out.has("video.screen")) out.set("video.screen", strength < 0.4 ? "light" : strength > 0.6 ? "strong" : "scanlines");
     return out;
 }
 
-/* Se escribe aparte y se cambia de una vez: un corte a medio guardar no pierde nada. */
+/* Written apart and swapped in one go: a cut while saving loses nothing. */
 bool SfexSettings::save(const std::filesystem::path& file) const
 {
     std::filesystem::path temp = file;
@@ -255,12 +255,12 @@ std::string sfex_settings_path(const std::filesystem::path& path, const std::fil
     return text;
 }
 
-/* ---- las paginas del menu ------------------------------------------------------------------ */
+/* ---- the menu's pages --------------------------------------------------------------------- */
 namespace {
 
 std::filesystem::path s_file;
 SfexSettings s_values;
-const MenuPages* s_options;        /* las opciones del port, que van primero */
+const MenuPages* s_options;        /* the port's options, which go first */
 
 template <size_t N> void copy(char (&out)[N], const char* text) { std::snprintf(out, N, "%s", text ? text : ""); }
 bool ours(const char* package) { return package && !std::strcmp(package, kPackage); }
@@ -340,7 +340,7 @@ const MenuPages* sfex_settings_menu(const std::filesystem::path& file, const Men
     return &pages;
 }
 
-/* Para el menu: un ajuste que no esta en esas paginas. Vale hasta la proxima llamada. */
+/* For the menu: a setting that is not on those pages. Valid until the next call. */
 extern "C" const char* sfex_setting_text(const char* id)
 {
     static std::string text;
@@ -351,7 +351,7 @@ extern "C" const char* sfex_setting_text(const char* id)
 int sfex_settings_menu_set(const char* package, const char* id, const char* value)
 {
     if (!ours(package)) return -1;
-    SfexSettings now = SfexSettings::load(s_file);      /* pudo cambiar por otra parte del menu */
+    SfexSettings now = SfexSettings::load(s_file);      /* another part of the menu may have changed it */
     if (!value || !now.set(id, value)) return 0;
     if (!now.save(s_file)) return 0;
     if (!std::strcmp(id, "video.gpu")) sfex_card_set(value);

@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""apply_patches.py - deja psxrecomp/ en su commit fijado + patches/.
+"""apply_patches.py - leaves psxrecomp/ at its pinned commit + patches/.
 
-Uso:  python tools/apply_patches.py [--update-submodules]
+Usage:  python tools/apply_patches.py [--update-submodules]
 
-build.sh lo llama con --update-submodules (en vez de "git submodule update")
-y CMake al configurar, sin la opcion. Para cada submodulo:
+build.sh calls it with --update-submodules (instead of "git submodule update")
+and CMake when configuring, without the option. For each submodule:
 
-  1. El sello (<git-dir del submodulo>/sfex-patches.stamp) guarda el commit
-     fijado y un hash de la serie patches/<submodulo>/*.patch con que quedo
-     aplicado. Si coincide no hace nada: ni si el ultimo parche se revierte
-     limpio ni si hay cambios locales encima (se esta editando un parche).
-  2. Si no (serie nueva, parche cambiado, el repo movio el submodulo o el
-     arbol esta a medias): devuelve los archivos versionados del submodulo a
-     su commit y borra solo los archivos que crean los parches (nada mas: la
-     BIOS de psxrecomp/bios y otros archivos propios no se tocan), mueve el
-     submodulo al commit fijado si hace falta y aplica la serie entera.
-  3. Si un parche no calza, deja el submodulo limpio y termina con error: un
-     arbol a medio parchar compila con errores que despistan.
+  1. The stamp (<git-dir of the submodule>/sfex-patches.stamp) keeps the pinned
+     commit and a hash of the series patches/<submodule>/*.patch it was left
+     with. If they match it does nothing: neither whether the last patch reverts
+     cleanly nor whether there are local changes on top (a patch is being edited).
+  2. If not (new series, changed patch, the repo moved the submodule or the
+     tree is half done): it returns the submodule's versioned files to
+     its commit and deletes only the files the patches create (nothing else: the
+     BIOS in psxrecomp/bios and other own files are not touched), moves the
+     submodule to the pinned commit if needed and applies the whole series.
+  3. If a patch does not fit, it leaves the submodule clean and ends with an error: a
+     half-patched tree compiles with misleading errors.
 
-Por eso un parche ya subido se puede cambiar o reemplazar: el siguiente build
-lo detecta por el hash y vuelve a aplicar la serie.
+That is why a patch already uploaded can be changed or replaced: the next build
+detects it by the hash and applies the series again.
 """
 import argparse
 import hashlib
@@ -51,7 +51,7 @@ def pinned_commit(sub):
 
 
 def added_files(patch):
-    """Rutas que el parche crea (--- /dev/null)."""
+    """Paths the patch creates (--- /dev/null)."""
     files, prev = [], ''
     for line in patch.read_text(encoding='utf-8', errors='replace').splitlines():
         if line.startswith('+++ b/') and prev.startswith('--- /dev/null'):
@@ -64,7 +64,7 @@ def series_hash(pin, patches):
     h = hashlib.sha256(pin.encode())
     for p in patches:
         h.update(b'\0' + p.name.encode() + b'\0')
-        # Sin finales de linea: el mismo parche con CRLF (checkout de Windows) vale igual.
+        # Without line endings: the same patch with CRLF (Windows checkout) counts the same.
         h.update(p.read_bytes().replace(b'\r\n', b'\n'))
     return h.hexdigest()
 
@@ -74,10 +74,10 @@ def initialized(sub):
 
 
 def host_path(text):
-    """Una ruta que entrega git, como la entiende este Python.
+    """A path given by git, as this Python understands it.
 
-    En Windows el git de MSYS2 escribe /c/Users/... (o /cygdrive/c/...); el
-    Python de MinGW la leeria como C:/c/Users/... Se pasa a C:/Users/..."""
+    On Windows MSYS2's git writes /c/Users/... (or /cygdrive/c/...); MinGW's
+    Python would read it as C:/c/Users/... It is turned into C:/Users/..."""
     if os.name == 'nt':
         m = re.match(r'^/(?:cygdrive/)?([A-Za-z])(/.*)?$', text)
         if m:
@@ -103,7 +103,7 @@ def write_stamp(sub, want, added):
 
 
 def reset(sub, remove):
-    """Archivos versionados a su commit; borra solo los creados por parches."""
+    """Versioned files back to their commit; deletes only those created by patches."""
     d = ROOT / sub
     git('checkout', '-q', '--', '.', cwd=d)
     untracked = set(git('ls-files', '--others', '--exclude-standard', cwd=d).stdout.splitlines())
@@ -111,7 +111,7 @@ def reset(sub, remove):
         if rel in untracked:
             try:
                 os.remove(d / rel)
-                say('   %s: quitado %s' % (sub, rel))
+                say('   %s: removed %s' % (sub, rel))
             except OSError:
                 pass
     try:
@@ -136,17 +136,17 @@ def sync(sub, update):
         head = git('rev-parse', 'HEAD', cwd=ROOT / sub).stdout.strip()
         if have == want and head == pin:
             if not patches or applies_reversed(sub, patches[-1]):
-                say('   %s: %d parches ya aplicados' % (sub, len(patches)))
+                say('   %s: %d patches already applied' % (sub, len(patches)))
                 return
             if git('status', '--porcelain', cwd=ROOT / sub).stdout.strip():
-                # Misma serie y el arbol tiene cambios: alguien esta editando
-                # un parche. No se borra nada; tools/rebase_patches.sh lo exporta.
-                say('   %s: %d parches aplicados y cambios locales sin exportar (no se tocan)'
+                # Same series and the tree has changes: someone is editing
+                # a patch. Nothing is deleted; tools/rebase_patches.sh exports it.
+                say('   %s: %d patches applied and local changes not exported (not touched)'
                     % (sub, len(patches)))
                 return
         if have or git('status', '--porcelain', '--untracked-files=no',
                        cwd=ROOT / sub).stdout.strip():
-            say('   %s: la serie cambio; vuelvo el submodulo a su commit' % sub)
+            say('   %s: the series changed; taking the submodule back to its commit' % sub)
         reset(sub, old_added + new_added)
         moved = head != pin
     else:
@@ -159,21 +159,21 @@ def sync(sub, update):
         if r.returncode != 0:
             say(r.stderr.strip())
             reset(sub, new_added)
-            raise SystemExit('error: el parche %s/%s no calza con %s %s; el submodulo quedo '
-                             'limpio, sin parches' % (sub, p.name, sub, pin[:8]))
-        say('   aplicado: %s/%s' % (sub, p.name))
+            raise SystemExit('error: the patch %s/%s does not fit %s %s; the submodule was left '
+                             'clean, without patches' % (sub, p.name, sub, pin[:8]))
+        say('   applied: %s/%s' % (sub, p.name))
     write_stamp(sub, want, new_added)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--update-submodules', action='store_true',
-                    help='tambien "git submodule update --init --recursive" (GekkoNet y el resto)')
+                    help='also "git submodule update --init --recursive" (GekkoNet and the rest)')
     args = ap.parse_args()
     for sub in SUBMODULES:
         sync(sub, args.update_submodules)
     if args.update_submodules:
-        # Los demas submodulos (third_party/GekkoNet); los parchados ya estan en su commit.
+        # The other submodules (third_party/GekkoNet); the patched ones are already at their commit.
         git('submodule', 'update', '--init', '--recursive')
     return 0
 

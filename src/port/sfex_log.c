@@ -8,11 +8,11 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Ajuste General "Save log (sfex_port.log)": [runtime] port_log en
- * settings.toml junto al exe. Sin la linea vale
- * true. Se lee en el primer mensaje; cambiarlo aplica al reiniciar. */
+/* General setting "Save log (sfex_port.log)": [runtime] port_log in
+ * settings.toml next to the exe. Without the line it is
+ * true. It is read at the first message; changing it applies on restarting. */
 static FILE* s_log;
-static int s_state;   /* 0 sin decidir, 1 escribiendo, -1 apagado */
+static int s_state;   /* 0 undecided, 1 writing, -1 off */
 
 static int setting_on(const char* base)
 {
@@ -38,12 +38,12 @@ static int setting_on(const char* base)
     return on;
 }
 
-/* Quien escribe es otro hilo: en un pendrive cada escritura puede tomar decenas de ms y el juego
- * no la espera. Lo pendiente sale entero en una sola escritura. */
+/* Another thread does the writing: on a USB drive each write can take tens of ms and the game
+ * does not wait for it. What is pending goes out whole in a single write. */
 enum { WAITING = 1 << 16 };
 static char             s_wait[WAITING];
 static size_t           s_wait_n;
-static int              s_writing;            /* el hilo tiene algo a medio escribir */
+static int              s_writing;            /* the thread has something half written */
 static SDL_Mutex*       s_lock;
 static SDL_Condition*   s_more;
 
@@ -60,7 +60,7 @@ static int SDLCALL writer(void* unused)
         s_writing = 1;
         SDL_UnlockMutex(s_lock);
         fwrite(now, 1, n, s_log);
-        fflush(s_log);                          /* el log se lee con el juego abierto */
+        fflush(s_log);                          /* the log is read with the game open */
         SDL_LockMutex(s_lock);
         s_writing = 0;
         SDL_UnlockMutex(s_lock);
@@ -77,7 +77,7 @@ static void start_writer(void)
 static void queue(const char* text, size_t n)
 {
     SDL_LockMutex(s_lock);
-    if (n <= WAITING - s_wait_n) {              /* si no cabe se pierde: antes que frenar el juego */
+    if (n <= WAITING - s_wait_n) {              /* if it does not fit it is lost: better than slowing the game down */
         memcpy(s_wait + s_wait_n, text, n);
         s_wait_n += n;
         SDL_SignalCondition(s_more);
@@ -87,7 +87,7 @@ static void queue(const char* text, size_t n)
 void sfex_log_flush(void)
 {
     if (s_state != 1) return;
-    for (int i = 0; i < 1500; i++) {            /* un disco trabado no impide cerrar */
+    for (int i = 0; i < 1500; i++) {            /* a stuck disk does not prevent closing */
         SDL_LockMutex(s_lock);
         const int left = s_wait_n || s_writing;
         SDL_UnlockMutex(s_lock);

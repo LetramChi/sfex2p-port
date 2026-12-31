@@ -1,12 +1,12 @@
-/* sfex2p-port: la memoria de la consola.
+/* sfex2p-port: the console's memory.
  *
- * Reemplaza memory.c de psxrecomp (3.100 lineas). El juego usa 2 MB de memoria,
- * 1 KB rapido y los registros de los dispositivos; lo demas no existe y queda
- * anotado en sfex_port.log si alguna vez se pide.
+ * It replaces psxrecomp's memory.c (3,100 lines). The game uses 2 MB of memory,
+ * 1 KB fast and the devices' registers; the rest does not exist and is
+ * written to sfex_port.log if it is ever asked for.
  *
- * Tambien vigila el codigo: el programa del juego esta traducido de antemano,
- * asi que si alguien escribe encima, esa parte ya no se puede usar traducida.
- * De cada pagina de 4 KB se anota si cambio, y con eso se decide. */
+ * It also watches the code: the game's program is translated beforehand,
+ * so if someone writes on top of it, that part can no longer be used translated.
+ * For each 4 KB page it is noted whether it changed, and that decides. */
 #include <stdint.h>
 #include <string.h>
 
@@ -24,7 +24,7 @@
 #define FAST_BYTES  0x400u
 #define PAGE_SHIFT  12
 #define PAGES       (RAM_BYTES >> PAGE_SHIFT)
-#define SYSTEM_END  0x10000u             /* 64 KB del sistema */
+#define SYSTEM_END  0x10000u             /* the system's 64 KB */
 
 static uint8_t s_ram[RAM_BYTES] __attribute__((aligned(16)));
 static uint8_t s_fast[FAST_BYTES] __attribute__((aligned(16)));
@@ -38,23 +38,23 @@ static uint32_t unexpected(const char* what, uint32_t addr, uint32_t answer)
 {
     static int told;
     extern uint32_t g_debug_last_store_pc;
-    if (told++ < 16) sfex_logf("sfex: memoria: %s %08X no estaba prevista (PC %08X)\n", what, (unsigned)addr, (unsigned)g_debug_last_store_pc);
+    if (told++ < 16) sfex_logf("sfex: memory: unexpected %s %08X (PC %08X)\n", what, (unsigned)addr, (unsigned)g_debug_last_store_pc);
     return answer;
 }
 
-/* --- vigilancia del codigo ------------------------------------------------------------- */
-enum { DIRTY = 1,                        /* cargo codigo aca, o es del sistema y se escribio */
-       CHANGED = 2,                      /* se escribio algo distinto del programa del disco */
-       FOREIGN = 4,                      /* el programa del disco no es el que se tradujo */
-       WATCHED = 8 };                    /* tiene codigo de un modulo que ya se reviso (sfex_code.c) */
+/* --- watching the code ----------------------------------------------------------------- */
+enum { DIRTY = 1,                        /* loaded code here, or it belongs to the system and was written */
+       CHANGED = 2,                      /* something different from the disc's program was written */
+       FOREIGN = 4,                      /* the disc's program is not the one that was translated */
+       WATCHED = 8 };                    /* has code from a module that was already checked (sfex_code.c) */
 static uint8_t  s_page[PAGES];
-static uint32_t s_version[PAGES];        /* sube al escribir en ese codigo; sus variables no cuentan */
-static uint32_t s_code[RAM_BYTES / 128u]; /* que palabras son codigo: un bit cada una */
-static const uint8_t* s_program;         /* el programa, como viene en el disco */
+static uint32_t s_version[PAGES];        /* goes up on writing in that code; its variables do not count */
+static uint32_t s_code[RAM_BYTES / 128u]; /* which words are code: one bit each */
+static const uint8_t* s_program;         /* the program, as it comes on the disc */
 static uint32_t g_psx_text_write_lo, g_psx_text_write_hi;
 static uint32_t s_foreign;
 static uint64_t s_refused, s_mismatches;
-static uint32_t s_mismatch[5];           /* rango, largo, direccion, byte actual, byte del disco */
+static uint32_t s_mismatch[5];           /* range, length, address, current byte, disc byte */
 
 static int last_page(uint32_t phys, uint32_t len, uint32_t* last)
 {
@@ -64,8 +64,8 @@ static int last_page(uint32_t phys, uint32_t len, uint32_t* last)
     return 1;
 }
 
-/* Cada escritura en la memoria pasa por aca, antes de hacerse. */
-static int s_port_writes;           /* escribe el port, no el juego */
+/* Each write to memory goes through here, before being done. */
+static int s_port_writes;           /* the port writes, not the game */
 static inline void note_write(uint32_t phys, uint32_t value, uint32_t size)
 {
     const uint32_t page = phys >> PAGE_SHIFT, f = s_page[page];
@@ -77,21 +77,21 @@ static inline void note_write(uint32_t phys, uint32_t value, uint32_t size)
     if (g_dma_exec_depth > 0 || s_port_writes > 0) sfex_exact_erase(phys);
 }
 
-/* Se cargo codigo en este rango. */
+/* Code was loaded in this range. */
 void dirty_ram_mark_executable_range(uint32_t phys, uint32_t len)
 {
     uint32_t last;
     if (!last_page(phys, len, &last)) return;
     for (uint32_t p = phys >> PAGE_SHIFT; p <= last; p++) s_page[p] |= DIRTY;
 }
-/* El juego empieza: su programa recien cargado cuenta como limpio. */
+/* The game starts: its freshly loaded program counts as clean. */
 void dirty_ram_clear_image_baseline(void)
 {
     const uint32_t end = g_overlay_region_floor < RAM_BYTES ? g_overlay_region_floor : RAM_BYTES;
     const uint32_t start = g_text_image_lo > SYSTEM_END ? g_text_image_lo : SYSTEM_END;
     for (uint32_t p = start >> PAGE_SHIFT; start < end && p <= (end - 1u) >> PAGE_SHIFT; p++) s_page[p] &= (uint8_t)~DIRTY;
 }
-/* Los estados guardan que paginas tienen codigo cargado. */
+/* States save which pages have code loaded. */
 uint32_t dirty_ram_get_bitmap_word_count(void) { return PAGES / 32u; }
 uint32_t dirty_ram_get_bitmap_word(uint32_t word)
 {
@@ -117,14 +117,14 @@ void dirty_ram_register_text_image(uint32_t phys, const uint8_t* bytes, uint32_t
     memset(s_mismatch, 0, sizeof s_mismatch);
 }
 int dirty_ram_text_image_registered(void) { return s_program != NULL; }
-/* Compara el programa del disco con la firma del que se tradujo. */
+/* Compares the disc's program with the signature of the translated one. */
 uint32_t dirty_ram_text_note_source_image(const uint8_t* loaded, uint32_t phys, uint32_t len, const uint32_t* crc,
                                           uint32_t count, uint32_t source_phys, uint32_t source_len, uint32_t* first)
 {
     if (first) *first = 0;
     s_foreign = 0;
     for (uint32_t p = 0; p < PAGES; p++) s_page[p] &= (uint8_t)~FOREIGN;
-    /* Una suma por pagina, la primera y la ultima incompletas. */
+    /* One checksum per page, the first and the last incomplete. */
     for (uint32_t i = 0, at = 0; i < count && at < source_len; i++) {
         const uint32_t addr = source_phys + at, page = addr >> PAGE_SHIFT;
         uint32_t n = (1u << PAGE_SHIFT) - (addr & ((1u << PAGE_SHIFT) - 1u));
@@ -139,7 +139,7 @@ uint32_t dirty_ram_text_note_source_image(const uint8_t* loaded, uint32_t phys, 
     return s_foreign;
 }
 
-/* Se puede usar la version traducida de estos rangos {inicio, largo}? */
+/* Can the translated version of these ranges {start, length} be used? */
 static int refuse(void) { s_refused++; return 0; }
 int dirty_ram_text_native_ok_ranges_from(const uint32_t* ranges, uint32_t count, uint32_t pc)
 {
@@ -154,7 +154,7 @@ int dirty_ram_text_native_ok_ranges_from(const uint32_t* ranges, uint32_t count,
         if (seen & FOREIGN) return refuse();
         if (!(seen & (DIRTY | CHANGED))) continue;
         const uint8_t *live = s_ram + phys, *disc = s_program + (phys - g_psx_text_write_lo);
-        if (!memcmp(live, disc, len)) continue;      /* se escribio en la pagina, no en este codigo */
+        if (!memcmp(live, disc, len)) continue;      /* the page was written, not this code */
         uint32_t at = 0;
         while (live[at] == disc[at]) at++;
         s_mismatches++;
@@ -165,7 +165,7 @@ int dirty_ram_text_native_ok_ranges_from(const uint32_t* ranges, uint32_t count,
 }
 int dirty_ram_text_native_ok_ranges(const uint32_t* ranges, uint32_t count) { return dirty_ram_text_native_ok_ranges_from(ranges, count, 0); }
 
-/* Codigo de los modulos: sfex_code.c lo revisa una vez y pregunta si cambio. */
+/* Code of the modules: sfex_code.c checks it once and asks whether it changed. */
 void sfex_code_watch(uint32_t phys, uint32_t len)
 {
     uint32_t last;
@@ -179,7 +179,7 @@ uint32_t sfex_code_version(uint32_t phys, uint32_t len)
     if (last_page(phys, len, &last)) for (uint32_t p = phys >> PAGE_SHIFT; p <= last; p++) sum += s_version[p];
     return sum;
 }
-/* Un estado cargado reemplaza la memoria entera sin pasar por note_write. */
+/* A loaded state replaces the whole memory without going through note_write. */
 void overlay_watch_invalidate_after_ram_restore(void)
 {
     for (uint32_t p = 0; p < PAGES; p++) {
@@ -195,15 +195,15 @@ static void dirty_ram_reset_for_boot(void)
 {
     for (uint32_t p = 0; p < PAGES; p++) {
         s_page[p] &= FOREIGN | WATCHED;
-        s_version[p]++;                  /* la memoria se borro entera */
+        s_version[p]++;                  /* the memory was erased whole */
     }
 }
 
-/* --- registros de los dispositivos -------------------------------------------------------- */
-uint32_t i_stat, i_mask;                 /* avisos pendientes y permitidos */
-static uint32_t s_control[16], s_ram_size, s_cache;     /* se guardan y se devuelven, nada mas */
+/* --- the devices' registers --------------------------------------------------------------- */
+uint32_t i_stat, i_mask;                 /* notices pending and allowed */
+static uint32_t s_control[16], s_ram_size, s_cache;     /* they are stored and given back, nothing else */
 
-/* Registros que son un simple numero de 32 bits. */
+/* Registers that are just a 32-bit number. */
 static uint32_t* plain_register(uint32_t addr)
 {
     if (addr < 0x1F801040u) return &s_control[(addr & 0x3Fu) >> 2];
@@ -236,7 +236,7 @@ static uint32_t io_read(uint32_t addr, uint32_t size)
     if (addr == GP0 && size == 4u) return gpu_read_gpuread();
     if (addr == GP1 && size == 4u) return gpu_read_gpustat();
     if (within(addr, POST, 0x1000)) return 0;
-    return unexpected("lectura de", addr, 0);
+    return unexpected("read of", addr, 0);
 }
 
 static void io_write(uint32_t addr, uint32_t value, uint32_t size)
@@ -246,7 +246,7 @@ static void io_write(uint32_t addr, uint32_t value, uint32_t size)
     uint32_t* plain;
     psx_devices_mmio_sync();
     if ((plain = plain_register(addr)) != NULL) {
-        if (plain == &i_stat) {                          /* escribir 0 en un aviso lo da por atendido */
+        if (plain == &i_stat) {                          /* writing 0 on a notice takes it as handled */
             const uint32_t off = mask & 0x7FFu;
             i_stat = (i_stat & ~off) | (i_stat & lane & off);
         } else {
@@ -266,12 +266,12 @@ static void io_write(uint32_t addr, uint32_t value, uint32_t size)
     }
     else if (addr == GP0 && size == 4u) { gpu_set_gp0_source(addr); gpu_write_gp0(value); }
     else if (addr == GP1 && size == 4u) gpu_write_gp1(value);
-    else if (!within(addr, POST, 0x1000)) unexpected("escritura en", addr, 0);
+    else if (!within(addr, POST, 0x1000)) unexpected("write to", addr, 0);
 }
 
-/* --- leer y escribir ------------------------------------------------------------------------- */
+/* --- reading and writing -------------------------------------------------------------------- */
 
-/* Donde esta el dato, o NULL si no es memoria. */
+/* Where the data is, or NULL if it is not memory. */
 static inline uint8_t* place(uint32_t addr, uint32_t phys)
 {
     if (addr >= 0xC0000000u) return NULL;
@@ -281,20 +281,20 @@ static inline uint8_t* place(uint32_t addr, uint32_t phys)
 static uint32_t __attribute__((noinline)) read_other(uint32_t addr, uint32_t size)
 {
     const uint32_t phys = addr & 0x1FFFFFFFu;
-    if (addr >= 0xC0000000u) return addr == 0xFFFE0130u && size == 4u ? s_cache : unexpected("lectura de", addr, 0);
+    if (addr >= 0xC0000000u) return addr == 0xFFFE0130u && size == 4u ? s_cache : unexpected("read of", addr, 0);
     if (within(phys, 0x1F801000u, IO_END - 0x1F801000u)) return io_read(phys, size);
-    if (within(phys, 0x1F000000u, 0x800000u)) return unexpected("lectura de", addr, 0xFFFFFFFFu);
-    return unexpected("lectura de", addr, 0);
+    if (within(phys, 0x1F000000u, 0x800000u)) return unexpected("read of", addr, 0xFFFFFFFFu);
+    return unexpected("read of", addr, 0);
 }
 static void __attribute__((noinline)) write_other(uint32_t addr, uint32_t value, uint32_t size)
 {
     const uint32_t phys = addr & 0x1FFFFFFFu;
     if (addr == 0xFFFE0130u && size == 4u) s_cache = value;
     else if (addr < 0xC0000000u && within(phys, 0x1F801000u, IO_END - 0x1F801000u)) io_write(phys, value, size);
-    else unexpected("escritura en", addr, 0);
+    else unexpected("write to", addr, 0);
 }
 
-/* El juego nunca usa direcciones mal alineadas; el port podria. */
+/* The game never uses misaligned addresses; the port could. */
 static uint32_t read_bytes(uint32_t addr, uint32_t size)
 {
     uint32_t v = 0;
@@ -332,7 +332,7 @@ void psx_write_byte(uint32_t addr, uint8_t v) { write_any(addr, v, 1u); }
 void psx_host_write_word(uint32_t addr, uint32_t v) { s_port_writes++; write_any(addr, v, 4u); s_port_writes--; }
 void psx_host_write_half(uint32_t addr, uint16_t v) { s_port_writes++; write_any(addr, v, 2u); s_port_writes--; }
 void psx_host_write_byte(uint32_t addr, uint8_t v) { s_port_writes++; write_any(addr, v, 1u); s_port_writes--; }
-/* --- escribir desde el port ---------------------------------------------------------------------------- */
+/* --- writing from the port ---------------------------------------------------------------------------- */
 int psx_mod_host_write_ram(uint32_t address, const void* data, uint32_t bytes)
 {
     const uint8_t* p = data;
@@ -355,10 +355,10 @@ int psx_mod_host_write_ram(uint32_t address, const void* data, uint32_t bytes)
 }
 int psx_mod_dma_write_ram(uint32_t address, const void* data, uint32_t bytes, int lba) { return dma_host_cdrom_write(address, data, bytes, lba); }
 
-/* --- arranque ----------------------------------------------------------------------------------------- */
+/* --- start -------------------------------------------------------------------------------------------- */
 void memory_init(const char* bios)
 {
-    (void)bios;                          /* el sistema es del port (sfex_kernel.c): no hay archivo que leer */
+    (void)bios;                          /* the system belongs to the port (sfex_kernel.c): there is no file to read */
     memset(s_ram, 0, sizeof s_ram);
     memset(s_fast, 0, sizeof s_fast);
     memset(s_control, 0, sizeof s_control);

@@ -1,7 +1,7 @@
-// Las mismas lecturas, escrituras y consultas al azar por memory.c de psxrecomp
-// y por sfex_memory.c: compara lo leido, los ciclos cobrados, la memoria, las
-// paginas marcadas, lo que se decide sobre el codigo y cada pedido a los
-// dispositivos. Uso: comparar.sh [millones de pasos]
+// The same random reads, writes and queries through psxrecomp's memory.c
+// and through sfex_memory.c: it compares what was read, the cycles charged, the memory, the
+// marked pages, what is decided about the code and each request to the
+// devices. Usage: comparar.sh [millions of steps]
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -34,7 +34,7 @@ static uint64_t g_cycles[2];
 static void note(std::initializer_list<uint32_t> v) { g_log[g_who].insert(g_log[g_who].end(), v); }
 static uint32_t answer() { return (uint32_t)g_log[g_who].size() * 0x9E3779B1u; }
 
-// lo que ve cada lado: dispositivos que contestan segun lo pedido hasta ahora
+// what each side sees: devices that answer according to what was asked so far
 #include "dirty_ram_interp.h"
 extern "C" {
 uint32_t g_dirty_ram_exec_page_bitmap[DIRTY_RAM_EXEC_PAGE_BITMAP_WORDS], g_dirty_ram_exec_pc_bitmap[DIRTY_RAM_EXEC_BITMAP_WORDS];
@@ -104,7 +104,7 @@ static uint32_t memory_address()
     uint32_t a = rnd() % 4 ? g_near[rnd() % 8] + rnd() % 256 : rnd();
     return segment() | (a & (rnd() % 8 ? 0x1FFFFF : 0x7FFFFF));
 }
-// direccion y tamano de registro que el juego puede usar
+// address and register size the game can use
 static uint32_t register_address(uint32_t size)
 {
     static const uint32_t w[] = { 0x1F801000, 0x1F801014, 0x1F80103C, 0x1F801040, 0x1F801060, 0x1F801070, 0x1F801074, 0x1F8010A0, 0x1F8010F0,
@@ -143,7 +143,7 @@ int main(int argc, char** argv)
         const uint32_t reg = rnd() % 32, uses = rnd() & rnd(), v0 = rnd(), len = rnd() % 5000 + 1, pick = rnd();
         const int port = rnd() % 16 == 0, dma = !io && rnd() % 32 == 0, odd = !io && rnd() % 64 == 0;
         if (odd && port && (a & 0x1FFFFFFF) < 0x1FFFF0) a += rnd() % size;
-        // a veces se escribe lo mismo que habia: es lo que distingue "cambio" de "se escribio"
+        // sometimes the same that was there is written: it is what tells "changed" from "was written"
         uint32_t v = v0;
         if (!io && pick % 3 == 0 && (a & 0x1FFFFFFF) < 0x7FFFF0) memcpy(&v, ram[0] + (a & 0x1FFFFC), 4), v >>= 8 * (a & 3);
         uint32_t ranges[4];
@@ -167,7 +167,7 @@ int main(int argc, char** argv)
             }
             else if (kind < 3900) o[0] = ON(dirty_ram_text_native_ok_ranges, ranges, 1 + pick % 2);
             else switch (kind & 7) {
-            // Codigo vigilado: si cambio un byte, la version tiene que haber cambiado.
+            // Watched code: if a byte changed, the version must have changed.
             case 0: case 1: {
                 static struct { uint32_t at, len, version, crc; } code[16];
                 auto& c = code[pick % 16];
@@ -183,7 +183,7 @@ int main(int argc, char** argv)
             case 4: if (pick % 16 == 0) ON(dirty_ram_clear_image_baseline); break;
             case 5: if (!io) o[0] = ON(psx_peek_word, a, &o[1]); break;
             case 6:
-                if (pick % 64 == 0) {                                  // cargar un estado
+                if (pick % 64 == 0) {                                  // load a state
                     uint32_t w[16]; for (int k = 0; k < 16; k++) w[k] = bits_seed * (k * 2 + 1) & bits_seed >> k;
                     ON(dirty_ram_set_bitmap_words, w, 16);
                     memcpy(ram[g_who] + TEXT, program[g_who], TEXT_LEN);
@@ -192,7 +192,7 @@ int main(int argc, char** argv)
                 }
                 break;
             case 7:
-                if (pick % 512 == 0) {                            // otro disco: una pagina no es la que se tradujo
+                if (pick % 512 == 0) {                            // another disc: one page is not the one that was translated
                     static uint32_t crc[2][TEXT_LEN / 4096 + 2]; const uint32_t n = TEXT_LEN / 4096 + 1;
                     for (uint32_t k = 0; k < n; k++) crc[g_who][k] = crc32_compute(program[g_who] + k * 4096, k == n - 1 ? TEXT_LEN - k * 4096 : 4096);
                     if (bits_seed & 1) crc[g_who][bits_seed % n]++;
@@ -205,31 +205,31 @@ int main(int argc, char** argv)
             g_cycles[g_who] = psx_cycle_count;
         }
         const char* bad = nullptr;
-        if (memcmp(out[0], out[1], sizeof out[0])) bad = "resultado";
-        else if (g_log[0] != g_log[1]) bad = "pedidos";
-        else if (g_cycles[0] != g_cycles[1]) bad = "ciclos";
-        else if (i_stat != new_i_stat || i_mask != new_i_mask || g_vblank_ack_count != new_g_vblank_ack_count) bad = "avisos";
-        else if (g_dirty_ram_code_gen != new_g_dirty_ram_code_gen) bad = "cambios de codigo";
-        else if (dirty_ram_text_native_blocked() != new_dirty_ram_text_native_blocked()) bad = "rechazos";
+        if (memcmp(out[0], out[1], sizeof out[0])) bad = "result";
+        else if (g_log[0] != g_log[1]) bad = "requests";
+        else if (g_cycles[0] != g_cycles[1]) bad = "cycles";
+        else if (i_stat != new_i_stat || i_mask != new_i_mask || g_vblank_ack_count != new_g_vblank_ack_count) bad = "notices";
+        else if (g_dirty_ram_code_gen != new_g_dirty_ram_code_gen) bad = "changes of code";
+        else if (dirty_ram_text_native_blocked() != new_dirty_ram_text_native_blocked()) bad = "rejections";
         else if (i % 8192 == 0 || i == steps - 1) {
             uint32_t c[2][18], m[2][5]; uint64_t n[2];
             memory_control_get(c[0]); new_memory_control_get(c[1]);
             dirty_ram_text_exact_mismatch_stats(&n[0], m[0]); new_dirty_ram_text_exact_mismatch_stats(&n[1], m[1]);
-            if (memcmp(ram[0], ram[1], 0x200000) || memcmp(fast[0], fast[1], 0x400)) bad = "memoria";
+            if (memcmp(ram[0], ram[1], 0x200000) || memcmp(fast[0], fast[1], 0x400)) bad = "memory";
             if (memcmp(c[0], c[1], sizeof c[0])) bad = "control";
-            if (n[0] != n[1] || memcmp(m[0], m[1], sizeof m[0])) bad = "diferencias";
-            if (memcmp(&cpu[0], &cpu[1], sizeof cpu[0])) bad = "procesador";
-            for (uint32_t w = 0; w < 16; w++) if (dirty_ram_get_bitmap_word(w) != new_dirty_ram_get_bitmap_word(w)) bad = "paginas";
-            if (dirty_ram_get_bitmap_word_count() != new_dirty_ram_get_bitmap_word_count()) bad = "largo";
+            if (n[0] != n[1] || memcmp(m[0], m[1], sizeof m[0])) bad = "differences";
+            if (memcmp(&cpu[0], &cpu[1], sizeof cpu[0])) bad = "processor";
+            for (uint32_t w = 0; w < 16; w++) if (dirty_ram_get_bitmap_word(w) != new_dirty_ram_get_bitmap_word(w)) bad = "pages";
+            if (dirty_ram_get_bitmap_word_count() != new_dirty_ram_get_bitmap_word_count()) bad = "length";
         }
         if (bad) {
-            printf("DISTINTO en el paso %llu: %s. tipo %u, direccion %08X, %u bytes, valor %08X, port %d, dma %d\n  original %08X %08X\n  port     %08X %08X\n",
+            printf("DIFFERENT at step %llu: %s. type %u, address %08X, %u bytes, value %08X, port %d, dma %d\n  original %08X %08X\n  port     %08X %08X\n",
                    (unsigned long long)i, bad, kind, a, size, v, port, dma, out[0][0], out[0][1], out[1][0], out[1][1]);
             for (int w = 0; w < 2; w++) { printf("  %s:", w ? "port" : "orig"); for (uint32_t x : g_log[w]) printf(" %X", x); puts(""); }
             return 1;
         }
         if (g_log[0].size() > 512) g_log[0].clear(), g_log[1].clear();
     }
-    printf("iguales: %llu pasos (%llu en memoria, %llu en registros), %llu rechazos de codigo\n", (unsigned long long)steps,
+    printf("same: %llu steps (%llu in memory, %llu in registers), %llu rejections of code\n", (unsigned long long)steps,
            (unsigned long long)counts[0], (unsigned long long)counts[1], (unsigned long long)dirty_ram_text_native_blocked());
 }

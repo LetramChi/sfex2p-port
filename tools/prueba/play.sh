@@ -1,4 +1,4 @@
-# play.sh <build> <salida> <borrar?>: titulo -> arcade -> pelea
+# play.sh <build> <output> <delete?>: title -> arcade -> fight
 HERE=$(cd "$(dirname "$0")" && pwd); B=$1; O=$2; [ "$3" = nuevo ] && rm -rf $O; mkdir -p $O/run; cd $O; rm -f p*.png; export XDG_RUNTIME_DIR=$O/run SDL_AUDIODRIVER=dummy DISPLAY=:77
 $B/Street_Fighter_EX2_Plus --no-launcher --memcard-dir $O/saves > o.txt 2>&1 & P=$!
 K="python3 $HERE/key.py"; n=0; shot(){ n=$((n+1)); import -window root p$(printf %02d $n).png; }

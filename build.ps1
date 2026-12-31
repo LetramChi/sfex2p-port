@@ -1,13 +1,13 @@
 <#
-  build.ps1 - compila Street Fighter EX2 Plus en Windows usando MSYS2 MinGW64.
+  build.ps1 - builds Street Fighter EX2 Plus on Windows using MSYS2 MinGW64.
 
-  Requisitos (una vez):
-    1. Instalar MSYS2 desde https://www.msys2.org (ruta por defecto C:\msys64)
-    2. Este script instala los paquetes que faltan con pacman.
+  Requirements (once):
+    1. Install MSYS2 from https://www.msys2.org (default path C:\msys64)
+    2. This script installs the missing packages with pacman.
 
-  Uso (PowerShell, en la carpeta del repo):
+  Usage (PowerShell, in the repo folder):
     .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
-    (-Disc no acepta un .chd: ese formato sirve solo para jugar)
+    (-Disc does not accept a .chd: that format is only for playing)
 
 #>
 param(
@@ -18,13 +18,13 @@ $ErrorActionPreference = "Stop"
 
 $bash = Join-Path $Msys "usr\bin\bash.exe"
 if (-not (Test-Path $bash)) {
-    Write-Host "No encuentro MSYS2 en $Msys. Instalalo desde https://www.msys2.org" -ForegroundColor Red
+    Write-Host "MSYS2 not found in $Msys. Install it from https://www.msys2.org" -ForegroundColor Red
     exit 1
 }
-if (-not (Test-Path $Disc)) { Write-Host "No existe el disco: $Disc" -ForegroundColor Red; exit 1 }
+if (-not (Test-Path $Disc)) { Write-Host "The disc does not exist: $Disc" -ForegroundColor Red; exit 1 }
 
-# Con el juego abierto Windows no deja reemplazar el .exe y el build fallaria
-# recien al final (Permission denied).
+# With the game open Windows does not allow replacing the .exe and the build would fail
+# only at the end (Permission denied).
 $exe = Join-Path $PSScriptRoot "build-release\Street_Fighter_EX2_Plus.exe"
 if (Test-Path $exe) {
     try { [System.IO.File]::Open($exe, "Open", "ReadWrite", "None").Close() }
@@ -43,14 +43,14 @@ function To-Posix([string]$p) {
     return (& $bash -lc "cygpath -u '$($full -replace "'", "'\''")'").Trim()
 }
 
-Write-Host "== Paquetes de MSYS2 (toolchain, cmake, ninja, python, git)"
+Write-Host "== MSYS2 packages (toolchain, cmake, ninja, python, git)"
 & $bash -lc "pacman -S --needed --noconfirm mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-python mingw-w64-x86_64-ccache git"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $repo = To-Posix $PSScriptRoot
 $discP = To-Posix $Disc
 
-# La toolchain de MinGW64 va primero en PATH (ver psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md)
+# The MinGW64 toolchain goes first in PATH (see psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md)
 $cmd = "export PATH=/mingw64/bin:`$PATH; cd '$repo' && ./build.sh '$discP'"
 & $bash -lc $cmd
 exit $LASTEXITCODE

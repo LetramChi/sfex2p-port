@@ -1,5 +1,5 @@
 #!/bin/bash
-# comparar.sh [millones de pasos] : memory.c de psxrecomp contra sfex_memory.c
+# comparar.sh [millions of steps] : psxrecomp's memory.c against sfex_memory.c
 set -e
 cd "$(dirname "$0")/../../.."
 T=${TMPDIR:-/tmp}/sfex_memoria; mkdir -p "$T"

@@ -10,15 +10,15 @@ def meteor(path,who,shots=(),stage=None,frames=560,quiet=False):
     last=None; mx=0; t0=time.time()
     for f in range(frames):
         try: s.frame()
-        except Exception as e: print('CUADRO',f,'t',s.u(p+0x1654),e); break
+        except Exception as e: print('FRAME',f,'t',s.u(p+0x1654),e); break
         try: H=s.heap()
-        except AssertionError as e: print('HEAP cuadro',f,'t',s.u(p+0x1654),e); break
+        except AssertionError as e: print('HEAP frame',f,'t',s.u(p+0x1654),e); break
         used=sum(n for a,n,u in H if u); mx=max(mx,used)
         k=(hex(s.b(p+0x17aa)),s.b(p+5),s.b(p+7),bool(s.u(0x8002BFE0)))
-        if k!=last and not quiet: print(f,'t',s.u(p+0x1654),k,'bloques',sum(1 for x in H if x[2]),'usado',hex(used)); 
+        if k!=last and not quiet: print(f,'t',s.u(p+0x1654),k,'blocks',sum(1 for x in H if x[2]),'used',hex(used)); 
         last=k
         if f in shots: s.img(SAL+'/s%d.png'%f)
-    print('fin cuadro',f,'max usado',hex(mx),'vidas',s.b(p+0x17ac),s.b(v+0x17ac),'sin cubrir',hex(C.c_ulonglong.in_dll(L,'unk').value))
+    print('end frame',f,'max used',hex(mx),'healths',s.b(p+0x17ac),s.b(v+0x17ac),'not covered',hex(C.c_ulonglong.in_dll(L,'unk').value))
     return s
 if __name__=='__main__':
     meteor(sys.argv[1],2,(150,200,260,330))

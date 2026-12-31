@@ -1,13 +1,13 @@
-/* sfex2p-port: posiciones y profundidades exactas (PGXP).
+/* sfex2p-port: exact positions and depths (PGXP).
  *
- * El juego calcula cada vertice, guarda el pixel entero que le da el chip y olvida la fraccion
- * y la distancia; por eso en la consola tiemblan los modelos y se doblan las texturas. Aqui se
- * recuerdan al lado: el calculo 3D anota el valor sin redondear, la copia a memoria (SWC2) lo
- * lleva a la direccion de destino y al dibujar se busca por la direccion de la orden. Solo se
- * usa si la palabra sigue siendo la misma, y nada de esto lo ve el juego.
+ * The game computes each vertex, stores the whole pixel the chip gives it and forgets the fraction
+ * and the distance; that is why on the console models shake and textures bend. Here they are
+ * remembered on the side: the 3D math writes down the unrounded value, the copy to memory (SWC2) takes
+ * it to the destination address and when drawing it is looked up by the command's address. It is only
+ * used if the word is still the same, and the game sees nothing of this.
  *
- * Reemplaza pgxp.cpp y pgxp_session.cpp de psxrecomp (2.700 lineas): este juego guarda sus
- * vertices directo del chip, asi que no hace falta seguir los registros de la CPU. */
+ * It replaces psxrecomp's pgxp.cpp and pgxp_session.cpp (2,700 lines): this game stores its
+ * vertices straight from the chip, so there is no need to follow the CPU's registers. */
 #include "sfex_exact.h"
 
 #include <math.h>
@@ -16,16 +16,16 @@
 
 enum { WORDS = 0x200000 / 4, SIDE = 2048 };
 
-/* z: distancia (0 = no se sabe). far: quedo fuera de lo que el chip sabe representar, y x e y
- * son las de verdad. known: 0 si el valor lo puso el juego. */
+/* z: distance (0 = not known). far: it fell outside what the chip can represent, and x and y
+ * are the real ones. known: 0 if the game set the value. */
 typedef struct Point { uint32_t word, age; int32_t x, y; float z; uint8_t known, far; } Point;
-/* La ultima posicion vista en cada pixel, para vertices que llegaron por otro camino. Si en
- * uno cayeron dos distintas, no se adivina. */
+/* The last position seen at each pixel, for vertices that arrived by another way. If two
+ * different ones fell on the same one, it is not guessed. */
 typedef struct Seen { int32_t x, y; uint32_t age, unsure; } Seen;
 
 int sfex_exact_geometry, sfex_exact_perspective, sfex_exact_on;
-static Point   *s_memory;                       /* por palabra de memoria */
-static Point    s_fifo[3];                      /* SXY0, SXY1 y SXY2 */
+static Point   *s_memory;                       /* per word of memory */
+static Point    s_fifo[3];                      /* SXY0, SXY1 and SXY2 */
 static Seen    *s_seen;
 static uint32_t s_age = 1;
 
@@ -59,8 +59,8 @@ static Seen *seen_at(uint32_t word)
     return &s_seen[(y + 1024) * SIDE + x + 1024];
 }
 
-/* Es la misma posicion que `pixel`? La division del chip se aleja de la exacta hasta unos
- * pixeles; en el borde de lo que representa, o si no cabe en 11 bits, tiene que coincidir. */
+/* Is it the same position as `pixel`? The chip's division strays from the exact one by up to a
+ * few pixels; at the edge of what it represents, or if it does not fit in 11 bits, it has to match. */
 static int agrees(int32_t v16, int32_t pixel, uint32_t half)
 {
     const int64_t d = (int64_t)v16 - (int64_t)pixel * 65536;
@@ -69,12 +69,12 @@ static int agrees(int32_t v16, int32_t pixel, uint32_t half)
 }
 static int32_t inside(double v)
 {
-    const double limit = 4096.0 * 65536.0;      /* que no de la vuelta en 32 bits */
+    const double limit = 4096.0 * 65536.0;      /* so that it does not wrap around in 32 bits */
     return (int32_t)floor(v < -limit ? -limit : v > limit - 1.0 ? limit - 1.0 : v);
 }
 
-/* --- desde el calculo 3D ------------------------------------------------------------------ */
-/* La proyeccion sin la tabla del chip. 0 = no se puede; 2 = el chip la recorto. */
+/* --- from the 3D math ---------------------------------------------------------------------- */
+/* The projection without the chip's table. 0 = not possible; 2 = the chip clipped it. */
 static int project(const SfexExactIn *in, int32_t *x, int32_t *y)
 {
     const int64_t *const m = in->mac, ix = m[0] >> 12, iy = m[1] >> 12, z = m[2] >> 12;
@@ -117,14 +117,14 @@ void sfex_exact_vertex(const SfexExactIn *in)
 }
 void sfex_exact_written(int reg, uint32_t value)
 {
-    if (reg == 15) {                            /* entra por el final de la fila */
+    if (reg == 15) {                            /* enters at the end of the queue */
         s_fifo[0] = s_fifo[1];
         s_fifo[1] = s_fifo[2];
         reg = 14;
     }
     s_fifo[reg - 12] = (Point){ .word = value, .age = s_age };
 }
-/* SWC2: la llama el codigo del juego en cada una. */
+/* SWC2: the game's code calls it on each one. */
 void gte_precision_store_word(uint32_t addr, uint8_t reg)
 {
     if (!sfex_exact_on || reg < 12 || reg > 15) return;
@@ -138,7 +138,7 @@ void sfex_exact_erase(uint32_t addr)
     if (p) p->age = 0;
 }
 
-/* --- al dibujar ----------------------------------------------------------------------------- */
+/* --- when drawing -------------------------------------------------------------------------- */
 static const Point *find(uint32_t addr, uint32_t word)
 {
     const Point *const p = sfex_exact_on ? at(addr) : NULL;
@@ -149,7 +149,7 @@ float sfex_exact_depth(uint32_t addr, uint32_t word)
     const Point *const p = find(addr, word);
     return p ? p->z : 0;
 }
-/* El que dibuja solo mira 11 bits: si el juego guardo mas, la posicion da la misma vuelta. */
+/* Whoever draws only looks at 11 bits: if the game stored more, the position wraps around the same way. */
 static int32_t wrap11(int32_t v16, uint32_t half, int32_t pixel)
 {
     if (pixel == (int16_t)half || half >> 11 == (half & 0x8000u ? 0x1Fu : 0u)) return v16;
@@ -169,7 +169,7 @@ int sfex_exact_find(uint32_t addr, uint32_t word, int32_t *x16, int32_t *y16, fl
     if (!p && (!e || e->age != s_age || e->unsure)) return SFEX_EXACT_NONE;
     const int32_t ex = wrap11(p ? p->x : e->x, hx, x), ey = wrap11(p ? p->y : e->y, hy, y);
     if (!(p && p->far) && !(agrees(ex, x, hx) && agrees(ey, y, hy))) return SFEX_EXACT_NONE;
-    if (p) *z = p->z;                           /* la distancia sirve aunque la posicion no */
+    if (p) *z = p->z;                           /* the distance is good even if the position is not */
     if (!close_to(ex, x) || !close_to(ey, y)) return SFEX_EXACT_NONE;
     *x16 = ex;
     *y16 = ey;

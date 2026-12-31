@@ -1,5 +1,5 @@
-/* sfex_gauss.h - la curva con que la consola suaviza los sonidos: 512 pesos, dato
- * del hardware (psx-spx, "SPU ADPCM Interpolation"). */
+/* sfex_gauss.h - the curve the console uses to smooth sounds: 512 weights, a hardware
+ * fact (psx-spx, "SPU ADPCM Interpolation"). */
 #ifndef SFEX_GAUSS_H
 #define SFEX_GAUSS_H
 

@@ -42,15 +42,15 @@ def frame(t,name):
     prev[0]={k:C(a,n).hex() for k,(a,n) in V.items()}
     if d: 
         bad+=1
-        if bad<12: print(name,'cuadro',t,d)
+        if bad<12: print(name,'frame',t,d)
     return struct.unpack('<I',C(0x1D0E2C,4))[0]
 for tr in range(33):
   for loop in(0,0x100):
     reset(); wr(0x1E5DBC,bytes([random.choice([0,3,8,15])])); wr(0x1F51E2,W(random.randrange(2),2)); wr(0x1D0E34,W(tr|loop)); seen=set()
     for t in range(1100):
-        if t==200: wr(0x1E4D44,W(struct.unpack('<I',C(0x1E4D48,4))[0]+0x18B+300))   # acorta la pista
-        st=frame(t,'pista %d/%x'%(tr,loop)); seen.add(st)
-    if tr<2: print('pista',tr,'repite' if loop else 'una vez','estados',sorted(seen),'final',st)
+        if t==200: wr(0x1E4D44,W(struct.unpack('<I',C(0x1E4D48,4))[0]+0x18B+300))   # shortens the track
+        st=frame(t,'track %d/%x'%(tr,loop)); seen.add(st)
+    if tr<2: print('track',tr,'repeats' if loop else 'once','states',sorted(seen),'final',st)
 for k in range(40):
     reset(); random.seed(k); wr(0x1E5DBC,bytes([15])); wr(0x1D0E34,W(random.randrange(33)|0x100)); seen=set()
     for t in range(900):
@@ -59,5 +59,5 @@ for k in range(40):
         elif t>60 and r<.04 and st==12: wr(0x1D0E30,W(0))                                  # PAUSE(0)
         elif r>.998 and st>=9: wr(0x1E4D6E,W(0,2)); wr(0x1D0E30,W(0)); wr(0x1D0E38,W(-1)); wr(0x1D0E2C,W(11)); wr(0x1D0E34,W(0))  # STOP
         elif st==0 and r>.95: wr(0x1D0E34,W(random.randrange(33)|random.choice([0,256])))
-        seen.add(frame(t,'pausas %d'%k))
-print('cuadros comparados',total,'con 1 cuadro de desfase',lag[0],'distintos',bad)
+        seen.add(frame(t,'pauses %d'%k))
+print('frames compared',total,'with 1 frame of difference',lag[0],'different',bad)

@@ -1,5 +1,5 @@
-/* sfex2p-port: las dos sumas que usa el port. SHA-256 (FIPS 180-4) para reconocer el
- * disco y las repeticiones, y CRC-32 (la de zip) para comprobar datos en memoria. */
+/* sfex2p-port: the two sums the port uses. SHA-256 (FIPS 180-4) to recognize the
+ * disc and the replays, and CRC-32 (zip's) to check data in memory. */
 #include <string.h>
 
 #include "sfex_hash.h"
@@ -28,7 +28,7 @@ static void blocks(uint32_t h[8], const uint8_t* p, size_t count)
             w[i] = w[i - 16] + (ror(a, 7) ^ ror(a, 18) ^ a >> 3) + w[i - 7] + (ror(b, 17) ^ ror(b, 19) ^ b >> 10);
         }
         memcpy(v, h, sizeof v);
-        /* En vez de correr las ocho letras un lugar por vuelta, corre el indice. */
+        /* Instead of moving the eight letters one place per round, it moves the index. */
         for (int j = 0; j < 64; j += 8)
         for (int i = 0; i < 8; i++) {
 #define V(n) v[((n) - i) & 7]
@@ -86,7 +86,7 @@ void psx_sha256_compute(const uint8_t* data, size_t len, uint8_t out[32])
 }
 
 /* --- CRC-32 -------------------------------------------------------------------------- */
-/* Ocho bytes por vuelta: se comprueba memoria del juego mientras se juega. */
+/* Eight bytes per round: the game's memory is checked while playing. */
 static uint32_t s_crc[8][256];
 __attribute__((constructor)) static void crc_tables(void)
 {

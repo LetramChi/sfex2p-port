@@ -1,5 +1,5 @@
-"""Dibuja savestates con la GPU del port: python3 ver.py <salida.png> <pst>...
-A la izquierda como en el original (12 lineas negras arriba), a la derecha con
+"""Draws savestates with the port's GPU: python3 ver.py <output.png> <pst>...
+On the left as in the original (12 black lines at the top), on the right with
 Full picture."""
 import ctypes as C, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))

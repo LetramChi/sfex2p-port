@@ -1,7 +1,7 @@
-/* sfex2p-port: el icono del port y el lector de imagenes PNG / JPEG (stb_image).
+/* sfex2p-port: the port's icon and the PNG / JPEG image reader (stb_image).
  *
- * En Windows el icono va dentro del .exe (assets/icon.ico) y SDL lo pone solo en la
- * ventana. En los demas sistemas se pone desde esta copia de 64x64, hecha con
+ * On Windows the icon goes inside the .exe (assets/icon.ico) and SDL sets it on the
+ * window by itself. On other systems it is set from this 64x64 copy, made with
  * assets/icon.svg. */
 #include "sfex_icon.h"
 

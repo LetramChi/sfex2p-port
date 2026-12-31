@@ -1,10 +1,10 @@
-/* sfex2p-port: los tres relojes de la consola (root counters).
+/* sfex2p-port: the console's three clocks (root counters).
  *
- * Reemplaza timers.c de psxrecomp. Cada uno cuenta a su ritmo (ciclos, lineas
- * de pantalla o ciclos / 8) y puede avisar al llegar a un numero o al dar la
- * vuelta. El juego usa el de lineas para medir su propio tiempo de cuadro.
+ * It replaces psxrecomp's timers.c. Each one counts at its own pace (cycles, screen
+ * lines or cycles / 8) and can notify on reaching a number or on wrapping
+ * around. The game uses the line one to measure its own frame time.
  *
- * Prueba: tools/prueba/dma/comparar.sh, contra timers.c. */
+ * Test: tools/prueba/dma/comparar.sh, against timers.c. */
 #include <stdint.h>
 #include <string.h>
 
@@ -12,19 +12,19 @@
 
 extern void psx_irq_raise(uint32_t bit, uint32_t detail);
 
-enum {   /* modo */
+enum {   /* mode */
     M_SYNC = 1 << 0, M_RESET = 1 << 3, M_IRQ_TARGET = 1 << 4, M_IRQ_WRAP = 1 << 5, M_REPEAT = 1 << 6,
     M_TOGGLE = 1 << 7, M_QUIET = 1 << 10, M_HIT = 1 << 11, M_WRAPPED = 1 << 12
 };
 #define NEVER 0xFFFFFFFFu
 
 static struct {
-    uint32_t count, target, mode, part;  /* part: ciclos que aun no completan una cuenta */
-    int32_t  line;                       /* aviso alternado */
-    uint32_t told, rest;                 /* ya aviso; ciclos en cero tras llegar */
+    uint32_t count, target, mode, part;  /* part: cycles that do not complete a count yet */
+    int32_t  line;                       /* alternating notice */
+    uint32_t told, rest;                 /* it already notified; cycles at zero after arriving */
 } s_t[3];
 
-static uint32_t rate(int t)              /* ciclos por cuenta */
+static uint32_t rate(int t)              /* cycles per count */
 {
     const uint32_t from = s_t[t].mode >> 8 & 3u;
     if (t == 2) return from >= 2u ? 8 : 1;
@@ -92,7 +92,7 @@ void timers_advance(uint32_t cycles)
     }
 }
 
-/* Ciclos hasta el proximo aviso que el juego espera. */
+/* Cycles until the next notice the game expects. */
 uint32_t timers_cycles_to_irq(uint32_t i_mask)
 {
     uint32_t best = NEVER;
@@ -143,7 +143,7 @@ void timers_write(uint32_t addr, uint32_t value)
 
 void timers_init(void) { memset(s_t, 0, sizeof s_t); }
 
-/* Estados: en los bits altos del modo van "ya aviso" (16) y la pausa (17-18). */
+/* States: the high bits of the mode carry "already notified" (16) and the pause (17-18). */
 void timers_get_snapshot(uint16_t count[3], uint32_t mode[3], uint16_t target[3], int32_t line[3], uint32_t part[3])
 {
     for (int t = 0; t < 3; t++) {

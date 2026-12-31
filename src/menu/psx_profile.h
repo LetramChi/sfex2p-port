@@ -1,5 +1,5 @@
-// Los 24 botones de un control, en el orden que usan los archivos de controles
-// (de recomp-ui, consoles/psx/psx_profile.h; ver LICENSE).
+// The 24 buttons of a controller, in the order the controller files use
+// (from recomp-ui, consoles/psx/psx_profile.h; see LICENSE).
 #ifndef SFEX_PSX_PROFILE_H
 #define SFEX_PSX_PROFILE_H
 

@@ -1,32 +1,32 @@
-/* sfex2p-port: los clones de Shadowgeist en su Meteor Combo, como en el arcade.
+/* sfex2p-port: Shadowgeist's clones in his Meteor Combo, as in the arcade.
  *
- * En el arcade (ZN-2) la rutina del super crea dos objetos con una copia
- * completa del personaje; cada cuadro les cambia el giro, calcula la pose y
- * los dibuja, y de cada uno salen dos rayos mas (docs/US_VS_JP.md, "Meteor
- * Combo de Shadowgeist"). La rutina de PlayStation (0x80031FA8 de PL07 / PL13)
- * es la misma, con las mismas fases y cuentas, sin nada de los clones.
+ * In the arcade (ZN-2) the super's routine creates two objects with a full
+ * copy of the character; on each frame it changes their turn, computes the pose and
+ * draws them, and two more bolts come out of each one (docs/US_VS_JP.md, "Shadowgeist's
+ * Meteor Combo"). The PlayStation routine (0x80031FA8 of PL07 / PL13)
+ * is the same, with the same phases and counts, without anything of the clones.
  *
- * Aqui no se guarda estado propio: todo sale de la RAM del jugador.
- *  - Giro: en la fase 2 se abren 50 cuadros acelerando (paso k: k * 0x1143C /
- *    0x10000, suma 1351 = 119 grados); despues quedan a esa distancia del
- *    original. Desaparecen en el cuadro 0x163 del super.
- *  - Dibujo: al entrar a 0x80133E80 (dibujar un personaje) con el original se
- *    copia su estructura, se cambia el giro y se llaman la funcion de pose
- *    (0x80133548) y la misma 0x80133E80 con la copia. El modelo de PS1 lleva
- *    sus poligonos ya armados (dos juegos), asi que cada clon necesita los
- *    suyos: una copia con un solo juego (el runtime recorre la lista de dibujo
- *    completa antes de seguir). Sin gastar tiempo del juego.
- *  - Rayos: al entrar a la funcion que crea uno para el original se crea otro
- *    igual para cada clon.
+ * No state of our own is kept here: everything comes from the player's RAM.
+ *  - Turn: in phase 2 they open for 50 frames speeding up (step k: k * 0x1143C /
+ *    0x10000, adding up to 1351 = 119 degrees); then they stay at that distance from the
+ *    original. They disappear at frame 0x163 of the super.
+ *  - Drawing: on entering 0x80133E80 (draw a character) with the original, its
+ *    structure is copied, the turn changed, and the pose function
+ *    (0x80133548) and 0x80133E80 itself are called with the copy. The PS1 model has
+ *    its polygons already built (two sets), so each clone needs its
+ *    own: a copy with a single set (the runtime goes through the whole drawing list
+ *    before going on). Without using up game time.
+ *  - Bolts: on entering the function that creates one for the original, another one
+ *    like it is created for each clone.
  *
- * Memoria: un bloque del asignador de efectos del juego (sfex_heap.h), pedido
- * al abrirse los clones y devuelto cuando desaparecen. Si no hay lugar, el
- * super sale sin clones, como en PlayStation.
+ * Memory: a block of the game's effects allocator (sfex_heap.h), requested
+ * when the clones open and given back when they disappear. If there is no room, the
+ * super comes out without clones, as on PlayStation.
  *
- * Los rayos gastan numeros al azar y objetos del juego: una repeticion debe
- * verse con lo mismo con que se grabo. Eso va en una marca en RAM (zona que el
- * juego no usa) que se escribe cuando no se graba ni se reproduce; el estado
- * inicial de la repeticion la trae. */
+ * The bolts use up random numbers and objects of the game: a replay must be
+ * watched with the same it was recorded with. That goes in a mark in RAM (an area the
+ * game does not use) written when neither recording nor playing back; the replay's
+ * starting state brings it. */
 #include <stdint.h>
 
 #include "sfex_cpu.h"
@@ -39,17 +39,17 @@
 #define PLAYER_SIZE   0x187Cu
 #define PLAYER_2      (PLAYER_1 + PLAYER_SIZE)
 
-/* Desde la estructura del jugador */
+/* From the player's structure */
 #define P_CHAR        0x0002u
-#define P_STEP        0x0005u        /* paso del super */
-#define P_PHASE       0x0007u        /* fase dentro del paso 2 */
+#define P_STEP        0x0005u        /* step of the super */
+#define P_PHASE       0x0007u        /* phase inside step 2 */
 #define P_YAW         0x004Au
 #define P_YAW2        0x0052u
 #define P_SIDE        0x0070u
-#define P_NODES       0x0204u        /* 23 partes de 0xD8 bytes */
+#define P_NODES       0x0204u        /* 23 parts of 0xD8 bytes */
 #define P_NODE_MESH   0x00C0u
-#define P_TIME        0x1654u        /* cuadros del super */
-#define P_COUNT       0x16F4u        /* cuenta atras de la fase */
+#define P_TIME        0x1654u        /* frames of the super */
+#define P_COUNT       0x16F4u        /* countdown of the phase */
 #define P_ACTION      0x17AAu
 #define P_MOVE        0x17AFu
 #define P_SHADOW      0x17D0u
@@ -58,40 +58,40 @@
 #define NODE_SIZE     0xD8u
 
 #define CHAR_SHADOW   0x07u
-#define CHAR_SHADOW_R 0x13u          /* el retador: mismo codigo */
+#define CHAR_SHADOW_R 0x13u          /* the challenger: same code */
 #define ACTION_SUPER  0x19u
 #define MOVE_METEOR   6u
-#define OPEN_COUNT    75             /* la fase 2 cuenta de 75 a 0 */
-#define OPEN_FRAMES   50             /* giran hasta que quedan 0x1A */
+#define OPEN_COUNT    75             /* phase 2 counts from 75 to 0 */
+#define OPEN_FRAMES   50             /* they turn until 0x1A are left */
 #define VANISH_TIME   0x163u
 
 #define FN_POSE       0x80133548u
 #define FN_DRAW       0x80133E80u
 #define FN_ALLOC      0x801442C0u
-#define RAM_BUFFER    0x801EB0ECu    /* juego de poligonos del cuadro (0 / 1) */
+#define RAM_BUFFER    0x801EB0ECu    /* the frame's polygon set (0 / 1) */
 #define OBJ_KIND_RAY  0x60u
-#define RAY_P1        0x80031F38u    /* overlay: crear rayo (jugador, rival, duracion) */
+#define RAY_P1        0x80031F38u    /* overlay: create bolt (player, rival, duration) */
 #define P2_OVERLAY    0x00040000u
 #define METEOR_P1     0x80031FA8u
 
 #define MARK          SFEX_CELL_CLONES
 #define MARK_ON       0x4E4F4C43u    /* "CLON" */
 
-#define COPY_STEP     0x1880u        /* las dos copias van al comienzo del bloque */
+#define COPY_STEP     0x1880u        /* the two copies go at the beginning of the block */
 
 #define REG_A0 4
 #define REG_A1 5
 #define REG_A2 6
 #define REG_RA 31
 
-static int s_on;            /* opcion encendida */
+static int s_on;            /* option on */
 static int s_logged;
 static int s_no_room;
 
 static uint32_t rd(uint32_t a) { return psx_mod_read_word(a); }
 static uint8_t rb(uint32_t a) { return psx_mod_read_byte(a); }
 
-/* Codigo del super en RAM: el overlay de ese lado es el de Shadowgeist. */
+/* The super's code in RAM: that side's overlay is Shadowgeist's. */
 static int meteor_code(uint32_t player)
 {
     const uint32_t at = METEOR_P1 + (player == PLAYER_2 ? P2_OVERLAY : 0u);
@@ -99,7 +99,7 @@ static int meteor_code(uint32_t player)
            rd(at + 8u) == 0x00808021u && rd(at + 12u) == 0x3C02801Fu;
 }
 
-/* Giro de los clones respecto del original (0x1000 = una vuelta); 0 = no hay. */
+/* The clones' turn relative to the original (0x1000 = one full turn); 0 = none. */
 static uint32_t clone_turn(uint32_t player)
 {
     if (rd(MARK) != MARK_ON) return 0;
@@ -121,10 +121,10 @@ static uint32_t clone_turn(uint32_t player)
     return turn;
 }
 
-/* --- modelo ------------------------------------------------------------------
- * Malla: +0 lista de poligonos (compartida), +4 bytes de un juego, y despues
- * los dos juegos de poligonos ya armados. Con +4 en 0 el juego usa siempre el
- * primero. */
+/* --- model -------------------------------------------------------------------
+ * Mesh: +0 list of polygons (shared), +4 bytes of one set, and then
+ * the two sets of polygons already built. With +4 at 0 the game always uses the
+ * first one. */
 static uint32_t mesh_slot(uint32_t n)
 {
     return n < NODES ? P_NODES + n * NODE_SIZE + P_NODE_MESH : P_FACE;
@@ -136,9 +136,9 @@ static uint32_t mesh_bytes(uint32_t mesh)
     return bytes && bytes <= 0x4000u && !(bytes & 3u) ? bytes : 0u;
 }
 
-/* Lugar para la parte n. Las manos (partes 7 y 11) cambian de malla durante el
- * super (0x80140B34: abierta, cerrada...): se reserva la mayor de sus tres
- * variantes, que estan en +0x2D8 + 0xD8 * (5..7 y 10..12). */
+/* Room for part n. The hands (parts 7 and 11) change mesh during the
+ * super (0x80140B34: open, closed...): the largest of their three
+ * variants is reserved, which are at +0x2D8 + 0xD8 * (5..7 and 10..12). */
 #define HAND_A       7u
 #define HAND_B       11u
 #define P_HANDS      0x02D8u
@@ -156,21 +156,21 @@ static uint32_t mesh_room(uint32_t player, uint32_t n)
     return most;
 }
 
-/* Bloque: las dos estructuras, una tabla {malla copiada, lugar, direccion} por
- * parte de cada clon, y las mallas. */
+/* Block: the two structures, a table {copied mesh, room, address} per
+ * part of each clone, and the meshes. */
 #define TABLE_AT     (2u * COPY_STEP)
 #define TABLE_ENTRY  12u
 #define TABLE_BYTES  (2u * (NODES + 1u) * TABLE_ENTRY)
 
-/* Lo que el super pide despues de abrirse los clones, sin contar lo de ellos:
- * dos rayos y el estallido (medido: 0x4E50). Los clones y sus rayos solo usan lo
- * que sobra de eso: si no alcanza se pierden ellos, nunca un efecto del juego.
- * Cada rayo son dos objetos 0x60: se decide una vez para los cuatro de los clones. */
+/* What the super asks for after the clones open, not counting theirs:
+ * two bolts and the blast (measured: 0x4E50). The clones and their bolts only use what
+ * is left over: if it is not enough they are the ones lost, never an effect of the game.
+ * Each bolt is two 0x60 objects: it is decided once for the clones' four. */
 #define GAME_NEEDS   0x5000u
-#define RAY_BYTES    0x1F10u         /* un objeto 0x60 con su cabecera */
+#define RAY_BYTES    0x1F10u         /* a 0x60 object with its header */
 #define CLONE_RAYS   4u
 
-/* Pide el bloque; 0 = no hay lugar. */
+/* Asks for the block; 0 = there is no room. */
 static uint32_t take_block(struct CPUState* cpu, uint32_t player)
 {
     uint32_t bytes = TABLE_AT + TABLE_BYTES;
@@ -195,7 +195,7 @@ static uint32_t take_block(struct CPUState* cpu, uint32_t player)
     return block;
 }
 
-/* Malla del clon para la que lleva ahora el original; 0 = ninguna. */
+/* The clone's mesh for the one the original has now; 0 = none. */
 static uint32_t clone_mesh(uint32_t entry, uint32_t mesh)
 {
     if (!mesh) return 0;
@@ -211,25 +211,25 @@ static uint32_t clone_mesh(uint32_t entry, uint32_t mesh)
     return to;
 }
 
-/* Copia del jugador con sus propias mallas y otro giro. */
+/* Copy of the player with its own meshes and another turn. */
 static void make_clone(uint32_t player, uint32_t block, uint32_t c, uint32_t yaw)
 {
     const uint32_t copy = block + c * COPY_STEP;
     uint32_t entry = block + TABLE_AT + c * (NODES + 1u) * TABLE_ENTRY;
     for (uint32_t i = 0; i < PLAYER_SIZE; i += 4u) {
         uint32_t w = rd(player + i);
-        if (w >= player && w < player + PLAYER_SIZE) w += copy - player;   /* arbol de partes */
+        if (w >= player && w < player + PLAYER_SIZE) w += copy - player;   /* tree of parts */
         psx_mod_write_word(copy + i, w);
     }
     for (uint32_t n = 0; n <= NODES; n++, entry += TABLE_ENTRY)
         psx_mod_write_word(copy + mesh_slot(n), clone_mesh(entry, rd(player + mesh_slot(n))));
-    psx_mod_write_word(copy + P_SHADOW, 0u);           /* sin sombra en el piso */
+    psx_mod_write_word(copy + P_SHADOW, 0u);           /* no shadow on the floor */
     psx_mod_write_half(copy + P_YAW, (uint16_t)(yaw & 0xFFFu));
     psx_mod_write_half(copy + P_YAW2, (uint16_t)(yaw & 0xFFFu));
 }
 
-/* 1 = queda un rayo de un clon: lee su copia del jugador, asi que el bloque no
- * se puede soltar aunque el super se haya cortado. */
+/* 1 = a clone's bolt is left: it reads its copy of the player, so the block
+ * cannot be freed even if the super was cut. */
 static int rays_alive(uint32_t block)
 {
     uint32_t node = rd(SFEX_HEAP_ROOT);
@@ -248,7 +248,7 @@ static void draw_entry(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
     const uint32_t player = cpu->gpr[REG_A0];
-    if (player != PLAYER_1 && player != PLAYER_2) return;      /* tambien pasa por un clon */
+    if (player != PLAYER_1 && player != PLAYER_2) return;      /* it also goes through a clone */
     uint32_t block = rd(SFEX_CELL_BLOCK);
     if (block && rd(SFEX_CELL_OWNER) != player) return;
     const uint32_t turn = clone_turn(player);
@@ -264,7 +264,7 @@ static void draw_entry(struct CPUState* cpu, uint32_t address)
     if (!block) {
         if (!s_no_room) {
             s_no_room = 1;
-            sfex_logf("sfex: clones de Shadowgeist: sin memoria para dibujarlos\n");
+            sfex_logf("sfex: Shadowgeist's clones: no memory to draw them\n");
         }
         return;
     }
@@ -273,17 +273,17 @@ static void draw_entry(struct CPUState* cpu, uint32_t address)
         const uint32_t copy = block + c * COPY_STEP;
         make_clone(player, block, c, c ? yaw + turn : yaw - turn);
         psx_mod_call_guest(cpu, FN_POSE, ra, copy, copy + 0x88u, copy + P_NODES, copy + P_NODES + 8u);
-        /* Segundo argumento = juego del cuadro: con luz (el juego la calcula
-         * un cuadro para cada jugador). */
+        /* Second argument = the frame's set: with light (the game computes it
+         * one frame for each player). */
         psx_mod_call_guest(cpu, FN_DRAW, ra, copy, rd(RAM_BUFFER), 0, 0);
     }
     if (!s_logged) {
         s_logged = 1;
-        sfex_logf("sfex: clones de Shadowgeist\n");
+        sfex_logf("sfex: Shadowgeist's clones\n");
     }
 }
 
-/* Rayo del original (a0 jugador, a1 rival, a2 duracion): uno por clon. */
+/* The original's bolt (a0 player, a1 rival, a2 duration): one per clone. */
 static void ray_entry(struct CPUState* cpu, uint32_t address)
 {
     const uint32_t player = cpu->gpr[REG_A0], block = rd(SFEX_CELL_BLOCK);
@@ -304,15 +304,15 @@ static void ray_entry(struct CPUState* cpu, uint32_t address)
     }
 }
 
-/* El juego vacia la memoria de efectos: el bloque ya no existe. */
+/* The game empties the effects memory: the block no longer exists. */
 static void heap_init_entry(struct CPUState* cpu, uint32_t address)
 {
     (void)cpu; (void)address;
     if (rd(SFEX_CELL_BLOCK)) psx_mod_write_word(SFEX_CELL_BLOCK, 0u);
 }
 
-/* Los ganchos van con la opcion y tambien con las repeticiones: una grabada
- * con clones se ve con clones aunque la opcion este apagada. */
+/* The hooks go with the option and also with replays: one recorded
+ * with clones is seen with clones even if the option is off. */
 static void draw_entry_replay(struct CPUState* cpu, uint32_t address) { if (!s_on) draw_entry(cpu, address); }
 static void ray_entry_replay(struct CPUState* cpu, uint32_t address) { if (!s_on) ray_entry(cpu, address); }
 static void heap_init_replay(struct CPUState* cpu, uint32_t address) { if (!s_on) heap_init_entry(cpu, address); }
@@ -342,5 +342,5 @@ void sfex_clones_register(void)
     for (uint32_t p = 0; p <= P2_OVERLAY; p += P2_OVERLAY)
         ok = ok && psx_mod_register_function_entry_plugin(id, RAY_P1 + p, ray_entry) &&
              psx_mod_register_function_entry_plugin(replays, RAY_P1 + p, ray_entry_replay);
-    if (!ok) sfex_logf("sfex: clones de Shadowgeist: no se pudo enganchar\n");
+    if (!ok) sfex_logf("sfex: Shadowgeist's clones: could not be hooked\n");
 }

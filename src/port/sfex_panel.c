@@ -1,4 +1,4 @@
-/* sfex_panel.c - historial de botones y dibujo de los paneles laterales. */
+/* sfex_panel.c - button history and drawing of the side panels. */
 #include "sfex_frames.h"
 #include "../menu/psx_menu_font.h"
 #include "sfex_panel.h"
@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* --- botones PS1 (bit = 1 presionado, ya invertidos) ---------------------- */
+/* --- PS1 buttons (bit = 1 pressed, already inverted) ---------------------- */
 #define PS_SELECT   0x0001u
 #define PS_START    0x0008u
 #define PS_UP       0x0010u
@@ -30,7 +30,7 @@ uint8_t sfex_pad_dir(uint32_t p)
 {
     int x = ((p & PS_RIGHT) ? 1 : 0) - ((p & PS_LEFT) ? 1 : 0);
     int y = ((p & PS_UP) ? 1 : 0) - ((p & PS_DOWN) ? 1 : 0);
-    /* notacion numerica: 7 8 9 / 4 5 6 / 1 2 3 */
+    /* numeric notation: 7 8 9 / 4 5 6 / 1 2 3 */
     return (uint8_t)(5 + x + 3 * y);
 }
 
@@ -50,9 +50,9 @@ uint16_t sfex_pad_buttons(uint32_t p)
     return b;
 }
 
-/* --- historial ------------------------------------------------------------- */
+/* --- history --------------------------------------------------------------- */
 #define FRAMES_CAP 999
-#define FRAMES_SHOWN 99   /* mas alla de esto la imagen no cambia */
+#define FRAMES_SHOWN 99   /* beyond this the image does not change */
 
 void sfex_hist_clear(SfexHistory* h)
 {
@@ -79,7 +79,7 @@ void sfex_hist_push(SfexHistory* h, uint8_t dir, uint16_t buttons)
     h->version++;
 }
 
-/* --- dibujo ---------------------------------------------------------------- */
+/* --- drawing ---------------------------------------------------------------- */
 typedef struct Canvas { uint8_t* p; int w, h, stride; } Canvas;   /* stride 0 = w */
 typedef struct Rgba { uint8_t r, g, b, a; } Rgba;
 
@@ -93,7 +93,7 @@ static const Rgba C_TRI   = { 61, 220, 132, 255 };
 static const Rgba C_CIR   = { 255, 77, 77, 255 };
 static const Rgba C_CRS   = { 90, 160, 255, 255 };
 static const Rgba C_SHLD  = { 200, 204, 214, 255 };
-/* arcade: debil azul, medio amarillo, fuerte rojo (P y K se distinguen por la letra) */
+/* arcade: light blue, medium yellow, heavy red (P and K are told apart by the letter) */
 static const Rgba C_LIGHT = { 70, 150, 255, 255 };
 static const Rgba C_MED   = { 255, 200, 40, 255 };
 static const Rgba C_HEAVY = { 240, 60, 60, 255 };
@@ -106,7 +106,7 @@ static void put(Canvas* c, int x, int y, Rgba col)
         d[0] = col.r; d[1] = col.g; d[2] = col.b; d[3] = col.a;
         return;
     }
-    /* mezcla sobre lo que ya hay (fondo semitransparente) */
+    /* blends over what is already there (semi-transparent background) */
     int a = col.a, ia = 255 - a;
     d[0] = (uint8_t)((col.r * a + d[0] * ia) / 255);
     d[1] = (uint8_t)((col.g * a + d[1] * ia) / 255);
@@ -124,7 +124,7 @@ static void fill(Canvas* c, int x, int y, int w, int h, Rgba col)
         for (int i = x; i < x + w; i++) put(c, i, j, col);
 }
 
-/* celda logica de 8x8 escalada por s */
+/* logical 8x8 cell scaled by s */
 static void cell_px(Canvas* c, int cx, int cy, int s, int px, int py, Rgba col)
 {
     fill(c, cx + px * s, cy + py * s, s, s, col);
@@ -151,7 +151,7 @@ typedef struct SmoothMask {
     char text[32];
     float cw, ch;
     int w, h;
-    uint8_t* a;          /* alfa por pixel */
+    uint8_t* a;          /* alpha per pixel */
 } SmoothMask;
 static SmoothMask s_masks[6];
 static int s_mask_next;
@@ -195,9 +195,9 @@ static const SmoothMask* smooth_mask(const char* t, float cw, float ch)
     return m;
 }
 
-/* Texto de tamano fraccionario: cada letra mide cw x ch pixeles, con borde
- * suavizado (4x4 muestras por pixel sobre la fuente 8x8). La mascara se
- * guarda: el panel se redibuja hasta cada cuadro y el nombre casi no cambia. */
+/* Text of fractional size: each letter measures cw x ch pixels, with a smoothed
+ * edge (4x4 samples per pixel over the 8x8 font). The mask is
+ * kept: the panel is redrawn up to every frame and the name hardly ever changes. */
 static void draw_text_smooth(Canvas* c, int x, int y, float cw, float ch, const char* t, Rgba col)
 {
     if (cw <= 0.0f || ch <= 0.0f || !t[0]) return;
@@ -213,7 +213,7 @@ static void draw_text_smooth(Canvas* c, int x, int y, float cw, float ch, const 
         }
 }
 
-/* dos letras de la fuente mini en una celda 8x8 (columnas 0-2 y 4-6, filas 1-5) */
+/* two letters of the mini font in an 8x8 cell (columns 0-2 and 4-6, rows 1-5) */
 static void draw_mini2(Canvas* c, int x, int y, int s, const char* two, Rgba col)
 {
     for (int k = 0; k < 2 && two[k]; k++) {
@@ -227,7 +227,7 @@ static void draw_mini2(Canvas* c, int x, int y, int s, const char* two, Rgba col
 
 static void draw_arrow(Canvas* c, int x, int y, int s, uint8_t dir, Rgba col)
 {
-    if (dir == 5) { /* neutro: punto */
+    if (dir == 5) { /* neutral: dot */
         fill(c, x + 3 * s, y + 3 * s, 2 * s, 2 * s, C_DIM);
         return;
     }
@@ -237,14 +237,14 @@ static void draw_arrow(Canvas* c, int x, int y, int s, uint8_t dir, Rgba col)
         for (int b = 0; b < 8; b++) {
             int sr = r, sb = b;
             if (diag) {
-                if (dir == 7 || dir == 1) sb = 7 - b;     /* espejo horizontal */
-                if (dir == 1 || dir == 3) sr = 7 - r;     /* espejo vertical */
+                if (dir == 7 || dir == 1) sb = 7 - b;     /* horizontal mirror */
+                if (dir == 1 || dir == 3) sr = 7 - r;     /* vertical mirror */
             } else if (dir == 2) {
                 sr = 7 - r;
             } else if (dir == 4) {
-                sr = b; sb = r;                           /* trasponer: izquierda */
+                sr = b; sb = r;                           /* transpose: left */
             } else if (dir == 6) {
-                sr = 7 - b; sb = r;                       /* derecha */
+                sr = 7 - b; sb = r;                       /* right */
             }
             if (g[sr][sb] == '#') cell_px(c, x, y, s, b, r, col);
         }
@@ -291,7 +291,7 @@ static void draw_button(Canvas* c, int x, int y, int s, int bit)
     }
 }
 
-/* boton arcade: dos letras en el color de su fuerza, con una barra debajo */
+/* arcade button: two letters in the color of its strength, with a bar below */
 static void draw_arcade(Canvas* c, int x, int y, int s, const char* two, Rgba col)
 {
     draw_mini2(c, x, y, s, two, col);
@@ -299,16 +299,16 @@ static void draw_arcade(Canvas* c, int x, int y, int s, const char* two, Rgba co
 }
 
 
-/* Fondo opaco del margen: el arte de fabrica generado por el port (degradado,
- * rejilla diagonal y lineas de acento junto al juego). Se dibuja aca y no solo
- * como bezel del runtime porque en las cargas (pantalla apagada) el runtime
- * limpia a negro sin bezel. Se guarda en cache por tamano y lado. */
+/* Opaque background of the margin: the built-in art generated by the port (gradient,
+ * diagonal grid and accent lines next to the game). It is drawn here and not only
+ * as the runtime's bezel because during loads (screen off) the runtime
+ * clears to black without a bezel. It is cached by size and side. */
 static uint8_t* s_bg[2];
 static int s_bg_w[2], s_bg_h[2];
 static uint32_t s_bg_art_ver[2];
-static int s_bg_ver[2];            /* cambia cada vez que se rehace el fondo */
+static int s_bg_ver[2];            /* changes each time the background is redone */
 
-/* Arte elegido (imagen 16:9 completa); si no hay, se dibuja el procedural. */
+/* Chosen art (full 16:9 image); if there is none, the procedural one is drawn. */
 static const uint8_t* s_art;
 static int s_art_w, s_art_h;
 static uint32_t s_art_ver = 1;
@@ -321,8 +321,8 @@ void sfex_panel_set_art(const uint8_t* rgba, int w, int h)
     s_art_ver++;
 }
 
-/* Muestra bilineal del arte estirado a la ventana completa (como el bezel del
- * runtime): (fx, fy) en 0..1. */
+/* Bilinear sample of the art stretched to the whole window (like the runtime's
+ * bezel): (fx, fy) in 0..1. */
 static void art_sample(float fx, float fy, uint8_t* o)
 {
     float x = fx * s_art_w - 0.5f, y = fy * s_art_h - 0.5f;
@@ -347,13 +347,13 @@ static void art_sample(float fx, float fy, uint8_t* o)
 
 static void build_from_art(uint8_t* p, int w, int h, int side)
 {
-    /* La franja lateral del arte (lo que queda fuera de un 4:3 de su alto)
-     * se estira al ancho del panel. Asi la linea divisoria del arte cae justo
-     * junto al juego aunque la ventana no sea 16:9 (ventana maximizada, con
-     * barra de titulo o barra de tareas). */
+    /* The side band of the art (what is left outside a 4:3 of its height)
+     * is stretched to the panel's width. That way the art's dividing line falls right
+     * next to the game even if the window is not 16:9 (maximized window, with a
+     * title bar or a taskbar). */
     float side_frac = s_art_h > 0
         ? (s_art_w - s_art_h * 4.0f / 3.0f) / (2.0f * s_art_w) : 0.0f;
-    if (side_frac <= 0.02f) side_frac = 0.125f;            /* arte sin franja: 16:9 */
+    if (side_frac <= 0.02f) side_frac = 0.125f;            /* art without a band: 16:9 */
     float u0 = side ? 1.0f - side_frac : 0.0f;
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
@@ -378,11 +378,11 @@ static void build_background(uint8_t* p, int w, int h, int side)
         float t = (float)y / (float)(h > 1 ? h - 1 : 1);
         float br = 16 + (6 - 16) * t, bg = 20 + (8 - 20) * t, bb = 34 + (14 - 34) * t;
         for (int x = 0; x < w; x++) {
-            int from_outer = side ? (w - 1 - x) : x;       /* 0 en el borde de la pantalla */
-            int from_inner = side ? x : (w - 1 - x);       /* 0 junto al juego */
+            int from_outer = side ? (w - 1 - x) : x;       /* 0 at the edge of the screen */
+            int from_inner = side ? x : (w - 1 - x);       /* 0 next to the game */
             float v = 0.75f + 0.25f * (float)from_outer / (float)w;
             float r = br * v, g = bg * v, b = bb * v;
-            /* rejilla diagonal tenue */
+            /* faint diagonal grid */
             int d = side ? (from_inner + y) : (from_outer + y);
             if (d % step == 0) { r += acc.r / 14.0f; g += acc.g / 14.0f; b += acc.b / 14.0f; }
             uint8_t* o = p + ((size_t)y * w + x) * 4;
@@ -394,23 +394,23 @@ static void build_background(uint8_t* p, int w, int h, int side)
     }
     Canvas c = { p, w, h };
     int lw = (int)(2 * k) > 1 ? (int)(2 * k) : 1;
-    int ex = side ? 1 : w - 1 - lw;                        /* linea de acento junto al juego */
+    int ex = side ? 1 : w - 1 - lw;                        /* accent line next to the game */
     fill(&c, ex, 0, lw, h, acc);
     Rgba half = { (uint8_t)(acc.r / 2), (uint8_t)(acc.g / 2), (uint8_t)(acc.b / 2), 255 };
     int ox = side ? (int)(11 * k) : w - 1 - (int)(12 * k);
     int y0 = (int)(h * 0.08f), y1 = (int)(h * 0.92f);
     fill(&c, ox, y0, 1, y1 - y0, half);
     int m = (int)(40 * k);
-    for (int i = 0; i < m; i++) {                          /* marcas angulares */
+    for (int i = 0; i < m; i++) {                          /* corner marks */
         int dx = side ? i : -i;
         put(&c, ox + dx, y0 - i, half);
         put(&c, ox + dx, y1 + i, half);
     }
 }
 
-/* Arte de fabrica completo (16:9 o el tamano que se pida): el centro con el
- * mismo degradado y los costados con el fondo de los paneles, asi el bezel
- * del runtime (franjas sobre/bajo la imagen, cargas) y los paneles calzan. */
+/* Full built-in art (16:9 or the requested size): the center with the
+ * same gradient and the sides with the panels' background, so that the runtime's
+ * bezel (bands above/below the picture, loads) and the panels match. */
 int sfex_panel_builtin_art(uint8_t* p, int w, int h)
 {
     if (!p || w < 16 || h < 16) return 0;
@@ -466,7 +466,7 @@ void sfex_panel_set_wins(int side, int wins) { s_wins[side ? 1 : 0] = wins; }
 static int s_motion[2];
 void sfex_panel_set_motion(int side, int frames) { s_motion[side ? 1 : 0] = frames; }
 
-/* --- traduccion a botones del juego ----------------------------------------- */
+/* --- translation to the game's buttons -------------------------------------- */
 static const uint8_t k_cfg_factory[10] = { 0x80, 0x10, 0x08, 0x40, 0x20, 0x02,
                                           0x04, 0x01, 0x04, 0x01 };
 static uint8_t s_cfg[2][10] = {
@@ -480,7 +480,7 @@ void sfex_panel_set_config(int side, const uint8_t cfg[10], uint16_t assigned)
     s_assigned[side ? 1 : 0] = cfg ? assigned : 0;
 }
 
-/* Boton fisico (SFEX_BTN_*) -> codigo de la tabla de configuracion. */
+/* Physical button (SFEX_BTN_*) -> code of the configuration table. */
 static uint8_t cfg_code(int bit)
 {
     switch (bit) {
@@ -496,9 +496,9 @@ static uint8_t cfg_code(int bit)
     }
 }
 
-/* Salida de la traduccion: botones del juego (bits 0-5 = LP MP HP LK MK HK),
- * EXCEL, GUARD BREAK, PUNCHx3 y KICKx3 (un bit cada uno) y botones fisicos
- * sin asignar. */
+/* Output of the translation: the game's buttons (bits 0-5 = LP MP HP LK MK HK),
+ * EXCEL, GUARD BREAK, PUNCHx3 and KICKx3 (one bit each) and unassigned physical
+ * buttons. */
 #define G_EXCEL 0x40u
 #define G_GB    0x80u
 #define G_PPP   0x100u
@@ -515,15 +515,15 @@ static void translate(const uint8_t* cfg, uint16_t assigned, uint16_t phys, unsi
         if (!(phys & bit)) continue;
         uint8_t code = cfg_code(bit);
         if (!code) continue;
-        /* Un boton sin asignar ("--") guarda el codigo de otro. Entre los 4
-         * atajos repetidos gana el primero: fabrica 04 01 04 01 es PUNCHx3 L1,
-         * KICKx3 L2, EXCEL y GUARD BREAK "--". Un boton normal que perdio su
-         * boton toma el codigo del atajo que se lo quito (H.PUNCH "--" con
-         * GUARD BREAK en L2 guarda L2), asi que los atajos van primero. */
+        /* An unassigned button ("--") stores another one's code. Among the 4
+         * repeated shortcuts the first one wins: the default 04 01 04 01 is PUNCHx3 L1,
+         * KICKx3 L2, EXCEL and GUARD BREAK "--". A normal button that lost its
+         * button takes the code of the shortcut that took it (H.PUNCH "--" with
+         * GUARD BREAK on L2 stores L2), so shortcuts go first. */
         int found = -1;
         if (assigned) {
-            /* el juego marca que acciones tienen boton (0x801E5DB8): solo
-             * esas cuentan, y un codigo es de una sola accion asignada */
+            /* the game marks which actions have a button (0x801E5DB8): only
+             * those count, and a code belongs to a single assigned action */
             for (int a = 0; a < 10 && found < 0; a++)
                 if (cfg[a] == code && (assigned & (1u << a))) found = a;
         } else {
@@ -545,13 +545,13 @@ static const GameShow GAME_ORDER[] = {
     { G_EXCEL, "EX", &C_TEXT }, { G_GB, "GB", &C_TEXT },
 };
 
-/* Fila: [cuadros 2][esp][dir 1][flecha 1][esp][botones hasta 4] = 10 celdas */
+/* Row: [frames 2][sp][dir 1][arrow 1][sp][up to 4 buttons] = 10 cells */
 #define ROW_CELLS 10
 
-/* encabezado de la tarjeta: P1 / P2 grande y las peleas ganadas al otro lado */
-#define SET_H  12      /* la linea del set, si hay */
-#define HEAD_H 32      /* alto del marcador, en unidades de la tarjeta */
-/* Numeros de 6x8 de trazo grueso: el 0 rayado de la letra comun, a este tamano, es una mancha. */
+/* header of the card: large P1 / P2 and the fights won on the other side */
+#define SET_H  12      /* the set's line, if any */
+#define HEAD_H 32      /* height of the score, in units of the card */
+/* 6x8 numbers with a thick stroke: the common font's slashed 0, at this size, is a smudge. */
 static const uint8_t k_digit[10][8] = {
     { 0x1E, 0x33, 0x33, 0x33, 0x33, 0x33, 0x33, 0x1E },
     { 0x0C, 0x1C, 0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3F },
@@ -566,7 +566,7 @@ static const uint8_t k_digit[10][8] = {
 };
 static void draw_number(Canvas* c, int x, int y, float w, int h, const char* num, Rgba col)
 {
-    const float px = w / ((float)strlen(num) * 7.0f - 1.0f);      /* 6 de numero y 1 de separacion */
+    const float px = w / ((float)strlen(num) * 7.0f - 1.0f);      /* 6 for the number and 1 of spacing */
     for (int i = 0; num[i]; i++)
         for (int row = 0; row < 8; row++)
             for (int b = 0; b < 6; b++) {
@@ -575,7 +575,7 @@ static void draw_number(Canvas* c, int x, int y, float w, int h, const char* num
                 fill(c, x + x0, y + row * h / 8, x1 - x0, (row + 1) * h / 8 - row * h / 8, col);
             }
 }
-/* El marcador: el numero grande hacia el centro de la pantalla; P1/P2 y WINS, chicos, hacia afuera. */
+/* The score: the large number toward the center of the screen; P1/P2 and WINS, small, outward. */
 static void draw_header(Canvas* c, int side, int x, int w, int y, int s, Rgba acc)
 {
     const int out = side ? x + w : x;
@@ -586,7 +586,7 @@ static void draw_header(Canvas* c, int side, int x, int w, int y, int s, Rgba ac
     char num[12];
     snprintf(num, sizeof num, "%d", s_wins[side]);
     const int n = (int)strlen(num);
-    const float full = (float)((n * 7 - 1) * HEAD_H * s) / 8.0f, room = (float)(w - 38 * s);  /* lo que deja "WINS" */
+    const float full = (float)((n * 7 - 1) * HEAD_H * s) / 8.0f, room = (float)(w - 38 * s);  /* what "WINS" leaves */
     const float nw = full < room ? full : room;
     draw_number(c, side ? x : x + w - (int)(nw + 0.5f), y, nw, HEAD_H * s, num, C_TEXT);
     if (!s_first_to) return;
@@ -595,11 +595,11 @@ static void draw_header(Canvas* c, int side, int x, int w, int y, int s, Rgba ac
     char ft[8];
     snprintf(ft, sizeof ft, "FT%d", s_first_to);
     draw_text(c, side ? out - (int)strlen(ft) * 8 * s : out, ty, s, ft, C_DIM);
-    for (int i = 0; i < s_first_to; i++)                  /* se llenan desde el centro de la pantalla */
+    for (int i = 0; i < s_first_to; i++)                  /* they fill from the center of the screen */
         fill(c, side ? x + i * step : x + w - (i + 1) * step + s, ty, step - s, 7 * s, i < s_wins[side] ? acc : empty);
 }
 
-/* una fila del historial en (cx, y) a escala entera s */
+/* a row of the history at (cx, y) with whole-number scale s */
 static void draw_row(Canvas* c, const SfexHistEntry* e, int i, int cx, int y, int s,
                      int side, int style)
 {
@@ -627,7 +627,7 @@ static void draw_row(Canvas* c, const SfexHistEntry* e, int i, int cx, int y, in
             shown++;
         }
         for (int b = 0; b < SFEX_BTN_COUNT && shown < max_shown; b++) {
-            if (!(raw & (1 << b))) continue;          /* sin asignar / START */
+            if (!(raw & (1 << b))) continue;          /* unassigned / START */
             draw_button(c, bx, y, s, 1 << b);
             bx += 8 * s;
             shown++;
@@ -642,10 +642,10 @@ static void draw_row(Canvas* c, const SfexHistEntry* e, int i, int cx, int y, in
     }
 }
 
-/* Copia src (sw x sh, RGBA sobre transparente) en c a (x, y) con tamano dw x dh,
- * promediando 2x2 muestras por pixel (alfa premultiplicado). Mismo tamano:
- * copia directa. Se redibuja hasta cada cuadro, por eso los indices de las
- * muestras se calculan una vez por fila y columna. */
+/* Copies src (sw x sh, RGBA over transparent) into c at (x, y) with size dw x dh,
+ * averaging 2x2 samples per pixel (premultiplied alpha). Same size:
+ * direct copy. It is redrawn up to every frame, so the sample
+ * indexes are computed once per row and column. */
 #define BLIT_SS 2
 static void blit_scaled(Canvas* c, const uint8_t* src, int sw, int sh, int x, int y,
                         int dw, int dh)
@@ -674,7 +674,7 @@ static void blit_scaled(Canvas* c, const uint8_t* src, int sw, int sh, int x, in
             int ix = (int)(((float)px + ((float)k + 0.5f) / BLIT_SS) * (float)sw / (float)dw);
             xs[px * BLIT_SS + k] = ix < sw ? ix : sw - 1;
         }
-    /* columnas con algo en cada fila del origen (casi todo es transparente) */
+    /* columns with something in each row of the source (almost everything is transparent) */
     static int *ext0, *ext1;
     static int ext_n;
     if (ext_n < sh) {
@@ -704,7 +704,7 @@ static void blit_scaled(Canvas* c, const uint8_t* src, int sw, int sh, int x, in
             if (ext0[iy] < lo) lo = ext0[iy];
             if (ext1[iy] > hi) hi = ext1[iy];
         }
-        if (hi < 0) continue;                          /* fila vacia */
+        if (hi < 0) continue;                          /* empty row */
         int px0 = (int)((float)lo * (float)dw / (float)sw) - 1;
         int px1 = (int)((float)(hi + 1) * (float)dw / (float)sw) + 1;
         if (px0 < 0) px0 = 0;
@@ -721,7 +721,7 @@ static void blit_scaled(Canvas* c, const uint8_t* src, int sw, int sh, int x, in
             if (X < 0 || Y < 0 || X >= c->w || Y >= c->h) continue;
             uint8_t* d = c->p + ((size_t)Y * (c->stride ? c->stride : c->w) + X) * 4;
             const unsigned n = BLIT_SS * BLIT_SS;
-            unsigned ia = 255 - a / n;                 /* sobre fondo opaco, premultiplicado */
+            unsigned ia = 255 - a / n;                 /* over an opaque background, premultiplied */
             unsigned v0 = (r / n + d[0] * ia) / 255, v1 = (g / n + d[1] * ia) / 255,
                      v2 = (b / n + d[2] * ia) / 255;
             d[0] = (uint8_t)(v0 > 255 ? 255 : v0);
@@ -742,9 +742,9 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
 {
     side = side ? 1 : 0;
     draw_background(rgba, w, h, side);
-    if (!hist) return 1;                                   /* solo el arte */
-    /* Pantallas mas anchas que 16:9: el arte llena todo el costado, pero el
-     * contenido no pasa del ancho que tendria en 16:9 y va pegado al juego. */
+    if (!hist) return 1;                                   /* only the art */
+    /* Screens wider than 16:9: the art fills the whole side, but the
+     * content does not go over the width it would have in 16:9 and sticks to the game. */
     const int full_w = w;
     uint8_t* base = rgba;
     int cap = h * 2 / 9;
@@ -760,16 +760,16 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
 
     int card_x = pad, card_w = w - 2 * pad;
     int top = h / 14;
-    /* nombre del personaje en el espacio sobre la tarjeta: letras del ancho
-     * que llena 8 letras (el nombre mas largo) y 1.5 veces mas altas, iguales
-     * para todos los personajes; tamano fraccionario, suavizado */
+    /* the character's name in the space above the card: letters of the width
+     * that 8 letters fill (the longest name) and 1.5 times taller, the same
+     * for all the characters; fractional size, smoothed */
     const int online = s_player[side][0] != 0;
     const char* name = online ? s_player[side] : s_name[side];
     if (name && name[0]) {
         int n = (int)strlen(name);
         float cw = (float)(w - 2 * pad) / (float)(n > NAME_CHARS ? n : NAME_CHARS);
         float ch = cw * 1.5f;
-        if (online && n > NAME_CHARS) {      /* un nombre largo se angosta antes de achicarse */
+        if (online && n > NAME_CHARS) {      /* a long name gets narrower before getting smaller */
             const float full = ch * (float)n / NAME_CHARS, most = cw * 2.6f;
             ch = full < most ? full : most;
         }
@@ -782,11 +782,11 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
         if (ny < 0) ny = 0;
         draw_text_smooth(&c, nx, ny, cw, ch, name, C_TEXT);
     }
-    /* Tarjeta (encabezado, titulo y SFEX_HIST_MAX filas): se arma a una
-     * escala entera si en un buffer aparte y se copia reducida a la escala
-     * fraccionaria f que llena el ancho (o el alto que queda, lo que sea
-     * menor), asi se ve igual en ventana y pantalla completa a cualquier
-     * resolucion. Si f es entera no hay reduccion y queda nitida. */
+    /* Card (header, title and SFEX_HIST_MAX rows): it is built at a
+     * whole-number scale si in a separate buffer and copied reduced to the
+     * fractional scale f that fills the width (or the height left, whichever is
+     * smaller), so it looks the same in a window and in full screen at any
+     * resolution. If f is whole there is no reduction and it stays sharp. */
     int card_y = top;
     float f = (float)(card_w - pad) / (float)(ROW_CELLS * 8);
     const int units_h = 2 + 4 + HEAD_H + 7 + (s_first_to ? SET_H : 0) + 8 + 3 + 1 + 3 + SFEX_HIST_MAX * 10 + 4;
@@ -808,11 +808,11 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     Canvas lc = { s_list_buf, bw, bh, 0 };
     int dh = (int)((float)bh * f / (float)si + 0.5f);
     if (dh > h - card_y) dh = h - card_y;
-    /* fondo de la tarjeta sobre el arte: se guarda (el arte no cambia) */
+    /* background of the card over the art: it is kept (the art does not change) */
     if (!s_card[side] || s_card_w[side] != card_w || s_card_h[side] != dh ||
         s_card_ver[side] != s_bg_ver[side]) {
         fill(&c, card_x, card_y, card_w, dh, C_CARD);
-        fill(&c, card_x, card_y, card_w, (int)(2.0f * f + 0.5f), acc);   /* franja superior */
+        fill(&c, card_x, card_y, card_w, (int)(2.0f * f + 0.5f), acc);   /* top strip */
         uint8_t* n = (uint8_t*)realloc(s_card[side], (size_t)card_w * dh * 4);
         if (n) {
             s_card[side] = n;
@@ -834,7 +834,7 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     draw_header(&lc, side, cx, content_w, hy, si, acc);
     int ly = hy + (HEAD_H + 7 + (s_first_to ? SET_H : 0)) * si;
     draw_text(&lc, cx, ly, si, "INPUTS", C_DIM);
-    if (s_motion[side] > 0) {          /* ultimo super / Meteor, a la derecha */
+    if (s_motion[side] > 0) {          /* last super / Meteor, on the right */
         char t[16];
         snprintf(t, sizeof(t), "%df", s_motion[side] > 99 ? 99 : s_motion[side]);
         Rgba col = s_motion[side] <= SFEX_MOTION_GOOD ? C_TRI
@@ -851,7 +851,7 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     return 1;
 }
 
-/* --- franja inferior ---------------------------------------------------------- */
+/* --- bottom strip ------------------------------------------------------------- */
 static void draw_text_outlined(Canvas* c, int x, int y, int s, const char* t, Rgba col)
 {
     static const Rgba k_shadow = { 0, 0, 0, 255 };
@@ -859,8 +859,8 @@ static void draw_text_outlined(Canvas* c, int x, int y, int s, const char* t, Rg
     draw_text(c, x, y, s, t, col);
 }
 
-/* Aviso de una linea en blanco con sombra (p. ej. "Loading..."), fondo
- * transparente. Tamano: sfex_note_size. */
+/* One-line message in white with a shadow (e.g. "Loading..."), transparent
+ * background. Size: sfex_note_size. */
 void sfex_note_size(const char* text, int* w, int* h)
 {
     *w = (int)strlen(text) * 8 + 1;
@@ -877,9 +877,9 @@ int sfex_note_render(uint8_t* rgba, int w, int h, const char* text)
     return 1;
 }
 
-/* "5 HITS 34 DMG" en el color del jugador y el porcentaje en blanco: P1 a
- * la izquierda, P2 a la derecha. Letra de unos 2/3 de la franja; mas chica si
- * los dos lados no caben con un espacio de 3 letras entre ellos. */
+/* "5 HITS 34 DMG" in the player's color and the percentage in white: P1 on
+ * the left, P2 on the right. Letters of about 2/3 of the strip; smaller if
+ * both sides do not fit with a gap of 3 letters between them. */
 int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* left_pct,
                      const char* right, const char* right_pct)
 {
@@ -912,18 +912,18 @@ int sfex_band_render(uint8_t* rgba, int w, int h, const char* left, const char* 
     return 1;
 }
 
-/* --- medidor de cuadros (sfex_frames.h) --------------------------------------
- * El mismo dibujo del medidor de KOF XI United (port/src/meter_draw.c): todas las
- * celdas del mismo ancho, letra de 5 x 7, el largo de cada tramo al final del
- * tramo y la ventaja siempre en la esquina derecha. Mide por puntos de la
- * ventana, asi ocupa la misma parte de la imagen en cualquiera. */
+/* --- frame meter (sfex_frames.h) ---------------------------------------------
+ * The same drawing as KOF XI United's meter (port/src/meter_draw.c): all the
+ * cells of the same width, 5 x 7 letters, each stretch's length at the end of the
+ * stretch and the advantage always in the right corner. It measures by points of the
+ * window, so it takes the same part of the picture in any of them. */
 typedef struct MeterSize { int each, line, cell, tall, row, big, head, edge, w, h; } MeterSize;
 static MeterSize meter_size(int gh, int cols)
 {
     MeterSize z;
     z.each = gh * 7 / 480; if (z.each < 7) z.each = 7;
     z.line = z.each / 7;
-    z.cell = z.each - z.line;                   /* sin lo que la separa de la siguiente */
+    z.cell = z.each - z.line;                   /* without what separates it from the next one */
     z.tall = gh * 10 / 480; if (z.tall < 10) z.tall = 10;
     z.row = z.tall + z.line;
     z.big = z.cell / 5;
@@ -955,14 +955,14 @@ static void draw_small(Canvas* c, int x, int y, int s, const char* t, int most, 
 int sfex_meter_render(uint8_t* rgba, int gh, const SfexFrameMeter* m)
 {
     static const Rgba look[] = {
-        { 42, 45, 54, 70 },      /* sin usar */
-        { 42, 45, 54, 230 },     /* libre */
-        { 106, 124, 150, 230 },  /* salto */
-        { 24, 176, 144, 230 },   /* arranque */
-        { 232, 56, 56, 230 },    /* activo */
-        { 58, 120, 232, 230 },   /* recuperacion */
-        { 240, 200, 40, 230 },   /* golpeado */
-        { 232, 128, 32, 230 },   /* bloqueando */
+        { 42, 45, 54, 70 },      /* unused */
+        { 42, 45, 54, 230 },     /* free */
+        { 106, 124, 150, 230 },  /* jump */
+        { 24, 176, 144, 230 },   /* start */
+        { 232, 56, 56, 230 },    /* active */
+        { 58, 120, 232, 230 },   /* recovery */
+        { 240, 200, 40, 230 },   /* hit */
+        { 232, 128, 32, 230 },   /* blocking */
     };
     static const Rgba white = { 255, 255, 255, 255 }, dark = { 16, 16, 16, 255 };
     static const Rgba plus = { 64, 208, 255, 255 }, minus = { 255, 80, 72, 255 };
@@ -979,14 +979,14 @@ int sfex_meter_render(uint8_t* rgba, int gh, const SfexFrameMeter* m)
         sfex_fm_text(m, p, text, sizeof text);
         sfex_fm_adv_text(m, p, adv, sizeof adv, &sign);
         draw_small(&c, z.edge, words, z.big, p ? "P2" : "P1", 2, p ? C_P2 : C_P1);
-        /* las letras que caben sin P1 ni la ventaja */
+        /* the letters that fit without P1 or the advantage */
         draw_small(&c, z.edge + 24 * z.big, words, z.big, text, (z.w - 2 * z.edge) / (6 * z.big) - 4 - 5, white);
         if (adv[0])
             draw_small(&c, z.w - z.edge - (6 * (int)strlen(adv) - 1) * z.big, words, z.big, adv, 5,
                        sign > 0 ? plus : sign < 0 ? minus : white);
         for (int i = 0; i < SFEX_FM_CELLS; i++)
             fill(&c, z.edge + i * z.each, y, z.cell, z.tall, look[i < m->len ? m->cells[p][i] & 7 : 0]);
-        for (int i = 0, n = 0; i < m->len; i++) {       /* cuanto dura cada tramo */
+        for (int i = 0, n = 0; i < m->len; i++) {       /* how long each stretch lasts */
             const int k = m->cells[p][i];
             char t[8];
             n++;

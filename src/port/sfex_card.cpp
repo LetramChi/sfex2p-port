@@ -33,7 +33,7 @@ int sfex_card_set(const char* choice)
     const wchar_t* const text = want == 1 ? L"GpuPreference=1;" : L"GpuPreference=2;";
     int changed = 0;
     if (!want) {
-        /* Solo se quita lo que elige una tarjeta: "decide Windows" (0) queda como estaba. */
+        /* Only what chooses a card is removed: "Windows decides" (0) stays as it was. */
         if (had && (!std::wcscmp(now, L"GpuPreference=1;") || !std::wcscmp(now, L"GpuPreference=2;")))
             changed = RegDeleteValueW(key, name.c_str()) == ERROR_SUCCESS;
     } else if (!had || std::wcscmp(now, text)) {
@@ -46,7 +46,7 @@ int sfex_card_set(const char* choice)
 int sfex_card_reopen(void)
 {
     wchar_t seen[4];
-    if (GetEnvironmentVariableW(kAgain, seen, 4)) return -1;       /* una vez basta */
+    if (GetEnvironmentVariableW(kAgain, seen, 4)) return -1;       /* once is enough */
     SetEnvironmentVariableW(kAgain, L"1");
     std::wstring line = GetCommandLineW();
     STARTUPINFOW start = {};

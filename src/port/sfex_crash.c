@@ -1,7 +1,7 @@
-/* sfex2p-port: informes de fallo. Ver sfex_crash.h.
+/* sfex2p-port: failure reports. See sfex_crash.h.
  *
- * Lo de aqui corre con el programa ya roto: memoria fija, sin pedir mas, y lo que
- * podria volver a fallar (recorrer la pila) va al final, con el resto ya escrito. */
+ * What is here runs with the program already broken: fixed memory, without asking for more, and what
+ * could fail again (walking the stack) goes at the end, with the rest already written. */
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
@@ -56,7 +56,7 @@ static char s_crash_file[1024], s_freeze_file[1024];
 static const char* _Atomic s_why_closing;
 static atomic_int  s_paused, s_reported;
 
-/* --- escribir ------------------------------------------------------------------------------ */
+/* --- writing ------------------------------------------------------------------------------- */
 static void line(int f, const char* fmt, ...)
 {
     char text[512];
@@ -73,8 +73,8 @@ static void line(int f, const char* fmt, ...)
     }
 }
 
-/* Una direccion del programa como archivo+posicion: sirve aunque Windows lo cargue
- * cada vez en otro lugar, y se busca en el .map del build. */
+/* An address of the program as file+position: it works even if Windows loads it
+ * in a different place each time, and it is looked up in the build's .map. */
 static const char* place(void* at, uintptr_t* offset)
 {
     const char* name = "?";
@@ -90,7 +90,7 @@ static const char* place(void* at, uintptr_t* offset)
     Dl_info d;
     if (dladdr(at, &d) && d.dli_fname) { base = (uintptr_t)d.dli_fbase; name = d.dli_fname; }
 #endif
-    /* Solo el nombre: el informe se comparte, y la carpeta dice quien es el jugador. */
+    /* Only the name: the report is shared, and the folder says who the player is. */
     for (const char* p = name; *p; p++) if (*p == '/' || *p == '\\') name = p + 1;
     *offset = (uintptr_t)at - base;
     return name;
@@ -140,7 +140,7 @@ static void game_state(int f)
     }
 }
 
-/* --- la pila --------------------------------------------------------------------------------- */
+/* --- the stack ------------------------------------------------------------------------------ */
 #ifdef _WIN32
 static HANDLE s_main;
 static DWORD  s_main_id;
@@ -173,8 +173,8 @@ static int stack_here(void** calls)
     RtlCaptureContext(&c);
     return walk(&c, calls);
 }
-/* La del hilo del juego, desde el que vigila: se detiene un instante. Mientras esta
- * detenido no se pide memoria ni se escribe: podria tener tomado ese candado. */
+/* That of the game's thread, from the one watching: it is stopped for an instant. While it is
+ * stopped no memory is requested and nothing is written: it could be holding that lock. */
 static int stack_of_main(void** calls)
 {
     static CONTEXT c;
@@ -209,10 +209,10 @@ static void stack_lines(int f, void* const* calls, int n)
     for (int i = 0; i < n; i++) call_line(f, i, calls[i]);
 }
 
-/* --- caida ------------------------------------------------------------------------------------ */
+/* --- crash ------------------------------------------------------------------------------------ */
 static void* s_calls[MAX_CALLS];
 
-/* Vale el primero: lo que falle despues es consecuencia. */
+/* The first one counts: whatever fails later is a consequence. */
 static int first_time(void) { return !atomic_exchange(&s_reported, 1); }
 
 static void crash_report(const char* what, void* context)
@@ -255,7 +255,7 @@ static void on_signal(int sig)
     signal(sig, SIG_DFL);
     raise(sig);
 }
-/* Ctrl+C o el sistema: salir por exit() para que se guarde la partida. */
+/* Ctrl+C or the system: leave through exit() so that the game is saved. */
 static void on_stop(int sig)
 {
     sfex_closing(sig == SIGINT ? "interrupted" : "stopped by the system");
@@ -299,7 +299,7 @@ void sfex_crash_install(void)
     s_main_id = GetCurrentThreadId();
     if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &s_main,
                          THREAD_ALL_ACCESS, FALSE, 0)) s_main = NULL;
-    ULONG spare = 64 * 1024;                 /* para poder informar un desborde de pila */
+    ULONG spare = 64 * 1024;                 /* to be able to report a stack overflow */
     SetThreadStackGuarantee(&spare);
     SetUnhandledExceptionFilter(on_exception);
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
@@ -309,7 +309,7 @@ void sfex_crash_install(void)
     const stack_t other = { .ss_sp = spare, .ss_size = sizeof spare };
     struct sigaction a;
     s_main = pthread_self();
-    (void)backtrace(s_calls, 2);             /* la primera vez carga una biblioteca */
+    (void)backtrace(s_calls, 2);             /* the first time it loads a library */
     sigaltstack(&other, NULL);
     memset(&a, 0, sizeof a);
     a.sa_handler = on_signal;
@@ -324,12 +324,12 @@ void sfex_crash_install(void)
 #endif
 }
 
-/* --- cuelgue ------------------------------------------------------------------------------------ */
+/* --- freeze ------------------------------------------------------------------------------------- */
 static void freeze_report(void)
 {
     static void* calls[3][MAX_CALLS];
     int n[3];
-    /* Tres veces: si es una espera se repite, si es un lazo se ve por donde pasa. */
+    /* Three times: if it is a wait it repeats, if it is a loop it shows where it goes. */
     for (int i = 0; i < 3; i++) { n[i] = stack_of_main(calls[i]); SDL_Delay(20); }
     const int f = begin(s_freeze_file, "the game stopped responding");
     if (f < 0) return;
@@ -363,7 +363,7 @@ static int SDLCALL watch(void* unused)
     }
 }
 
-/* --- pausas cortas, solo con --rollback-test / --rollback-stress --------------------------------- */
+/* --- short pauses, only with --rollback-test / --rollback-stress -------------------------------- */
 enum { PAUSES = 6, SHOWN = 12 };
 static void*      s_stall[PAUSES][MAX_CALLS];
 static int        s_stall_n[PAUSES];
@@ -396,7 +396,7 @@ void sfex_stall_watch(void)
 void sfex_stall_write(FILE* f)
 {
     for (int i = 0, n = atomic_load(&s_stalls); i < n; i++) {
-        fprintf(f, "  donde estaba en una pausa (cuadro %llu):", (unsigned long long)s_stall_frame[i]);
+        fprintf(f, "  where it was in a pause (frame %llu):", (unsigned long long)s_stall_frame[i]);
         for (int c = 0; c < s_stall_n[i] && c < SHOWN; c++) {
             uintptr_t offset;
             const char* const name = place(s_stall[i][c], &offset);
@@ -405,7 +405,7 @@ void sfex_stall_write(FILE* f)
         fputc('\n', f);
     }
 }
-/* Paginas que hubo que traer o reponer desde que abrio el juego. */
+/* Pages that had to be brought in or put back since the game opened. */
 uint32_t sfex_page_faults(void)
 {
 #ifdef _WIN32
@@ -430,7 +430,7 @@ void sfex_closing(const char* why)
 {
     if (atomic_exchange(&s_why_closing, why)) return;
     double lag, most;
-    if (sfex_lag_take(&lag, &most)) sfex_logf("sfex: del control a la imagen %.1f ms (max %.0f)\n", lag, most);
+    if (sfex_lag_take(&lag, &most)) sfex_logf("sfex: from the controller to the picture %.1f ms (max %.0f)\n", lag, most);
     sfex_logf("sfex: closing: %s\n", why);
     sfex_log_flush();
 }

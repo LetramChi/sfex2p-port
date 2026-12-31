@@ -1,5 +1,5 @@
 #include <stdint.h>
-/* triangulos con textura 4/8 bits, 1x, para revisar */
+/* triangles with a 4/8-bit texture, 1x, for checking */
 static uint16_t *V; uint32_t npoly;
 static int texel(int u,int v,uint32_t tp,uint32_t cl){int tx=(tp&15)*64,ty=((tp>>4)&1)*256+((tp>>11)&1)*512,m=tp>>7&3;int cx=(cl&63)*16,cy=cl>>6&1023;
  if(m==0){int w=V[(ty+v)*1024+((tx+(u>>2))&1023)];return V[cy*1024+cx+((w>>((u&3)*4))&15)];}

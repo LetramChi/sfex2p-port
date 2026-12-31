@@ -1,5 +1,5 @@
-/* sfex2p-port: un puerto UDP entre dos PC. Lo comparten la presentacion (quien es quien y de
- * donde parte la partida) y GekkoNet, asi alcanza con un solo puerto. */
+/* sfex2p-port: a UDP port between two PCs. It is shared by the introduction (who is who and where the match starts from)
+ * and GekkoNet, so a single port is enough. */
 #ifndef SFEX_LINK_H
 #define SFEX_LINK_H
 #include <stddef.h>
@@ -10,31 +10,31 @@ extern "C" {
 
 enum { SFEX_LINK_TEXT = 256 };
 
-/* peer: "ip" o "ip:puerto"; NULL = esperar a que llegue alguien. id: lo que tiene que ser igual en
- * los dos (juego, disco, opciones). 0 = no se pudo; el motivo queda en sfex_link_error. */
+/* peer: "ip" or "ip:port"; NULL = wait for someone to arrive. id: what has to be the same on both (game, disc, options). 0
+ * = not possible; the reason stays in sfex_link_error. */
 int  sfex_link_open(const char* peer, uint16_t port, const char* id);
 struct NETLINE;
-/* El puerto y la clave que dejo la sala (room/room.h). */
+/* The port and the key the room left (room/room.h). */
 void sfex_link_take(const struct NETLINE* line, const char* id);
-/* Termino la partida: el puerto vuelve a la sala. 0 = no hay. */
+/* The match ended: the port goes back to the room. 0 = there is none. */
 int  sfex_link_give(struct NETLINE* line);
-/* El rival ya no esta en la partida: 1 = volvio a la sala, 2 = tambien salio de ella; 0 = sigue. */
+/* The rival is no longer in the match: 1 = went back to the room, 2 = left it too; 0 = still there. */
 int  sfex_link_called(void);
-unsigned sfex_link_quiet(void);         /* ms sin oirlo */
+unsigned sfex_link_quiet(void);         /* ms without hearing from them */
 void sfex_link_close(void);
 const char* sfex_link_error(void);
 
-/* Una vez por cuadro mientras se conecta. 1 = hay rival y es compatible; -1 = no se puede. */
+/* Once per frame while connecting. 1 = there is a rival and it is compatible; -1 = not possible. */
 int  sfex_link_poll(void);
 
-/* El anfitrion manda un bloque; el invitado lo recibe. 1 = llego entero. */
+/* The host sends a block; the guest receives it. 1 = it arrived whole. */
 void sfex_link_send(const uint8_t* data, size_t len);
 int  sfex_link_sent(void);
-int  sfex_link_received(uint8_t** data, size_t* len);   /* el bloque es de quien lo pide (free) */
+int  sfex_link_received(uint8_t** data, size_t* len);   /* the block belongs to whoever asks for it (free) */
 int  sfex_link_percent(void);
-int  sfex_link_ping(void);              /* ms de ida y vuelta, el del medio; -1 = sin datos */
+int  sfex_link_ping(void);              /* ms for a round trip, the middle one; -1 = no data */
 
-/* Para GekkoNet: struct GekkoNetAdapter*, y la direccion del rival. */
+/* For GekkoNet: struct GekkoNetAdapter*, and the rival's address. */
 void* sfex_link_adapter(void);
 const char* sfex_link_peer(void);
 

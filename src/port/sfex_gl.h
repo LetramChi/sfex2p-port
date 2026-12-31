@@ -1,16 +1,16 @@
-/* Dibujo con OpenGL propio del port: lo que comparten sus dos archivos.
- *   sfex_gl.c          la memoria de video de la consola en la GPU: triangulos,
- *                      rectangulos, lineas, rellenos, copias y subidas
- *   sfex_gl_present.c  la imagen en la ventana: tamano, filtros, efectos,
- *                      paneles laterales, textos, capturas
- * Reemplazan a gpu_gl_renderer.c de psxrecomp; ver docs/NATIVE.md. */
+/* The port's own drawing with OpenGL: what its two files share.
+ *   sfex_gl.c          the console's video memory on the GPU: triangles,
+ *                      rectangles, lines, fills, copies and uploads
+ *   sfex_gl_present.c  the picture in the window: size, filters, effects,
+ *                      side panels, texts, screenshots
+ * They replace psxrecomp's gpu_gl_renderer.c; see docs/NATIVE.md. */
 #pragma once
 #include <stdint.h>
 
 #include "sfex_sdl.h"
 #include <SDL3/SDL_opengl.h>
 
-/* Funciones de OpenGL 3.3 que se piden al controlador (las de 1.1 las da el sistema). */
+/* OpenGL 3.3 functions requested from the driver (those of 1.1 come from the system). */
 #define SFEX_GL_FUNCS(X)                                             \
     X(PFNGLACTIVETEXTUREPROC, ActiveTexture)                         \
     X(PFNGLATTACHSHADERPROC, AttachShader)                           \
@@ -66,13 +66,13 @@ extern SfexGl gl;
 #define VRAM_W 1024
 #define VRAM_H 512
 
-/* La memoria de video a la resolucion interna elegida. */
+/* The video memory at the chosen internal resolution. */
 typedef struct SfexGlVram {
     int    ready;
-    int    scale;       /* 1 = la resolucion de la consola */
-    GLuint tex, fbo;    /* color RGBA8; alfa = bit de mascara */
-    GLuint rb;          /* profundidad y plantilla: bit 0 mascara, bit 1 brillo */
-    GLuint vao;         /* sin atributos, para triangulos de pantalla completa */
+    int    scale;       /* 1 = the console's resolution */
+    GLuint tex, fbo;    /* RGBA8 color; alpha = mask bit */
+    GLuint rb;          /* depth and stencil: bit 0 mask, bit 1 glow */
+    GLuint vao;         /* without attributes, for full-screen triangles */
 } SfexGlVram;
 extern SfexGlVram sfex_gl_vram;
 
@@ -80,17 +80,17 @@ GLuint sfex_gl_program(const char *vs, const char *fs, int dual_source);
 GLuint sfex_gl_texture(GLenum internal, int w, int h, GLenum format, GLenum type, GLint filter);
 int    sfex_gl_target(GLuint *fbo, GLuint tex, GLuint depth_stencil);
 
-/* Todo lo pedido hasta ahora queda dibujado en sfex_gl_vram. */
+/* Everything requested so far ends up drawn in sfex_gl_vram. */
 void sfex_gl_flush(void);
-/* Fin de un cuadro mostrado: el buffer de profundidad empieza de nuevo. */
+/* End of a shown frame: the depth buffer starts again. */
 void sfex_gl_frame_shown(void);
-/* Que los dibujos marquen lo que puede brillar (3D y aditivo), para el bloom. */
+/* Drawings should mark what can glow (3D and additive), for the bloom. */
 void sfex_gl_want_glow(int on);
 
-/* Baldosas de 16x16 tocadas desde la ultima vez que se mostro esa zona. */
+/* 16x16 tiles touched since the last time that area was shown. */
 int  sfex_gl_dirty(int x, int y, int w, int h);
 void sfex_gl_clean(int x, int y, int w, int h);
 void sfex_gl_dirty_all(void);
 
-int  sfex_gl_core_init(void);       /* con el contexto ya activo */
+int  sfex_gl_core_init(void);       /* with the context already active */
 void sfex_gl_core_shutdown(void);

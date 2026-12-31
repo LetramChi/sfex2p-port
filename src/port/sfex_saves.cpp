@@ -1,25 +1,25 @@
-/* sfex2p-port: el progreso en archivos propios, sin memory card.
+/* sfex2p-port: the progress in files of our own, without a memory card.
  *
- *   saves/progress.mcs        records, opciones, lo desbloqueado (SYSTEM)
- *   saves/director1..7.mcs    lo que se guarda en Director / Bonus (DATA1..7)
- *   saves/progress2.mcs, director8..14.mcs   lo mismo, en la ranura 2 del juego
- *   saves/<archivo>.bak       como estaba al abrir el juego por ultima vez
- *   saves/imported/           tarjetas y saves sueltos ya importados, intactos
- *   saves/backup/             lo que una importacion reemplazo
+ *   saves/progress.mcs        records, options, unlocks (SYSTEM)
+ *   saves/director1..7.mcs    what is saved in Director / Bonus (DATA1..7)
+ *   saves/progress2.mcs, director8..14.mcs   the same, in the game's slot 2
+ *   saves/<file>.bak          as it was when the game was last opened
+ *   saves/imported/           cards and single saves already imported, untouched
+ *   saves/backup/             what an import replaced
  *
- * .mcs es el formato comun de un save suelto de PS1: la entrada de directorio
- * (128 bytes) y sus bloques de 8 KB, los mismos bytes que en una tarjeta. Asi
- * el archivo se puede llevar a un emulador, o traer de el, copiandolo.
+ * .mcs is the common format of a single PS1 save: the directory entry
+ * (128 bytes) and its 8 KB blocks, the same bytes as in a card. That way
+ * the file can be taken to an emulator, or brought from it, by copying it.
  *
- * El juego sigue viendo dos tarjetas: se arman en memoria con el progreso y al
- * guardar se escribe su archivo. Los de
- * Director no van en ellas, porque no caben mas de 2: los atiende
- * sfex_director.c con las funciones del final.
+ * The game still sees two cards: they are built in memory with the progress and on
+ * saving their file is written. Director's do
+ * not go in them, because no more than 2 fit: they are handled by
+ * sfex_director.c with the functions at the end.
  *
- * Al abrir, toda tarjeta (.mcd / .mcr / .mc) o .mcs de otro nombre que haya en
- * saves/ con datos de este juego se importa y pasa a imported/. La primera vez
- * eso trae el card1.mcd de las versiones anteriores. Lo importado va siempre a
- * la ranura 1. */
+ * On opening, any card (.mcd / .mcr / .mc) or .mcs with another name found in
+ * saves/ with data from this game is imported and moved to imported/. The first time
+ * that brings the card1.mcd of earlier versions. What is imported always goes to
+ * slot 1. */
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -68,14 +68,14 @@ const Known *known(const std::string &id, int slot = 0) {
 }
 
 fs::path g_dir;
-std::map<const Known *, Bytes> g_synced; // .mcs como esta en el disco
-std::set<const Known *> g_on_card;       // los que ademas estan en la tarjeta
-bool g_direct;                           // Director fuera de la tarjeta
+std::map<const Known *, Bytes> g_synced; // .mcs as it is on the disk
+std::set<const Known *> g_on_card;       // those that are also in the card
+bool g_direct;                           // Director outside the card
 bool is_direct(const Known *k) { return g_direct && k && std::strcmp(k->id, kProgress->id) != 0; }
 char g_note[96];
 bool g_failed;
 std::chrono::steady_clock::time_point g_began;
-bool g_game_writes;                      // guardado desde la pantalla del juego
+bool g_game_writes;                      // saved from the game's screen
 
 std::string lower(std::string s) {
     for (char &c : s) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
@@ -102,13 +102,13 @@ bool write_all(const fs::path &p, const Bytes &b) {
     return sfex_write_file(path_utf8(p).c_str(), b.data(), b.size()) != 0;
 }
 
-// Un .mcs entero: entrada de primer bloque, tamano que calza, datos "SC".
+// A whole .mcs: first block entry, a size that matches, "SC" data.
 bool valid_mcs(const Bytes &b) {
     if (b.size() < kFrame + kBlock || (b.size() - kFrame) % kBlock ||
         (b.size() - kFrame) / kBlock > (size_t)kBlocks) return false;
     return b[0] == 0x51 && !entry_id(b.data()).empty() && b[kFrame] == 'S' && b[kFrame + 1] == 'C';
 }
-// La entrada queda normalizada: el siguiente bloque depende de cada tarjeta.
+// The entry is left normalized: the next block depends on each card.
 void normalize(Bytes &b) {
     const uint32_t size = (uint32_t)(b.size() - kFrame);
     b[0] = 0x51; b[1] = b[2] = b[3] = 0;
@@ -117,8 +117,8 @@ void normalize(Bytes &b) {
     b[kFrame - 1] = frame_sum(b.data());
 }
 
-// Los saves de este juego que hay en una tarjeta. Una cadena a medio escribir
-// se salta: aparecera entera en un guardado siguiente.
+// The saves of this game found in a card. A half-written chain
+// is skipped: it will appear whole in a later save.
 std::map<std::string, Bytes> card_files(const uint8_t *card) {
     std::map<std::string, Bytes> out;
     if (card[0] != 'M' || card[1] != 'C') return out;
@@ -163,7 +163,7 @@ bool add_to_card(uint8_t *card, const Bytes &mcs) {
     return true;
 }
 
-// Mueve sin pisar: "card1.mcd", "card1 (2).mcd"...
+// Moves without overwriting: "card1.mcd", "card1 (2).mcd"...
 bool move_into(const fs::path &from, const char *folder) {
     std::error_code ec;
     const fs::path dir = g_dir / folder;
@@ -179,7 +179,7 @@ bool move_into(const fs::path &from, const char *folder) {
     return false;
 }
 
-// Guarda los saves importados. false: algo no se pudo escribir.
+// Stores the imported saves. false: something could not be written.
 bool adopt(const std::map<std::string, Bytes> &files) {
     bool ok = true;
     std::error_code ec;
@@ -217,24 +217,24 @@ void import_dropped() {
         if (!own && (ext == ".mcd" || ext == ".mcr" || ext == ".mc" || ext == ".mcs"))
             found.push_back(it->path());
     }
-    std::sort(found.begin(), found.end());      // card1 antes que card2
+    std::sort(found.begin(), found.end());      // card1 before card2
     std::map<std::string, Bytes> all;
     std::vector<fs::path> used;
     for (const fs::path &p : found) {
         const auto files = read_source(p);
-        if (files.empty()) continue;            // vacia o de otro juego: no se toca
+        if (files.empty()) continue;            // empty or from another game: not touched
         used.push_back(p);
         for (const auto &f : files) all.insert(f);
     }
     if (all.empty()) return;
     if (!adopt(all)) {
-        sfex_logf("sfex: saves: no se pudo importar; la tarjeta queda donde estaba\n");
+        sfex_logf("sfex: saves: could not be imported; the card stays where it was\n");
         return;
     }
     for (const fs::path &p : used) {
         const bool moved = move_into(p, "imported");
-        sfex_logf("sfex: saves: importado %s%s\n", path_utf8(p.filename()).c_str(),
-                  moved ? "" : " (no se pudo mover)");
+        sfex_logf("sfex: saves: imported %s%s\n", path_utf8(p.filename()).c_str(),
+                  moved ? "" : " (could not be moved)");
     }
     std::snprintf(g_note, sizeof g_note, "Save data imported");
 }
@@ -253,13 +253,13 @@ void load(int slot, const char *dir, const char *const cards[2], uint8_t *image)
         g_note[0] = 0;
         import_dropped();
     }
-    // Una tarjeta elegida antes en el launcher, fuera de saves/: se copia una
-    // vez y no se mueve.
+    // A card chosen earlier in the launcher, outside saves/: it is copied
+    // once and not moved.
     for (int i = 0; !slot && i < 2 && cards && !any_own_file(); ++i) {
         if (!cards[i] || !cards[i][0]) continue;
         const auto files = read_source(fs::path(cards[i]));
         if (files.empty() || !adopt(files)) continue;
-        sfex_logf("sfex: saves: importado desde la tarjeta que estaba elegida (slot %d)\n", i + 1);
+        sfex_logf("sfex: saves: imported from the card that was chosen (slot %d)\n", i + 1);
         std::snprintf(g_note, sizeof g_note, "Save data imported");
     }
     for (const Known &k : kKnown) {
@@ -269,8 +269,8 @@ void load(int slot, const char *dir, const char *const cards[2], uint8_t *image)
         if (!fs::exists(p, ec)) continue;
         Bytes b;
         if (!read_all(p, b) || !valid_mcs(b) || entry_id(b.data()) != k.id) {
-            // No se pisa: queda en backup/ y se usa el .bak si esta entero.
-            sfex_logf("sfex: saves: %s no es un save valido de este juego\n", k.file);
+            // It is not overwritten: it goes to backup/ and the .bak is used if it is whole.
+            sfex_logf("sfex: saves: %s is not a valid save of this game\n", k.file);
             fs::path bak = p; bak += ".bak";
             Bytes old;
             const bool good = read_all(bak, old) && valid_mcs(old) && entry_id(old.data()) == k.id;
@@ -283,7 +283,7 @@ void load(int slot, const char *dir, const char *const cards[2], uint8_t *image)
         normalize(b);
         if (is_direct(&k)) { g_synced[&k] = b; continue; }
         if (!add_to_card(image, b)) {
-            sfex_logf("sfex: saves: %s no cabe en la tarjeta\n", k.file);
+            sfex_logf("sfex: saves: %s does not fit in the card\n", k.file);
             continue;
         }
         g_synced[&k] = b;
@@ -302,19 +302,19 @@ int store(int slot, const uint8_t *image) {
         g_synced[k] = bytes;
         g_on_card.insert(k);
         if (g_game_writes)
-            sfex_logf("sfex: saves: %s guardado desde el juego en %d ms\n", k->file,
+            sfex_logf("sfex: saves: %s saved from the game in %d ms\n", k->file,
                       (int)std::chrono::duration_cast<std::chrono::milliseconds>(
                           std::chrono::steady_clock::now() - g_began).count());
     }
     g_game_writes = false;
-    // El juego ya dijo "OK": si el disco falla, se avisa (y se reintenta).
+    // The game already said "OK": if the disk fails, it is reported (and tried again).
     if (result && !g_failed) {
         host_osd_push("Could not write the save file", 5000);
-        sfex_logf("sfex: saves: no se pudo escribir en la carpeta de saves\n");
+        sfex_logf("sfex: saves: could not write in the saves folder\n");
     }
     g_failed = result != 0;
-    // Borrado desde el juego: el archivo pasa a backup/. Solo si la entrada
-    // esta borrada de verdad, no a medio escribir.
+    // Erased from the game: the file goes to backup/. Only if the entry
+    // is really erased, not half written.
     for (auto it = g_synced.begin(); it != g_synced.end();) {
         if (it->first->slot != slot || !g_on_card.count(it->first)) { ++it; continue; }
         bool there = false;
@@ -335,10 +335,10 @@ void begin(int) {
     g_game_writes = true;
 }
 
-// --- las dos tarjetas que ve el juego ------------------------------------------
-// Se escriben a disco cuando el juego deja de tocarlas por kSettle cuadros; si
-// falla, se reintenta. Mientras se ve una repeticion son las de esa repeticion y
-// nada se guarda.
+// --- the two cards the game sees -----------------------------------------------
+// They are written to disk when the game stops touching them for kSettle frames; if
+// it fails, it is tried again. While a replay is being watched they are that replay's and
+// nothing is saved.
 constexpr int kSettle = 20, kRetry = 120;
 struct Card { uint8_t data[MEMCARD_SIZE]; bool present, dirty; int wait, result; };
 Card g_cards[2], g_mine[2];
@@ -350,8 +350,8 @@ void format(uint8_t *card) {
     card[0] = 'M'; card[1] = 'C';
     for (size_t f = 1; f <= 35; ++f) {
         uint8_t *e = card + f * kFrame;
-        if (f <= 15) e[0] = 0xA0;                                   // bloque libre
-        else std::memset(e, 0xFF, 4);                               // ningun sector malo
+        if (f <= 15) e[0] = 0xA0;                                   // free block
+        else std::memset(e, 0xFF, 4);                               // no bad sectors
         e[8] = e[9] = 0xFF;
     }
     for (size_t f = 0; f <= 35; ++f) card[f * kFrame + kFrame - 1] = frame_sum(card + f * kFrame);
@@ -405,7 +405,7 @@ extern "C" int memcard_export_raw(int i, uint8_t *out) {
     std::memcpy(out, c->data, MEMCARD_SIZE);
     return 0;
 }
-// old1 / old2: tarjetas elegidas en versiones anteriores, para importarlas.
+// old1 / old2: cards chosen in earlier versions, to import them.
 extern "C" void sfex_saves_open(const char *dir, const char *old1, const char *old2) {
     if (g_replay) return;
     memcard_flush_all();
@@ -464,7 +464,7 @@ extern "C" const uint8_t *sfex_saves_data(int slot, const char *id) {
     const auto it = g_synced.find(known(id, slot));
     return it == g_synced.end() ? nullptr : it->second.data() + kFrame;
 }
-// Vacio y solo en memoria: el archivo aparece con la primera escritura.
+// Empty and only in memory: the file appears with the first write.
 extern "C" int sfex_saves_create(int slot, const char *id, uint32_t blocks) {
     const Known *k = known(id, slot);
     if (!is_direct(k) || g_synced.count(k) || !blocks || blocks > (uint32_t)kBlocks) return 0;
@@ -482,8 +482,8 @@ extern "C" int sfex_saves_write(int slot, const char *id, uint32_t at, const uin
     Bytes next = it->second;
     std::memcpy(next.data() + kFrame + at, data, bytes);
     if (!write_all(g_dir / it->first->file, next)) {
-        sfex_logf("sfex: saves: no se pudo escribir %s\n", it->first->file);
-        std::error_code ec;                 // recien creado: que no quede en la lista
+        sfex_logf("sfex: saves: could not write %s\n", it->first->file);
+        std::error_code ec;                 // just created: keep it from staying on the list
         if (!fs::exists(g_dir / it->first->file, ec)) g_synced.erase(it);
         return 0;
     }

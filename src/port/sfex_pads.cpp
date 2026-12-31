@@ -1,4 +1,4 @@
-/* sfex_pads.cpp - controles en un hilo aparte (ver sfex_pads.h). */
+/* sfex_pads.cpp - controllers in a separate thread (see sfex_pads.h). */
 #include "sfex_pads.h"
 
 extern "C" {
@@ -14,14 +14,14 @@ extern "C" {
 #include <vector>
 
 #ifdef _WIN32
-/* A mano, para no traer windows.h. */
+/* By hand, so as not to bring in windows.h. */
 extern "C" __declspec(dllimport) long __stdcall CoInitializeEx(void*, unsigned long);
 extern "C" __declspec(dllimport) void __stdcall CoUninitialize(void);
 #endif
 
 namespace {
 
-constexpr Uint64 kStaleMs = 200;    /* sin vueltas del hilo: lo leido ya no vale */
+constexpr Uint64 kStaleMs = 200;    /* without rounds of the thread: what was read no longer counts */
 
 struct Pad {
     SDL_JoystickID id = 0;
@@ -34,21 +34,21 @@ struct Pad {
     std::atomic<bool> connected{true};
     std::atomic<Uint32> buttons{0};
     std::atomic<Sint16> axes[SDL_GAMEPAD_AXIS_COUNT]{};
-    /* pedido de vibracion: serie, fuerzas y duracion */
+    /* vibration request: serial, strengths and duration */
     std::atomic<unsigned> rumble_serial{0};
     std::atomic<Uint32> rumble_power{0}, rumble_ms{0};
-    unsigned rumble_done = 0;       /* solo el hilo */
+    unsigned rumble_done = 0;       /* only the thread */
 };
 
 struct Hub {
-    std::mutex guard;               /* protege `pads`; nunca durante una llamada a SDL */
-    std::vector<std::unique_ptr<Pad>> pads;     /* crece hasta parar: el juego guarda punteros */
+    std::mutex guard;               /* protects `pads`; never during a call to SDL */
+    std::vector<std::unique_ptr<Pad>> pads;     /* grows until it stops: the game keeps pointers */
     std::thread worker;
     std::atomic<bool> running{false}, ready{false}, quit{false}, finished{true};
     std::atomic<Uint64> beat{0};
 };
 
-/* Nunca se destruye: al cerrar, el hilo puede estar dentro de Windows. */
+/* Never destroyed: on closing, the thread may be inside Windows. */
 Hub& hub()
 {
     static Hub* h = new Hub;
@@ -87,7 +87,7 @@ void add(Hub& h, SDL_JoystickID id)
 {
     auto p = std::make_unique<Pad>();
     p->id = id;
-    p->real = SDL_OpenGamepad(id);      /* si falla queda anotado, para no insistir */
+    p->real = SDL_OpenGamepad(id);      /* if it fails it is noted, so as not to insist */
     p->guid = SDL_GetGamepadGUIDForID(id);
     if (p->real) {
         p->joystick = SDL_GetGamepadJoystick(p->real);
@@ -119,7 +119,7 @@ void read(Pad& p)
     }
 }
 
-/* Una vuelta. Solo este hilo cambia la lista, asi que la recorre sin candado. */
+/* One round. Only this thread changes the list, so it goes through it without a lock. */
 void step(Hub& h)
 {
     SDL_UpdateJoysticks();
@@ -130,22 +130,22 @@ void step(Hub& h)
         for (auto& p : h.pads) known = known || p->id == ids[i];
         if (known) continue;
         add(h, ids[i]);
-        /* SDL ya aviso, pero antes de que estuviera en la copia. */
+        /* SDL already told, but before it was in the copy. */
         if (h.ready) {
             push(SDL_EVENT_GAMEPAD_ADDED, ids[i]);
-            sfex_logf("sfex: control conectado: %s\n", h.pads.back()->name.c_str());
+            sfex_logf("sfex: controller connected: %s\n", h.pads.back()->name.c_str());
         }
     }
     SDL_free(ids);
     for (auto& p : h.pads) {
         if (!p->connected) continue;
         if (SDL_GamepadConnected(p->real)) { read(*p); continue; }
-        /* No se cierra: el juego puede tener el puntero y SDL ya no lo lee. */
+        /* It is not closed: the game may have the pointer and SDL no longer reads it. */
         p->buttons = 0;
         for (auto& a : p->axes) a = 0;
         p->connected = false;
         push(SDL_EVENT_GAMEPAD_REMOVED, p->id);
-        sfex_logf("sfex: control desconectado: %s\n", p->name.c_str());
+        sfex_logf("sfex: controller disconnected: %s\n", p->name.c_str());
     }
 }
 
@@ -160,7 +160,7 @@ void loop()
         step(h);
         const Uint64 t1 = SDL_GetTicks();
         if (h.ready && t1 - t0 > kStaleMs)
-            sfex_logf("sfex: Windows tardo %u ms en revisar los controles (el juego sigue)\n",
+            sfex_logf("sfex: Windows took %u ms to check the controllers (the game goes on)\n",
                       (unsigned)(t1 - t0));
         h.beat = t1;
         h.ready = true;
@@ -183,7 +183,7 @@ void sfex_pads_vblank(void)
     h.running = true;
     h.quit = false;
     h.finished = false;
-    SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");   /* SDL_PollEvent ya no los toca */
+    SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");   /* SDL_PollEvent no longer touches them */
     h.beat = SDL_GetTicks();
     h.worker = std::thread(loop);
 }
@@ -193,7 +193,7 @@ void sfex_pads_stop(void)
     Hub& h = hub();
     if (!h.running) return;
     h.quit = true;
-    /* Si esta dentro de una busqueda larga, no se espera para cerrar. */
+    /* If it is inside a long search, closing does not wait for it. */
     for (int i = 0; i < 300 && !h.finished; i++) SDL_Delay(1);
     if (!h.finished) { h.ready = false; h.worker.detach(); return; }
     h.worker.join();
@@ -233,7 +233,7 @@ SDL_Gamepad* sfex_pads_from_id(SDL_JoystickID id)
 }
 void sfex_pads_close(SDL_Gamepad* g)
 {
-    if (!of(g)) SDL_CloseGamepad(g);    /* los de la copia los suelta SDL_Quit */
+    if (!of(g)) SDL_CloseGamepad(g);    /* those in the copy are released by SDL_Quit */
 }
 bool sfex_pads_connected(SDL_Gamepad* g)
 {

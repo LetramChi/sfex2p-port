@@ -1,10 +1,10 @@
-/* sfex2p-port: los hilos del juego y lo que el procesador le pide al sistema.
+/* sfex2p-port: the game's threads and what the processor asks of the system.
  *
- * Reemplaza traps.c de psxrecomp. El juego reparte su trabajo en hilos que se
- * pasan el turno a mano (ChangeThread), unas cuatro veces por cuadro. Todo lo
- * de un hilo esta en la memoria del juego (su ficha, TCB), asi que cambiar es
- * guardar los registros en una, soltar lo que habia en marcha y empezar desde
- * la otra. Cargar un estado usa el mismo camino. */
+ * It replaces psxrecomp's traps.c. The game splits its work in threads that
+ * pass the turn by hand (ChangeThread), about four times per frame. Everything of
+ * a thread is in the game's memory (its record, TCB), so switching is
+ * saving the registers in one, letting go of what was running and starting from
+ * the other. Loading a state uses the same path. */
 #include <setjmp.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -23,19 +23,19 @@ extern void psx_snapshot_host_call_reset(void);
 extern int  g_psx_dispatch_depth;
 
 enum { SR = 12, CAUSE = 13, EPC = 14, K0 = 26 };
-/* Ficha de un hilo: estado, 32 registros desde +8, y despues: */
+/* A thread's record: state, 32 registers from +8, and then: */
 enum { T_REGS = 0x08, T_PC = 0x88, T_HI = 0x8C, T_LO = 0x90, T_SR = 0x94, T_CAUSE = 0x98, T_BYTES = 0xC0 };
 enum { READY = 0x4000, CLOSED = 0x1000 };
-#define CURRENT      0x108u              /* donde esta el puntero al hilo actual */
+#define CURRENT      0x108u              /* where the pointer to the current thread is */
 #define TABLE        0x110u
 #define SYSCALL_CODE (8u << 2)
 
-static jmp_buf s_loop;                   /* el planificador */
+static jmp_buf s_loop;                   /* the scheduler */
 static struct { psx_run_reason_t why; uint32_t pc; } s_next;
 static int      s_running, s_leave, s_resumed, s_check_edge, s_armed;
-static uint32_t s_return_to;             /* quien paso el turno, por si el otro termina */
+static uint32_t s_return_to;             /* who passed the turn, in case the other one ends */
 
-/* Contrato de llamadas del codigo generado (cpu_state.h). */
+/* Calling contract of the generated code (cpu_state.h). */
 int      g_psx_call_bail;
 uint64_t g_psx_bail_first, g_psx_bail_resolved, g_psx_bail_flattened;
 
@@ -46,7 +46,7 @@ static void stop(const char* what, uint32_t a, uint32_t b)
     psx_fatal_halt(text);
 }
 
-/* --- fichas ------------------------------------------------------------------------------ */
+/* --- thread records ---------------------------------------------------------------------- */
 static uint32_t task_now(CPUState* cpu)
 {
     const uint32_t at = psx_read_word(CURRENT);
@@ -84,10 +84,10 @@ static uint32_t load_task(CPUState* cpu, uint32_t task)
     return cpu->gpr[K0] = psx_read_word(task + T_PC);
 }
 
-/* --- planificador --------------------------------------------------------------------------- */
+/* --- scheduler ------------------------------------------------------------------------------ */
 int psx_is_dispatchable(uint32_t pc) { return pc != 0 && pc != PSX_EXC_SENTINEL_PC; }
 
-/* 1: seguir en el mismo hilo; 0: no se puede. Si cambia, no vuelve. */
+/* 1: go on in the same thread; 0: not possible. If it switches, it does not come back. */
 static int change_task(CPUState* cpu, uint32_t to)
 {
     const uint32_t from = task_now(cpu);
@@ -109,14 +109,14 @@ static void resume_soon(uint32_t pc)
     s_resumed = s_check_edge = 1;
     psx_irq_arm_compiled_resume_pc(pc);
 }
-/* Estado cargado con el juego en marcha: se suelta todo y se sigue en pc. */
+/* State loaded with the game running: let go of everything and go on at pc. */
 void psx_scheduler_resume_at(uint32_t pc)
 {
     if (!psx_is_dispatchable(pc)) { stop("savestate restore: bad resume PC", pc, 0); return; }
     resume_soon(pc);
     longjmp(s_loop, 1);
 }
-/* Lo mismo, antes de arrancar. */
+/* The same, before starting. */
 int psx_scheduler_can_resume_at(uint32_t pc) { return s_running && psx_is_dispatchable(pc); }
 void psx_scheduler_rfe_resume(CPUState* cpu, uint32_t pc, uint32_t task)
 {
@@ -132,7 +132,7 @@ void psx_scheduler_run(CPUState* cpu)
     if (!s_armed) s_next.why = PSX_RUN_CONTINUE;
     s_armed = 0;
     for (;;) {
-        if (setjmp(s_loop)) {            /* lo que habia en marcha quedo sin cerrar */
+        if (setjmp(s_loop)) {            /* what was running was left unclosed */
             const ModFunctionEntryContext none = {0};
             psx_snapshot_host_call_reset();
             mod_runtime_function_entry_context_restore(&none);
@@ -152,14 +152,14 @@ void psx_scheduler_run(CPUState* cpu)
         s_next.why = PSX_RUN_CONTINUE;
         if (resumed) {
             psx_irq_arm_compiled_resume_pc(pc);
-            if (s_check_edge) {          /* el estado se guardo justo antes de esta pregunta */
+            if (s_check_edge) {          /* the state was saved right before this question */
                 s_check_edge = 0;
                 psx_check_interrupts_dispatch_entry(cpu, pc);
             }
         }
         psx_dispatch(cpu, pc);
 
-        /* El hilo termino. Si alguien le habia pasado el turno, vuelve a el. */
+        /* The thread ended. If someone had passed it the turn, it goes back to them. */
         if (!is_task(cpu, s_return_to) || s_return_to == task_now(cpu)) break;
         set_task(cpu, s_return_to);
         s_return_to = 0;
@@ -168,14 +168,14 @@ void psx_scheduler_run(CPUState* cpu)
     s_running = 0;
 }
 
-/* Salir del juego en marcha: reiniciar o volver al menu del port. */
+/* Leaving the running game: restarting or going back to the port's menu. */
 int  psx_return_to_lobby_requested(void) { return s_leave; }
 void psx_scheduler_top_level_resume_clear(void) { s_resumed = 0; }
 int  psx_hle_scheduler_enabled(void) { return 1; }
 
-/* --- pedidos al sistema (SYSCALL) --------------------------------------------------------------- */
-/* EnterCriticalSection (1) y ExitCriticalSection (2). La consola deja en la
- * ficha del hilo una copia de los registros; el juego puede leerla. */
+/* --- requests to the system (SYSCALL) ----------------------------------------------------------- */
+/* EnterCriticalSection (1) and ExitCriticalSection (2). The console leaves a copy
+ * of the registers in the thread's record; the game can read it. */
 static void critical(CPUState* cpu, uint32_t what)
 {
     const uint32_t sr = cpu->cop0[SR], task = task_now(cpu);
@@ -205,7 +205,7 @@ int psx_syscall(CPUState* cpu, uint32_t code)
             cpu->pc = cpu->cop0[EPC];
             return 1;
         }
-        /* Volver de un aviso: el hilo de la ficha sigue donde quedo. */
+        /* Coming back from a notice: the record's thread goes on where it was. */
         const uint32_t k0 = psx_read_word(task + T_REGS + K0 * 4u), cause = cpu->cop0[CAUSE];
         cpu->pc = load_task(cpu, task);
         cpu->gpr[K0] = k0;
@@ -226,7 +226,7 @@ int psx_syscall(CPUState* cpu, uint32_t code)
     return 1;
 }
 
-/* --- lo que no deberia pasar ------------------------------------------------------------------------ */
+/* --- what should not happen -------------------------------------------------------------------------- */
 void psx_unknown_dispatch(CPUState* cpu, uint32_t addr, uint32_t phys)
 {
     (void)phys;

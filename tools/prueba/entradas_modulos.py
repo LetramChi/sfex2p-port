@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Que entradas de los modulos del disco quedaron sin traducir.
+"""Which entries of the disc's modules were left without a translation.
 
   entradas_modulos.py <generated/> <data/files/> [--anotar]
 
-El traductor pasa por alto los casos de un switch a los que tambien se llega de
-corrido desde el caso anterior, y las funciones chicas al final de un modulo. Aca
-se miran las tablas de punteros y los saltos de cada modulo contra lo traducido,
-con la regla del juego al correr: rangos y suma de cada entrada contra los bytes.
-Un puntero cuenta solo si cae dentro de una funcion traducida: al principio de los
-modulos hay datos de movimientos que se parecen a codigo. --anotar las agrega a
-aot/overlays.json. Sin faltantes termina con 0."""
+The translator misses the cases of a switch that are also reached straight on
+from the previous case, and the small functions at the end of a module. Here
+the pointer tables and jumps of each module are looked at against what was translated,
+with the rule the game uses when running: ranges and checksum of each entry against the bytes.
+A pointer only counts if it falls inside a translated function: at the beginning of the
+modules there is movement data that looks like code. --anotar adds them to
+aot/overlays.json. With none missing it ends with 0."""
 import collections, json, re, struct, sys, zlib
 from pathlib import Path
 
@@ -27,7 +27,7 @@ entries = collections.defaultdict(list)
 for m in re.finditer(r'\{ (psx_ov_static_ranges_\d+), \d+u, 0x([0-9A-F]+)u, \w+_func_([0-9A-F]{8}) \}', src):
     entries[int(m[3], 16) & 0x1FFFFFFF].append((ranges[m[1]], int(m[2], 16)))
 
-# Los modulos que el port cambia en memoria salen de los del disco.
+# The modules the port changes in memory come from the disc's.
 prepared = {spec['name']: prepared_files.METHODS[spec['method']][0]((files / spec['source']['file']).read_bytes(), spec)[0]
             for spec in profile.get('prepared_files', [])}
 

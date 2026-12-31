@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Lista y extrae los archivos de un disco de PS1 (.cue/.bin o .iso) para
-comparar versiones (US SLUS-01105 vs JP).
+"""Lists and extracts the files of a PS1 disc (.cue/.bin or .iso) to
+compare versions (US SLUS-01105 vs JP).
 
-    python tools/re/dump_disc.py <disco.cue> <carpeta_salida> [--zip archivo.zip]
+    python tools/re/dump_disc.py <disc.cue> <output_folder> [--zip file.zip]
 
-Escribe en <carpeta_salida>:
-  files.txt      ruta, LBA, tamano, modo (form1/xa), sha1 de cada archivo
-  <archivos>     todos los archivos de datos (form1), con su ruta
-Los archivos de audio/video XA/STR (form2) solo se listan.
+Writes in <output_folder>:
+  files.txt      path, LBA, size, mode (form1/xa), sha1 of each file
+  <files>        all the data files (form1), with their path
+The XA/STR audio/video files (form2) are only listed.
 
---zip arma un zip chico para compartir: files.txt, SYSTEM.CNF, el
-ejecutable y los archivos de datos menores a --max-kb (por defecto 4096 KB).
+--zip builds a small zip to share: files.txt, SYSTEM.CNF, the
+executable and the data files smaller than --max-kb (default 4096 KB).
 
-Un .chd se convierte antes con: chdman extractcd -i juego.chd -o juego.cue
+A .chd is converted first with: chdman extractcd -i game.chd -o game.cue
 """
 import argparse
 import hashlib
@@ -56,7 +56,7 @@ def bin_from_cue(cue):
     text = open(cue, "r", errors="replace").read()
     m = re.search(r'FILE\s+"([^"]+)"', text) or re.search(r"FILE\s+(\S+)", text)
     if not m:
-        sys.exit("no encuentro FILE en el .cue")
+        sys.exit("cannot find FILE in the .cue")
     return os.path.join(os.path.dirname(os.path.abspath(cue)), m.group(1))
 
 
@@ -66,7 +66,7 @@ def walk(disc, lba, size, prefix, out):
     while pos < len(data):
         ln = data[pos]
         if ln == 0:
-            pos = (pos // 2048 + 1) * 2048   # resto del sector vacio
+            pos = (pos // 2048 + 1) * 2048   # rest of the sector empty
             continue
         rec = data[pos:pos + ln]
         elba = struct.unpack_from("<I", rec, 2)[0]
@@ -97,7 +97,7 @@ def main():
     disc = Disc(path)
     pvd, _ = disc.sector(16)
     if pvd[1:6] != b"CD001":
-        sys.exit("no es un disco ISO9660 (falta CD001 en el sector 16)")
+        sys.exit("it is not an ISO9660 disc (CD001 missing in sector 16)")
     root = pvd[156:156 + 34]
     files = []
     walk(disc, struct.unpack_from("<I", root, 2)[0], struct.unpack_from("<I", root, 10)[0], "", files)
@@ -121,8 +121,8 @@ def main():
             if m:
                 exe = m.group(1).decode("ascii", "replace").replace("\\", "/").lstrip("/")
     with open(os.path.join(a.out, "files.txt"), "w") as fo:
-        fo.write("ruta\tlba\ttamano\tmodo\tsha1\n" + "\n".join(rows) + "\n")
-    print(f"{len(files)} archivos; ejecutable: {exe}; salida en {a.out}")
+        fo.write("path\tlba\tsize\tmode\tsha1\n" + "\n".join(rows) + "\n")
+    print(f"{len(files)} files; executable: {exe}; output in {a.out}")
 
     if a.zip:
         with zipfile.ZipFile(a.zip, "w", zipfile.ZIP_DEFLATED) as z:
@@ -134,7 +134,7 @@ def main():
                 if p.upper() == "SYSTEM.CNF" or (exe and p.upper() == exe.upper()) \
                         or size <= a.max_kb * 1024:
                     z.write(src, p)
-        print(f"zip para compartir: {a.zip} ({os.path.getsize(a.zip) // 1024} KB)")
+        print(f"zip to share: {a.zip} ({os.path.getsize(a.zip) // 1024} KB)")
 
 
 if __name__ == "__main__":

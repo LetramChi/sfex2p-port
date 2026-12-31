@@ -1,4 +1,4 @@
-// disco sintetico con los archivos reales de US en sus LBA, XA con un tono por canal y un sector dañado
+// synthetic disc with the real US files at their LBAs, XA with one tone per channel and one damaged sector
 #include "sfex_folder.h"
 #include <cmath>
 #include <cstdlib>
@@ -16,7 +16,7 @@ int main(int c,char**a){ // base files.txt out
  std::ifstream l(a[2]);std::string line;std::getline(l,line);std::vector<E>v;std::set<std::string>dirs;
  while(std::getline(l,line)){std::stringstream s(line);std::string n,lb,sz,m;std::getline(s,n,'\t');std::getline(s,lb,'\t');std::getline(s,sz,'\t');std::getline(s,m,'\t');
   v.push_back({n,(uint32_t)atoll(lb.c_str()),(uint32_t)atoll(sz.c_str()),m=="xa"});auto p=n.find('/');if(p!=n.npos)dirs.insert(n.substr(0,p));}
- // directorios al final (sin importar el lugar real): desde 189954
+ // directories at the end (no matter their real place): from 189954
  uint32_t total=190104,dl=189960;std::map<std::string,std::pair<uint32_t,std::vector<uint8_t>>>D;
  for(auto&d:dirs){std::vector<uint8_t>b;rec(b,std::string(1,0),dl,2048,1);rec(b,std::string(1,1),dl,2048,1);for(auto&e:v)if(e.n.rfind(d+"/",0)==0)rec(b,e.n.substr(d.size()+1)+";1",e.lba,e.size,0);
   uint32_t n=(b.size()+2047)/2048;b.resize(n*2048);D[d]={dl,b};dl+=n;}
@@ -35,6 +35,6 @@ int main(int c,char**a){ // base files.txt out
    else{if(cur!=&e){f.close();f.clear();f.open(std::string(a[1])+"/"+e.n,std::ios::binary);cur=&e;}f.read((char*)s+24,2048);if(n+1==ns)sub=0x008900;}}
   if(i>=total-120){f2=true;cd::header(i,s);s[18]=s[22]=0x20;}
   if(!f2){cd::finish_form1(i,sub,s);if(i%977==0){uint8_t t[2352];memcpy(t,s,2352);memset(t+12,0,4);memset(t+2076,0,276);ecc_generate(t);if(memcmp(t+2076,s+2076,276))eccbad++;}}
-  if(i==700||i==12860)s[2100]^=0x55; // ecc rara dentro de dos archivos
+  if(i==700||i==12860)s[2100]^=0x55; // odd ecc inside two files
   o.write((char*)s,2352);}
- printf("ecc distinta a libchdr: %u\n",eccbad);}
+ printf("ecc different from libchdr: %u\n",eccbad);}

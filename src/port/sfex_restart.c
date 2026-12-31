@@ -1,4 +1,4 @@
-/* sfex_restart.c - "Restart game" sin cerrar la ventana (ver sfex_restart.h). */
+/* sfex_restart.c - "Restart game" without closing the window (see sfex_restart.h). */
 #include "sfex_restart.h"
 
 #include <stddef.h>
@@ -12,7 +12,7 @@
 #include "sfex_replay.h"
 #include "sfex_wide.h"
 
-#define FIRST_MOMENTS (60ull * 565045ull)   /* 1 segundo: despues ya no es un arranque */
+#define FIRST_MOMENTS (60ull * 565045ull)   /* 1 second: after that it is no longer a start */
 
 extern int psx_starts_from_file(void);      /* main.cpp */
 
@@ -22,8 +22,8 @@ static int s_restarting;
 static uint8_t* s_boot;
 static size_t s_boot_size;
 
-/* Una vez por cuadro. Si el juego partio desde un estado o una repeticion, el
- * reloj ya va mas adelante y no hay arranque que guardar. */
+/* Once per frame. If the game started from a state or a replay, the
+ * clock is already further ahead and there is no start to save. */
 void sfex_restart_vblank(void)
 {
     if (s_state == ST_WAIT) {
@@ -36,17 +36,17 @@ void sfex_restart_vblank(void)
         const int r = savestate_take_anchor(&s_boot, &s_boot_size, cards, &mask);
         if (!r) return;
         s_state = r > 0 && s_boot ? ST_READY : ST_NONE;
-        if (s_state == ST_READY) sfex_logf("sfex: reinicio: arranque guardado (%u KB)\n", (unsigned)(s_boot_size / 1024u));
+        if (s_state == ST_READY) sfex_logf("sfex: restart: start saved (%u KB)\n", (unsigned)(s_boot_size / 1024u));
     }
 }
 
 int sfex_restart_in_place(void)
 {
     if (s_state != ST_READY || sfex_replay_playing()) return 0;
-    if (replay_session_state() == REPLAY_RECORDING) replay_session_stop_record();   /* se guarda lo jugado */
+    if (replay_session_state() == REPLAY_RECORDING) replay_session_stop_record();   /* what was played is saved */
     if (!savestate_request_load_blob_quiet(s_boot, s_boot_size)) return 0;
     s_restarting = 1;
-    sfex_logf("sfex: reinicio del juego en la misma ventana\n");
+    sfex_logf("sfex: game restarted in the same window\n");
     return 1;
 }
 

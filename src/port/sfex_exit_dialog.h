@@ -1,7 +1,7 @@
-/* sfex_exit_dialog.h - dialogo "EXIT GAME? NO / YES" (logica + imagen).
+/* sfex_exit_dialog.h - "EXIT GAME? NO / YES" dialog (logic + image).
  *
- * Sin dependencias de SDL ni GL: recibe acciones abstractas y produce una
- * imagen RGBA que la capa HUD dibuja centrada. Se prueba en tests/port.
+ * Without SDL or GL dependencies: it receives abstract actions and produces an
+ * RGBA image that the HUD layer draws in the middle. Tested in tests/port.
  */
 #ifndef SFEX_EXIT_DIALOG_H
 #define SFEX_EXIT_DIALOG_H
@@ -16,36 +16,36 @@ typedef enum SfexDlgAction {
     SFEX_DLG_NONE = 0,
     SFEX_DLG_LEFT,
     SFEX_DLG_RIGHT,
-    SFEX_DLG_TOGGLE,   /* tab / arriba / abajo: cambiar opcion */
+    SFEX_DLG_TOGGLE,   /* tab / up / down: change option */
     SFEX_DLG_ACCEPT,   /* X / Enter */
     SFEX_DLG_CANCEL    /* O / Esc / Backspace */
 } SfexDlgAction;
 
 typedef enum SfexDlgResult {
-    SFEX_DLG_OPEN = 0,     /* sigue abierto */
-    SFEX_DLG_CLOSED_NO,    /* se cerro sin salir */
-    SFEX_DLG_CLOSED_YES    /* el jugador eligio salir */
+    SFEX_DLG_OPEN = 0,     /* still open */
+    SFEX_DLG_CLOSED_NO,    /* closed without leaving */
+    SFEX_DLG_CLOSED_YES    /* the player chose to leave */
 } SfexDlgResult;
 
-/* Tamano de la imagen base (pixeles de fuente 8x8). La capa HUD la escala
- * por un entero para mantener el estilo pixelado. */
+/* Size of the base image (8x8 font pixels). The HUD layer scales it
+ * by a whole number to keep the pixelated style. */
 #define SFEX_DLG_W 160
 #define SFEX_DLG_H 64
 
-void sfex_dlg_open(void);           /* abre con NO marcado */
+void sfex_dlg_open(void);           /* opens with NO marked */
 int  sfex_dlg_is_open(void);
 int  sfex_dlg_selected_yes(void);
 SfexDlgResult sfex_dlg_input(SfexDlgAction a);
 
-/* Indicador "mantener START": dibuja en la misma imagen un recuadro con
- * HOLD START TO EXIT y una barra de progreso (0..100). No abre el dialogo. */
+/* "Hold START" indicator: draws in the same image a box with
+ * HOLD START TO EXIT and a progress bar (0..100). It does not open the dialog. */
 void sfex_dlg_render_hold(const char* label, int percent);
-/* SELECT mantenido abre el menu F1 (sfex_port.c); lo llaman los vblank del port. */
+/* SELECT held opens the F1 menu (sfex_port.c); the port's vblanks call it. */
 void sfex_select_hold_vblank(void);
 
-/* Imagen RGBA8 (SFEX_DLG_W x SFEX_DLG_H, filas de arriba hacia abajo). */
+/* RGBA8 image (SFEX_DLG_W x SFEX_DLG_H, rows from top to bottom). */
 const uint8_t* sfex_dlg_image(void);
-/* Cambia cada vez que la imagen cambia (para subir la textura solo entonces). */
+/* Changes each time the image changes (to upload the texture only then). */
 uint32_t sfex_dlg_image_version(void);
 
 #ifdef __cplusplus

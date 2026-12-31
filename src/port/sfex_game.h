@@ -1,6 +1,6 @@
-/* sfex2p-port: meterse en el juego desde las funciones del port: avisos (cada cuadro, al entrar a
- * una funcion, al cargar un estado), leer y escribir su memoria, y las opciones del menu.
- * Lo cumplen sfex_options.cpp, sfex_kernel_dispatch.c, sfex_memory.c y sfex_host.cpp. */
+/* sfex2p-port: getting into the game from the port's functions: notices (each frame, on entering
+ * a function, on loading a state), reading and writing its memory, and the menu's options.
+ * Fulfilled by sfex_options.cpp, sfex_kernel_dispatch.c, sfex_memory.c and sfex_host.cpp. */
 #ifndef SFEX_GAME_H
 #define SFEX_GAME_H
 #include <stddef.h>
@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-/* --- avisos --- */
+/* --- notices --- */
 typedef void (*PSXModVBlankCallback)(void);
 typedef void (*PSXModActivationCallback)(void);
 typedef void (*PSXModFunctionEntryCallback)(CPUState* cpu,
@@ -21,7 +21,7 @@ int psx_mod_register_session_reset_plugin(const char* id,
                                           PSXModActivationCallback callback);
 int psx_mod_register_vblank_plugin(const char* id,
                                    PSXModVBlankCallback callback);
-/* Igual, para lo que no toca el juego: no se repite al re-simular (sfex_rollback.h). */
+/* The same, for what does not touch the game: it is not repeated when re-simulating (sfex_rollback.h). */
 int psx_mod_register_host_vblank_plugin(const char* id,
                                         PSXModVBlankCallback callback);
 int psx_mod_register_savestate_plugin(const char* id,
@@ -48,7 +48,7 @@ typedef struct ModFunctionEntryContext {
 void mod_runtime_function_entry_context_save(ModFunctionEntryContext *out);
 void mod_runtime_function_entry_context_restore(const ModFunctionEntryContext *in);
 
-/* --- memoria y archivos del juego --- */
+/* --- the game's memory and files --- */
 int psx_mod_read_disc_file(const char* path, void* buffer, uint32_t capacity,
                            uint32_t* size);
 int psx_mod_disc_file_extent(const char* path, uint32_t* lba, uint32_t* size);
@@ -66,7 +66,7 @@ int psx_mod_dma_write_ram(uint32_t address, const void* data, uint32_t bytes,
                           int lba);
 int psx_mod_host_write_ram(uint32_t address, const void* data, uint32_t bytes);
 
-/* --- opciones --- */
+/* --- options ---- */
 int psx_mod_option_value(const char* package_id, const char* feature_id,
                          const char* option_id, char* out, uint32_t out_size);
 int psx_mod_current_option_value(const char* option_id,
@@ -81,10 +81,10 @@ int psx_mod_feature_set_option(const char* package_id, const char* feature_id,
                                const char* option_id, const char* value);
 int psx_mod_current_resource_path(const char* resource_id, char* out, uint32_t out_size);
 
-/* --- la ventana --- */
+/* --- the window --- */
 int psx_mod_set_bezel_artwork(const char* path);
 int psx_mod_set_window_aspect(int num, int den);
-/* Con la ventana ya abierta: esa forma (si no esta en pantalla completa), con o sin arte a los lados. */
+/* With the window already open: that shape (if not in full screen), with or without art at the sides. */
 void sfex_window_shape_now(int num, int den, int side_art);
 int psx_mod_set_present_shift_y(int rows);
 int psx_mod_set_reveal_top_rows(int top_a, int top_b, int height, int rows);
@@ -93,7 +93,7 @@ int psx_mod_set_picture_aspect(int num, int den);
 int psx_mod_set_osd_in_game(int on);
 int psx_mod_set_osd_in_band(int on);
 
-/* --- red: viene con GekkoNet (docs/NETPLAY_GEKKONET.md) --- */
+/* --- network: comes with GekkoNet (docs/NETPLAY_GEKKONET.md) --- */
 int psx_netplay_active(void);
 
 #ifdef __cplusplus

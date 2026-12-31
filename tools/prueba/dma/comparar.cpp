@@ -1,7 +1,7 @@
-// Los mismos pedidos al azar por dma.c + timers.c de psxrecomp y por
-// sfex_dma.c + sfex_timers.c: compara registros, estados guardados, plazos,
-// memoria y todo lo que se manda a dibujo, sonido e interrupciones.
-// Uso: comparar.sh [millones de pasos]
+// The same random requests through psxrecomp's dma.c + timers.c and through
+// sfex_dma.c + sfex_timers.c: it compares registers, save states, deadlines,
+// memory and everything sent to drawing, sound and interrupts.
+// Usage: comparar.sh [millions of steps]
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -43,7 +43,7 @@ void spu_dma_write(uint32_t v) { note({ 5, v }); }
 uint32_t spu_dma_read(void) { note({ 6 }); return (uint32_t)g_log[g_who].size() * 99u; }
 void dirty_ram_mark_executable_range(uint32_t a, uint32_t n) { note({ 7, a, n }); }
 void psx_advance_cycles_slow(uint32_t c) { note({ 8, c }); }
-static uint64_t g_seen;                                  // psx_advance_cycles suma aca
+static uint64_t g_seen;                                  // psx_advance_cycles adds here
 void psx_devices_service_to_now_cause(unsigned) { note({ 9, (uint32_t)(psx_cycle_count - g_seen) }); g_seen = psx_cycle_count; (g_who ? new_dma_advance : dma_advance)(17); }
 void psx_fatal_halt(const char*) { note({ 10 }); }
 void sfex_logf(const char*, ...) {}
@@ -70,12 +70,12 @@ int main(int argc, char** argv)
         uint32_t got[2] = { 0, 0 };
         kinds[what]++;
         switch (what) {
-        case 0: {                                        // lista de dibujo, a veces en circulo o cruzando el final
+        case 0: {                                        // drawing list, sometimes circular or crossing the end
             uint32_t at = near_end() & 0x1FFFFC, first = at;
             const int nodes = 1 + (int)(rnd() % 40u);
             for (int i = 0; i < nodes; i++) {
                 const uint32_t count = rnd() & 1u ? 0 : rnd() % 24u;
-                const uint32_t next = (at + (count + 1u + rnd() % 2000u) * 4u) & 0x1FFFFC;   // no se pisan
+                const uint32_t next = (at + (count + 1u + rnd() % 2000u) * 4u) & 0x1FFFFC;   // they do not overlap
                 const uint32_t head = count << 24 | (i == nodes - 1 ? (rnd() % 4096u ? 0xFFFFFFu : first) : next | (rnd() % 4u ? 0 : 0x800000u));
                 memcpy(g_ram[0] + at, &head, 4); memcpy(g_ram[1] + at, &head, 4);
                 at = next;
@@ -93,7 +93,7 @@ int main(int argc, char** argv)
         case 5: if (rnd() % 8u == 0) write(0x1F8010F0u, rnd() % 4u ? 0x0FFFFFFFu : rnd());
                 else write(0x1F801080u + (2u + (rnd() % 3u) * 2u) * 16u + 8u, rnd() & 0x10000703u, rnd() & 1u ? 0xFFFFFFFFu : 0xFF000000u); break;
         case 6: case 7: for (g_who = 0; g_who < 2; g_who++) { ON(dma_advance, cycles); ON(timers_advance, cycles); } break;
-        case 8: case 9: {                                // relojes: valores cerca de los limites
+        case 8: case 9: {                                // clocks: values near the limits
             const uint32_t a = 0x1F801100u + (reg % 3u) * 16u + (rnd() % 3u) * 4u;
             const uint32_t w = rnd() & 1u ? rnd() : rnd() & 1u ? 0xFFF0u + rnd() % 16u : rnd() % 24u;
             for (g_who = 0; g_who < 2; g_who++) ON(timers_write, a, w);
@@ -107,7 +107,7 @@ int main(int argc, char** argv)
             for (g_who = 0; g_who < 2; g_who++) got[g_who] = (uint32_t)ON(dma_host_cdrom_write, to & (rnd() % 1u ? 0 : ~3u), file, size, 5);
             break;
         }
-        default: {                                       // guardar en uno y cargar en el otro
+        default: {                                       // save in one and load in the other
             uint8_t s[2][512];
             uint16_t c[2][3], t[2][3]; uint32_t m[2][3], p[2][3]; int32_t l[2][3];
             for (g_who = 0; g_who < 2; g_who++) { ON(dma_snapshot_write, s[g_who]); ON(timers_get_snapshot, c[g_who], m[g_who], t[g_who], l[g_who], p[g_who]); }
@@ -118,7 +118,7 @@ int main(int argc, char** argv)
             }
         }
         }
-        // comparar todo
+        // compare everything
         uint8_t s[2][512];
         uint16_t c[2][3], t[2][3]; uint32_t m[2][3], p[2][3]; int32_t l[2][3];
         uint32_t q[2][6];
@@ -133,16 +133,16 @@ int main(int argc, char** argv)
         if (got[0] != got[1] || memcmp(s[0], s[1], dma_snapshot_bytes()) || memcmp(c[0], c[1], sizeof c[0]) || memcmp(t[0], t[1], sizeof t[0]) ||
             memcmp(m[0], m[1], sizeof m[0]) || memcmp(l[0], l[1], sizeof l[0]) || memcmp(p[0], p[1], sizeof p[0]) || memcmp(q[0], q[1], sizeof q[0]) ||
             g_log[0] != g_log[1] || !ram || dma_snapshot_bytes() != new_dma_snapshot_bytes()) {
-            printf("DISTINTO en %llu: tipo %u, reg %08X; leido %X/%X, avisos %zu/%zu, memoria %s\n", (unsigned long long)n, what, reg,
-                   got[0], got[1], g_log[0].size(), g_log[1].size(), ram ? "igual" : "DISTINTA");
-            for (uint32_t i = 0; i < dma_snapshot_bytes(); i++) if (s[0][i] != s[1][i]) printf("  estado dma byte %u: %02X/%02X\n", i, s[0][i], s[1][i]);
-            for (int i = 0; i < 3; i++) printf("  reloj %d: %X/%X modo %X/%X parte %u/%u\n", i, c[0][i], c[1][i], m[0][i], m[1][i], p[0][i], p[1][i]);
-            for (int i = 0; i < 6; i++) if (q[0][i] != q[1][i]) printf("  plazo %d: %u/%u\n", i, q[0][i], q[1][i]);
+            printf("DIFFERENT at %llu: type %u, reg %08X; read %X/%X, notices %zu/%zu, memory %s\n", (unsigned long long)n, what, reg,
+                   got[0], got[1], g_log[0].size(), g_log[1].size(), ram ? "same" : "DIFFERENT");
+            for (uint32_t i = 0; i < dma_snapshot_bytes(); i++) if (s[0][i] != s[1][i]) printf("  dma state byte %u: %02X/%02X\n", i, s[0][i], s[1][i]);
+            for (int i = 0; i < 3; i++) printf("  clock %d: %X/%X mode %X/%X part %u/%u\n", i, c[0][i], c[1][i], m[0][i], m[1][i], p[0][i], p[1][i]);
+            for (int i = 0; i < 6; i++) if (q[0][i] != q[1][i]) printf("  deadline %d: %u/%u\n", i, q[0][i], q[1][i]);
             return 1;
         }
         g_log[0].clear(); g_log[1].clear();
     }
-    printf("%llu pasos, 0 distintos; por tipo:", (unsigned long long)rounds);
+    printf("%llu steps, 0 different; by type:", (unsigned long long)rounds);
     for (int i = 0; i < 13; i++) printf(" %llu", (unsigned long long)kinds[i]);
     printf("\n");
     return 0;

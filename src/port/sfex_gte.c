@@ -1,16 +1,16 @@
-/* sfex2p-port: el calculo 3D del juego (el GTE de la consola), exacto al bit.
+/* sfex2p-port: the game's 3D math (the console's GTE), exact to the bit.
  *
- * Reemplaza gte.cpp de psxrecomp (2.900 lineas). El juego usa 10 de las 22
- * operaciones, en 17 variantes; todas estan aca. Los registros viven en
- * CPUState (gte_data / gte_ctrl), que tambien es lo que guarda un estado: el
- * codigo del juego los lee y escribe directo, asi que entre operacion y
- * operacion tienen que quedar en su forma normal (16 bits con signo o sin el,
- * los espejos 15, 28, 29 y 31 al dia).
+ * It replaces psxrecomp's gte.cpp (2,900 lines). The game uses 10 of the 22
+ * operations, in 17 variants; all of them are here. The registers live in
+ * CPUState (gte_data / gte_ctrl), which is also what a state saves: the
+ * game's code reads and writes them directly, so between one operation and
+ * the next they have to be left in their normal form (16 bits signed or unsigned,
+ * mirrors 15, 28, 29 and 31 up to date).
  *
- * PGXP (opcion) recibe la posicion sin redondear de cada vertice; lo que ve el
- * juego no cambia nunca.
+ * PGXP (option) gets the unrounded position of each vertex; what the
+ * game sees never changes.
  *
- * Prueba: tools/prueba/gte/comparar.sh, contra gte.cpp. */
+ * Test: tools/prueba/gte/comparar.sh, against gte.cpp. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,26 +20,26 @@
 #include "sfex_exact.h"
 #include "sfex_log.h"
 
-enum {   /* registros */
+enum {   /* registers */
     V0 = 0, RGBC = 6, OTZ = 7, IR0 = 8, IR1 = 9, SXY0 = 12, SXY2 = 14, SXYP = 15,
     SZ0 = 16, SZ3 = 19, RGB0 = 20, MAC0 = 24, MAC1 = 25, IRGB = 28, ORGB = 29, LZCS = 30, LZCR = 31,
     ROT = 0, TR = 5, LIGHT = 8, BK = 13, COLOR = 16, OFX = 24, OFY = 25, H = 26, DQA = 27, DQB = 28,
     ZSF3 = 29, ZSF4 = 30, FLAG = 31
 };
-enum { F_ERROR = 0x7F87E000 };           /* cualquiera de estos prende el bit 31 */
+enum { F_ERROR = 0x7F87E000 };           /* any of these sets bit 31 */
 
-static uint32_t s_flag;                  /* FLAG de la operacion en curso */
+static uint32_t s_flag;                  /* FLAG of the operation in progress */
 
 static uint32_t s16(uint32_t v) { return (uint32_t)(int32_t)(int16_t)v; }
 
-/* --- limites ---------------------------------------------------------------------- */
+/* --- limits ----------------------------------------------------------------------- */
 static int32_t clamp(int64_t v, int32_t low, int32_t high, uint32_t flag)
 {
     if (v < low) { s_flag |= flag; return low; }
     if (v > high) { s_flag |= flag; return high; }
     return (int32_t)v;
 }
-/* n = 1..3. El acumulador es de 44 bits: avisa si se pasa y da la vuelta. */
+/* n = 1..3. The accumulator has 44 bits: it notifies if it goes over, and wraps around. */
 static void check44(int64_t v, int n)
 {
     if (v > 0x7FFFFFFFFFFLL) s_flag |= 1u << (31 - n);
@@ -66,9 +66,9 @@ static void set_mac(struct CPUState* cpu, int n, int64_t v, int shift, int lm)
     set_ir(cpu, n, (int32_t)(wrap44(v, n) >> shift), lm);
 }
 
-/* --- registros --------------------------------------------------------------------- */
+/* --- registers --------------------------------------------------------------------- */
 static int32_t ir(const struct CPUState* cpu, int n) { return (int16_t)cpu->gte_data[IR0 + n]; }
-/* Nueve numeros de 16 bits seguidos, de a dos por registro. */
+/* Nine 16-bit numbers in a row, two per register. */
 static void matrix(const struct CPUState* cpu, int reg, int16_t m[3][3])
 {
     for (int i = 0; i < 9; i++)
@@ -90,7 +90,7 @@ static uint32_t rgb555(const struct CPUState* cpu)
     }
     return out;
 }
-static uint32_t leading(uint32_t v)      /* bits iguales al del signo */
+static uint32_t leading(uint32_t v)      /* bits equal to the sign's */
 {
     if (v & 0x80000000u) v = ~v;
     return v ? (uint32_t)__builtin_clz(v) : 32u;
@@ -103,9 +103,9 @@ static void mirrors(struct CPUState* cpu)
     d[LZCR] = leading(d[LZCS]);
 }
 
-/* --- proyeccion --------------------------------------------------------------------- */
-/* H / SZ como la consola: un inverso aproximado con tabla, no la division
- * exacta. Difiere en 1 en una de cada cuatro, y el juego compara con eso. */
+/* --- projection --------------------------------------------------------------------- */
+/* H / SZ like the console: an approximate inverse with a table, not the exact
+ * division. It differs by 1 in one of every four, and the game compares with that. */
 static uint32_t divide(uint32_t h, uint32_t z)
 {
     static uint8_t table[0x101];
@@ -126,7 +126,7 @@ static uint32_t divide(uint32_t h, uint32_t z)
     return q > 0x1FFFF ? 0x1FFFF : q;
 }
 
-/* RTPS (un vertice) y RTPT (tres; la profundidad de niebla, solo del ultimo). */
+/* RTPS (one vertex) and RTPT (three; the fog depth, only of the last one). */
 static void project(struct CPUState* cpu, int count, int shift, int lm)
 {
     uint32_t* d = cpu->gte_data;
@@ -145,7 +145,7 @@ static void project(struct CPUState* cpu, int count, int shift, int lm)
         for (int r = 0; r < 3; r++) check44(mac[r], r + 1);
         set_ir(cpu, 1, (int32_t)(mac[0] >> shift), lm);
         set_ir(cpu, 2, (int32_t)(mac[1] >> shift), lm);
-        /* IR3 avisa segun el valor / 4096 sin lm, y guarda el otro. */
+        /* IR3 notifies by the value / 4096 without lm, and stores the other one. */
         const int32_t z = (int32_t)(mac[2] >> 12);
         const uint32_t before = s_flag;
         set_ir(cpu, 3, (int32_t)(mac[2] >> shift), lm);
@@ -179,7 +179,7 @@ static void project(struct CPUState* cpu, int count, int shift, int lm)
     d[IR0] = (uint32_t)clamp((int32_t)(fog >> 12), 0, 0x1000, 1u << 12);
 }
 
-/* NCLIP: de que lado se ve la cara. */
+/* NCLIP: which side of the face is seen. */
 static void facing(struct CPUState* cpu)
 {
     int32_t x[3], y[3];
@@ -193,7 +193,7 @@ static void facing(struct CPUState* cpu)
     cpu->gte_data[MAC0] = (uint32_t)area;
 }
 
-/* AVSZ3 / AVSZ4: profundidad de la cara para ordenar el dibujo. */
+/* AVSZ3 / AVSZ4: depth of the face to order the drawing. */
 static void average(struct CPUState* cpu, int first, int scale)
 {
     int64_t sum = 0;
@@ -204,8 +204,8 @@ static void average(struct CPUState* cpu, int first, int scale)
     cpu->gte_data[OTZ] = (uint32_t)clamp((int32_t)(sum >> 12), 0, 0xFFFF, 1u << 18);
 }
 
-/* --- vectores y luces ----------------------------------------------------------------- */
-/* MVMVA: matriz por vector, mas un desplazamiento. */
+/* --- vectors and lights --------------------------------------------------------------- */
+/* MVMVA: matrix times vector, plus an offset. */
 static int transform(struct CPUState* cpu, uint32_t op, int shift, int lm)
 {
     static const int8_t k_matrix[4] = { ROT, LIGHT, COLOR, -1 };
@@ -213,7 +213,7 @@ static int transform(struct CPUState* cpu, uint32_t op, int shift, int lm)
     const uint32_t mx = op >> 17 & 3u, vv = op >> 15 & 3u, tv = op >> 13 & 3u;
     int16_t m[3][3], v[3];
     int64_t t[3] = { 0, 0, 0 };
-    if (k_matrix[mx] < 0 || k_add[tv] < 0) return 0;     /* rarezas del chip que el juego no usa */
+    if (k_matrix[mx] < 0 || k_add[tv] < 0) return 0;     /* oddities of the chip the game does not use */
     matrix(cpu, k_matrix[mx], m);
     if (vv < 3u) vertex(cpu, (int)vv, v);
     else for (int i = 0; i < 3; i++) v[i] = (int16_t)ir(cpu, i + 1);
@@ -237,7 +237,7 @@ static void push_color(struct CPUState* cpu)
     d[RGB0 + 2] = out;
 }
 
-/* NCCS / NCCT: luz de cada vertice segun hacia donde mira, por su color. */
+/* NCCS / NCCT: light of each vertex by where it faces, times its color. */
 static void light(struct CPUState* cpu, int count, int shift, int lm)
 {
     int16_t dir[3][3], tint[3][3], v[3];
@@ -262,7 +262,7 @@ static void light(struct CPUState* cpu, int count, int shift, int lm)
     }
 }
 
-/* OP (producto cruz con la diagonal), SQR (cuadrados) y GPF (por IR0). */
+/* OP (cross product with the diagonal), SQR (squares) and GPF (times IR0). */
 static void cross(struct CPUState* cpu, int shift, int lm)
 {
     const int64_t a = (int16_t)cpu->gte_ctrl[ROT], b = (int16_t)cpu->gte_ctrl[ROT + 2],
@@ -281,7 +281,7 @@ static void scale(struct CPUState* cpu, int square, int shift, int lm)
     }
 }
 
-/* --- lo que llama el codigo del juego ------------------------------------------------------ */
+/* --- what the game's code calls ------------------------------------------------------------ */
 void gte_execute(struct CPUState* cpu, uint32_t op)
 {
     const int shift = op & 1u << 19 ? 12 : 0, lm = (op & 1u << 10) != 0;
@@ -303,7 +303,7 @@ void gte_execute(struct CPUState* cpu, uint32_t op)
     }
     if (!known) {
         static int told;
-        if (!told++) sfex_logf("sfex: 3D: operacion %08X, que no estaba prevista\n", (unsigned)op);
+        if (!told++) sfex_logf("sfex: 3D: unexpected operation %08X\n", (unsigned)op);
     }
     mirrors(cpu);
     cpu->gte_ctrl[FLAG] = s_flag & F_ERROR ? s_flag | 0x80000000u : s_flag;
@@ -330,7 +330,7 @@ void gte_write_data(struct CPUState* cpu, uint8_t reg, uint32_t value)
 {
     uint32_t* d = cpu->gte_data;
     if (reg >= 32) return;
-    if (reg == SXYP) {                               /* entra por el final de la fila */
+    if (reg == SXYP) {                               /* enters at the end of the queue */
         d[SXY0] = d[SXY0 + 1];
         d[SXY0 + 1] = d[SXY2];
         d[SXY2] = value;
@@ -358,7 +358,7 @@ void gte_write_ctrl(struct CPUState* cpu, uint8_t reg, uint32_t value)
     mirrors(cpu);
 }
 
-/* Estado cargado: registros a su forma normal, y PGXP olvida lo de antes. */
+/* State loaded: registers to their normal form, and PGXP forgets what came before. */
 void gte_canonicalize_cpu_state(struct CPUState* cpu)
 {
     for (int i = 0; i < 32; i++) {
@@ -367,5 +367,5 @@ void gte_canonicalize_cpu_state(struct CPUState* cpu)
         if (is_signed_ctrl(i)) cpu->gte_ctrl[i] = s16(cpu->gte_ctrl[i]);
     }
     mirrors(cpu);
-    if (!g_sfex_resimulating) sfex_exact_forget();      /* unos cuadros atras sigue sirviendo */
+    if (!g_sfex_resimulating) sfex_exact_forget();      /* a few frames back is still good */
 }

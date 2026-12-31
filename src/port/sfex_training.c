@@ -1,17 +1,17 @@
-/* sfex_training.c - ver sfex_training.h
+/* sfex_training.c - see sfex_training.h
  *
- * Reloj: la fuente de control de P2 se muestrea una vez por cuadro del juego,
- * despues del transform de P1 (el runtime resuelve los puertos en orden). Al
- * grabar, el transform de P1 guarda lo que aprieta el jugador y deja a P1
- * neutro; la fuente se lo entrega a P2 y lo anota. Al reproducir, la fuente
- * entrega lo anotado.
+ * Clock: P2's control source is sampled once per frame of the game,
+ * after P1's transform (the runtime solves the ports in order). While
+ * recording, P1's transform stores what the player presses and leaves P1
+ * neutral; the source hands it to P2 and writes it down. When playing back, the source
+ * hands over what was written down.
  *
- * Direcciones: se guardan como adelante / atras segun hacia donde mira P2 en
- * ese cuadro (mira a la izquierda si esta a la derecha de P1: x en estructura
- * + 0x12, docs/RAM_MAP.md), y se vuelven a izquierda / derecha al reproducir:
- * la grabacion sirve aunque el dummy cambie de lado.
- * Botones: se traducen de la BUTTON CONFIG de P1 a la de P2 (0x801F54A0 /
- * 0x801F54AA, valor = boton PS1 >> 8), asi un "LP" grabado sigue siendo LP.
+ * Directions: stored as forward / back according to where P2 faces on
+ * that frame (facing left if to the right of P1: x at structure
+ * + 0x12, docs/RAM_MAP.md), and turned back to left / right when playing back:
+ * the recording works even if the dummy changes sides.
+ * Buttons: translated from P1's BUTTON CONFIG to P2's (0x801F54A0 /
+ * 0x801F54AA, value = PS1 button >> 8), so a recorded "LP" is still LP.
  */
 #include "sfex_training.h"
 #include "sfex_log.h"
@@ -31,17 +31,17 @@
 #define RAM_P1_X      (0x801E7FD0u + 0x12u)
 #define RAM_P2_X      (0x801E984Cu + 0x12u)
 #define RAM_BTN_CFG   0x801F54A0u
-#define RAM_LIFE_P1   (0x801E9768u + 0x14u)   /* bloque de estado + 0x14 */
+#define RAM_LIFE_P1   (0x801E9768u + 0x14u)   /* state block + 0x14 */
 #define RAM_LIFE_P2   (0x801EAFE4u + 0x14u)
 #define MODE_PRACTICE 5
-/* escenas que no son pelea (0x801DDEBD); la pelea de Practice no es la 10
- * que decia una nota vieja: el log de Practice muestra 4, 9, 5, 1 */
+/* scenes that are not a fight (0x801DDEBD); the Practice fight is not 10
+ * as an old note said: the Practice log shows 4, 9, 5, 1 */
 #define SCENE_CONT    2
 #define SCENE_MENUS   4
 #define SCENE_TITLE   16
 #define LIFE_MAX      200
 
-/* botones PS1, activos en alto */
+/* PS1 buttons, active high */
 #define B_SELECT 0x0001u
 #define B_L3     0x0002u
 #define B_R3     0x0004u
@@ -51,32 +51,32 @@
 #define B_DOWN   0x0040u
 #define B_LEFT   0x0080u
 #define B_DIRS   (B_UP | B_RIGHT | B_DOWN | B_LEFT)
-#define B_ATTACK 0xFF00u              /* L2 R2 L1 R1 triangulo circulo X cuadrado */
-/* en la grabacion: adelante / atras en lugar de derecha / izquierda */
+#define B_ATTACK 0xFF00u              /* L2 R2 L1 R1 triangle circle X square */
+/* in the recording: forward / back instead of right / left */
 #define R_FWD    B_RIGHT
 #define R_BACK   B_LEFT
 
-#define MAX_FRAMES (60 * 60)          /* opcion "length": 15 / 30 / 60 s */
+#define MAX_FRAMES (60 * 60)          /* "length" option: 15 / 30 / 60 s */
 
 enum { T_IDLE = 0, T_REC, T_PLAY };
 
-static int s_enabled;                 /* opcion "mode" distinta de Off */
+static int s_enabled;                 /* "mode" option other than Off */
 static int s_loop;
-static int s_max = 60 * 30;          /* cuadros: opcion "length" */
+static int s_max = 60 * 30;          /* frames: "length" option */
 static int s_mode = T_IDLE;
 static uint16_t s_rec[MAX_FRAMES];
-static int s_len;                     /* cuadros grabados */
-static int s_pos;                     /* cuadro en curso (grabar o reproducir) */
-static uint32_t s_p1_live;            /* lo que aprieta P1 en este cuadro */
-static uint32_t s_p1_prev;            /* para L3 / R3 recien presionados */
+static int s_len;                     /* frames recorded */
+static int s_pos;                     /* current frame (recording or playing back) */
+static uint32_t s_p1_live;            /* what P1 presses on this frame */
+static uint32_t s_p1_prev;            /* for L3 / R3 just pressed */
 static int s_source_on;
-static int s_want_rec, s_want_play;   /* pedidos (teclado / control) */
+static int s_want_rec, s_want_play;   /* requests (keyboard / controller) */
 static int s_hint_shown;
-static int s_was_fight;               /* para registrar la entrada a la pelea */
-static int s_logged_outside;          /* L3/R3 fuera de Practice, registrado */
+static int s_was_fight;               /* to log entering the fight */
+static int s_logged_outside;          /* L3/R3 outside Practice, logged */
 
-/* Pelea de Practice: el mismo criterio que sfex_wide.c (escena que no es
- * menu, continue ni titulo) mas las dos vidas validas (0xFF fuera de pelea). */
+/* Practice fight: the same rule as sfex_wide.c (a scene that is not
+ * menu, continue or title) plus both healths valid (0xFF outside a fight). */
 static int in_practice_fight(void)
 {
     if (psx_mod_read_byte(RAM_MODE) != MODE_PRACTICE) return 0;
@@ -86,7 +86,7 @@ static int in_practice_fight(void)
            psx_mod_read_byte(RAM_LIFE_P2) <= LIFE_MAX;
 }
 
-/* P2 mira a la izquierda si esta a la derecha de P1. */
+/* P2 faces left if to the right of P1. */
 static int p2_faces_left(void)
 {
     const int16_t x1 = (int16_t)psx_mod_read_half(RAM_P1_X);
@@ -94,7 +94,7 @@ static int p2_faces_left(void)
     return x2 > x1;
 }
 
-/* Botones de ataque de P1 -> los mismos ataques en la configuracion de P2. */
+/* P1's attack buttons -> the same attacks in P2's configuration. */
 static uint32_t translate_attacks(uint32_t pressed)
 {
     uint8_t c1[10], c2[10];
@@ -113,8 +113,8 @@ static uint32_t translate_attacks(uint32_t pressed)
     return out & B_ATTACK;
 }
 
-/* izquierda / derecha <-> atras / adelante (P2 mirando a la izquierda: su
- * adelante es la izquierda) */
+/* left / right <-> back / forward (P2 facing left: their
+ * forward is left) */
 static uint32_t to_relative(uint32_t b, int faces_left)
 {
     uint32_t r = b & (B_UP | B_DOWN);
@@ -139,8 +139,8 @@ static void osd(const char* msg, int ms)
 static void stop(const char* why)
 {
     if (s_mode == T_REC) {
-        /* sin los cuadros vacios del comienzo (el tiempo hasta que el
-         * jugador empezo): al reproducir, el dummy actua de inmediato */
+        /* without the empty frames at the beginning (the time until the
+         * player started): when playing back, the dummy acts at once */
         int lead = 0;
         while (lead < s_pos && s_rec[lead] == 0) lead++;
         s_len = s_pos - lead;
@@ -148,7 +148,7 @@ static void stop(const char* why)
         char m[64];
         snprintf(m, sizeof m, "Recording saved (%.1f s)", s_len / 60.0);
         osd(s_len ? m : "Recording empty", 1500);
-        sfex_logf("sfex: dummy: grabacion de %d cuadros (%s)\n", s_len, why);
+        sfex_logf("sfex: dummy: recording of %d frames (%s)\n", s_len, why);
     } else if (s_mode == T_PLAY) {
         osd("Playback stopped", 900);
     }
@@ -158,32 +158,32 @@ static void stop(const char* why)
 
 static void start_rec(void)
 {
-    if (s_mode != T_IDLE) stop("nueva grabacion");
+    if (s_mode != T_IDLE) stop("new recording");
     s_mode = T_REC;
     s_pos = 0;
     s_len = 0;
     osd(s_hint_shown ? "Recording dummy" :
                        "Recording dummy (PARTNER ACTION must be HUMAN)", 2000);
     s_hint_shown = 1;
-    sfex_logf("sfex: dummy: grabando\n");
+    sfex_logf("sfex: dummy: recording\n");
 }
 
 static void start_play(void)
 {
-    if (s_mode == T_REC) stop("reproducir");
+    if (s_mode == T_REC) stop("play back");
     if (!s_len) { osd("No recording yet (L3 / F4 records)", 1500); return; }
     s_mode = T_PLAY;
     s_pos = 0;
     osd(s_loop ? "Playing recording (loop)" : "Playing recording", 900);
 }
 
-/* Los botones de P2 mientras se graba o se reproduce: avanza un cuadro. */
+/* P2's buttons while recording or playing back: advances one frame. */
 static uint16_t p2_step(void)
 {
     uint32_t pressed = 0;
     if (s_mode == T_REC) {
         if (s_pos >= s_max) {
-            stop("limite de tiempo");
+            stop("time limit");
         } else {
             const int left = p2_faces_left();
             const uint32_t dirs = s_p1_live & B_DIRS;
@@ -201,10 +201,10 @@ static uint16_t p2_step(void)
             pressed = from_relative(r & B_DIRS, p2_faces_left()) | (r & B_ATTACK);
         }
     }
-    if (s_mode != T_IDLE) sfex_wide_feed(1, pressed);   /* historial de P2 */
+    if (s_mode != T_IDLE) sfex_wide_feed(1, pressed);   /* P2's history */
     return (uint16_t)~pressed;
 }
-/* El control se lee mas de una vez por cuadro; la grabacion avanza una. */
+/* The controller is read more than once per frame; the recording advances one. */
 int sfex_training_p2(uint16_t* word)
 {
     extern uint64_t s_frame_count;
@@ -220,14 +220,14 @@ static void source_attach(int on) { s_source_on = on; }
 
 int sfex_training_transform(int player, uint32_t stock, uint32_t host)
 {
-    if (!s_enabled || player != 0 || sfex_replay_playing()) return 0;    /* en TAKE OVER, L3 es otra cosa */
+    if (!s_enabled || player != 0 || sfex_replay_playing()) return 0;    /* in TAKE OVER, L3 is something else */
     const uint32_t sticks = (stock | host) & (B_L3 | B_R3);
     const uint32_t newly = sticks & ~s_p1_prev;
     s_p1_prev = sticks;
     if (newly & B_L3) s_want_rec = 1;
     if (newly & B_R3) s_want_play = 1;
     s_p1_live = stock;
-    /* grabando: el control de P1 es del dummy; START queda para pausar */
+    /* recording: P1's controller belongs to the dummy; START is left for pausing */
     return s_mode == T_REC && s_source_on ? 1 : 0;
 }
 
@@ -249,13 +249,13 @@ void sfex_training_vblank(void)
     s_want_rec = s_want_play = 0;
 
     if (!in_practice_fight()) {
-        if (s_mode != T_IDLE) stop("fuera de la pelea");
+        if (s_mode != T_IDLE) stop("outside the fight");
         source_attach(0);
-        if (s_was_fight) sfex_logf("sfex: dummy: fuera de la pelea de Practice\n");
+        if (s_was_fight) sfex_logf("sfex: dummy: outside the Practice fight\n");
         s_was_fight = 0;
         if ((want_rec || want_play) && !s_logged_outside) {
             s_logged_outside = 1;
-            sfex_logf("sfex: dummy: %s fuera de una pelea de Practice (modo %u escena %u, vidas %u/%u)\n",
+            sfex_logf("sfex: dummy: %s outside a Practice fight (mode %u scene %u, healths %u/%u)\n",
                       want_rec ? "L3/F4" : "R3/F2",
                       (unsigned)psx_mod_read_byte(RAM_MODE), (unsigned)psx_mod_read_byte(RAM_SCENE_ID),
                       (unsigned)psx_mod_read_byte(RAM_LIFE_P1), (unsigned)psx_mod_read_byte(RAM_LIFE_P2));
@@ -265,8 +265,8 @@ void sfex_training_vblank(void)
     source_attach(1);
     if (!s_was_fight) {
         s_was_fight = 1;
-        sfex_logf("sfex: dummy: en la pelea de Practice (escena %u); puerto de P2 %s\n",
-                  (unsigned)psx_mod_read_byte(RAM_SCENE_ID), s_source_on ? "tomado" : "NO tomado");
+        sfex_logf("sfex: dummy: in the Practice fight (scene %u); P2's port %s\n",
+                  (unsigned)psx_mod_read_byte(RAM_SCENE_ID), s_source_on ? "taken" : "NOT taken");
     }
     if (!s_source_on) return;
 
@@ -286,18 +286,18 @@ static void set_length(const char* v)
     s_max = 60 * sec;
 }
 
-/* Off / una vez / en bucle; se puede cambiar en medio de una pelea. */
+/* Off / once / loop; it can be changed in the middle of a fight. */
 static void set_mode(const char* v)
 {
     const int on = v && (strcmp(v, "once") == 0 || strcmp(v, "loop") == 0);
     s_loop = on && strcmp(v, "loop") == 0;
     if (on == s_enabled) return;
     if (!on) {
-        if (s_mode != T_IDLE) stop("apagado en el menu");
+        if (s_mode != T_IDLE) stop("turned off in the menu");
         source_attach(0);
     }
     s_want_rec = s_want_play = 0;
-    s_p1_prev = B_L3 | B_R3;               /* no contar lo que ya venia apretado */
+    s_p1_prev = B_L3 | B_R3;               /* do not count what was already pressed */
     s_was_fight = 0;
     s_enabled = on;
 }
@@ -319,7 +319,7 @@ int sfex_training_option_changed(const char* option_id, const char* value)
 
 void sfex_training_activate(void)
 {
-    s_enabled = 0;                         /* lo decide la opcion (read_options) */
+    s_enabled = 0;                         /* the option decides (read_options) */
     s_mode = T_IDLE;
     s_pos = 0;
     s_p1_prev = 0;
@@ -327,8 +327,8 @@ void sfex_training_activate(void)
     s_was_fight = 0;
     s_logged_outside = 0;
     read_options();
-    if (s_enabled) sfex_logf("sfex: dummy: L3/F4 graba, R3/F2 reproduce (Practice, PARTNER ACTION HUMAN), "
-              "hasta %d s%s\n", s_max / 60, s_loop ? ", en bucle" : "");
+    if (s_enabled) sfex_logf("sfex: dummy: L3/F4 records, R3/F2 plays back (Practice, PARTNER ACTION HUMAN), "
+              "up to %d s%s\n", s_max / 60, s_loop ? ", in a loop" : "");
 }
 
 void sfex_training_reset(void)

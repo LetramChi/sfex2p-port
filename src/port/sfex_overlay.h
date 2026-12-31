@@ -1,5 +1,5 @@
-/* sfex2p-port: pausa, velocidad, quien dibuja encima y ajustes de video que se cambian jugando
- * (sfex_overlay.c), y lo que el menu F1 (src/menu) y el programa se piden entre si. */
+/* sfex2p-port: pause, speed, who draws on top and video settings changed while playing
+ * (sfex_overlay.c), and what the F1 menu (src/menu) and the program ask of each other. */
 #ifndef SFEX_OVERLAY_H
 #define SFEX_OVERLAY_H
 #include <stddef.h>
@@ -11,7 +11,7 @@ extern "C" {
 struct MenuInfo;
 struct MenuDevices;
 
-/* --- pausa, velocidad y dibujos encima --- */
+/* --- pause, speed and drawings on top --- */
 int  psx_host_pause_push(const char *reason);
 void psx_host_pause_pop(void);
 int  psx_host_pause_depth(void);
@@ -32,15 +32,15 @@ void psx_host_set_ui_capture(int on);
 int  psx_host_ui_capture_active(void);
 void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int extra_n);
 
-/* --- ajustes de video --- */
+/* --- video settings --- */
 typedef struct PsxHostVideoSettings {
     int fullscreen;
-    int renderer;                       /* 0 por CPU, 1 OpenGL */
+    int renderer;                       /* 0 on the CPU, 1 OpenGL */
     int internal_resolution;            /* PSX_IR_* (sfex_window.h) */
     int vsync;                          /* 0 no, 1 si, 2 vrr, -1 adaptable */
 } PsxHostVideoSettings;
 
-/* --- el menu --- */
+/* --- the menu --- */
 enum {
     PSX_MENU_SESSION_WINDOW_SCALE = 1,
     PSX_MENU_SESSION_VOLUME = 2,
@@ -68,7 +68,7 @@ typedef struct PsxMenuHost {
     int  (*set_paused)(int paused);
     int  (*netplay_active)(void);
     void     (*video_get)(PsxHostVideoSettings *out);
-    int  (*video_apply)(const PsxHostVideoSettings *next);   /* 1: falta reiniciar */
+    int  (*video_apply)(const PsxHostVideoSettings *next);   /* 1: a restart is needed */
     int  (*mod_set)(const char *package_id, const char *feature_id,
                     const char *option_id, const char *value);
     void (*reload_bindings)(void);

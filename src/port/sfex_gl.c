@@ -1,17 +1,17 @@
-/* La memoria de video de la consola dibujada en la GPU (OpenGL 3.3).
+/* The console's video memory drawn on the GPU (OpenGL 3.3).
  *
- * El juego entrega ordenes sueltas (sfex_gpu.c las separa y llama a gr_*); aca
- * se juntan en lotes y se dibujan sobre una textura que hace de memoria de
- * video de 1024x512, agrandada segun "Internal resolution". Al lado hay otra
- * textura con los mismos datos en su formato original de 16 bits: de ahi salen
- * las texturas y las paletas. Lo que el juego dibuja y despues usa como textura
- * se pasa de una a la otra solo cuando hace falta (pack).
+ * The game gives loose commands (sfex_gpu.c separates them and calls gr_*); here
+ * they are gathered in batches and drawn on a texture that acts as the 1024x512
+ * video memory, enlarged by "Internal resolution". Next to it there is another
+ * texture with the same data in its original 16-bit format: textures and
+ * palettes come from there. What the game draws and later uses as a texture
+ * is passed from one to the other only when needed (pack).
  *
- * Un solo formato de vertice y un solo programa para todo: los poligonos sin
- * textura van en el mismo lote que los que la tienen.
+ * A single vertex format and a single program for everything: polygons without a
+ * texture go in the same batch as those that have one.
  *
- * Los programas de la GPU siguen el modelo de muestreo de gpu_gl_renderer.c de
- * psxrecomp (la imagen es la misma, ver tools/prueba/video/). */
+ * The GPU programs follow the sampling model of psxrecomp's
+ * gpu_gl_renderer.c (the picture is the same, see tools/prueba/video/). */
 #include "sfex_rollback.h"
 #include "sfex_sdl.h"
 #include "sfex_gl.h"
@@ -30,13 +30,13 @@ SfexGlVram sfex_gl_vram;
 #define V sfex_gl_vram
 
 /* ------------------------------------------------------------------------ */
-/* Programas                                                                */
+/* Programs                                                                 */
 
 static const char *DRAW_VS =
     "#version 330\n"
     "layout(location=0) in vec4 a_xyuv;\n"
-    "layout(location=1) in vec4 a_rgbq;\n"  /* q: 1/z, 0 = sin perspectiva */
-    "layout(location=2) in float a_z;\n"    /* profundidad del 3D, 0 = 2D */
+    "layout(location=1) in vec4 a_rgbq;\n"  /* q: 1/z, 0 = no perspective */
+    "layout(location=2) in float a_z;\n"    /* depth of the 3D, 0 = 2D */
     "layout(location=3) in uvec4 a_bits;\n"
     "uniform float u_shift;\n"
     "uniform float u_bias;\n"
@@ -59,11 +59,11 @@ static const char *DRAW_VS =
     "  gl_Position = vec4(p * w, zn * w, w);\n"
     "}\n";
 
-/* Bits de a_bits.x (los arma prim_bits): 0-3 pagina x/64, 4 pagina y/256,
- * 5-6 formato (0: 4 bits, 1: 8, 2: 15, 3: sin textura), 7 sin modular,
- * 8-10 transparencia (0 no, 1-4 modo+1), 11 trama, 12 color con perspectiva,
- * 13-14 filtro, 15 promedio al alejarse, 16 bit de mascara, 17 es 3D.
- * y: paleta (x 0-9, y 10-18). z: limites u0 v0 u1 v1. w: ventana de textura. */
+/* Bits of a_bits.x (built by prim_bits): 0-3 page x/64, 4 page y/256,
+ * 5-6 format (0: 4 bits, 1: 8, 2: 15, 3: no texture), 7 not modulated,
+ * 8-10 transparency (0 no, 1-4 mode+1), 11 dither, 12 color with perspective,
+ * 13-14 filter, 15 average when far away, 16 mask bit, 17 is 3D.
+ * y: palette (x 0-9, y 10-18). z: limits u0 v0 u1 v1. w: texture window. */
 static const char *DRAW_FS_1 =
     "#version 330\n"
     "noperspective in vec2 v_uv;  smooth in vec2 v_uvp;\n"
@@ -74,9 +74,9 @@ static const char *DRAW_FS_1 =
     "out vec4 frag; out vec4 blend_factor;\n"
     "uniform usampler2D u_vram;\n"
     "uniform float u_shift;\n"
-    "uniform int u_pass;\n"      /* 0 todo, 1 solo lo opaco, 2 solo lo transparente */
-    "uniform int u_dual;\n"      /* mezcla con dos salidas */
-    "uniform int u_mark;\n"      /* solo marca el brillo */
+    "uniform int u_pass;\n"      /* 0 everything, 1 only the opaque, 2 only the transparent */
+    "uniform int u_dual;\n"      /* blending with two outputs */
+    "uniform int u_mark;\n"      /* only marks the glow */
     "uniform int u_dither;\n"
     "uniform int u_aniso;\n"
     "int BX, BY, FMT, SEMI, CX, CY; ivec4 LIM, TW;\n"
@@ -91,7 +91,7 @@ static const char *DRAW_FS_1 =
     "  if (FMT == 1) return vram(CX + ((vram(BX + (u >> 1), BY + v) >> ((u & 1) * 8)) & 255), CY);\n"
     "  return vram(BX + u, BY + v);\n"
     "}\n"
-    /* Con los limites aplicados antes de dar la vuelta a la pagina. */
+    /* With the limits applied before wrapping around the page. */
     "int texel_in(ivec2 p){\n"
     "  if ((TW.x | TW.y) == 0) p = clamp(p, LIM.xy, LIM.zw);\n"
     "  return texel(p.x, p.y);\n"
@@ -109,7 +109,7 @@ static const char *DRAW_FS_1 =
     "  ivec2 p = (u_dither == 2 ? ivec2(gl_FragCoord.xy) : ivec2(floor(v_pos))) & 3;\n"
     "  return clamp(floor((c * 255.0 + m[p.y * 4 + p.x]) / 8.0), 0.0, 31.0) * (8.0 / 255.0);\n"
     "}\n"
-    /* Suavizado en todo: promedio de los 4 vecinos visibles. */
+    /* Smoothing everywhere: average of the 4 visible neighbors. */
     "vec3 smooth_all(vec2 uv, out int semi){\n"
     "  ivec2 b = ivec2(floor(uv)); vec2 f = uv - vec2(b) - 0.5;\n"
     "  ivec2 s = ivec2(f.x < 0.0 ? -1 : 1, f.y < 0.0 ? -1 : 1); f = abs(f);\n"
@@ -124,7 +124,7 @@ static const char *DRAW_FS_1 =
     "  return (rgb5(c0) * w.x + rgb5(c1) * w.y + rgb5(c2) * w.z + rgb5(c3) * w.w) / t;\n"
     "}\n";
 static const char *DRAW_FS_2 =
-    /* Suavizado del 3D: varias muestras por pixel cuando la textura se achica. */
+    /* Smoothing of the 3D: several samples per pixel when the texture shrinks. */
     "vec4 bilinear(vec2 uv, int semi){\n"
     "  vec2 p = uv - 0.5, f = fract(p); ivec2 b = ivec2(floor(p)); vec4 sum = vec4(0.0);\n"
     "  for (int i = 0; i < 4; ++i) {\n"
@@ -145,7 +145,7 @@ static const char *DRAW_FS_2 =
     "    sum += bilinear(uv + dx * ((float(x) + 0.5) / float(nx) - 0.5) + dy * ((float(y) + 0.5) / float(ny) - 0.5), semi);\n"
     "  return sum.a > 0.00001 ? sum.rgb / sum.a : rgb5(c);\n"
     "}\n"
-    /* Promedio a lo largo del eje que mas se achica (mipmaps y anisotropico). */
+    /* Average along the axis that shrinks the most (mipmaps and anisotropic). */
     "vec3 shrink(vec2 uv, vec2 dx, vec2 dy, int semi, vec3 base){\n"
     "  float lx = length(dx), ly = length(dy), major = max(lx, ly), minor = max(min(lx, ly), 1.0);\n"
     "  if (major <= 1.0) return base;\n"
@@ -166,7 +166,7 @@ static const char *DRAW_FS_2 =
     "  }\n"
     "  return sum.a > 0.0 ? sum.rgb / sum.a : base;\n"
     "}\n"
-    /* xBR: redondea las diagonales de los dibujos. */
+    /* xBR: rounds the diagonals of the drawings. */
     "float xd(int a, int b){\n"
     "  vec3 d = rgb5(a) - rgb5(b);\n"
     "  return 48.0 * abs(dot(d, vec3(0.299, 0.587, 0.114))) + 7.0 * abs(dot(d, vec3(-0.169, -0.331, 0.5)))\n"
@@ -218,7 +218,7 @@ static const char *DRAW_FS_2 =
     "    frag = vec4(0.0); blend_factor = vec4(0.0); return;\n"
     "  }\n"
     "  rgb = dither(rgb);\n"
-    "  float keep = 0.0;\n"   /* cuanto queda de lo que habia */
+    "  float keep = 0.0;\n"   /* how much is left of what was there */
     "  if (u_dual != 0 && SEMI != 0 && semi == 1) {\n"
     "    keep = SEMI == 1 ? 0.5 : 1.0;\n"
     "    if (SEMI == 1) rgb *= 0.5; else if (SEMI == 4) rgb *= 0.25;\n"
@@ -232,8 +232,8 @@ static const char *FULL_VS =
     "#version 330\n"
     "void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }\n";
 
-/* Lleva un rectangulo a la memoria de video grande: desde los datos de 16 bits
- * (subidas) o desde la copia auxiliar (copias). */
+/* Takes a rectangle to the large video memory: from the 16-bit data
+ * (uploads) or from the auxiliary copy (copies). */
 static const char *BLIT_FS =
     "#version 330\n"
     "uniform sampler2D u_src; uniform usampler2D u_raw;\n"
@@ -318,7 +318,7 @@ int sfex_gl_target(GLuint *fbo, GLuint tex, GLuint depth_stencil)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Estado                                                                   */
+/* State */
 
 typedef struct Vertex {
     float x, y, u, v;
@@ -327,25 +327,25 @@ typedef struct Vertex {
     uint32_t bits[4];
 } Vertex;
 
-typedef struct Rect { int x0, y0, x1, y1, set; } Rect;   /* x1, y1 incluidos */
+typedef struct Rect { int x0, y0, x1, y1, set; } Rect;   /* x1, y1 included */
 
-enum { TEX_NONE = 3 };                       /* formato "sin textura" */
-enum { MARK_NONE, MARK_GLOW, MARK_CLEAR };   /* que hace un lote con la marca de brillo */
+enum { TEX_NONE = 3 };                       /* "no texture" format */
+enum { MARK_NONE, MARK_GLOW, MARK_CLEAR };   /* what a batch does with the glow mark */
 
-/* Lo que tiene que coincidir para que dos dibujos vayan en el mismo lote. */
+/* What has to match for two drawings to go in the same batch. */
 typedef struct Kind {
     int8_t blend;    /* BL_* */
-    int8_t semi;     /* modo de transparencia, -1 = no */
-    int8_t mask;     /* con prueba de mascara: el valor que deja */
-    int8_t depth;    /* usa el buffer de profundidad */
+    int8_t semi;     /* transparency mode, -1 = none */
+    int8_t mask;     /* with mask test: the value it leaves */
+    int8_t depth;    /* uses the depth buffer */
     int8_t mark;     /* MARK_* */
     int8_t lines;
 } Kind;
 enum {
-    BL_DUAL,         /* una pasada con dos salidas: opaco, mitad, suma, cuarto */
-    BL_FLAT,         /* sin textura, con la mezcla fija del modo */
-    BL_TEX2,         /* con textura, resta: primero lo opaco y despues lo transparente */
-    BL_MASK_OPAQUE,  /* con prueba de mascara, opaco */
+    BL_DUAL,         /* one pass with two outputs: opaque, half, add, quarter */
+    BL_FLAT,         /* without a texture, with the mode's fixed blending */
+    BL_TEX2,         /* with a texture, subtract: first the opaque and then the transparent */
+    BL_MASK_OPAQUE,  /* with mask test, opaque */
 };
 
 #define BATCH_MAX 8190
@@ -353,12 +353,12 @@ static Vertex s_batch[BATCH_MAX];
 static int    s_n;
 static Kind   s_kind;
 
-static uint16_t *s_mem;                      /* la memoria de video del juego (CPU) */
+static uint16_t *s_mem;                      /* the game's video memory (CPU) */
 static int s_want_scale = 1, s_max_dim;
 static uint64_t s_budget;
 
 static GLuint s_raw_tex, s_raw_fbo;          /* 16 bits, 1024x512 */
-static GLuint s_aux_tex, s_aux_fbo;          /* copia auxiliar, crece si hace falta */
+static GLuint s_aux_tex, s_aux_fbo;          /* auxiliary copy, grows if needed */
 static int    s_aux_w, s_aux_h;
 static GLuint s_draw_prog, s_blit_prog, s_pack_prog, s_vao, s_vbo;
 static struct { GLint shift, bias, pass, dual, mark, dither, aniso, vram; } u;
@@ -375,23 +375,23 @@ static int s_filter, s_lod, s_aniso = 1, s_dither = 1, s_glow;
 static int s_pgxp_depth, s_pgxp_color, s_pgxp_seam;
 static float s_depth_jump = 4096.0f;
 
-static int   s_xy_ok, s_q_ok, s_z_ok;        /* datos precisos del proximo triangulo */
+static int   s_xy_ok, s_q_ok, s_z_ok;        /* exact data of the next triangle */
 static float s_px[3], s_py[3], s_q[3], s_z[3];
 static int   s_depth_stale = 1, s_depth_used;
 static float s_depth_last;
 
-static Rect s_up[16];                        /* subidas pendientes */
+static Rect s_up[16];                        /* pending uploads */
 static int  s_nup;
-static Rect s_pack;                          /* dibujado y todavia no pasado a 16 bits */
-static Rect s_read;                          /* dibujado y todavia no leido por la CPU */
-static Rect s_stale_mask;                    /* zona cuya plantilla de mascara no esta al dia */
+static Rect s_pack;                          /* drawn and not yet passed to 16 bits */
+static Rect s_read;                          /* drawn and not yet read by the CPU */
+static Rect s_stale_mask;                    /* area whose mask stencil is not up to date */
 static uint64_t s_tiles[VRAM_H / 16];
 
 static void draw_batch(void);
 static void upload(void);
 
 /* ------------------------------------------------------------------------ */
-/* Rectangulos                                                              */
+/* Rectangles                                                               */
 
 static int clip(int *x0, int *y0, int *x1, int *y1)
 {
@@ -449,7 +449,7 @@ void sfex_gl_clean(int x, int y, int w, int h)
 
 void sfex_gl_dirty_all(void) { memset(s_tiles, 0xFF, sizeof s_tiles); }
 
-/* La GPU escribio aca: habra que pasarlo a 16 bits, leerlo y mostrarlo. */
+/* The GPU wrote here: it will have to be passed to 16 bits, read and shown. */
 static void touched(int x0, int y0, int x1, int y1)
 {
     rect_add(&s_pack, x0, y0, x1, y1);
@@ -459,7 +459,7 @@ static void touched(int x0, int y0, int x1, int y1)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Estado de OpenGL                                                         */
+/* OpenGL state */
 
 static void scissor(int x, int y, int w, int h)
 {
@@ -490,8 +490,8 @@ static void color_write(int on)
     glColorMask(b, b, b, b);
 }
 
-/* Bit 0 de la plantilla = bit de mascara de la consola. Solo se mantiene
- * mientras el juego pide la prueba; si no, manda el alfa. */
+/* Bit 0 of the stencil = the console's mask bit. It is only kept
+ * while the game asks for the test; if not, the alpha rules. */
 static void mask_test(int write)
 {
     glEnable(GL_STENCIL_TEST);
@@ -508,7 +508,7 @@ static void mask_write(int value)
     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
 }
 
-/* Las cuatro transparencias de la consola, con sus valores de 8 bits. */
+/* The console's four transparencies, with their 8-bit values. */
 static void blend_mode(int semi)
 {
     const float half = 128.0f / 255.0f, quarter = 64.0f / 255.0f;
@@ -527,7 +527,7 @@ static void blend_mode(int semi)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Lotes                                                                    */
+/* Batches                                                                  */
 
 static void pass(GLenum mode, int n, int which)
 {
@@ -584,14 +584,14 @@ static void draw_batch(void)
         glDisable(GL_BLEND);
         mask_test(k.mask);
         pass(mode, n, 0);
-        color_write(0);              /* los puntos con el bit puesto quedan protegidos */
+        color_write(0);              /* the points with the bit set are protected */
         mask_test(1);
         pass(mode, n, 2);
         color_write(1);
         break;
     }
 
-    if (k.mark != MARK_NONE) {       /* bit 1 de la plantilla, para el bloom */
+    if (k.mark != MARK_NONE) {       /* bit 1 of the stencil, for the bloom */
         color_write(0);
         glDisable(GL_BLEND);
         glEnable(GL_STENCIL_TEST);
@@ -603,7 +603,7 @@ static void draw_batch(void)
         gl.Uniform1i(u.mark, 0);
         color_write(1);
     }
-    if (k.depth) {                   /* y recien ahora su profundidad */
+    if (k.depth) {                   /* and only now its depth */
         gl.Uniform1f(u.bias, 0.0f);
         glDisable(GL_STENCIL_TEST);
         glDisable(GL_BLEND);
@@ -626,7 +626,7 @@ void sfex_gl_flush(void)
 void sfex_gl_frame_shown(void) { if (s_depth_used) s_depth_stale = 1; }
 void sfex_gl_want_glow(int on) { s_glow = on; }
 
-/* Sitio para n vertices de esta clase; los anteriores se dibujan si no van juntos. */
+/* Room for n vertices of this class; the previous ones are drawn if they do not go together. */
 static Vertex *room(Kind k, int n)
 {
     if (s_n && (memcmp(&k, &s_kind, sizeof k) != 0 || s_n + n > BATCH_MAX)) draw_batch();
@@ -644,7 +644,7 @@ static Kind kind_of(int textured, int semi, int is_3d, int depth)
         k.mask = (int8_t)s_mask_set;
     } else if (textured ? semi != 2 : (semi < 0 || semi == 1)) {
         k.blend = BL_DUAL;
-        k.semi = 0;                  /* va en cada vertice */
+        k.semi = 0;                  /* goes in each vertex */
     } else {
         k.blend = textured ? BL_TEX2 : BL_FLAT;
     }
@@ -661,7 +661,7 @@ static uint32_t prim_bits(int fmt, int semi, int dither, int is_3d)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Subidas, paso a 16 bits y lectura                                        */
+/* Uploads, passing to 16 bits and reading */
 
 static void full_triangle(void)
 {
@@ -669,7 +669,7 @@ static void full_triangle(void)
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
-/* Un rectangulo de la memoria grande con el programa de copia ya puesto. */
+/* A rectangle of the large memory with the copy program already set. */
 static void blit(int x, int y, int w, int h, int obey_mask)
 {
     scissor(x, y, w, h);
@@ -690,7 +690,7 @@ static void upload(void)
 {
     const int n = s_nup;
     if (!n) return;
-    draw_batch();                    /* lo anterior se dibuja con los datos viejos */
+    draw_batch();                    /* what came before is drawn with the old data */
     s_nup = 0;
     gl.ActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, s_raw_tex);
@@ -735,7 +735,7 @@ static void upload_add_one(int x0, int y0, int x1, int y1)
     }
     if (s_nup == (int)(sizeof s_up / sizeof s_up[0])) {
         if (V.ready) upload();
-        else {                       /* sin ventana todavia: uno solo que cubra todo */
+        else {                       /* no window yet: a single one covering everything */
             for (int i = 1; i < s_nup; i++) rect_add(&s_up[0], s_up[i].x0, s_up[i].y0, s_up[i].x1, s_up[i].y1);
             rect_add(&s_up[0], x0, y0, x1, y1);
             s_nup = 1;
@@ -745,7 +745,7 @@ static void upload_add_one(int x0, int y0, int x1, int y1)
     s_up[s_nup++] = (Rect){ x0, y0, x1, y1, 1 };
 }
 
-/* La memoria de video da la vuelta en los bordes: hasta cuatro pedazos. */
+/* The video memory wraps around at the edges: up to four pieces. */
 typedef void (*PieceFn)(int x, int y, int w, int h);
 static void wrapped(int x, int y, int w, int h, PieceFn fn)
 {
@@ -762,7 +762,7 @@ static void wrapped(int x, int y, int w, int h, PieceFn fn)
 }
 static void upload_piece(int x, int y, int w, int h) { upload_add_one(x, y, x + w - 1, y + h - 1); }
 
-/* Lo dibujado por la GPU, a la textura de 16 bits de la que salen las texturas. */
+/* What the GPU drew, to the 16-bit texture the textures come from. */
 static void pack(void)
 {
     if (!s_pack.set) return;
@@ -789,7 +789,7 @@ static void pack_if_used(int page_x, int page_y, int fmt, int clut_x, int clut_y
     }
 }
 
-/* Lo dibujado por la GPU, a la memoria del juego. */
+/* What the GPU drew, to the game's memory. */
 double g_sfex_fetch_ms, g_sfex_show_ms;
 static void read_back(void)
 {
@@ -808,7 +808,7 @@ static void read_back(void)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Dibujos                                                                  */
+/* Drawings                                                                 */
 
 static void note_draw(const int *x, const int *y, int n)
 {
@@ -827,10 +827,10 @@ static void note_draw(const int *x, const int *y, int n)
     if (x0 <= x1 && y0 <= y1) touched(x0, y0, x1, y1);
 }
 
-/* Que texels toca un dibujo. La consola no llega al ultimo de cada eje cuando
- * la textura avanza junto con la pantalla; la GPU muestrea en el centro del
- * pixel, y sin limites tomaria el vecino. dir: hacia donde avanza (0 = no se
- * sabe, por ejemplo girada). lim = u0 v0 u1 v1, incluidos. */
+/* Which texels a drawing touches. The console does not reach the last one of each axis when
+ * the texture advances along with the screen; the GPU samples at the center of the
+ * pixel, and without limits it would take the neighbor. dir: which way it advances (0 = not
+ * known, for example rotated). lim = u0 v0 u1 v1, included. */
 static void uv_axis(int lo, int hi, long dir, int *lim_lo, int *lim_hi)
 {
     if (hi > lo) { if (dir > 0) hi--; else if (dir < 0) lo++; }
@@ -855,12 +855,12 @@ static void uv_tri(const int *x, const int *y, int *t, int persp, int *lim_lo, i
         if (area < 0) dir = -dir;
     }
     uv_axis(lo, hi, dir, lim_lo, lim_hi);
-    if (dir < 0) { t[0]++; t[1]++; t[2]++; }     /* espejado: el centro cae un texel antes */
+    if (dir < 0) { t[0]++; t[1]++; t[2]++; }     /* mirrored: the center falls one texel before */
 }
 
-/* El 3D cercano usa profundidad real (opcion "Depth buffer" de PGXP). Se borra
- * cuando empieza otra escena: cuadro nuevo, otra zona, relleno, o un salto
- * grande hacia atras en el orden de dibujo. */
+/* Near 3D uses real depth (PGXP's "Depth buffer" option). It is cleared
+ * when another scene starts: new frame, another area, fill, or a large
+ * jump back in the drawing order. */
 static int use_depth(int semi, int is_3d)
 {
     if (!s_pgxp_depth || semi >= 0 || !is_3d) return 0;
@@ -882,8 +882,8 @@ static int use_depth(int semi, int is_3d)
     return 1;
 }
 
-/* "Seam fix" de PGXP: agranda el triangulo una fraccion de pixel hacia afuera
- * para tapar las rendijas entre vecinos, siguiendo sus propios valores. */
+/* PGXP's "Seam fix": grows the triangle a fraction of a pixel outward
+ * to cover the gaps between neighbors, following its own values. */
 static void widen(Vertex *v, int textured)
 {
     if (!s_pgxp_seam || V.scale < 2) return;
@@ -902,7 +902,7 @@ static void widen(Vertex *v, int textured)
     for (int i = 0; i < 3; i++) {
         const int p = (i + 2) % 3;
         float mx = nx[p] + nx[i], my = ny[p] + ny[i], d = 1.0f + nx[p] * nx[i] + ny[p] * ny[i];
-        if (d < 0.25f) {             /* esquina muy aguda: con tope */
+        if (d < 0.25f) {             /* very sharp corner: with a limit */
             float len = sqrtf(mx * mx + my * my);
             if (len > 1e-6f) { mx *= 2.0f / len; my *= 2.0f / len; }
         } else { mx /= d; my /= d; }
@@ -918,7 +918,7 @@ static void widen(Vertex *v, int textured)
     const int persp = o[0].q > 0.0f;
     const float zmax = fmaxf(o[0].z, fmaxf(o[1].z, o[2].z)) > 65535.0f ? 2147483648.0f : 65535.0f;
     for (int k = 0; k < 3; k++) {
-        /* pesos: en pantalla, y con perspectiva para uv y para el color */
+        /* weights: on screen, and with perspective for uv and for the color */
         float uvw[3], cw[3], us = 0.0f, cs = 0.0f, iz = 0.0f;
         for (int i = 0; i < 3; i++) {
             uvw[i] = persp ? w[k][i] * o[i].q : w[k][i];
@@ -975,8 +975,8 @@ static void flat_triangle(const int *x, const int *y, const uint16_t *c)
     if (depth) widen(v, 0);
 }
 
-/* Una linea es un rectangulo fino de un pixel de la consola; a la resolucion
- * original se usa la linea de OpenGL. */
+/* A line is a thin rectangle of one console pixel; at the original
+ * resolution the OpenGL line is used. */
 static void line(int x0, int y0, uint16_t c0, int x1, int y1, uint16_t c1)
 {
     const int semi = semi_now(), x[2] = { x0, x1 }, y[2] = { y0, y1 };
@@ -1019,7 +1019,7 @@ static void tex_triangle(const int *x, const int *y, const int *tu, const int *t
 {
     const int semi = semi_now(), is_3d = s_xy_ok && s_z_ok;
     const int dither = s_dither_bit && !raw && !s_is_rect;
-    /* "Texture filtering" en modo 3D y los promedios no tocan los dibujos 2D. */
+    /* "Texture filtering" in 3D mode and the averages do not touch 2D drawings. */
     const int in_world = !limits && (s_xy_ok || s_q_ok);
     const int filter = s_filter == 2 && !in_world ? 0 : s_filter;
     int uu[3] = { tu[0], tu[1], tu[2] }, vv[3] = { tv[0], tv[1], tv[2] }, lim[4];
@@ -1042,7 +1042,7 @@ static void tex_triangle(const int *x, const int *y, const int *tu, const int *t
         s_window,
     };
     const Kind k = kind_of(1, semi, is_3d, depth);
-    /* Dos pasadas por lote: si dos dibujos se tapan quedaria mal, van de a uno. */
+    /* Two passes per batch: if two drawings overlap it would look wrong, so they go one at a time. */
     if (k.blend == BL_TEX2) draw_batch();
     Vertex *v = room(k, 3);
     for (int i = 0; i < 3; i++) {
@@ -1116,8 +1116,8 @@ static void copy_vram(int sx, int sy, int dx, int dy, int w, int h)
     touched(dx, dy, dx + w - 1, dy + h - 1);
 }
 
-/* El juego empezo a pedir la prueba de mascara: la plantilla se arma desde el
- * alfa en la zona escrita mientras no la pedia. */
+/* The game started asking for the mask test: the stencil is built from the
+ * alpha in the area written while it was not asking for it. */
 static void mask_from_alpha(void)
 {
     const Rect r = s_stale_mask;
@@ -1152,9 +1152,9 @@ static void mask_from_alpha(void)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Lo que llama sfex_gpu.c (sfex_draw.h)                                    */
+/* What sfex_gpu.c calls (sfex_draw.h) */
 
-/* Mientras no hay contexto de OpenGL dibuja la CPU; los ajustes van siempre a los dos. */
+/* While there is no OpenGL context the CPU draws; the settings always go to both. */
 #define SOFT SFEX_DRAW_SOFT
 
 static void done(void) { s_xy_ok = s_q_ok = s_z_ok = 0; }
@@ -1287,7 +1287,7 @@ const SfexDraw SFEX_DRAW_GL = {
 };
 
 /* ------------------------------------------------------------------------ */
-/* Opciones                                                                 */
+/* Options                                                                  */
 
 static void uniform(GLint loc, int value)
 {
@@ -1313,11 +1313,11 @@ void gl_renderer_set_pgxp_depth(int on) { s_pgxp_depth = on != 0; s_depth_stale 
 void gl_renderer_set_pgxp_color_perspective(int on) { s_pgxp_color = on != 0; }
 void gl_renderer_set_pgxp_seam(int mode) { s_pgxp_seam = mode < 0 ? 0 : mode > 2 ? 2 : mode; }
 void gl_renderer_set_pgxp_depth_threshold(float z) { s_depth_jump = z; }
-/* sfex_gpu.c manda la profundidad de cada vertice solo si alguien la usa. */
+/* sfex_gpu.c sends each vertex's depth only if someone uses it. */
 int  gl_renderer_pgxp_render_wanted(void) { return s_pgxp_depth || s_pgxp_color || s_pgxp_seam || s_glow; }
 
 void gl_renderer_flush_cpu_uploads(void) { sfex_gl_flush(); }
-/* La memoria de video entera cambio (partida cargada, repeticion). */
+/* The whole video memory changed (game loaded, replay). */
 void gl_renderer_restage_vram_after_savestate(void)
 {
     if (!V.ready || !s_mem) return;
@@ -1329,7 +1329,7 @@ void gl_renderer_restage_vram_after_savestate(void)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Inicio, cambio de resolucion y cierre                                    */
+/* Start, change of resolution and close */
 
 static int make_vram(int scale, GLuint *tex, GLuint *fbo, GLuint *rb)
 {
@@ -1357,8 +1357,8 @@ static int make_vram(int scale, GLuint *tex, GLuint *fbo, GLuint *rb)
     return 0;
 }
 
-/* La memoria de video ampliada: 1024 x 512 por el factor, 8 bytes por pixel (color, profundidad y
- * mascara). Tiene que caber en una textura y en lo que se le deja usar. */
+/* The enlarged video memory: 1024 x 512 times the factor, 8 bytes per pixel (color, depth and
+ * mask). It has to fit in a texture and in what it is allowed to use. */
 static int fit_scale(int scale)
 {
     int s = scale < 1 ? 1 : scale > SFEX_GL_MAX_SCALE ? SFEX_GL_MAX_SCALE : scale;
@@ -1366,7 +1366,7 @@ static int fit_scale(int scale)
                      (s_budget && (uint64_t)VRAM_W * VRAM_H * 8u * (uint64_t)(s * s) > s_budget))) s--;
     return s;
 }
-/* 2 GB, o PSX_GL_VRAM_BUDGET_MB; 0 = sin limite. */
+/* 2 GB, or PSX_GL_VRAM_BUDGET_MB; 0 = no limit. */
 static uint64_t budget(const char *mb)
 {
     char *end = NULL;
@@ -1496,6 +1496,6 @@ int sfex_gl_core_init(void)
 
 void sfex_gl_core_shutdown(void)
 {
-    read_back();                     /* lo demas se va con el contexto */
+    read_back();                     /* the rest goes away with the context */
     memset(&V, 0, sizeof V);
 }

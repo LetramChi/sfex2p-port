@@ -7,8 +7,8 @@
 /out/
 /.happypath/
 
-# generated/ NO se sube: es codigo del juego traducido desde el disco.
-# Cada usuario lo genera desde su propio disco (build.ps1 / wizard).
+# generated/ is NOT uploaded: it is the game's code translated from the disc.
+# Each user generates it from their own disc (build.ps1 / wizard).
 /generated/
 # psxrecomp_cli.py work areas (overlay toolchain download, static overlay
 # shard evidence -- the latter holds bytes read from the disc).
@@ -23,11 +23,11 @@
 /bios/
 /isos/
 /saves/
-# Los archivos del juego, copiados del disco (src/port/sfex_data.cpp).
+# The game's files, copied from the disc (src/port/sfex_data.cpp).
 /data/
 /prepared_disc/
 /disc/
-# Imagenes sacadas del disco (tools/imagenes/extraer.py)
+# Images taken from the disc (tools/imagenes/extraer.py)
 /imagenes/
 .settings/
 
@@ -97,11 +97,11 @@ starvation_dump.jsonl
 !/disc_set.json
 !/.recomp.json
 
-# tools/rebase_patches.sh (worktrees temporales)
+# tools/rebase_patches.sh (temporary worktrees)
 /.rebase/
 
-# Salidas de pruebas guardadas en la raiz (logs del build, del selfcheck,
-# del perfil, trazas): son de cada maquina, no del repo.
+# Test output saved in the root (logs of the build, of the selfcheck,
+# of the profile, traces): they belong to each machine, not to the repo.
 /build*.txt
 /salida*.txt
 /selfcheck*.txt

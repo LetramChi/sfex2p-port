@@ -1,5 +1,5 @@
-/* sfex2p-port: avisos en pantalla, barra de volumen y el visor de estados (F7). Aqui se
- * pintan en memoria; sfex_gl_present.c los pone en la ventana. */
+/* sfex2p-port: messages on screen, volume bar and the state viewer (F7). Here they are
+ * painted in memory; sfex_gl_present.c puts them in the window. */
 #include "sfex_osd.h"
 
 #include <stdio.h>
@@ -11,7 +11,7 @@
 #include "sfex_sdl.h"
 #include "sfex_state.h"
 
-/* Un aviso largo, en renglones: corta por palabras y, si no cabe, termina en "...". */
+/* A long message, in lines: cut by words and, if it does not fit, ending in "...". */
 #define HOST_OSD_COLS   38
 #define HOST_OSD_LINES  3
 static int host_osd_wrap_fill(const char *text, char lines[][HOST_OSD_COLS + 1],
@@ -106,12 +106,12 @@ static int show(int visible, Image m, const uint32_t** px, int* w, int* h)
     return visible;
 }
 
-/* --- avisos --------------------------------------------------------------------------- */
-#define K        2                                      /* tamano de la letra */
+/* --- notices -------------------------------------------------------------------------- */
+#define K        2                                      /* size of the letters */
 #define NOTE_W   ((4 + HOST_OSD_COLS * 8) * K)
 #define NOTE_H   ((4 + HOST_OSD_LINES * 10) * K)
 typedef struct { char msg[256]; uint32_t px[NOTE_W * NOTE_H]; int w, h, dirty; } Note;
-static Note     s_toast, s_status;                      /* el aviso y la linea fija (FPS) */
+static Note     s_toast, s_status;                      /* the message and the fixed line (FPS) */
 static uint32_t s_toast_until, s_volume_until;
 static int      s_toast_on, s_volume_on, s_volume = 100, s_level = HOST_OSD_ALL, s_split, s_clear;
 
@@ -135,12 +135,12 @@ static int still_on(int* on, uint32_t until)
 {
     if (*on && (int32_t)((uint32_t)SDL_GetTicks() - until) >= 0) {
         *on = 0;
-        s_clear = 1;                                    /* un cuadro mas, para borrarlo */
+        s_clear = 1;                                    /* one more frame, to erase it */
     }
     return *on;
 }
 
-/* Un aviso de que algo salio mal pasa tambien con "solo importantes". */
+/* A message that something went wrong also passes with "important only". */
 static int important(const char* msg)
 {
     static const char* const words[] = {
@@ -171,7 +171,7 @@ void host_osd_set_status(const char* msg)
     snprintf(s_status.msg, sizeof s_status.msg, "%s", msg);
     s_status.dirty = 1;
 }
-/* 1 = la linea fija va en su lugar (los paneles); 0 = donde los avisos. */
+/* 1 = the fixed line goes in its place (the panels); 0 = where the messages go. */
 int host_osd_image(const uint32_t** px, int* w, int* h)
 {
     if (still_on(&s_toast_on, s_toast_until)) return show(1, draw_note(&s_toast), px, w, h);
@@ -184,7 +184,7 @@ int host_osd_status_image(const uint32_t** px, int* w, int* h)
     return show(on, on ? draw_note(&s_status) : (Image){ 0 }, px, w, h);
 }
 
-/* --- volumen -------------------------------------------------------------------------- */
+/* --- volume --------------------------------------------------------------------------- */
 int  host_volume_get(void) { return s_volume; }
 void host_volume_set(int percent) { s_volume = percent < 0 ? 0 : percent > 100 ? 100 : percent; }
 int  host_volume_adjust(int by)
@@ -206,7 +206,7 @@ int host_osd_volume_image(const uint32_t** px, int* w, int* h)
     return show(1, m, px, w, h);
 }
 
-/* Hace falta volver a mostrar la imagen aunque el juego no la haya cambiado? */
+/* Does the picture need to be shown again even if the game has not changed it? */
 int host_osd_needs_present(void)
 {
     const int notes = still_on(&s_toast_on, s_toast_until), volume = still_on(&s_volume_on, s_volume_until);
@@ -214,7 +214,7 @@ int host_osd_needs_present(void)
 }
 void host_osd_present_done(void) { s_clear = 0; }
 
-/* --- visor de estados ------------------------------------------------------------------ */
+/* --- state viewer ---------------------------------------------------------------------- */
 #define ROWS 3
 #define GOLD 0xFFFFD24Du
 #define BAR  0xFF171B25u
@@ -222,7 +222,7 @@ void host_osd_present_done(void) { s_clear = 0; }
 static uint32_t s_panel[640 * 480];
 static int      s_open, s_slot, s_panel_dirty = 1;
 
-/* Los botones de PlayStation, al pie: 0 cruceta, 1 X, 2 cuadrado, 3 circulo. */
+/* The PlayStation buttons, at the foot: 0 d-pad, 1 X, 2 square, 3 circle. */
 static void button(Image m, int x, int y, int which)
 {
     for (int j = 0; j < 18; j++)
@@ -306,7 +306,7 @@ int  psx_savestate_menu_overlay_image(const uint32_t** px, int* w, int* h)
     return show(s_open, (Image){ s_panel, 640, 480 }, px, w, h);
 }
 
-/* --- sin OpenGL ------------------------------------------------------------------------ */
+/* --- without OpenGL -------------------------------------------------------------------- */
 static void blit(SDL_Renderer* r, const uint32_t* px, int w, int h, float x, float y, float dw, float dh)
 {
     SDL_Texture* const t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);

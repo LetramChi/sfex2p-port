@@ -1,11 +1,11 @@
-/* sfex_log.h - mensajes del port: a stderr y a sfex_port.log junto al exe.
+/* sfex_log.h - the port's messages: to stderr and to sfex_port.log next to the exe.
  *
- * Nombre distinto del que se usa al redirigir stderr (sfex_log.txt): si
- * coinciden, los dos escriben el mismo archivo y queda vacio. stderr solo
- * llega a un archivo si el juego se abre redirigido; ademas el
- * runtime puede relanzar el proceso (menu / launcher). El archivo propio se
- * escribe con el ajuste General "Save log (sfex_port.log)", activo por
- * defecto: la sesion anterior queda en sfex_port.old.log. */
+ * A different name from the one used when redirecting stderr (sfex_log.txt): if they
+ * match, both write the same file and it ends up empty. stderr only
+ * reaches a file if the game is opened redirected; besides, the
+ * runtime may launch the process again (menu / launcher). Our own file is
+ * written with the General setting "Save log (sfex_port.log)", on by
+ * default: the previous session stays in sfex_port.old.log. */
 #ifndef SFEX_LOG_H
 #define SFEX_LOG_H
 
@@ -17,11 +17,11 @@ extern "C" {
 __attribute__((format(printf, 1, 2)))
 #endif
 void sfex_logf(const char* fmt, ...);
-/* Lo escribe otro hilo; antes de cerrar o de un informe de fallo, esperar a que termine. */
+/* Another thread writes it; before closing or a failure report, wait for it to finish. */
 void sfex_log_flush(void);
 
-/* Los ultimos mensajes, para los informes de fallo: 0 es el mas nuevo. */
-#define SFEX_LOG_KEPT 32        /* potencia de 2 */
+/* The last messages, for the failure reports: 0 is the newest. */
+#define SFEX_LOG_KEPT 32        /* power of 2 */
 const char* sfex_log_last(int back);
 
 #ifdef __cplusplus

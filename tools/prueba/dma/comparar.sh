@@ -1,5 +1,5 @@
 #!/bin/bash
-# comparar.sh [millones de pasos] : dma.c y timers.c de psxrecomp contra los del port
+# comparar.sh [millions of steps] : psxrecomp's dma.c and timers.c against the port's
 set -e
 cd "$(dirname "$0")/../../.."
 T=${TMPDIR:-/tmp}/sfex_dma; mkdir -p "$T"

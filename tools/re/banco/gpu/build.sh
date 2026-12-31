@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Uso: tools/re/banco/gpu/build.sh <build>  -> /tmp/sfex_gpu/gpu.so
-# Compila gpu.c y el dibujo por software con las opciones de ese build; lo que
-# falta del runtime queda como funciones vacias.
+# Usage: tools/re/banco/gpu/build.sh <build>  -> /tmp/sfex_gpu/gpu.so
+# Compiles gpu.c and the software drawing with that build's options; what is
+# missing from the runtime is left as empty functions.
 set -e
 B="$(cd "$1" && pwd)"; A="$(cd "$(dirname "$0")" && pwd)"; O=/tmp/sfex_gpu; mkdir -p $O
 S=CMakeFiles/psx-runtime.dir/psxrecomp/runtime/src

@@ -1,5 +1,5 @@
-/* sfex2p-port: escribir y leer numeros en un estado guardado, siempre del menos al mas
- * significativo. Con buf NULL, PstW solo cuenta cuanto ocuparia. */
+/* sfex2p-port: writing and reading numbers in a save state, always from the least to the most
+ * significant. With buf NULL, PstW only counts how much it would take. */
 #ifndef SFEX_WIRE_H
 #define SFEX_WIRE_H
 #include <stddef.h>

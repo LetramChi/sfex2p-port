@@ -1,4 +1,4 @@
-// lo demas que pide dma.c y el juego no usa (o el port ya no tiene)
+// the rest that dma.c asks for and the game does not use (or the port no longer has)
 uint32_t g_psx_ram_mask = 0x1FFFFF, g_psx_ram_size = 0x200000;
 int g_event_step_conservative, g_psx_cyc_batch; uint32_t g_psx_cyc_batch_limit = 1u << 30; int psx_hr_gpu_hold_depth;
 uint64_t psx_next_service_cycle = ~0ull;

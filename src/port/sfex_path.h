@@ -1,4 +1,4 @@
-/* sfex2p-port: rutas de archivos. En Windows, una ruta de red (\\\\servidor) ya es absoluta. */
+/* sfex2p-port: file paths. On Windows, a network path (\\\\server) is already absolute. */
 #ifndef SFEX_PATH_H
 #define SFEX_PATH_H
 #include <filesystem>

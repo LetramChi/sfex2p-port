@@ -1,5 +1,5 @@
-/* Banco: compila los .c del port contra un interprete de R3000 y corre peleas
- * cuadro a cuadro desde un savestate (sim.py). Sin graficos, sonido ni BIOS. */
+/* Bench: compiles the port's .c files against an R3000 interpreter and runs fights
+ * frame by frame from a savestate (sim.py). Without graphics, sound or BIOS. */
 #include "interp.inc"
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,7 +8,7 @@
 #include "mod_plugins.h"
 #include "replay_session.h"
 static struct CPUState cs; int bad; char msg[256];
-static uint8_t* a_(uint32_t a){uint8_t*p=m(a);if(!p){snprintf(msg,sizeof msg,"acceso %08x",a);bad=1;static uint32_t z;return (uint8_t*)&z;}return p;}
+static uint8_t* a_(uint32_t a){uint8_t*p=m(a);if(!p){snprintf(msg,sizeof msg,"access %08x",a);bad=1;static uint32_t z;return (uint8_t*)&z;}return p;}
 uint32_t psx_mod_read_word(uint32_t a){return *(uint32_t*)a_(a);} uint16_t psx_mod_read_half(uint32_t a){return *(uint16_t*)a_(a);} uint8_t psx_mod_read_byte(uint32_t a){return *a_(a);}
 void psx_mod_write_word(uint32_t a,uint32_t v){*(uint32_t*)a_(a)=v;} void psx_mod_write_half(uint32_t a,uint16_t v){*(uint16_t*)a_(a)=v;} void psx_mod_write_byte(uint32_t a,uint8_t v){*a_(a)=v;}
 void psx_mod_write_code_word(uint32_t a,uint32_t v){psx_mod_write_word(a,v);}
@@ -23,11 +23,11 @@ int psx_mod_register_vblank_plugin(const char*i,PSXModVBlankCallback f){vb[nvb].
 int psx_mod_register_activation_plugin(const char*i,PSXModActivationCallback f){ac[nac].id=i;ac[nac++].f=f;return 1;}
 int psx_mod_register_session_reset_plugin(const char*i,PSXModActivationCallback f){return 1;} int psx_mod_register_option_changed_plugin(const char*i,PSXModOptionChangedCallback f){return 1;}
 int in_mod; 
-/* que no se salga: lo que escribe el dibujo de un clon */
+/* keep it from going outside: what the drawing of a clone writes */
 uint32_t guard_lo,guard_hi; int guard;
-int watch(uint32_t k,int sz,uint32_t pc){ if((k>=0x130000&&k<0x1cb000)||(k>=0x100000&&k<0x113000)){snprintf(msg,sizeof msg,"escribe codigo %08x desde %08x",k,pc);return 1;}
+int watch(uint32_t k,int sz,uint32_t pc){ if((k>=0x130000&&k<0x1cb000)||(k>=0x100000&&k<0x113000)){snprintf(msg,sizeof msg,"writes code %08x from %08x",k,pc);return 1;}
  return 0;}
-uint32_t psx_mod_call_guest(struct CPUState*c,uint32_t f,uint32_t ra,uint32_t a0,uint32_t a1,uint32_t a2,uint32_t a3){uint32_t s[32],h=hi,l=lo;memcpy(s,g,sizeof s);g[4]=a0;g[5]=a1;g[6]=a2;g[7]=a3;g[31]=0x80010000;int e=run(f,0x80010000,30000000);uint32_t r=g[2];if(e&&!bad){bad=1;snprintf(msg+strlen(msg),100," | llamada %08x err %d pc %08x a %08x",f,e,errpc,erra);}memcpy(g,s,sizeof s);hi=h;lo=l;return r;}
+uint32_t psx_mod_call_guest(struct CPUState*c,uint32_t f,uint32_t ra,uint32_t a0,uint32_t a1,uint32_t a2,uint32_t a3){uint32_t s[32],h=hi,l=lo;memcpy(s,g,sizeof s);g[4]=a0;g[5]=a1;g[6]=a2;g[7]=a3;g[31]=0x80010000;int e=run(f,0x80010000,30000000);uint32_t r=g[2];if(e&&!bad){bad=1;snprintf(msg+strlen(msg),100," | call %08x err %d pc %08x a %08x",f,e,errpc,erra);}memcpy(g,s,sizeof s);hi=h;lo=l;return r;}
 uint32_t psx_mod_call_guest_uncharged(struct CPUState*c,uint32_t f,uint32_t ra,uint32_t a0,uint32_t a1,uint32_t a2,uint32_t a3,uint32_t b,int*ch){return psx_mod_call_guest(c,f,ra,a0,a1,a2,a3);}
 static int stub(uint32_t to){switch(to){case 0x801c249c:{static uint32_t v=5000;g[2]=++v;return 1;}case 0x801c2534:case 0x801c2b28:case 0x80130878:case 0x801b6488:case 0x801b6b04:case 0x801c99d8:case 0x801c2a20:g[2]=0;return 1;} if((to&0x1fffffff)<0x10000||(to&0x1fffffff)>=0x1fc00000){g[2]=0;return 1;} return 0;}
 int hooks_on=1;

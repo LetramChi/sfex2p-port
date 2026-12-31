@@ -1,5 +1,5 @@
-/* sfex2p-port: lo que el menu F1 muestra y no es suyo: los controles de cada jugador y las paginas de
- * opciones. Las llenan sfex_options.cpp (opciones del port) y sfex_settings.cpp (settings.toml). */
+/* sfex2p-port: what the F1 menu shows and is not its own: each player's controls and the option pages. They are filled by
+ * sfex_options.cpp (port options) and sfex_settings.cpp (settings.toml). */
 #ifndef SFEX_MENU_DATA_H
 #define SFEX_MENU_DATA_H
 #include <stdint.h>
@@ -7,9 +7,9 @@
 enum { MENU_PLAYERS = 2 };
 
 typedef struct MenuDevices {
-    int  kind[MENU_PLAYERS];            /* 0 nada, 1 teclado, 2 control */
-    char guid[MENU_PLAYERS][64];        /* que modelo de control */
-    int  instance[MENU_PLAYERS];        /* cual de ellos, si hay dos iguales; -1 = cualquiera */
+    int  kind[MENU_PLAYERS];            /* 0 nothing, 1 keyboard, 2 controller */
+    char guid[MENU_PLAYERS][64];        /* which controller model */
+    int  instance[MENU_PLAYERS];        /* which of them, if there are two alike; -1 = any */
 } MenuDevices;
 
 enum { MENU_BOOLEAN, MENU_CHOICE, MENU_INTEGER, MENU_TEXT };
@@ -26,7 +26,7 @@ typedef struct MenuOption {
 } MenuOption;
 typedef struct MenuChoice { char value[128], label[128]; } MenuChoice;
 
-/* Devuelven 0 si no hay tal cosa. */
+/* They return 0 if there is no such thing. */
 typedef struct MenuPages {
     int (*count)(void);
     int (*feature)(int index, MenuFeature *out);

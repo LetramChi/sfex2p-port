@@ -1,11 +1,11 @@
-/* sfex2p-port: sin pantallas de carga.
+/* sfex2p-port: no loading screens.
  *
- * Los archivos y la musica los entrega sfex_cd.c, sin lector. Aqui: ubicar un
- * archivo en el disco sin recorrerlo, y que los avisos de carga del juego, que
- * alcanzarian a verse un par de cuadros, no se vean.
+ * The files and the music are delivered by sfex_cd.c, without a reader. Here: locating a
+ * file on the disc without going through it, and keeping the game's loading messages, which
+ * would be seen for a couple of frames, from being seen.
  *
- * Todo esto vale tambien en red y en las repeticiones. La excepcion son las
- * grabadas antes de sfex_cd.c, que necesitan los tiempos del lector. */
+ * All this also works online and in replays. The exception is those
+ * recorded before sfex_cd.c, which need the reader's timing. */
 #include <stdint.h>
 #include <string.h>
 
@@ -20,29 +20,29 @@
 
 #define TEXT_LOADING   0x801D0464u   /* "NOW LOADING" */
 #define TEXT_WAIT      0x801D0470u   /* "PLEASE WAIT" */
-#define TEXT_BOOT      0x801CF3D4u   /* "PLEASE WAIT ..." al arrancar */
+#define TEXT_BOOT      0x801CF3D4u   /* "PLEASE WAIT ..." at start */
 
-/* Los tres bloques que se mueven (letra "b"): cuatro dibujos por turno. */
+/* The three blocks that move (letter "b"): four drawings per turn. */
 static const struct { uint32_t address; const char* text; } k_blocks[4] = {
     { 0x801CE0C4u, "bbb" }, { 0x801CE0C0u, ".bb" }, { 0x801CE0BCu, "..b" }, { 0x801CE0B8u, "..." },
 };
-/* Recuadro detras del aviso: resta 8 al fondo durante 30 cuadros (uno por
- * buffer; el color va en los tres bytes desde +4). Con 0 no se nota. */
+/* Box behind the message: subtracts 8 from the background for 30 frames (one per
+ * buffer; the color goes in the three bytes from +4). With 0 it is not noticeable. */
 #define BOX            0x801E4C70u
 #define BOX_SIZE       0x10u
 
-/* Aviso en pantalla (0 = no): el juego deja de dibujar, copia lo que se ve de
- * un buffer al otro y alterna los dos. Esa copia no siempre queda igual a la
- * imagen (se nota en el marco de la pantalla VS): mientras tanto se deja en la
- * ventana la ultima imagen buena. */
+/* Message on screen (0 = no): the game stops drawing, copies what is seen from
+ * one buffer to the other and alternates both. That copy is not always the same as the
+ * picture (it shows in the frame of the VS screen): meanwhile the last good
+ * picture is left in the window. */
 #define NOTICE         0x801F4F18u
-#define HOLD_TAIL      3             /* cuadros de mas, hasta que haya imagen nueva */
-#define HOLD_MAX       180u          /* tope: una carga lenta no congela la ventana */
+#define HOLD_TAIL      3             /* extra frames, until there is a new picture */
+#define HOLD_MAX       180u          /* limit: a slow load does not freeze the window */
 
-static uint32_t s_held;              /* cuadros seguidos con el aviso */
+static uint32_t s_held;              /* frames in a row with the message */
 
-/* Al arrancar el juego busca 116 archivos en el disco, carpeta por carpeta
- * (0x801455D8): eso es la pantalla PLEASE WAIT ... Aqui responde el port. */
+/* At start the game looks for 116 files on the disc, folder by folder
+ * (0x801455D8): that is the PLEASE WAIT ... screen. Here the port answers. */
 static uint8_t to_bcd(uint32_t v) { return (uint8_t)(v / 10u << 4 | v % 10u); }
 
 static int search_replacement(struct CPUState* cpu, uint32_t address)
@@ -61,7 +61,7 @@ static int search_replacement(struct CPUState* cpu, uint32_t address)
         if (c == '\\') base = n;
     }
     path[n] = 0;
-    /* Si no esta, que conteste el juego (y reintente, como siempre). */
+    /* If it is not there, let the game answer (and try again, as always). */
     if (n == base || n - base > 13u || !psx_mod_disc_file_extent(path, &lba, &size)) return 0;
     lba += 150u;
     uint8_t file[24] = { to_bcd(lba / 4500u), to_bcd(lba / 75u % 60u), to_bcd(lba % 75u), 0,
@@ -69,12 +69,12 @@ static int search_replacement(struct CPUState* cpu, uint32_t address)
     memcpy(file + 8, path + base, n - base);
     memcpy(file + 8 + (n - base), ";1", 2);
     if (!psx_mod_host_write_ram(out, file, sizeof file)) return 0;
-    if (out == SFEX_CD_FILE) sfex_cd_mark();         /* el nombre es su lugar */
+    if (out == SFEX_CD_FILE) sfex_cd_mark();         /* the name is its place */
     cpu->gpr[2] = out;
     return 1;
 }
 
-/* El aviso alcanzaria a verse unos cuadros: queda la ultima imagen, limpia. */
+/* The message would be seen for a few frames: the last picture stays, clean. */
 static void blank(uint32_t address, const char* text)
 {
     for (uint32_t i = 0; text[i]; i++)
@@ -82,7 +82,7 @@ static void blank(uint32_t address, const char* text)
     psx_mod_write_byte(address, 0);
 }
 
-/* Desde la rutina del CD, una vez por cuadro del juego: asi vale en red. */
+/* From the CD routine, once per frame of the game: that way it works online. */
 void sfex_loads_clean(void)
 {
     blank(TEXT_LOADING, "NOW LOADING");
@@ -109,7 +109,7 @@ static void activate(void)
 {
     sfex_cd_activate();
     if (!psx_mod_set_function_replacement(FN_SEARCH_FILE, search_replacement))
-        sfex_logf("sfex: carga: no se pudo reemplazar la busqueda de archivos\n");
+        sfex_logf("sfex: load: the file search could not be replaced\n");
 }
 
 void sfex_loads_register(void)

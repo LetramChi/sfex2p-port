@@ -1,13 +1,13 @@
-/* sfex_input.c - controles sin imitar el puerto serie de la consola.
+/* sfex_input.c - controllers without imitating the console's serial port.
  *
- * Reemplaza sio.c de psxrecomp (3.700 lineas: el puerto, el control de PS1, el
- * multitap, el mouse, la pistola, el JogCon y el protocolo de la memory card).
- * Aqui queda lo que el juego usa: botones y palancas de dos jugadores, que el
- * nucleo propio (sfex_kernel.c) copia a la memoria del juego en cada VBlank.
- * El juego nunca toca el puerto; solo escribe un 0 al iniciar.
+ * It replaces psxrecomp's sio.c (3,700 lines: the port, the PS1 controller, the
+ * multitap, the mouse, the light gun, the JogCon and the memory card protocol).
+ * What stays here is what the game uses: buttons and sticks of two players, which our
+ * own core (sfex_kernel.c) copies to the game's memory at each VBlank.
+ * The game never touches the port; it only writes a 0 at the start.
  *
- * Se conservan los nombres sio_* porque psxrecomp entrega por ahi lo que leyo de
- * los controles, del teclado, de una repeticion o de los mods. */
+ * The sio_* names are kept because psxrecomp delivers through there what it read from
+ * the controllers, the keyboard, a replay or the mods. */
 #include "sfex_input.h"
 
 #include "sfex_console.h"
@@ -32,8 +32,8 @@ static void digital_pad_history_record(PSXResolvedDigitalPad *s,uint16_t active_
 #define VALID(slot) ((slot) >= 0 && (slot) < PADS)
 
 typedef struct Pad {
-    uint16_t buttons;               /* 0 = apretado */
-    uint8_t  stick[4];              /* izquierda X Y, derecha X Y; 0x80 = centro */
+    uint16_t buttons;               /* 0 = pressed */
+    uint8_t  stick[4];              /* left X Y, right X Y; 0x80 = center */
     uint8_t  type;                  /* SIO_PAD_DIGITAL o SIO_PAD_DUALSHOCK */
     uint8_t  connected, config;
     PSXResolvedDigitalPad history;
@@ -66,7 +66,7 @@ int sfex_input_read(uint32_t port, uint8_t out[7])
     return 7;
 }
 
-/* --- lo que entrega y consulta psxrecomp ----------------------------------------- */
+/* --- what psxrecomp delivers and asks ------------------------------------------------ */
 void sio_init(void)
 {
     for (int i = 0; i < PADS; i++) {
@@ -100,8 +100,8 @@ void sio_get_pad_sticks(int slot, uint8_t out[4])
     else memset(out, 0x80, 4);
 }
 
-/* El tipo cambia entre dos lecturas, que ahora son de una vez: no hay nada que
- * aplazar. NeGcon y JogCon no se ofrecen en este juego. */
+/* The type changes between two reads, which are now done in one go: there is nothing to
+ * put off. NeGcon and JogCon are not offered in this game. */
 void sio_request_pad_type(int slot, int type)
 {
     if (!VALID(slot)) return;
@@ -132,9 +132,9 @@ int  sio_get_pad_config_capable(int slot) { return VALID(slot) && s_pad[slot].co
 
 void sio_set_pads_swapped(int on) { s_swapped = !!on; }
 
-/* --- estados guardados -------------------------------------------------------------
- * El mismo tamano y los mismos lugares que escribia sio.c, con el puerto en reposo:
- * asi los estados y repeticiones ya hechos abren. */
+/* --- save states ----------------------------------------------------------------------
+ * The same size and the same places sio.c wrote, with the port at rest:
+ * that way states and replays already made open. */
 enum { SNAP_SIZE = 655, SNAP_TYPE = 16, SNAP_CONNECTED = 18, SNAP_REQUEST = 40, SNAP_MIN = 44 };
 
 uint32_t sio_snapshot_bytes(void) { return SNAP_SIZE; }
@@ -169,15 +169,15 @@ int sio_snapshot_read(const uint8_t* p, uint32_t len)
     return 1;
 }
 
-/* --- lo que ya no hay --------------------------------------------------------------- */
+/* --- what is no longer there ---------------------------------------------------------- */
 uint32_t sio_read(uint32_t addr)
 {
-    const uint32_t reg = addr & 0xCu;       /* datos vacios; siempre listo para enviar */
+    const uint32_t reg = addr & 0xCu;       /* empty data; always ready to send */
     return reg == 0 ? 0xFFu : reg == 4u ? 5u : 0u;
 }
 void     sio_write(uint32_t addr, uint32_t value) { (void)addr; (void)value; }
 
-/* El juego no maneja la vibracion: usa la lectura simple del nucleo. */
+/* The game does not handle vibration: it uses the core's simple read. */
 void sio_get_pad_rumble(int slot, uint8_t* small, uint8_t* large)
 {
     (void)slot;

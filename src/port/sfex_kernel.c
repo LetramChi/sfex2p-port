@@ -1,18 +1,18 @@
-/* sfex2p-port: el nucleo del juego, sin BIOS (docs/NATIVE.md, etapa 4).
+/* sfex2p-port: the game's core, without a BIOS (docs/NATIVE.md, stage 4).
  *
- * El juego pide a la BIOS unas 40 cosas: eventos, hilos, interrupciones, mandos
- * y tarjeta. Aqui estan esas, hechas en C para este juego; no hay ROM ni codigo
- * de BIOS recompilado. Se registra ante psxrecomp como un "backend" de BIOS
- * (psx_bios_backend.h): las direcciones de abajo no contienen codigo, son nombres
- * con los que el despachador (sfex_kernel_dispatch.c) llega a sfex_kernel_run.
+ * The game asks the BIOS for about 40 things: events, threads, interrupts, controllers
+ * and card. Here they are, made in C for this game; there is no ROM or recompiled
+ * BIOS code. It registers with psxrecomp as a BIOS "backend"
+ * (psx_bios_backend.h): the addresses below hold no code, they are names
+ * with which the dispatcher (sfex_kernel_dispatch.c) reaches sfex_kernel_run.
  *
- * El estado vive en los primeros 64 KB de la RAM del juego, asi que savestates y
- * repeticiones lo llevan sin nada extra. Lo que el juego o el runtime leen directo
- * esta donde siempre: 0x100 manejadores, 0x108 proceso, 0x110 hilos, 0x120
- * eventos, 0x150 dispositivos.
+ * The state lives in the first 64 KB of the game's RAM, so savestates and
+ * replays carry it with nothing extra. What the game or the runtime read directly
+ * is where it always was: 0x100 handlers, 0x108 process, 0x110 threads, 0x120
+ * events, 0x150 devices.
  *
- * El comportamiento sigue a OpenBIOS (MIT, (c) PCSX-Redux authors), que fue la
- * BIOS del port hasta esta etapa. */
+ * The behavior follows OpenBIOS (MIT, (c) PCSX-Redux authors), which was the
+ * port's BIOS until this stage. */
 #include <stdint.h>
 #include <string.h>
 
@@ -26,57 +26,57 @@
 int iso_mounted_read_raw(uint32_t lba, uint8_t* buffer);   /* patch 0022 */
 extern int g_psx_call_bail;
 
-/* --- mapa ------------------------------------------------------------------- */
+/* --- map -------------------------------------------------------------------- */
 #define G_HANDLERS 0x80000100u
 #define G_PROCESS  0x80000108u
 #define G_THREADS  0x80000110u
 #define G_EVENTS   0x80000120u
 #define G_DEVICES  0x80000150u
 
-#define K          0x80000500u              /* variables propias */
-#define K_TIMERACK (K + 0x00u)              /* 4: atender y volver, por contador; [3] = VBlank */
+#define K          0x80000500u              /* own variables */
+#define K_TIMERACK (K + 0x00u)              /* 4: handle and go back, by counter; [3] = VBlank */
 #define K_PADACK   (K + 0x10u)
 #define K_PADON    (K + 0x14u)
 #define K_CARDON   (K + 0x18u)
-#define K_PADBUF   (K + 0x20u)              /* 2 punteros */
-#define K_JMPBUF   (K + 0x28u)              /* 0 = volver de la interrupcion y ya */
-#define K_CARDOP   (K + 0x30u)              /* 2 x { cuadros que faltan, aviso, clases } */
-#define K_FIND     (K + 0x50u)              /* siguiente entrada, tarjeta, patron de 20 */
+#define K_PADBUF   (K + 0x20u)              /* 2 pointers */
+#define K_JMPBUF   (K + 0x28u)              /* 0 = just come back from the interrupt */
+#define K_CARDOP   (K + 0x30u)              /* 2 x { frames left, notice, classes } */
+#define K_FIND     (K + 0x50u)              /* next entry, card, pattern of 20 */
 #define K_FILES    (K + 0x80u)              /* 8 x FILE */
-#define FILE_SIZE  0x10u                    /* { usado|modo, tarjeta << 8 | bloque, posicion, largo } */
+#define FILE_SIZE  0x10u                    /* { used|mode, card << 8 | block, position, length } */
 #define FILES      8u
 
-#define A_HANDLERS 0x80000600u              /* 4 x { primero, - } */
-#define A_NODES    0x80000640u              /* { siguiente, atender, revisar, - } */
+#define A_HANDLERS 0x80000600u              /* 4 x { first, - } */
+#define A_NODES    0x80000640u              /* { next, handle, check, - } */
 #define NODE(n)    (A_NODES + (n) * 16u)
 enum { N_SYSCALL, N_T0, N_T1, N_T2, N_T3, N_PAD };
 #define A_PROCESS  0x80000700u
 #define A_THREADS  0x80000800u
-#define THREADS    4u                       /* TCB = 4 y EVENT = 16 en SYSTEM.CNF */
+#define THREADS    4u                       /* TCB = 4 and EVENT = 16 in SYSTEM.CNF */
 #define TCB_SIZE   0xC0u
 #define A_EVENTS   0x80001400u
 #define EVENTS     16u
 #define EV_SIZE    0x1Cu
 #define A_BTABLE   0x80001800u
 #define A_CTABLE   0x80001A00u
-/* La biblioteca del juego corrige errores de la BIOS de Sony escribiendo sobre su
- * codigo, que ubica por las tablas B0 y C0. Todas las entradas llevan a dos zonas
- * sin uso: ahi las correcciones no hacen nada. */
+/* The game's library fixes errors of Sony's BIOS by writing over its
+ * code, which it locates through tables B0 and C0. All the entries lead to two unused
+ * areas: there the fixes do nothing. */
 #define A_BDUMP    0x80002000u
 #define A_CDUMP    0x80004000u
 #define A_DEVICE   0x80005000u
 #define STACK_TOP  0x80008000u
 
-/* Nombres de funciones: "direcciones" de la ROM que no existe. */
+/* Names of functions: "addresses" of the ROM that does not exist. */
 #define ROM        0xBFC00000u
-#define F_RET      (ROM + 0xF00u)           /* vuelta de una funcion del juego llamada de aqui */
-#define F_NODE     (ROM + 0x800u)           /* + 16 * nodo: revisar; + 8: atender */
-#define F_FIRST    (ROM + 0x700u)           /* firstfile de "bu" */
-#define PAD_START  (A_BDUMP + 0x884u)       /* la biblioteca las deduce de la tabla B0 */
+#define F_RET      (ROM + 0xF00u)           /* return from a function of the game called from here */
+#define F_NODE     (ROM + 0x800u)           /* + 16 * node: check; + 8: handle */
+#define F_FIRST    (ROM + 0x700u)           /* firstfile of "bu" */
+#define PAD_START  (A_BDUMP + 0x884u)       /* the library works them out from table B0 */
 #define PAD_STOP   (A_BDUMP + 0x894u)
 
 #define ENTRY      0x801CA7D8u
-#define STACK      0x80200000u              /* STACK en SYSTEM.CNF */
+#define STACK      0x80200000u              /* STACK in SYSTEM.CNF */
 static const char k_exe[] = "SLUS_011.05;1";
 
 #define I_STAT 0x1F801070u
@@ -97,7 +97,7 @@ enum { AT = 1, V0, V1, A0, A1, A2, A3, T1 = 9, K0 = 26, K1, GP, SP, FP, RA };
 #define EVENT_CARD 0xF0000011u
 #define EVENT_BU   0xF4000001u
 
-/* --- memoria ---------------------------------------------------------------- */
+/* --- memory ----------------------------------------------------------------- */
 static CPUState* s_cpu;
 static uint32_t rd(uint32_t a) { return psx_read_word(a); }
 static void     wr(uint32_t a, uint32_t v) { psx_write_word(a, v); }
@@ -106,8 +106,8 @@ static void     wb(uint32_t a, uint8_t v) { psx_write_byte(a, v); }
 static void     wh(uint32_t a, uint16_t v) { psx_write_half(a, v); }
 static void     spend(uint32_t cycles) { psx_advance_cycles(cycles); }
 
-/* Llama a una funcion del juego desde aqui. 0 = no volvio (cambio de rumbo: hay
- * que salir de inmediato sin tocar nada). */
+/* Calls a function of the game from here. 0 = it did not come back (change of course:
+ * leave at once without touching anything). */
 static int call(uint32_t fn, uint32_t a0)
 {
     s_cpu->gpr[A0] = a0;
@@ -116,7 +116,7 @@ static int call(uint32_t fn, uint32_t a0)
     return !g_psx_call_bail && s_cpu->pc == 0;
 }
 
-/* --- eventos ---------------------------------------------------------------- */
+/* --- events ----------------------------------------------------------------- */
 static uint32_t event_at(uint32_t id) { return A_EVENTS + (id & 0xFFFFu) * EV_SIZE; }
 
 static int deliver(uint32_t class, uint32_t spec)
@@ -164,7 +164,7 @@ static void set_event(uint32_t id, uint32_t to)
     if (to == EV_FREE || rd(e + 4u) != EV_FREE) wr(e + 4u, to);
 }
 
-/* --- manejadores de interrupcion --------------------------------------------- */
+/* --- interrupt handlers ------------------------------------------------------- */
 static void enqueue(uint32_t priority, uint32_t node)
 {
     const uint32_t head = rd(G_HANDLERS) + priority * 8u;
@@ -183,7 +183,7 @@ static uint32_t dequeue(uint32_t priority, uint32_t node)
 }
 static int pending(uint32_t irq) { return (rd(I_MASK) & rd(I_STAT) & irq) != 0; }
 
-/* --- hilos ------------------------------------------------------------------- */
+/* --- threads ----------------------------------------------------------------- */
 static uint32_t open_thread(uint32_t pc, uint32_t sp, uint32_t gp)
 {
     for (uint32_t i = 0; i < THREADS; i++) {
@@ -200,7 +200,7 @@ static uint32_t open_thread(uint32_t pc, uint32_t sp, uint32_t gp)
     return 0xFFFFFFFFu;
 }
 
-/* --- entrar y salir de una interrupcion --------------------------------------- */
+/* --- entering and leaving an interrupt ---------------------------------------- */
 static void leave_exception(void)
 {
     CPUState* c = s_cpu;
@@ -220,17 +220,17 @@ static void leave_exception(void)
 static void read_pads(void);
 static int  card_frame(void);
 
-/* Los manejadores propios. 0 = no volver: o ya se salio de la interrupcion, o el
- * juego cambio de rumbo. */
+/* Our own handlers. 0 = do not go back: either the interrupt was already left, or the
+ * game changed course. */
 static int own_handler(uint32_t n)
 {
     static const uint32_t k_irq[] = { 0, 0x10u, 0x20u, 0x40u, VBLANK_BIT, VBLANK_BIT };
     if (n == N_SYSCALL) {
         const uint32_t cause = s_cpu->cop0[C0_CAUSE] & 0x3Cu;
         if (cause == 0) return 1;
-        /* EnterCritical, ExitCritical y ChangeThread los resuelve sfex_threads.c. */
+        /* EnterCritical, ExitCritical and ChangeThread are solved by sfex_threads.c. */
         const uint32_t r = rd(rd(G_PROCESS)) + 8u;
-        sfex_logf("sfex: nucleo: excepcion %u en %08x\n", cause >> 2, rd(r + 0x80u));
+        sfex_logf("sfex: core: exception %u at %08x\n", cause >> 2, rd(r + 0x80u));
         wr(r + 0x80u, rd(r + 0x80u) + 4u);
         leave_exception();
         return 0;
@@ -255,7 +255,7 @@ static void exception(void)
     uint32_t epc = c->cop0[C0_EPC];
     for (int i = 1; i < 32; i++)
         if (i != K0) wr(r + (uint32_t)i * 4u, c->gpr[i]);
-    /* Interrumpida una orden del GTE, ya se hizo: seguir en la proxima. */
+    /* A GTE command was interrupted, it is already done: go on at the next one. */
     if (!(c->cop0[C0_CAUSE] & 0x3Cu) && ((rd(epc) >> 24) & 0xFEu) == 0x4Au) epc += 4u;
     wr(r + 0x80u, epc);
     wr(r + 0x84u, c->hi);
@@ -278,7 +278,7 @@ static void exception(void)
             }
         }
     }
-    /* El resto lo atiende el juego: su biblioteca dejo aqui adonde saltar. */
+    /* The game handles the rest: its library left here where to jump. */
     const uint32_t j = rd(K_JMPBUF);
     if (!j) { leave_exception(); return; }
     c->gpr[RA] = rd(j);
@@ -291,7 +291,7 @@ static void exception(void)
     c->pc = c->gpr[RA];
 }
 
-/* --- mandos: se leen una vez por cuadro, en el VBlank -------------------------- */
+/* --- controllers: read once per frame, at the VBlank --------------------------- */
 static void read_pads(void)
 {
     for (uint32_t port = 0; port < 2u; port++) {
@@ -299,12 +299,12 @@ static void read_pads(void)
         uint8_t in[7];
         if (!to) continue;
         const int n = sfex_input_read(port, in);
-        wb(to, n ? 0 : 0xFF);       /* 0xFF = sin control */
+        wb(to, n ? 0 : 0xFF);       /* 0xFF = no controller */
         for (int i = 0; i < n; i++) wb(to + 1u + (uint32_t)i, in[i]);
     }
 }
 
-/* El manejador de VBlank propio, puesto de nuevo al frente. */
+/* Our own VBlank handler, put in front again. */
 static void vblank_on(void)
 {
     dequeue(2, NODE(N_PAD));
@@ -327,7 +327,7 @@ static void init_pad(const uint32_t* r)
     wr(K_PADON, 1);
 }
 
-/* --- memory card: directo a la imagen que mantiene memcard.c -------------------- */
+/* --- memory card: straight to the image memcard.c keeps ------------------------- */
 #define FRAME     128u
 #define BLOCK     8192u
 #define USED      0x51u
@@ -366,7 +366,7 @@ static int formatted(int card)
 }
 static int port_of(uint32_t device) { return (int)((device >> 4) & 1u); }
 
-/* El juego pide y despues espera el aviso: llega en el VBlank siguiente. */
+/* The game asks and then waits for the notice: it arrives at the next VBlank. */
 static void card_answer(int card, uint32_t spec, int both)
 {
     wr(K_CARDOP + (uint32_t)card * 12u, 1);
@@ -394,7 +394,7 @@ static uint32_t card_ask(uint32_t device)
     return 1;
 }
 
-/* "bu00:nombre" -> tarjeta; deja el nombre en name. -1 = otra cosa. */
+/* "bu00:name" -> card; leaves the name in name. -1 = something else. */
 static int path_of(uint32_t path, char name[21])
 {
     static const char k_bu[] = "bu";
@@ -456,7 +456,7 @@ static uint32_t file_open(uint32_t path, uint32_t mode)
     }
     const int at = find(card, 0, name, &f);
     if (at < 0) return 0xFFFFFFFFu;
-    for (uint32_t fd = 2; fd < FILES; fd++) {        /* 0 y 1 son la consola */
+    for (uint32_t fd = 2; fd < FILES; fd++) {        /* 0 and 1 are the console */
         const uint32_t file = K_FILES + fd * FILE_SIZE;
         if (rd(file)) continue;
         wr(file, 0x10000u | (mode & 0xFFFFu));
@@ -467,7 +467,7 @@ static uint32_t file_open(uint32_t path, uint32_t mode)
     }
     return 0xFFFFFFFFu;
 }
-/* Sector de la tarjeta para una posicion del archivo; 0 = fuera. */
+/* Sector of the card for a position in the file; 0 = outside. */
 static uint32_t file_sector(int card, uint32_t block, uint32_t sector)
 {
     Frame f;
@@ -479,7 +479,7 @@ static uint32_t file_sector(int card, uint32_t block, uint32_t sector)
 static uint32_t file_move(uint32_t fd, uint32_t memory, uint32_t bytes, int write)
 {
     const uint32_t file = file_at(fd);
-    if (!file) return fd < 2u ? bytes : 0xFFFFFFFFu;    /* texto a la consola */
+    if (!file) return fd < 2u ? bytes : 0xFFFFFFFFu;    /* text to the console */
     const uint32_t where = rd(file + 4u), pos = rd(file + 8u);
     const int card = (int)(where >> 8), async = (rd(file) & ASYNC) != 0;
     if (card_busy(card) || (pos & (FRAME - 1u)) || pos >= rd(file + 12u)) return 0xFFFFFFFFu;
@@ -529,7 +529,7 @@ static uint32_t first_file(uint32_t path, uint32_t entry)
 {
     char name[21];
     const int card = path_of(path, name);
-    wr(A_DEVICE + 0x34u, F_FIRST);      /* la biblioteca lo cambia antes de llamar */
+    wr(A_DEVICE + 0x34u, F_FIRST);      /* the library changes it before calling */
     if (card < 0 || card_busy(card) || !formatted(card)) return 0;
     int any = !name[0];
     for (uint32_t i = 0; i < 20u; i++) {
@@ -576,7 +576,7 @@ static uint32_t raw_write(uint32_t device, uint32_t sector, uint32_t memory)
     return 1;
 }
 
-/* --- encendido ------------------------------------------------------------------ */
+/* --- turning on ----------------------------------------------------------------- */
 static int find_exe(uint32_t* lba, uint32_t* bytes)
 {
     uint8_t raw[2352];
@@ -608,7 +608,7 @@ static void boot(void)
     uint8_t raw[2352];
     uint32_t lba = 0, bytes = 0;
 
-    /* Buses como los deja una consola al encender: el modelo de tiempos los mira. */
+    /* Buses as a console leaves them when turned on: the timing model looks at them. */
     static const uint32_t k_bus[][2] = {
         { 0x1F801010u, 0x0013243Fu }, { 0x1F801060u, 0x00000B88u }, { 0x1F801020u, 0x00031125u },
         { 0x1F801000u, 0x1F000000u }, { 0x1F801004u, 0x1F802000u }, { 0x1F801008u, 0x0013243Fu },
@@ -622,7 +622,7 @@ static void boot(void)
     wr(I_MASK, 0);
     wr(I_STAT, 0);
     for (uint32_t a = 0x1F801D80u; a < 0x1F801D88u; a += 2u) wh(a, 0);
-    wr(0x1F801814u, 0x03000000u);                        /* imagen encendida */
+    wr(0x1F801814u, 0x03000000u);                        /* picture on */
 
     for (uint32_t a = 0x80000000u; a < 0x80010000u; a += 4u) wr(a, 0);
     wr(0x80000060u, 2);
@@ -642,7 +642,7 @@ static void boot(void)
     for (uint32_t i = 0; i < THREADS; i++) wr(A_THREADS + i * TCB_SIZE, i ? 0x1000u : 0x4000u);
     for (uint32_t i = 0; i < 0x60u; i++) wr(A_BTABLE + i * 4u, A_BDUMP);
     for (uint32_t i = 0; i < 0x20u; i++) wr(A_CTABLE + i * 4u, A_CDUMP);
-    wr(A_CDUMP + 0x70u, 0x8000u);                        /* puntero que lee _patch_card */
+    wr(A_CDUMP + 0x70u, 0x8000u);                        /* pointer read by _patch_card */
     wr(A_CDUMP + 0x74u, 0x4000u);
     wr(A_DEVICE, A_DEVICE + 0x60u);
     wr(A_DEVICE + 0x34u, F_FIRST);
@@ -662,7 +662,7 @@ static void boot(void)
     for (uint32_t a = 0x80010000u; a < STACK; a += 4u) wr(a, 0);
     if (!find_exe(&lba, &bytes) || !iso_mounted_read_raw(lba, raw) || memcmp(raw + 24, "PS-X EXE", 8) != 0 ||
         le32(raw + 24 + 16) != ENTRY) {
-        sfex_logf("sfex: nucleo: no se pudo leer %s del disco\n", k_exe);
+        sfex_logf("sfex: core: could not read %s from the disc\n", k_exe);
         c->pc = 0;
         return;
     }
@@ -671,30 +671,30 @@ static void boot(void)
         if (!iso_mounted_read_raw(lba + 1u + s, raw)) break;
         for (uint32_t i = 0; i < 2048u; i += 4u) wr(to + s * 2048u + i, le32(raw + 24 + i));
     }
-    sfex_logf("sfex: nucleo propio, sin BIOS: %s, %u bytes en %08x\n", k_exe, size, to);
+    sfex_logf("sfex: own core, no BIOS: %s, %u bytes at %08x\n", k_exe, size, to);
     c->gpr[SP] = c->gpr[FP] = STACK;
     c->gpr[A0] = 1;
     c->gpr[RA] = F_RET;
     c->pc = ENTRY;
 }
 
-/* --- las llamadas ------------------------------------------------------------------ */
+/* --- the calls --------------------------------------------------------------------- */
 static void unknown(uint32_t table, uint32_t fn)
 {
     static uint8_t seen[3][256];
     if (seen[table][fn]) return;
     seen[table][fn] = 1;
-    sfex_logf("sfex: nucleo: llamada %c0:%02X sin hacer, desde %08x\n", (int)('A' + table), fn, s_cpu->gpr[RA]);
+    sfex_logf("sfex: core: call %c0:%02X not implemented, from %08x\n", (int)('A' + table), fn, s_cpu->gpr[RA]);
 }
 
-/* Devuelve 0 si la llamada decidio adonde sigue el juego. */
+/* Returns 0 if the call decided where the game goes on. */
 static int service(uint32_t table, uint32_t fn)
 {
     CPUState* c = s_cpu;
     uint32_t* r = c->gpr;
     spend(30);
     switch (table << 8 | fn) {
-    case 0x039:                                          /* InitHeap: nadie pide memoria */
+    case 0x039:                                          /* InitHeap: nobody asks for memory */
     case 0x03F:                                          /* printf */
     case 0x044: break;                                   /* FlushCache */
     case 0x049: wr(0x1F801810u, r[A0]); break;           /* GPU_cw */
@@ -741,7 +741,7 @@ static int service(uint32_t table, uint32_t fn)
     case 0x14B: vblank_on(); wr(K_CARDON, 1); r[V0] = 1; break;
     case 0x14C: vblank_off(); wr(K_CARDON, 0); r[V0] = 1; break;
     case 0x14E: r[V0] = raw_write(r[A0], r[A1], r[A2]); break;
-    case 0x150: break;                                   /* _new_card: aqui no hay tarjetas nuevas */
+    case 0x150: break;                                   /* _new_card: there are no new cards here */
     case 0x156: r[V0] = A_CTABLE; break;
     case 0x157: r[V0] = A_BTABLE; break;
     case 0x15B: r[V0] = rd(K_PADACK); wr(K_PADACK, r[A0]); break;
@@ -776,11 +776,11 @@ int sfex_kernel_run(CPUState* cpu, uint32_t address)
         break;
     case PAD_START & 0x1FFFFFFFu: wr(K_PADON, 1); break;
     case PAD_STOP & 0x1FFFFFFFu: wr(K_PADON, 0); break;
-    case F_FIRST & 0x1FFFFFFFu:                          /* (archivo, nombre, entrada) */
+    case F_FIRST & 0x1FFFFFFFu:                          /* (file, name, entry) */
         cpu->gpr[V0] = 0;
         break;
     default:
-        sfex_logf("sfex: nucleo: salto a %08x, desde %08x\n", address, cpu->gpr[RA]);
+        sfex_logf("sfex: core: jump to %08x, from %08x\n", address, cpu->gpr[RA]);
         return 0;
     }
     if (stay) cpu->pc = cpu->gpr[RA];

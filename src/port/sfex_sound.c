@@ -1,16 +1,16 @@
-/* sfex_sound.c - el mezclador de sonido del juego.
+/* sfex_sound.c - the game's sound mixer.
  *
- * Reemplaza spu.c de psxrecomp (2.250 lineas: el chip de sonido completo). El
- * juego usa una parte chica, medida con peleas, menus y bonus: 24 voces ADPCM con
- * tono, volumen y envolvente, mas la musica que decodifica sfex_cd.c. Nunca
- * enciende reverberacion, ruido, modulacion de tono, barridos de volumen,
- * captura ni interrupciones del chip, y aqui no estan.
+ * It replaces psxrecomp's spu.c (2,250 lines: the whole sound chip). The
+ * game uses a small part, measured with fights, menus and bonus: 24 ADPCM voices with
+ * pitch, volume and envelope, plus the music decoded by sfex_cd.c. It never
+ * turns on reverb, noise, pitch modulation, volume sweeps,
+ * capture or the chip's interrupts, and here they are missing.
  *
- * El sonido avanza con el reloj del juego (768 ciclos por muestra de 44,1 kHz) y
- * da las mismas muestras que antes, una por una (tools/prueba/sonido).
+ * The sound advances with the game's clock (768 cycles per 44.1 kHz sample) and
+ * gives the same samples as before, one by one (tools/prueba/sonido).
  *
- * Se conservan los nombres spu_* porque por ahi entran las escrituras del codigo
- * traducido y los estados guardados. */
+ * The spu_* names are kept because the writes of the translated code
+ * and the save states come in through there. */
 #include "sfex_rollback.h"
 #include "sfex_console.h"
 
@@ -20,15 +20,15 @@
 #include <string.h>
 
 #define VOICES       24
-#define BLOCK        28                 /* muestras por bloque ADPCM de 16 bytes */
+#define BLOCK        28                 /* samples per 16-byte ADPCM block */
 #define RAM_SIZE     0x80000u
 #define RAM_MASK     (RAM_SIZE - 1u)
 #define SAMPLE_CYC   768u
-#define CHUNK        512u               /* muestras que se mezclan de una vez */
+#define CHUNK        512u               /* samples mixed in one go */
 #define OUT_FRAMES   16384u
-#define MUSIC_FRAMES 0x40000u           /* ~6 s; potencia de 2 */
+#define MUSIC_FRAMES 0x40000u           /* ~6 s; power of 2 */
 
-/* Registros, como indice desde 0x1F801C00 (de a 16 bits). */
+/* Registers, as an index from 0x1F801C00 (16 bits each). */
 #define REG(a)       ((a) >> 1)
 #define MAIN_VOL     REG(0x180)
 #define KEY_ON       REG(0x188)
@@ -43,13 +43,13 @@ enum { ATTACK, DECAY, SUSTAIN, RELEASE };
 
 typedef struct Voice {
     int32_t  active;
-    uint32_t addr, loop;                /* bloque siguiente y punto de repeticion */
-    int16_t  pcm[3 + BLOCK];            /* 3 del bloque anterior + el actual */
-    int32_t  pos;                       /* muestra dentro del bloque */
+    uint32_t addr, loop;                /* next block and repeat point */
+    int16_t  pcm[3 + BLOCK];            /* 3 from the previous block + the current one */
+    int32_t  pos;                       /* sample inside the block */
     uint32_t frac;                      /* 0..0xFFF */
-    int16_t  h1, h2;                    /* historia del ADPCM */
+    int16_t  h1, h2;                    /* history of the ADPCM */
     uint8_t  flags;
-    uint16_t level;                     /* envolvente, 0..0x7FFF */
+    uint16_t level;                     /* envelope, 0..0x7FFF */
     uint32_t divider;
     uint8_t  phase;
 } Voice;
@@ -58,7 +58,7 @@ static uint8_t  s_ram[RAM_SIZE];
 static uint16_t s_reg[256];
 static Voice    s_voice[VOICES];
 static uint32_t s_transfer;
-static uint64_t s_clock;                /* hasta donde esta calculado, en ciclos del juego */
+static uint64_t s_clock;                /* up to where it is computed, in cycles of the game */
 static int16_t  s_music[MUSIC_FRAMES][2];
 static uint32_t s_music_at, s_music_n;
 static int16_t  s_out[OUT_FRAMES][2];
@@ -71,7 +71,7 @@ static int16_t clamp16(int32_t v)
 }
 static int32_t volume(uint32_t reg) { return (int16_t)(uint16_t)(s_reg[reg] << 1); }
 
-/* --- voces ------------------------------------------------------------------------- */
+/* --- voices ------------------------------------------------------------------------ */
 static void decode(Voice* v)
 {
     static const int k1[16] = { 0, 60, 115, 98, 122 }, k2[16] = { 0, 0, -52, -55, -60 };
@@ -91,7 +91,7 @@ static void decode(Voice* v)
     v->addr = (v->addr + 16u) & RAM_MASK;
 }
 
-/* Un paso de la envolvente (psx-spx, "SPU Volume and ADSR Generator"). */
+/* One step of the envelope (psx-spx, "SPU Volume and ADSR Generator"). */
 static void envelope(Voice* v, uint32_t adsr)
 {
     if (v->phase == ATTACK && v->level == 0x7FFF) v->phase = DECAY;
@@ -112,7 +112,7 @@ static void envelope(Voice* v, uint32_t adsr)
     else advance >>= slow - 11;
     if (exponential && down) {
         step = v->level * step >> 15;
-    } else if (exponential && v->level >= 0x6000) {     /* el ultimo tramo, 4 veces mas lento */
+    } else if (exponential && v->level >= 0x6000) {     /* the last stretch, 4 times slower */
         if (slow < 10) step >>= 2;
         else if (slow == 10) { step >>= 1; advance >>= 1; }
         else advance >>= 2;
@@ -138,7 +138,7 @@ static void mix_voice(int n, int32_t (*mix)[2], uint32_t frames)
     for (uint32_t f = 0; f < frames && v->active; f++) {
         if (v->pos >= BLOCK) {
             const int over = v->pos - BLOCK;
-            if (v->flags & 1u) {                /* fin de la muestra: repite o se apaga */
+            if (v->flags & 1u) {                /* end of the sample: repeats or turns off */
                 v->addr = v->loop;
                 if (!(v->flags & 2u)) {
                     v->phase = RELEASE;
@@ -149,7 +149,7 @@ static void mix_voice(int n, int32_t (*mix)[2], uint32_t frames)
             decode(v);
             v->pos = over;
         }
-        const int16_t* p = v->pcm + v->pos;     /* p[3] es la muestra actual */
+        const int16_t* p = v->pcm + v->pos;     /* p[3] is the current sample */
         const uint32_t g = v->frac >> 4;
         const int32_t raw = (k_gauss[0x0FF - g] * p[0] + k_gauss[0x1FF - g] * p[1] +
                              k_gauss[0x100 + g] * p[2] + k_gauss[g] * p[3]) >> 15;
@@ -186,7 +186,7 @@ static void key_off(uint32_t mask)
     }
 }
 
-/* --- mezcla, al ritmo del reloj del juego -------------------------------------------- */
+/* --- mixing, at the pace of the game's clock -------------------------------------------- */
 static void render(uint32_t frames, int keep)
 {
     static int32_t mix[CHUNK][2];
@@ -213,7 +213,7 @@ static void render(uint32_t frames, int keep)
         o[0] = clamp16(clamp16(mix[f][0]) * main_l >> 15);
         o[1] = clamp16(clamp16(mix[f][1]) * main_r >> 15);
         if (s_out_n < OUT_FRAMES) s_out_n++;
-        else s_out_at = (s_out_at + 1u) % OUT_FRAMES;   /* nadie lo saca: se pierde lo viejo */
+        else s_out_at = (s_out_at + 1u) % OUT_FRAMES;   /* nobody takes it out: the old is lost */
     }
 }
 
@@ -246,7 +246,7 @@ void spu_init(void)
     spu_output_flush();
 }
 
-/* --- lo que saca el programa hacia la tarjeta de sonido -------------------------------- */
+/* --- what the program takes out to the sound card --------------------------------------- */
 uint32_t spu_output_available(void) { return s_out_n; }
 void     spu_output_flush(void) { s_out_at = s_out_n = 0; }
 void     spu_output_drop(uint32_t frames)
@@ -264,7 +264,7 @@ uint32_t spu_output_pop(int16_t* out, uint32_t frames)
     return frames;
 }
 
-/* --- la musica (sfex_cd.c) -------------------------------------------------------------- */
+/* --- the music (sfex_cd.c) -------------------------------------------------------------- */
 void spu_cd_audio_push(const int16_t* stereo, int frames)
 {
     spu_catch_up();
@@ -273,7 +273,7 @@ void spu_cd_audio_push(const int16_t* stereo, int frames)
         memcpy(s_music[(s_music_at + s_music_n) % MUSIC_FRAMES], stereo + f * 2, 4);
 }
 
-/* --- lo que hace el juego ----------------------------------------------------------------- */
+/* --- what the game does -------------------------------------------------------------------- */
 uint32_t spu_read(uint32_t addr)
 {
     const uint32_t r = REG(addr - 0x1F801C00u);
@@ -285,18 +285,18 @@ uint32_t spu_read(uint32_t addr)
     return s_reg[r];
 }
 
-/* Si alguna pantalla pidiera algo que este mezclador no tiene, que quede en el log. */
+/* If some screen asked for something this mixer does not have, let it be in the log. */
 static void note_missing(uint32_t r, uint32_t value)
 {
     static uint32_t s_told;
-    const int bit = r >= REG(0x190) && r <= REG(0x19A) ? 0          /* modulacion, ruido, eco */
-                  : r == REG(0x184) || r == REG(0x186) ? 1          /* volumen del eco */
-                  : r == CONTROL && (value & 0x00C4u) ? 2           /* eco o interrupcion */
+    const int bit = r >= REG(0x190) && r <= REG(0x19A) ? 0          /* modulation, noise, echo */
+                  : r == REG(0x184) || r == REG(0x186) ? 1          /* echo volume */
+                  : r == CONTROL && (value & 0x00C4u) ? 2           /* echo or interrupt */
                   : (r < VOICES * 8u ? (r & 7u) < 2u : r == MAIN_VOL || r == MAIN_VOL + 1) &&
-                    (value & 0x8000u) ? 3 : -1;                     /* barrido de volumen */
+                    (value & 0x8000u) ? 3 : -1;                     /* volume sweep */
     if (bit < 0 || !value || s_told >> bit & 1u) return;
     s_told |= 1u << bit;
-    sfex_logf("sfex: el juego pidio un efecto de sonido que no esta (%03X = %04X)\n",
+    sfex_logf("sfex: the game asked for a missing sound effect (%03X = %04X)\n",
               (unsigned)(r << 1), (unsigned)value);
 }
 
@@ -340,14 +340,14 @@ uint32_t spu_dma_read(void)
     return word;
 }
 
-/* --- estados guardados ----------------------------------------------------------------------
- * El mismo formato que escribia spu.c, con en cero lo que aqui no existe: los estados
- * y repeticiones ya hechos abren. */
+/* --- save states ----------------------------------------------------------------------------
+ * The same format spu.c wrote, with zeros for what does not exist here: states
+ * and replays already made open. */
 #include "sfex_wire.h"
 
 enum { SNAP_VOICE = 114, SNAP_TAIL = 64, SNAP_BASE = 512 + VOICES * SNAP_VOICE + SNAP_TAIL,
        SNAP_SIZE = SNAP_BASE + 4 };
-int g_spu_cd_restored;                          /* lo mira psx_netplay_rb.c */
+int g_spu_cd_restored;                          /* psx_netplay_rb.c looks at it */
 
 uint32_t spu_snapshot_bytes(void) { return SNAP_SIZE; }
 int      spu_snapshot_len_ok(uint32_t len) { return len == SNAP_SIZE; }
@@ -428,7 +428,7 @@ int spu_snapshot_read(const uint8_t* in, uint32_t len)
     const uint64_t now = psx_get_cycle_count();
     phase %= SAMPLE_CYC;
     s_clock = now > phase ? now - phase : now;
-    if (!g_sfex_resimulating) spu_output_flush();   /* lo que ya sono no cambia */
+    if (!g_sfex_resimulating) spu_output_flush();   /* what was already heard does not change */
     return 1;
 }
 
@@ -460,4 +460,4 @@ int spu_cd_snapshot_read(const uint8_t* in, uint32_t len)
 uint8_t* spu_get_ram_ptr(void) { return s_ram; }
 uint32_t spu_get_ram_bytes(void) { return RAM_SIZE; }
 
-/* --- lo que ya no hay: voces y muestras agregadas por mods, diagnosticos ----------------------- */
+/* --- what is no longer there: voices and samples added by mods, diagnostics -------------------- */

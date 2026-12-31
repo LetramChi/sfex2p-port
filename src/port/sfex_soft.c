@@ -1,9 +1,9 @@
-/* sfex2p-port: el dibujo por CPU, para cuando no hay OpenGL (o --renderer software).
+/* sfex2p-port: drawing on the CPU, for when there is no OpenGL (or --renderer software).
  *
- * Reemplaza gpu_sw_renderer.c de psxrecomp (2.100 lineas) y da los mismos pixeles: lo compara
- * tools/prueba/dibujo.c. Dibuja en la memoria de video y, con resolucion interna mayor que 1,
- * otra vez en una copia ampliada, que es la que se muestra. Las texturas salen siempre de la
- * memoria de video. */
+ * It replaces psxrecomp's gpu_sw_renderer.c (2,100 lines) and gives the same pixels: compared by
+ * tools/prueba/dibujo.c. It draws in the video memory and, with an internal resolution above 1,
+ * again in an enlarged copy, which is the one shown. Textures always come from the
+ * video memory. */
 #include "sfex_draw.h"
 
 #include <stdlib.h>
@@ -11,7 +11,7 @@
 
 enum { W = 1024, H = 512 };
 
-/* Donde se dibuja: la memoria de video o la copia ampliada. */
+/* Where it draws: the video memory or the enlarged copy. */
 typedef struct Target { uint16_t *px; int w, s, x0, y0, x1, y1; } Target;
 typedef struct Texture { int x, y, depth, clut_x, clut_y, raw; } Texture;
 
@@ -36,7 +36,7 @@ static Target target(int big)
 }
 #define TARGETS(t) for (int big_ = 0; big_ <= (s_big != NULL); big_++) for (Target t = target(big_); t.px; t.px = NULL)
 
-/* --- pixeles --------------------------------------------------------------------------- */
+/* --- pixels ---------------------------------------------------------------------------- */
 static uint16_t blend(uint16_t back, int r, int g, int b)
 {
     const int br = back & 31, bg = back >> 5 & 31, bb = back >> 10 & 31;
@@ -77,12 +77,12 @@ static void plot_texel(uint16_t *at, uint16_t c, int r, int g, int b, int raw)
     *at = (uint16_t)(mix | (c & 0x8000) | (s_mask_set ? 0x8000 : 0));
 }
 
-/* --- triangulos ------------------------------------------------------------------------ */
+/* --- triangles ------------------------------------------------------------------------- */
 enum { U, V, Q, UQ, VQ, R, G, B, VALUES };
 typedef struct Corner { int x, y; int c[3]; float k[VALUES]; } Corner;
 
-/* Un borde en punto fijo de 32 bits: el paso se redondea hacia afuera y el comienzo un poco
- * bajo el pixel siguiente, como el chip. */
+/* An edge in 32-bit fixed point: the step is rounded outward and the start a bit
+ * below the next pixel, like the chip. */
 static int64_t edge_step(const Corner *a, const Corner *b)
 {
     const int64_t d = (int64_t)(b->x - a->x) * (INT64_C(1) << 32), dy = b->y - a->y, step = d / dy;
@@ -110,7 +110,7 @@ static void draw_triangle(const Target *t, const Corner *a, const Corner *b, con
         const float fl = (float)(y - a->y) / (float)(c->y - a->y);
         const float fs = (float)(y - from->y) / (float)(to->y - from->y);
         int xl = edge_x(a, step_ac, y), xr = edge_x(from, low ? step_bc : step_ab, y);
-        const int turn = xl > xr;                   /* el borde largo queda a la derecha */
+        const int turn = xl > xr;                   /* the long edge is on the right */
         if (turn) { const int x = xl; xl = xr; xr = x; }
         const int x0 = most(xl, t->x0), x1 = least(xr - 1, t->x1);
         const float wide = (float)(xr - xl);
@@ -156,7 +156,7 @@ static void draw_triangle(const Target *t, const Corner *a, const Corner *b, con
     }
 }
 
-/* Una punta exacta (16.16), redondeada al pixel ampliado. */
+/* An exact corner (16.16), rounded to the enlarged pixel. */
 static int exact(int32_t v, int s)
 {
     const int64_t n = (int64_t)v * s;
@@ -207,7 +207,7 @@ static void tex_triangle(const int *x, const int *y, const int *u, const int *v,
     s_exact = s_persp = 0;
 }
 
-/* --- rectangulos y lineas ---------------------------------------------------------------- */
+/* --- rectangles and lines ---------------------------------------------------------------- */
 static void rect(int x, int y, int w, int h, uint16_t color)
 {
     TARGETS(t)
@@ -249,10 +249,10 @@ static void line(int x0, int y0, uint16_t c0, int x1, int y1, uint16_t c1, int s
     }
 }
 
-/* --- memoria de video ---------------------------------------------------------------------- */
+/* --- video memory -------------------------------------------------------------------------- */
 static uint16_t *big_at(int x, int y) { return s_big + ((size_t)y * (size_t)s_scale * W + (size_t)x) * (size_t)s_scale; }
 
-/* Un pixel sin mezcla ni recorte, tambien en la copia ampliada. */
+/* A pixel without blending or clipping, also in the enlarged copy. */
 static void store(int x, int y, uint16_t color)
 {
     x &= W - 1;
@@ -278,7 +278,7 @@ static void copy(int sx, int sy, int dx, int dy, int w, int h)
     static uint16_t row[W], big[W * SFEX_SOFT_MAX_SCALE * SFEX_SOFT_MAX_SCALE];
     const int s = s_scale;
     const uint16_t set = s_mask_set ? 0x8000 : 0;
-    for (int j = 0; j < h; j++) {                   /* por filas: pueden cruzarse */
+    for (int j = 0; j < h; j++) {                   /* by rows: they can cross */
         const int from = (sy + j) & (H - 1), to = (dy + j) & (H - 1);
         for (int i = 0; i < w; i++) {
             const int x = (sx + i) & (W - 1);
@@ -299,7 +299,7 @@ static void copy(int sx, int sy, int dx, int dy, int w, int h)
 static uint16_t read(int x, int y) { return s_vram[(y & (H - 1)) * W + (x & (W - 1))]; }
 static void get_all(uint16_t *pixels) { memcpy(pixels, s_vram, W * H * 2); }
 
-/* --- ajustes ----------------------------------------------------------------------------------- */
+/* --- settings ---------------------------------------------------------------------------------- */
 static void init(uint16_t *vram)
 {
     s_vram = vram;
@@ -355,7 +355,7 @@ const SfexDraw SFEX_DRAW_SOFT = {
 };
 const SfexDraw *sfex_draw = &SFEX_DRAW_SOFT;
 
-/* --- a la pantalla -------------------------------------------------------------------------------- */
+/* --- to the screen --------------------------------------------------------------------------------- */
 void sfex_soft_picture(uint32_t *argb, int pitch, int x, int y, int w, int h)
 {
     const int s = s_scale;

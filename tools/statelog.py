@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Lee sfex_state_log.bin (src/port/sfex_statelog.c) y muestra, cuadro a
-cuadro, bytes elegidos del estado de cada jugador.
+"""Reads sfex_state_log.bin (src/port/sfex_statelog.c) and shows, frame by
+frame, chosen bytes of each player's state.
 
-Uso:
-  statelog.py LOG                       resumen: accion/vida/contador por cuadro
-  statelog.py LOG --off 0x1798+0x17     columnas extra (offset dentro de la
-                                        estructura de cada jugador)
-  statelog.py LOG --changed A-B         offsets que cambian entre los cuadros A y B
+Usage:
+  statelog.py LOG                       summary: action/health/counter per frame
+  statelog.py LOG --off 0x1798+0x17     extra columns (offset inside each
+                                        player's structure)
+  statelog.py LOG --changed A-B         offsets that change between frames A and B
 """
 import argparse
 import struct
 import sys
 
 STRUCT = 0x187C
-STATE = 0x1798          # bloque de estado dentro de la estructura
+STATE = 0x1798          # state block inside the structure
 
 
 def frames(path):
     d = open(path, 'rb').read()
-    assert d[:4] == b'SFXL', 'no es un registro de sfex'
+    assert d[:4] == b'SFXL', 'it is not an sfex log'
     ver, n = struct.unpack_from('<II', d, 4)
     regions = [struct.unpack_from('<II', d, 12 + i * 8) for i in range(n)]
     total = sum(l for _, l in regions)
@@ -47,7 +47,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('log')
     ap.add_argument('--off', action='append', default=[],
-                    help='offset en la estructura del jugador (ej. 0x1798+0x19)')
+                    help='offset in the player\'s structure (e.g. 0x1798+0x19)')
     ap.add_argument('--changed')
     a = ap.parse_args()
     offs = [eval(x) for x in a.off]

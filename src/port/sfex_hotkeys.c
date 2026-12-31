@@ -1,5 +1,5 @@
-/* sfex2p-port: teclas del programa (guardar, pantalla completa, volumen...). Vienen de
- * config.ini, seccion [KeyMap]: Accion=Ctrl+Tecla, Otra. Vacio o None = sin tecla. */
+/* sfex2p-port: the program's keys (save, full screen, volume...). They come from
+ * config.ini, section [KeyMap]: Action=Ctrl+Key, Other. Empty or None = no key. */
 #include "sfex_hotkeys.h"
 
 #include <stdio.h>
@@ -24,9 +24,9 @@ static const struct { HostKeymapAction action; const char *name, *keys; } k_acti
     { HOST_KEYMAP_SCANLINES, "Scanlines", "F6" },
 };
 #define ACTIONS (sizeof k_actions / sizeof k_actions[0])
-static Key s_keys[HOST_KEYMAP_ACTION_COUNT][MAX_KEYS];     /* key 0 = no hay mas */
+static Key s_keys[HOST_KEYMAP_ACTION_COUNT][MAX_KEYS];     /* key 0 = no more */
 
-/* Ctrl, Alt y Shift, sin distinguir izquierda de derecha. */
+/* Ctrl, Alt and Shift, without telling left from right. */
 static int plain(int mods)
 {
     return (mods & KMOD_CTRL ? KMOD_CTRL : 0) | (mods & KMOD_ALT ? KMOD_ALT : 0) | (mods & KMOD_SHIFT ? KMOD_SHIFT : 0);
@@ -89,7 +89,7 @@ void host_keymap_load(const char* path)
             if (!SDL_strcasecmp(p, k_actions[a].name)) set(k_actions[a].action, eq + 1);
     }
     if (f) fclose(f);
-    /* F11 tambien es pantalla completa, salvo que sea otra cosa o se haya quitado. */
+    /* F11 is also full screen, unless it is something else or was removed. */
     if (!s_keys[HOST_KEYMAP_FULLSCREEN][0].key) return;
     for (int a = 0; a < HOST_KEYMAP_ACTION_COUNT; a++)
         for (int i = 0; i < MAX_KEYS; i++)
@@ -113,7 +113,7 @@ int host_keymap_down(HostKeymapAction action, const uint8_t* down, int mods)
     }
     return 0;
 }
-/* La primera tecla de la accion, para mostrarla en el menu. */
+/* The first key of the action, to show it in the menu. */
 const char* host_keymap_label(HostKeymapAction action, char* out, size_t cap)
 {
     if (!cap) return "";

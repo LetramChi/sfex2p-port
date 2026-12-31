@@ -1,5 +1,5 @@
 @echo off
-rem Partida en red local, lado del invitado (P2). Ver docs/NETPLAY_GEKKONET.md
+rem Match on a local network, guest's side (P2). See docs/NETPLAY_GEKKONET.md
 setlocal
 cd /d "%~dp0"
 if not exist Street_Fighter_EX2_Plus.exe echo Street_Fighter_EX2_Plus.exe is not in this folder. & pause & exit /b 1

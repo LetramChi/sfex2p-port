@@ -1,6 +1,6 @@
-/* sfex2p-port: el disco del juego. Tiene una sola pista, de datos (la musica son archivos),
- * asi que una imagen es una fila de sectores de 2352 bytes: un .bin, el .bin que nombra un
- * .cue, o lo mismo comprimido en un .chd (libchdr). O data/ (sfex_folder.h). */
+/* sfex2p-port: the game's disc. It has a single track, of data (the music is files),
+ * so an image is a row of 2352-byte sectors: a .bin, the .bin named by a
+ * .cue, or the same compressed in a .chd (libchdr). Or data/ (sfex_folder.h). */
 #include "sfex_image.h"
 
 #include <algorithm>
@@ -28,7 +28,7 @@ bool has_extension(const fs::path& p, const char* want) {
 uint32_t le32(const uint8_t* p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 
 struct Cue { fs::path file; int tracks = 0; bool readable = false; };
-/* Solo importa que archivo nombra y cuantas pistas dice que hay. */
+/* All that matters is which file it names and how many tracks it says there are. */
 Cue read_cue(const fs::path& path) {
     Cue cue;
     std::ifstream in(path, std::ios::binary);
@@ -42,7 +42,7 @@ Cue read_cue(const fs::path& path) {
         if (word == "TRACK") cue.tracks++;
         if (word != "FILE " || !cue.file.empty()) continue;
         size_t from = line.find('"', at), to = line.rfind('"');
-        if (from == std::string::npos || to <= from) {          /* sin comillas: hasta el tipo */
+        if (from == std::string::npos || to <= from) {          /* without quotes: up to the type */
             from = at + 4;
             to = line.find_last_not_of(" \t\r");
             to = line.find_last_of(" \t", to);
@@ -55,7 +55,7 @@ Cue read_cue(const fs::path& path) {
         for (const fs::path& p : {dir / name, dir / fs::path(name).filename()})
             if (cue.file.empty() && fs::is_regular_file(p, ec)) cue.file = p;
     }
-    /* El .bin renombrado junto con el .cue, que todavia dice el nombre viejo. */
+    /* The .bin renamed along with the .cue, which still says the old name. */
     for (const char* e : {".bin", ".img"}) {
         std::error_code ec;
         fs::path p = path;
@@ -104,7 +104,7 @@ struct SfexImage::Chd {
     }
 };
 
-/* --- sectores -------------------------------------------------------------------------- */
+/* --- sectors --------------------------------------------------------------------------- */
 SfexImage::SfexImage() = default;
 SfexImage::~SfexImage() = default;
 void SfexImage::close() {
@@ -145,7 +145,7 @@ std::string SfexImage::open(const fs::path& path) {
     bin_.open(data, std::ios::binary);
     if (ec || !bin_.is_open() || !bin_.read((char*)head, sizeof head)) { close(); return "The disc image cannot be read."; }
     if (std::memcmp(head, sync, sizeof sync)) {
-        /* Los .iso de 2048 bytes por sector perdieron la musica y las voces al copiarlos. */
+        /* The .iso files with 2048 bytes per sector lost the music and the voices when they were copied. */
         uint8_t id[6] = {};
         bin_.seekg(16 * kData);
         bin_.read((char*)id, sizeof id);
@@ -171,7 +171,7 @@ bool SfexImage::data(uint32_t lba, uint8_t* out) {
     return true;
 }
 
-/* --- archivos -------------------------------------------------------------------------- */
+/* --- files ----------------------------------------------------------------------------- */
 std::vector<SfexImage::File> SfexImage::list(const std::string& folder) {
     std::vector<File> out;
     uint8_t s[kData];
@@ -194,7 +194,7 @@ std::vector<SfexImage::File> SfexImage::list(const std::string& folder) {
             f.lba = le32(e + 2);
             f.bytes = le32(e + 10);
             f.folder = (e[25] & 2) != 0;
-            if (f.name.size() > 1 || (!f.name.empty() && f.name[0] > 1)) out.push_back(f);     /* ni "." ni ".." */
+            if (f.name.size() > 1 || (!f.name.empty() && f.name[0] > 1)) out.push_back(f);     /* neither "." nor ".." */
         }
     }
     return out;
@@ -219,7 +219,7 @@ bool SfexImage::read(const File& f, uint8_t* out) {
     return true;
 }
 
-/* --- preguntas ------------------------------------------------------------------------- */
+/* --- questions ------------------------------------------------------------------------- */
 fs::path sfex_image_data(const fs::path& path) { return has_extension(path, ".cue") ? read_cue(path).file : path; }
 
 std::string sfex_image_check(const fs::path& path) {
@@ -233,7 +233,7 @@ std::string sfex_image_check(const fs::path& path) {
 bool sfex_image_sha256(const fs::path& path, uint8_t out[32]) {
     SfexImage image;
     if (PS1::DiscFolder::is_map(path)) {
-        /* La carpeta guarda la suma de la imagen, comprobada al crearla. */
+        /* The folder keeps the image's checksum, checked when it was created. */
         PS1::DiscFolder folder;
         if (!folder.open(path) || folder.sha256.size() != 64) return false;
         for (int i = 0; i < 32; ++i) out[i] = (uint8_t)std::stoul(folder.sha256.substr((size_t)i * 2, 2), nullptr, 16);

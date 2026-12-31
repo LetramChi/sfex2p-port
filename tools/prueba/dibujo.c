@@ -1,4 +1,4 @@
-/* Compara el dibujo por CPU del port (sfex_soft.c) con el de psxrecomp, orden por orden:
+/* Compares the port's CPU drawing (sfex_soft.c) with psxrecomp's, command by command:
  *   P=psxrecomp/runtime; gcc -O2 -w -Isrc/port -I$P/include -I$P/src tools/prueba/dibujo.c \
  *       src/port/sfex_soft.c $P/src/gpu_sw_renderer.c -lm -o /tmp/dibujo && /tmp/dibujo */
 #include <stdio.h>
@@ -90,11 +90,11 @@ int main(void)
             sw_render_display_hires(pa, 640 * scale * 4, px, py, 640, 480);
             sfex_soft_picture(pb, 640 * scale * 4, px, py, 640, 480);
             if (memcmp(a, b, sizeof a) || memcmp(pa, pb, (size_t)640 * 480 * 4 * scale * scale)) {
-                printf("DISTINTO: escala %d, orden %d (%s o hasta 50 antes)\n", scale, n, names[op]);
+                printf("DIFFERENT: scale %d, command %d (%s or up to 50 before)\n", scale, n, names[op]);
                 return 1;
             }
         }
-        printf("escala %d: igual\n", scale);
+        printf("scale %d: same\n", scale);
     }
     printf("psxrecomp %.1f s, port %.1f s\n", (double)ta / CLOCKS_PER_SEC, (double)tb / CLOCKS_PER_SEC);
     return 0;

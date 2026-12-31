@@ -1,17 +1,17 @@
-/* sfex2p-port: el juego en archivos propios, sin el disco (docs/NATIVE.md, etapa 2).
+/* sfex2p-port: the game in files of our own, without the disc (docs/NATIVE.md, stage 2).
  *
- *   data/files/...   los archivos del juego, con los nombres que tienen en el disco
- *   data/disc.bin    lo que no es de ningun archivo (indice del disco, relleno)
- *   data/disc.map    donde va cada cosa; se escribe al final
+ *   data/files/...   the game's files, with the names they have on the disc
+ *   data/disc.bin    what belongs to no file (the disc's index, padding)
+ *   data/disc.map    where each thing goes; written at the end
  *
- * La copia se hace en la pantalla de primera vez (sfex_setup.cpp), que muestra
- * el avance. Con el launcher (F1 > LAUNCHER) parte en segundo plano apenas acepta
- * la imagen; si no termina antes de Play, esa vez se juega desde la imagen.
- * Al terminar se relee todo y se compara con la imagen: solo si es identico,
- * sector por sector, se escribe disc.map. Desde ahi se usa la carpeta y la imagen
- * ya no hace falta. Sin disc.map (se cerro antes, falta espacio) no pasa nada: se
- * empieza de nuevo la proxima vez.
- * El lector es sfex_folder.h; aqui esta lo que la escribe. */
+ * The copy is made on the first-time screen (sfex_setup.cpp), which shows
+ * the progress. With the launcher (F1 > LAUNCHER) it starts in the background as soon as it accepts
+ * the image; if it does not finish before Play, that time the game is played from the image.
+ * At the end everything is read again and compared with the image: only if it is identical,
+ * sector by sector, disc.map is written. From then on the folder is used and the image
+ * is no longer needed. Without disc.map (it was closed before, no space) nothing happens: it
+ * starts again the next time.
+ * The reader is sfex_folder.h; here is what writes it. */
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -51,16 +51,16 @@ std::string hex(const uint8_t* d) {
     return t;
 }
 
-/* --- copia ---------------------------------------------------------------- */
+/* --- copy ----------------------------------------------------------------- */
 class Copy {
 public:
     Copy(fs::path root, fs::path image, const std::atomic<bool>& stop, const std::atomic<bool>& gentle)
         : root_(std::move(root)), image_(std::move(image)), stop_(stop), gentle_(gentle) {}
 
-    /* Avance: 0..500 copiando, 500..1000 comprobando. */
+    /* Progress: 0..500 copying, 500..1000 checking. */
     std::atomic<int>* progress = nullptr;
 
-    /* "" = lista; si no, por que no. */
+    /* "" = ready; if not, why not. */
     std::string run() {
         if (!disc_.open(image_).empty()) return "the disc image does not open";
         out_.sectors = disc_.sectors();
@@ -69,7 +69,7 @@ public:
         out_.source_bytes = fs::file_size(data, ec);
         out_.source_mtime = stamp(data);
 
-        /* Lo de una copia anterior: primero el indice, para que nadie la use. */
+        /* What is left of an earlier copy: first the index, so that nobody uses it. */
         fs::remove(root_ / "disc.map", ec);
         fs::remove(root_ / "new.map", ec);
         fs::remove(root_ / "disc.bin", ec);
@@ -98,7 +98,7 @@ public:
         psx_sha256_final(&hash_, digest);
         out_.sha256 = hex(digest);
 
-        /* La prueba: la carpeta, leida como la leera el juego. */
+        /* The test: the folder, read as the game will read it. */
         if (!write_map(root_ / "new.map")) return "cannot write";
         {
             DiscFolder check;
@@ -121,9 +121,9 @@ public:
         uint32_t xa = 0, raw = 0;
         for (const auto& f : out_.files) xa += f.kind == 'x';
         for (const auto& r : out_.runs) raw += r.sectors;
-        return std::to_string(out_.files.size()) + " archivos (" + std::to_string(xa) +
-               " con cabeceras), " + std::to_string(raw) + " de " +
-               std::to_string(out_.sectors) + " sectores en disc.bin";
+        return std::to_string(out_.files.size()) + " files (" + std::to_string(xa) +
+               " with headers), " + std::to_string(raw) + " of " +
+               std::to_string(out_.sectors) + " sectors in disc.bin";
     }
 
 private:
@@ -133,7 +133,7 @@ private:
     void tick(uint32_t lba, int base) {
         if (progress && lba % 256 == 0) *progress = base + (int)((uint64_t)lba * 500 / out_.sectors);
     }
-    /* Mientras se juega: cede el disco duro cada 2 MB. */
+    /* While playing: gives way on the hard disk every 2 MB. */
     bool breathe(uint32_t lba) {
         if (gentle_ && lba % 1024 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(4));
         return !stop_;
@@ -145,8 +145,8 @@ private:
         if (!f.sectors || !DiscFolder::safe_name(name) || (uint64_t)f.lba + f.sectors > out_.sectors) return;
         m.emplace(f.lba, f);
     }
-    /* Los archivos por orden en el disco. Uno que se monta sobre otro queda sin
-     * archivo propio: sus sectores van a disc.bin o al del otro. */
+    /* The files in their order on the disc. One that overlaps another is left without
+     * a file of its own: its sectors go to disc.bin or to the other one's. */
     void plan() {
         std::map<uint32_t, DiscFolder::File> m;
         for (const auto& e : disc_.list()) {
@@ -192,8 +192,8 @@ private:
         return std::memcmp(t, s, cd::kRaw) == 0;
     }
     bool copy_file(DiscFolder::File& f) {
-        /* Datos corrientes o sectores con cabecera propia (musica y voces): lo
-         * dicen algunos sectores repartidos. Los que igual no calcen van a disc.bin. */
+        /* Ordinary data or sectors with their own header (music and voices): a
+         * few sectors spread out tell. Those that still do not match go to disc.bin. */
         uint8_t s[cd::kRaw];
         if (!read(f.lba + f.sectors - 1, s)) return false;
         f.last_sub = sub(s);
@@ -261,11 +261,11 @@ private:
     psx_sha256_ctx hash_{};
 };
 
-/* --- hilo ----------------------------------------------------------------- */
+/* --- thread --------------------------------------------------------------- */
 struct Worker {
     std::thread thread;
     std::atomic<bool> stop{false}, done{false};
-    std::atomic<bool> gentle{false};               /* ya se esta jugando */
+    std::atomic<bool> gentle{false};               /* already playing */
     std::atomic<int> progress{0};
     bool told = false;
     fs::path from;
@@ -274,16 +274,16 @@ struct Worker {
     double seconds = 0;
     ~Worker() { stop = true; if (thread.joinable()) thread.join(); }
 
-    /* Una vez por imagen; elegir otra en el launcher corta la que iba. */
+    /* Once per image; choosing another one in the launcher cuts the one in progress. */
     void start(const fs::path& root, const fs::path& image, bool wait) {
         if (from == image) return;
         if (thread.joinable()) { stop = true; thread.join(); }
         from = image;
         stop = done = told = false;
         progress = 0;
-        sfex_logf("sfex: se copia el juego a data/\n");
+        sfex_logf("sfex: copying the game to data/\n");
         thread = std::thread([this, root, image, wait] {
-            /* sin launcher: que el arranque termine tranquilo */
+            /* without a launcher: let the start finish in peace */
             for (int i = 0; wait && i < 50 && !stop; ++i)
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             const auto t0 = std::chrono::steady_clock::now();
@@ -302,13 +302,13 @@ struct Worker {
     }
 } g_worker;
 
-/* La imagen esta completa: un .cue, con su .bin. */
+/* The whole image: a .cue, with its .bin. */
 bool present(const fs::path& image) {
     std::error_code ec;
     return !image.empty() && fs::is_regular_file(sfex_image_data(image), ec);
 }
 
-/* La carpeta sirve y sale de esta imagen (si la imagen esta). */
+/* The folder is good and comes from this image (if the image is there). */
 bool ready(const fs::path& map, const fs::path& image) {
     DiscFolder f;
     if (!f.open(map)) return false;
@@ -319,7 +319,7 @@ bool ready(const fs::path& map, const fs::path& image) {
     return !ec && bytes == f.source_bytes && stamp(data) == f.source_mtime;
 }
 
-/* data/ va al lado de saves/. */
+/* data/ goes next to saves/. */
 fs::path root_of(const fs::path& saves) {
     fs::path dir = saves.lexically_normal();
     if (dir.filename().empty()) dir = dir.parent_path();       /* "saves/" */
@@ -334,20 +334,20 @@ fs::path sfex_data_choose(const fs::path& saves, const fs::path& image, SfexData
     if (booting) g_worker.gentle = true;
     if (!booting && here) return image;
     const bool kept = DiscFolder::is_map(image) || ready(map, image);
-    if (booting) sfex_logf(kept ? "sfex: datos del juego desde data/ (sin el disco)\n" : "sfex: datos del juego desde la imagen\n");
+    if (booting) sfex_logf(kept ? "sfex: game data from data/ (without the disc)\n" : "sfex: game data from the image\n");
     if (kept) return map;
     if (booting && here) g_worker.start(root, image, true);
     return image;
 }
 
-/* --- para la pantalla de primera vez (sfex_setup.cpp) --------------------- */
+/* --- for the first-time screen (sfex_setup.cpp) --------------------------- */
 fs::path sfex_data_ready(const fs::path& saves, const fs::path& image) {
     const fs::path map = root_of(saves) / "disc.map";
     return ready(map, image) ? map : fs::path{};
 }
 bool sfex_data_image_here(const fs::path& image) { return !DiscFolder::is_map(image) && present(image); }
 void sfex_data_start(const fs::path& saves, const fs::path& image) {
-    g_worker.from.clear();                          /* otra vez, aunque sea la misma */
+    g_worker.from.clear();                          /* again, even if it is the same one */
     g_worker.gentle = false;
     g_worker.start(root_of(saves), image, false);
 }
@@ -360,10 +360,10 @@ SfexDataCopy sfex_data_poll() {
         c.error = g_worker.error;
         if (!g_worker.told) {
             if (c.error.empty())
-                sfex_logf("sfex: data/ lista e identica al disco en %.1f s: %s\n", g_worker.seconds,
+                sfex_logf("sfex: data/ ready and identical to the disc in %.1f s: %s\n", g_worker.seconds,
                           g_worker.summary.c_str());
             else
-                sfex_logf("sfex: data/ no se pudo crear: %s\n", c.error.c_str());
+                sfex_logf("sfex: data/ could not be created: %s\n", c.error.c_str());
         }
         g_worker.told = true;
     }
@@ -380,11 +380,11 @@ extern "C" void sfex_data_vblank(void) {
     g_worker.told = true;
     std::lock_guard<std::mutex> g(g_worker.lock);
     if (g_worker.error.empty()) {
-        sfex_logf("sfex: data/ lista e identica al disco en %.1f s: %s\n", g_worker.seconds,
+        sfex_logf("sfex: data/ ready and identical to the disc in %.1f s: %s\n", g_worker.seconds,
                   g_worker.summary.c_str());
         host_osd_push("Game files ready: the disc image is no longer needed", 5000);
     } else {
-        sfex_logf("sfex: data/ no se pudo crear: %s\n", g_worker.error.c_str());
+        sfex_logf("sfex: data/ could not be created: %s\n", g_worker.error.c_str());
     }
 }
 

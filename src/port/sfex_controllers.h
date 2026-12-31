@@ -1,4 +1,4 @@
-/* sfex2p-port: cuando abrir, cerrar o adoptar un control. Solo para sfex_host.cpp. */
+/* sfex2p-port: when to open, close or adopt a controller. Only for sfex_host.cpp. */
 #ifndef SFEX_CONTROLLERS_H
 #define SFEX_CONTROLLERS_H
 #include <cstdint>

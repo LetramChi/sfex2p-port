@@ -1,8 +1,8 @@
-/* Identidad de los savestates y repeticiones del port. psxrecomp la calcula con el
- * contenido de sus fuentes, asi que cambiaba al sacar uno aunque el juego corriera
- * igual. Aqui queda fija la que ya tienen los archivos guardados: cambiarla (los 64
- * digitos y PSX_EXECUTION_COOKIE = los primeros 8) SOLO si un estado viejo deja de
- * servir de verdad. */
+/* Identity of the port's savestates and replays. psxrecomp computes it from the
+ * content of its sources, so it changed on removing one even if the game ran
+ * the same. Here the one the saved files already have is fixed: change it (the 64
+ * digits and PSX_EXECUTION_COOKIE = the first 8) ONLY if an old state really
+ * stops working. */
 #pragma once
 #define PSX_EXECUTION_ENHANCED 1
 #define PSX_EXECUTION_NAME "ENHANCED"

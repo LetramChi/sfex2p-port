@@ -1,5 +1,5 @@
-/* sfex2p-port: lo que va encima del juego: pausa, paso de a un cuadro, velocidad, quien
- * dibuja y quien recibe las teclas antes que el juego. Y volver a abrir el ejecutable. */
+/* sfex2p-port: what goes on top of the game: pause, frame step, speed, who
+ * draws and who gets the keys before the game. And opening the executable again. */
 #include "sfex_log.h"
 #include "sfex_overlay.h"
 
@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* --- pausa: una por cada menu que la pide --------------------------------------------- */
+/* --- pause: one for each menu that asks for it ---------------------------------------- */
 static int s_paused, s_step, s_speed = 100;
 int  psx_host_pause_push(const char* who) { (void)who; if (s_paused == 8) return 0; s_paused++; return 1; }
 void psx_host_pause_pop(void) { if (s_paused) s_paused--; }
@@ -17,7 +17,7 @@ int  psx_host_pause_take_step(void) { const int s = s_step; s_step = 0; return s
 void psx_host_set_speed_percent(int p) { s_speed = p < 10 ? 10 : p > 1600 ? 1600 : p; }
 int  psx_host_speed_percent(void) { return s_speed; }
 
-/* --- dibujo y teclas ------------------------------------------------------------------ */
+/* --- drawing and keys ----------------------------------------------------------------- */
 static struct { PsxHostOverlayDrawFn fn; void* ctx; } s_menu, s_hud;
 static struct { PsxHostInputSinkFn fn; void* ctx; } s_keys;
 static int s_capture;
@@ -30,8 +30,8 @@ int  psx_host_input_sink_dispatch(const void* event) { return s_keys.fn && event
 void psx_host_set_ui_capture(int on) { s_capture = on != 0; }
 int  psx_host_ui_capture_active(void) { return s_capture; }
 
-/* --- abrir de nuevo el ejecutable ------------------------------------------------------ */
-/* Con los argumentos de esta vez y `extra` al final. Si sale bien, no vuelve. */
+/* --- opening the executable again ------------------------------------------------------ */
+/* With this time's arguments and `extra` at the end. If it goes well, it does not come back. */
 #ifdef _WIN32
 #include <windows.h>
 void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int extra_n)
@@ -48,7 +48,7 @@ void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int
     for (int i = 0; i < extra_n; i++) {
         wchar_t arg[1024];
         if (!MultiByteToWideChar(CP_UTF8, 0, extra[i], -1, arg, 1024) || at + wcslen(arg) + 4 >= 32768) return;
-        /* Son opciones y rutas a un archivo: nunca llevan comillas ni terminan en barra. */
+        /* They are options and paths to a file: they never have quotes or end in a slash. */
         at += (size_t)swprintf(line + at, 32768 - at, L" \"%ls\"", arg);
     }
     sfex_log_flush();
@@ -56,8 +56,8 @@ void psx_relaunch_self_with(int argc, char** argv, const char* const* extra, int
     if (!CreateProcessW(exe, line, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) return;
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    /* Ya se guardo y cerro todo. Un cierre comun podia trabarse en el controlador de video y
-     * dejar dos ventanas. */
+    /* Everything was already saved and closed. An ordinary close could get stuck in the video driver and
+     * leave two windows. */
     TerminateProcess(GetCurrentProcess(), 0);
 }
 #else

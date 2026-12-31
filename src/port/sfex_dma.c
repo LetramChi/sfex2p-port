@@ -1,15 +1,15 @@
-/* sfex2p-port: el envio de datos en bloque de la consola (DMA).
+/* sfex2p-port: the console's block data transfer (DMA).
  *
- * Reemplaza dma.c y dma_gpu_ll.c de psxrecomp (2.000 lineas). El juego usa tres
- * de los siete canales: 2 (dibujo: la lista de cada cuadro y las texturas),
- * 4 (sonido) y 6 (dejar en blanco la tabla que ordena el dibujo). Los videos no
- * existen en este juego y los archivos los trae sfex_cd.c.
+ * It replaces psxrecomp's dma.c and dma_gpu_ll.c (2,000 lines). The game uses three
+ * of the seven channels: 2 (drawing: each frame's list and the textures),
+ * 4 (sound) and 6 (clearing the table that orders the drawing). Videos do not
+ * exist in this game and the files are brought by sfex_cd.c.
  *
- * Los datos se mueven en el acto. Lo que tarda es el aviso de "listo": un ciclo
- * por palabra al dibujo y 48 al sonido; con la lista, el juego se detiene hasta
- * que termina, como en la consola.
+ * The data moves at once. What takes time is the "ready" notice: one cycle
+ * per word for drawing and 48 for sound; with the list, the game stops until
+ * it finishes, as on the console.
  *
- * Prueba: tools/prueba/dma/comparar.sh, contra dma.c. */
+ * Test: tools/prueba/dma/comparar.sh, against dma.c. */
 #include <stdint.h>
 #include <string.h>
 
@@ -27,7 +27,7 @@ extern void     psx_irq_raise(uint32_t bit, uint32_t detail);
 #define RAM_MASK   0x001FFFFCu
 #define RAM_BYTES  0x00200000u
 #define LIST_END   0x00FFFFFFu
-#define MAX_NODES  0x40000u              /* una lista en circulo no cuelga el juego */
+#define MAX_NODES  0x40000u              /* a circular list does not freeze the game */
 #define MAX_WORDS  0x80000u
 #define NEVER      0xFFFFFFFFu
 enum { DRAW = 2, FILES = 3, SOUND = 4, ORDER = 6, CHANNELS = 7 };
@@ -36,21 +36,21 @@ enum { FROM_RAM = 1, BACKWARD = 2 };
 
 typedef struct { uint32_t address, blocks, control; } Channel;
 static Channel  s_ch[CHANNELS];
-static struct { uint32_t on, words, cycles; } s_wait[CHANNELS];   /* lo que falta para el aviso */
-static uint32_t s_enable, s_irq;                                   /* DPCR y DICR */
+static struct { uint32_t on, words, cycles; } s_wait[CHANNELS];   /* what is left until the notice */
+static uint32_t s_enable, s_irq;                                   /* DPCR and DICR */
 
-/* La ultima lista de dibujo: solo la guarda el estado (y la comparan las repeticiones). */
+/* The last drawing list: only the state saves it (and replays compare it). */
 static struct {
     uint32_t start, last, next, count, nodes, words, empty;
     uint8_t  sent, endless;
 } s_list = { .empty = 0 };
 static uint32_t s_list_max;
 
-/* Lo miran las escrituras a memoria (sfex_memory.c) mientras se mueven datos. */
+/* Memory writes (sfex_memory.c) look at it while data is moving. */
 int      g_dma_exec_depth;
 
 static int      usable(int ch)       { return s_enable >> (ch * 4 + 3) & 1u; }
-static uint32_t pending(uint32_t v)  /* bit 31: hay un aviso sin atender */
+static uint32_t pending(uint32_t v)  /* bit 31: there is an unhandled notice */
 {
     return (v & 1u << 15) || ((v & 1u << 23) && (v & 0x7F000000u)) ? 0x80000000u : 0;
 }
@@ -83,8 +83,8 @@ static uint32_t length(int ch)
     return size * (count ? count : 1u);
 }
 
-/* --- dibujo ------------------------------------------------------------------------ */
-/* La lista de un cuadro: grupos de ordenes enlazados, del fondo hacia adelante. */
+/* --- drawing ----------------------------------------------------------------------- */
+/* A frame's list: linked groups of commands, from the back forward. */
 static void draw_list(void)
 {
     const uint8_t* const ram = memory_get_ram_ptr();
@@ -112,13 +112,13 @@ static void draw_list(void)
     s_list.words = words + s_list.nodes;
     s_list.sent = 1;
     s_list.endless = s_list.next != LIST_END;
-    psx_advance_cycles(s_list.words);        /* el juego espera a que termine */
+    psx_advance_cycles(s_list.words);        /* the game waits for it to finish */
     psx_devices_service_to_now();
     s_ch[DRAW].address = s_list.endless ? at : LIST_END;
     done(DRAW);
 }
 
-/* Texturas y ordenes sueltas. */
+/* Textures and loose commands. */
 static void draw_block(void)
 {
     const uint32_t mode = s_ch[DRAW].control >> 9 & 3u, step = s_ch[DRAW].control & BACKWARD ? -4u : 4u;
@@ -138,7 +138,7 @@ static void draw_block(void)
     done_later(DRAW, words, 1);
 }
 
-/* --- sonido y tabla de orden ---------------------------------------------------------- */
+/* --- sound and ordering table -------------------------------------------------------- */
 static void sound(void)
 {
     const uint32_t words = length(SOUND), step = s_ch[SOUND].control & BACKWARD ? -4u : 4u;
@@ -151,7 +151,7 @@ static void sound(void)
     done_later(SOUND, words, 48);
 }
 
-/* Cada casillero apunta al anterior; el primero cierra la lista. */
+/* Each slot points to the previous one; the first one closes the list. */
 static void order_table(void)
 {
     uint32_t left = s_ch[ORDER].blocks & 0xFFFFu, at = s_ch[ORDER].address & RAM_MASK;
@@ -170,7 +170,7 @@ static void start(int ch)
     g_dma_exec_depth++;
     if ((ch != DRAW && ch != SOUND && ch != ORDER) || (!list && length(ch) > MAX_WORDS)) {
         static int told;
-        if (told++ < 8) sfex_logf("sfex: dma: pedido que no estaba previsto (canal %d, %08X %08X %08X)\n", ch,
+        if (told++ < 8) sfex_logf("sfex: dma: unexpected request (channel %d, %08X %08X %08X)\n", ch,
                                   (unsigned)s_ch[ch].address, (unsigned)s_ch[ch].blocks, (unsigned)s_ch[ch].control);
         done(ch);
     } else if (list && (s_ch[ch].control & FROM_RAM)) draw_list();
@@ -180,7 +180,7 @@ static void start(int ch)
     g_dma_exec_depth--;
 }
 
-/* --- registros -------------------------------------------------------------------------- */
+/* --- registers -------------------------------------------------------------------------- */
 uint32_t dma_read(uint32_t addr)
 {
     if (addr == 0x1F8010F0u) return s_enable;
@@ -196,7 +196,7 @@ void dma_write_masked(uint32_t addr, uint32_t value, uint32_t mask)
     value &= mask;
     if (addr == 0x1F8010F0u) {
         s_enable = (s_enable & ~mask) | value;
-    } else if (addr == 0x1F8010F4u) {            /* 24-30: escribir un 1 lo da por atendido */
+    } else if (addr == 0x1F8010F4u) {            /* 24-30: writing a 1 takes it as handled */
         const uint32_t before = s_irq;
         s_irq = (s_irq & ~(0x00FF807Fu & mask)) | (value & 0x00FF807Fu);
         s_irq &= ~(value & 0x7F000000u);
@@ -213,7 +213,7 @@ void dma_write_masked(uint32_t addr, uint32_t value, uint32_t mask)
     }
 }
 
-/* --- tiempo --------------------------------------------------------------------------------- */
+/* --- time ----------------------------------------------------------------------------------- */
 void dma_advance(uint32_t cycles)
 {
     if (!cycles) return;
@@ -242,7 +242,7 @@ void dma_init(void)
     s_irq = 0;
 }
 
-/* Un archivo que deja el port en la memoria (sfex_cd.c). */
+/* A file the port leaves in memory (sfex_cd.c). */
 int dma_host_cdrom_write(uint32_t dest, const uint8_t* src, uint32_t bytes, int lba)
 {
     const uint32_t to = dest & RAM_MASK;
@@ -260,9 +260,9 @@ int dma_host_cdrom_write(uint32_t dest, const uint8_t* src, uint32_t bytes, int 
     return 1;
 }
 
-/* --- estados ----------------------------------------------------------------------------------- */
-/* El mismo formato de dma.c: 84 (canales) + 8 + 54 (videos y lector: en cero)
- * + 44 (la ultima lista) + 63 (avisos pendientes). */
+/* --- states ------------------------------------------------------------------------------------ */
+/* The same format as dma.c: 84 (channels) + 8 + 54 (videos and reader: at zero)
+ * + 44 (the last list) + 63 (pending notices). */
 #define STATE_BYTES 253u
 #define LIST_AT     146u
 #define WAIT_AT     190u
@@ -308,6 +308,6 @@ int dma_snapshot_read(const uint8_t* p, uint32_t size)
     s_list.endless = p[LIST_AT + 3];
     s_list.start = list[0]; s_list.last = list[1]; s_list.next = list[2]; s_list.count = list[3];
     s_list.nodes = list[6]; s_list_max = list[7]; s_list.words = list[8]; s_list.empty = list[9];
-    if (p[LIST_AT]) { s_wait[DRAW].on = 1; s_wait[DRAW].words = 1; s_wait[DRAW].cycles = 1; }   /* a medias: se da por terminada */
+    if (p[LIST_AT]) { s_wait[DRAW].on = 1; s_wait[DRAW].words = 1; s_wait[DRAW].cycles = 1; }   /* half done: taken as finished */
     return 1;
 }

@@ -1,4 +1,4 @@
-# Street Fighter EX2 Plus: port nativo. Como compilar: docs/BUILDING.md.
+# Street Fighter EX2 Plus: native port. How to build: docs/BUILDING.md.
 cmake_minimum_required(VERSION 3.28)
 project(SFEX2Plus LANGUAGES C CXX)
 
@@ -7,8 +7,8 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 set(CMAKE_CXX_STANDARD 20)
 
-# --- Lo que tiene que estar antes ------------------------------------------------------
-# El juego traducido a C desde el disco (build.sh). Los nombres dependen del disco.
+# --- What has to be there first -------------------------------------------------------
+# The game translated to C from the disc (build.sh). The names depend on the disc.
 file(GLOB SFEX_GAME CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/generated/SLUS_011.05_*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays_static*.c")
@@ -17,17 +17,17 @@ if(NOT SFEX_GAME MATCHES "SLUS_011.05_dispatch.c" OR NOT SFEX_GAME MATCHES "over
                         "or build.sh and your disc: they translate the game first.")
 endif()
 
-# ccache, si esta: cambiar de rama y volver no recompila todo.
+# ccache, if present: switching branches and back does not recompile everything.
 find_program(CCACHE_PROGRAM ccache)
 if(CCACHE_PROGRAM)
     set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
     set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
 endif()
 
-# --- Bibliotecas -----------------------------------------------------------------------
+# --- Libraries -------------------------------------------------------------------------
 include(FetchContent)
 
-# SDL3: ventana, controles y sonido.
+# SDL3: window, controls and sound.
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -38,7 +38,7 @@ FetchContent_Declare(SDL3
     URL_HASH SHA256=12b34280415ec8418c864408b93d008a20a6530687ee613d60bfbd20411f2785
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE EXCLUDE_FROM_ALL)
 
-# libchdr: leer un disco .chd.
+# libchdr: reading a .chd disc.
 set(INSTALL_STATIC_LIBS OFF CACHE BOOL "" FORCE)
 set(WITH_SYSTEM_ZLIB OFF CACHE BOOL "" FORCE)
 set(WITH_SYSTEM_ZSTD OFF CACHE BOOL "" FORCE)
@@ -53,7 +53,7 @@ FetchContent_Declare(psx_libchdr
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(SDL3 psx_libchdr)
 
-# zlib: estados guardados. En Windows, la estatica: el .exe no depende de su DLL.
+# zlib: save states. On Windows, the static one: the .exe does not depend on its DLL.
 if(MINGW)
     set(ZLIB_USE_STATIC_LIBS ON)
     set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
@@ -66,7 +66,7 @@ find_package(OpenGL REQUIRED)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
-# --- Fuentes ---------------------------------------------------------------------------
+# --- Sources ---------------------------------------------------------------------------
 set(SFEX_PORT
     sfex_audio.c sfex_autosave.c sfex_blood.c sfex_cd.c sfex_clock.c sfex_clones.c
     sfex_code.c sfex_combo.c sfex_crash.c sfex_data.cpp sfex_director.c sfex_disc.c
@@ -81,7 +81,7 @@ set(SFEX_PORT
     sfex_threads.c sfex_time.c sfex_timers.c sfex_training.c sfex_wide.c)
 list(TRANSFORM SFEX_PORT PREPEND "src/port/")
 
-# El menu F1 y sus controles (de recomp-ui; src/menu/LICENSE) y la biblioteca que lo dibuja.
+# The F1 menu and its controls (from recomp-ui; src/menu/LICENSE) and the library that draws it.
 set(SFEX_MENU
     src/menu/psx_menu_provider.cpp src/menu/psx_menu_provider_imgui.cpp
     src/menu/psx_menu_controls.cpp src/menu/psx_menu_panel.cpp src/menu/psx_menu_netplay.cpp
@@ -95,24 +95,24 @@ list(TRANSFORM SFEX_IMGUI PREPEND "src/third_party/imgui/")
 add_executable(sfex2plus ${SFEX_GAME} ${SFEX_PORT} ${SFEX_MENU} ${SFEX_IMGUI})
 set_target_properties(sfex2plus PROPERTIES OUTPUT_NAME Street_Fighter_EX2_Plus)
 
-# --- Opciones --------------------------------------------------------------------------
+# --- Options ---------------------------------------------------------------------------
 target_include_directories(sfex2plus PRIVATE
     src/game src/port src/menu src/third_party/imgui src/third_party/imgui/backends)
 target_compile_definitions(sfex2plus PRIVATE
     SDL_MAIN_HANDLED RECOMP_LAUNCHER RECOMP_UI_ENABLE_MODS=1
-    # Lo que eligio este port de lo que ofrece el traductor (src/port/sfex_cpu.h): contar el tiempo
-    # por tramos y sin depurador. Es parte de lo que hace que una repeticion sea exacta.
+    # What this port chose from what the translator offers (src/port/sfex_cpu.h): counting time
+    # by stretches and without a debugger. It is part of what makes a replay exact.
     PSX_ENABLE_BLOCK_CYCLES=1 PSX_NATIVE_CPU_SPANS=1 PSX_NO_DEBUG_TOOLS=1
     $<$<BOOL:${WIN32}>:NOMINMAX>)
-# Los decimales, iguales en todos los compiladores: si no, una repeticion se separa.
+# Decimals the same in every compiler: if not, a replay drifts apart.
 target_compile_options(sfex2plus PRIVATE -ffp-contract=off)
 target_link_libraries(sfex2plus PRIVATE SDL3::SDL3 chdr-static ZLIB::ZLIB OpenGL::GL Threads::Threads ${CMAKE_DL_LIBS})
 
-# Controles en un hilo aparte (src/port/sfex_pads.h): quienes los leen usan la copia, no SDL.
+# Controllers in a separate thread (src/port/sfex_pads.h): whoever reads them uses the copy, not SDL.
 set_property(SOURCE src/port/sfex_host.cpp src/menu/psx_menu_controls.cpp
                     src/third_party/imgui/backends/imgui_impl_sdl3.cpp APPEND PROPERTY COMPILE_OPTIONS
     -DSFEX_PADS_REPLACE -include "${CMAKE_CURRENT_SOURCE_DIR}/src/port/sfex_pads.h")
-# De que version es el ejecutable, para los informes de fallo.
+# Which version the executable is, for the failure reports.
 execute_process(COMMAND git log -1 --format=%h\ %cs WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     OUTPUT_VARIABLE _build OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT _build)
@@ -122,7 +122,7 @@ set_property(SOURCE src/port/sfex_crash.c APPEND PROPERTY COMPILE_DEFINITIONS "S
 
 # --- Windows ---------------------------------------------------------------------------
 if(MINGW)
-    # Icono y manifiesto. Aparte: windres no entiende las definiciones con comillas.
+    # Icon and manifest. Separate: windres does not understand definitions with quotes.
     enable_language(RC)
     file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/sfex.rc" CONTENT
 "1 ICON \"@CMAKE_CURRENT_SOURCE_DIR@/assets/icon.ico\"
@@ -132,27 +132,27 @@ if(MINGW)
     set_property(SOURCE "${CMAKE_BINARY_DIR}/sfex.rc" PROPERTY OBJECT_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.ico;${CMAKE_CURRENT_SOURCE_DIR}/assets/windows.manifest")
     target_sources(sfex2plus PRIVATE $<TARGET_OBJECTS:sfex_rc>)
-    # Los modulos traducidos pasan el limite de secciones de un .obj corriente.
+    # The translated modules go over the section limit of an ordinary .obj.
     target_compile_options(sfex2plus PRIVATE -Wa,-mbig-obj)
     target_link_libraries(sfex2plus PRIVATE advapi32 bcrypt comdlg32 shell32 winpthread)
     target_link_options(sfex2plus PRIVATE -static -Wl,--stack,67108864
-        $<$<CONFIG:Release>:-mwindows>                            # sin ventana de consola
-        # Para poner nombre a las direcciones de sfex_crash.txt y del perfil (sfex_prof.c).
+        $<$<CONFIG:Release>:-mwindows>                            # no console window
+        # To put names to the addresses in sfex_crash.txt and in the profile (sfex_prof.c).
         "-Wl,-Map=${CMAKE_BINARY_DIR}/Street_Fighter_EX2_Plus.map")
 endif()
 
-# --- Juego en red con GekkoNet (docs/NETPLAY_GEKKONET.md) ------------------------------
+# --- Online play with GekkoNet (docs/NETPLAY_GEKKONET.md) ------------------------------
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-set(NO_ASIO_BUILD ON CACHE BOOL "" FORCE)                          # el puerto lo maneja sfex_link.c
+set(NO_ASIO_BUILD ON CACHE BOOL "" FORCE)                          # sfex_link.c handles the port
 add_subdirectory(third_party/GekkoNet/GekkoLib gekkonet EXCLUDE_FROM_ALL)
 target_sources(sfex2plus PRIVATE src/net/sfex_link.c src/net/sfex_net.c
-    src/net/room/line.c src/net/room/meet.c src/net/room/room.c src/net/room/router.c)       # los mismos de KOF XI United
+    src/net/room/line.c src/net/room/meet.c src/net/room/room.c src/net/room/router.c)       # the same ones as KOF XI United
 target_include_directories(sfex2plus PRIVATE src/net src/port)
 target_link_libraries(sfex2plus PRIVATE GekkoNet)
 if(WIN32)
     target_link_libraries(sfex2plus PRIVATE ws2_32)
 endif()
-# Los dos PC tienen que correr la misma version del port.
+# Both PCs have to run the same version of the port.
 execute_process(COMMAND git rev-parse --short=10 HEAD WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     OUTPUT_VARIABLE SFEX_REV OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT SFEX_REV)

@@ -1,7 +1,7 @@
-# Street Fighter EX2 Plus (PS1, USA, SLUS-01105): lo que el traductor (psxrecomp) necesita
-# saber del disco para escribir generated/. El juego compilado no lee este archivo: sus
-# ajustes estan en src/port/sfex_options.cpp y sfex_settings.cpp.
-# [prepare_disc] lo completa tools/apply_probe.py con TU disco (build.ps1 lo corre solo).
+# Street Fighter EX2 Plus (PS1, USA, SLUS-01105): what the translator (psxrecomp) needs
+# to know about the disc to write generated/. The compiled game does not read this file: its
+# settings are in src/port/sfex_options.cpp and sfex_settings.cpp.
+# [prepare_disc] is filled in by tools/apply_probe.py with YOUR disc (build.ps1 runs it by itself).
 
 [game]
 name = "Street Fighter EX2 Plus"
@@ -17,7 +17,7 @@ disc = "disc/Street Fighter EX2 Plus (USA).cue"
 [prepare_disc]
 out_dir = "disc"
 boot_exe = "SLUS_011.05"
-# known_sizes / known_md5 / known_sha1: los escribe tools/apply_probe.py
+# known_sizes / known_md5 / known_sha1: written by tools/apply_probe.py
 bin_name = "Street Fighter EX2 Plus (USA).bin"
 cue_name = "Street Fighter EX2 Plus (USA).cue"
 known_sizes = [447124608]
@@ -28,16 +28,16 @@ known_sha1 = ["11fec42e8f588cac0f51461ea8a67969488f8f0b"]
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
-# Funciones que el port puede reemplazar (src/port/sfex_blood.c, sangre JP):
-# la chispa del golpe y el cuerpo vacio de la sangre chica (en JP 0x801670A8).
-# 0x801B6488: voz del personaje (src/port/sfex_jp_voice.c, Tiger Genocide).
-# 0x80147EF4 y 0x80135E1C: escenario de Practice (sfex_practice_stage.c).
-# 0x80133E80: clones de Shadowgeist (src/port/sfex_clones.c).
-# 0x801446EC: el juego vacia su memoria de efectos (sfex_heap.h).
-# 0x801C18A8: write de la biblioteca (guardados de Director, sfex_director.c).
+# Functions the port can replace (src/port/sfex_blood.c, JP blood):
+# the hit spark and the empty body of the small blood (in JP 0x801670A8).
+# 0x801B6488: the character's voice (src/port/sfex_jp_voice.c, Tiger Genocide).
+# 0x80147EF4 and 0x80135E1C: Practice stage (sfex_practice_stage.c).
+# 0x80133E80: Shadowgeist's clones (src/port/sfex_clones.c).
+# 0x801446EC: the game empties its effects memory (sfex_heap.h).
+# 0x801C18A8: the library's write (Director saves, sfex_director.c).
 mod_function_entry_funcs = ["0x801CAB38", "0x80145A7C", "0x80144F98", "0x801789D8", "0x801669A4", "0x801B6488", "0x80147EF4", "0x80135E1C", "0x80133E80", "0x801446EC", "0x801C18A8",
-    # En los modulos del disco (aot/overlays.json): archivos de Director en CARD,
-    # RECORD, BONUSLD y PL1F; rayos de los clones; sangre de Hayate y Shadowgeist.
+    # In the disc's modules (aot/overlays.json): Director files in CARD,
+    # RECORD, BONUSLD and PL1F; bolts of the clones; blood of Hayate and Shadowgeist.
     "0x8012597C", "0x8012598C", "0x8012599C", "0x801259AC", "0x801259DC",
     "0x80116280", "0x80116290", "0x801162A0", "0x801162B0", "0x801162E0",
     "0x800B4230", "0x800B4240", "0x800B4250", "0x800B4260", "0x800B4290",
@@ -46,12 +46,12 @@ mod_function_entry_funcs = ["0x801CAB38", "0x80145A7C", "0x80144F98", "0x801789D
     "0x80031F38", "0x80071F38", "0x80031CA0", "0x80071CA0", "0x800338E8",
     "0x800738E8",
 ]
-# Color de la sangre (US la pinta verde): justo despues de escribirlo.
-# 0x801BA050: US cambia el escenario 0x0A por el 1 (src/port/sfex_jp_stage.c).
+# Color of the blood (US paints it green): right after it is written.
+# 0x801BA050: US changes stage 0x0A to 1 (src/port/sfex_jp_stage.c).
 mod_instruction_sites = ["0x80166BC4", "0x801670E4", "0x801BA050"]
 
 [runtime]
-# Sin BIOS: el port trae su propio nucleo (src/port/sfex_kernel.c). openbios solo evita que
-# el traductor pida una de Sony.
+# No BIOS: the port brings its own core (src/port/sfex_kernel.c). openbios only keeps
+# the translator from asking for a Sony one.
 bios_hle = false
 openbios = true

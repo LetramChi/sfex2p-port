@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Pasa los datos de identidad de TU disco (probe_disc.py --json-out) a game.toml.
+"""Passes the identity data of YOUR disc (probe_disc.py --json-out) to game.toml.
 
-Solo toca estas claves y deja el resto del archivo como esta:
+It only touches these keys and leaves the rest of the file as it is:
   [game]          disc
   [prepare_disc]  bin_name, cue_name, known_sizes, known_md5, known_sha1
 
-Uso: python tools/apply_probe.py disc/probe.json [game.toml]
+Usage: python tools/apply_probe.py disc/probe.json [game.toml]
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def set_keys(text: str, section: str, values: dict) -> str:
                 lines[j] = new
                 break
         else:
-            # insertar antes de las lineas en blanco del final de la seccion
+            # insert before the blank lines at the end of the section
             k = end
             while k - 1 > start and not lines[k - 1].strip():
                 k -= 1
@@ -65,14 +65,14 @@ def main() -> int:
 
     serial = probe.get("serial", "")
     if serial != EXPECTED_SERIAL:
-        print(f"error: el disco es {serial or 'desconocido'}, se esperaba "
+        print(f"error: the disc is {serial or 'unknown'}, expected "
               f"{EXPECTED_SERIAL} (Street Fighter EX2 Plus USA)", file=sys.stderr)
         return 1
 
     tracks = int(probe.get("track_count", 0))
     if tracks <= 1:
-        print("aviso: el .cue tiene 1 sola pista. Para jugar en red conviene un "
-              "dump Redump completo (todas las pistas).", file=sys.stderr)
+        print("warning: the .cue has only 1 track. To play online it is better to use a "
+              "complete Redump dump (all the tracks).", file=sys.stderr)
 
     text = toml_path.read_text(encoding="utf-8").replace("\r\n", "\n")
     text = set_keys(text, "game", {"disc": f"disc/{probe['cue_name']}"})
@@ -83,11 +83,11 @@ def main() -> int:
         "known_md5": [probe["data_track_md5"]],
         "known_sha1": [probe["data_track_sha1"]],
     })
-    # Siempre LF (.gitattributes: *.toml eol=lf). En Windows write_text pasaria
-    # cada linea a CRLF y GitHub Desktop mostraria game.toml como modificado.
+    # Always LF (.gitattributes: *.toml eol=lf). On Windows write_text would turn
+    # each line into CRLF and GitHub Desktop would show game.toml as modified.
     with open(toml_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    print(f"game.toml actualizado ({serial}, {tracks} pista(s), "
+    print(f"game.toml updated ({serial}, {tracks} track(s), "
           f"md5 {probe['data_track_md5']})")
     return 0
 

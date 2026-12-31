@@ -1,4 +1,4 @@
-/* sfex2p-port: SHA-256 y CRC-32 (sfex_hash.c). */
+/* sfex2p-port: SHA-256 and CRC-32 (sfex_hash.c). */
 #ifndef SFEX_HASH_H
 #define SFEX_HASH_H
 #include <stddef.h>

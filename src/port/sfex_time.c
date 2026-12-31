@@ -1,13 +1,13 @@
-/* sfex2p-port: el tiempo de la consola.
+/* sfex2p-port: the console's time.
  *
- * Reemplaza psx_cycles.c de psxrecomp. El codigo del juego va sumando ciclos a
- * un solo contador. Los relojes, el envio de datos, el lector y la pantalla se
- * ponen al dia recien cuando llega el proximo aviso de alguno, o cuando el
- * juego los mira; y se hace pasando por cada aviso en su ciclo exacto, asi que
- * el resultado es el mismo que avanzar de a uno.
+ * It replaces psxrecomp's psx_cycles.c. The game's code keeps adding cycles to
+ * a single counter. The clocks, the data transfer, the reader and the screen are
+ * brought up to date only when the next notice of one of them comes, or when the
+ * game looks at them; and it is done going through each notice at its exact cycle, so
+ * the result is the same as advancing one by one.
  *
- * Aca van tambien las esperas del procesador: multiplicar, dividir y el
- * calculo 3D tardan, y el que lee el resultado antes de tiempo espera. */
+ * The processor's waits are here too: multiplying, dividing and the
+ * 3D math take time, and whoever reads the result too early waits. */
 #include <stdint.h>
 #include <string.h>
 
@@ -15,14 +15,14 @@
 #include "sfex_cpu.h"
 
 #define ANY_IRQ     0xFFFFFFFFu
-#define LONGEST_GAP 16384u               /* nunca se deja pasar mas que esto */
+#define LONGEST_GAP 16384u               /* never let more than this go by */
 
-/* --- lo que suma el codigo traducido (sfex_cpu.h) ----------------------------------- */
+/* --- what the translated code adds (sfex_cpu.h) -------------------------------------- */
 uint64_t psx_cycle_count;
-uint64_t psx_next_service_cycle;         /* 0 = hay que calcularlo */
+uint64_t psx_next_service_cycle;         /* 0 = it has to be computed */
 int      psx_in_device_service;
 
-/* La pantalla marca el paso: 60 cuadros de 263 lineas en NTSC, 50 de 314 en PAL. */
+/* The screen sets the pace: 60 frames of 263 lines in NTSC, 50 of 314 in PAL. */
 uint32_t g_psx_vblank_cycles = PSX_VBLANK_CYCLES_NTSC, g_psx_hblank_cycles = PSX_HBLANK_CYCLES_NTSC;
 static int s_pal;
 int  psx_video_timing_is_pal(void) { return s_pal; }
@@ -36,9 +36,9 @@ int  psx_video_timing_set_pal(int pal)
     return 1;
 }
 
-static uint64_t s_done;                  /* hasta aca estan al dia los dispositivos */
+static uint64_t s_done;                  /* the devices are up to date up to here */
 
-/* --- dispositivos ---------------------------------------------------------------------- */
+/* --- devices --------------------------------------------------------------------------- */
 static uint32_t next_event(void)
 {
     uint32_t best = interrupts_cycles_to_vblank(), n;
@@ -72,8 +72,8 @@ void psx_devices_service_to_now(void)
         while (psx_cycle_count < target) {
             const uint32_t left = (uint32_t)(target - psx_cycle_count), event = next_event();
             uint32_t step = event < left ? event : left;
-            /* El ciclo del aviso va solo: lo que un dispositivo deja listo en
-             * ese ciclo, el siguiente no puede contarlo desde antes. */
+            /* The cycle of the notice goes alone: what a device leaves ready on
+             * that cycle, the next one cannot count from before. */
             if (step > 1u && step == event) {
                 advance(step - 1u);
                 step = 1u;
@@ -87,7 +87,7 @@ void psx_devices_service_to_now(void)
     psx_in_device_service = 0;
 }
 
-/* El juego va a leer o escribir un registro de la consola. */
+/* The game is about to read or write a register of the console. */
 void psx_devices_mmio_sync(void)
 {
     if (s_done != psx_cycle_count) psx_devices_service_to_now();
@@ -96,7 +96,7 @@ void psx_devices_mmio_sync(void)
 
 uint64_t psx_get_cycle_count(void) { return psx_cycle_count; }
 
-/* --- esperas del procesador ---------------------------------------------------------------- */
+/* --- waits of the processor ---------------------------------------------------------------- */
 static uint32_t mult_cycles(uint32_t v)
 {
     const int zeros = __builtin_clz(v | 0x400u);
@@ -113,13 +113,13 @@ void psx_muldiv_stall(CPUState* cpu)
 {
     if (cpu->muldiv_ts_done <= psx_cycle_count) return;
     const uint32_t wait = (uint32_t)(cpu->muldiv_ts_done - psx_cycle_count);
-    if (wait == 1u) { cpu->muldiv_ts_done--; return; }          /* a un ciclo, no espera */
+    if (wait == 1u) { cpu->muldiv_ts_done--; return; }          /* one cycle away, it does not wait */
     uint8_t* const spare = &cpu->read_absorb[cpu->read_absorb_which];
-    *spare = (uint8_t)(*spare > wait ? *spare - wait : 0u);     /* gasta lo que quedaba de una lectura */
+    *spare = (uint8_t)(*spare > wait ? *spare - wait : 0u);     /* spends what was left of a read */
     psx_advance_cycles(wait);
 }
 
-/* Ciclos de cada operacion 3D, menos el de la instruccion. */
+/* Cycles of each 3D operation, minus the instruction's. */
 uint32_t psx_gte_cmd_latency(uint32_t op)
 {
     static const uint8_t k_cycles[64] = {
@@ -144,7 +144,7 @@ void psx_gte_read(CPUState* cpu, uint32_t reg)
     cpu->ld_which_t = (uint8_t)reg;
 }
 
-/* --- arranque y estados cargados --------------------------------------------------------------- */
+/* --- start and loaded states ---------------------------------------------------------------------- */
 void psx_cycles_reset_for_boot(void)
 {
     psx_next_service_cycle = 0;
@@ -153,7 +153,7 @@ void psx_cycles_reset_for_boot(void)
 }
 void psx_cycles_resync_after_restore(CPUState* cpu)
 {
-    extern int  g_boot_state_cpu_timing_restored;       /* el estado traia las esperas */
+    extern int  g_boot_state_cpu_timing_restored;       /* the state brought the waits */
     psx_next_service_cycle = 0;
     psx_in_device_service = 0;
     s_done = psx_cycle_count;
@@ -161,15 +161,15 @@ void psx_cycles_resync_after_restore(CPUState* cpu)
         cpu->gte_ts_done = cpu->muldiv_ts_done = psx_cycle_count;
         memset(cpu->read_absorb, 0, sizeof cpu->read_absorb);
         cpu->read_absorb_which = 0;
-        cpu->read_fudge = cpu->ld_which_t = 0x20u;      /* ninguna lectura pendiente */
+        cpu->read_fudge = cpu->ld_which_t = 0x20u;      /* no pending read */
         cpu->ld_absorb = 0;
     }
     g_boot_state_cpu_timing_restored = 0;
 }
 
-/* --- la memoria de instrucciones del procesador --------------------------------------- */
-/* 4 KB en 256 lineas de 4 instrucciones. Lo que ya esta en ella no cuesta; si no, se trae
- * de la memoria desde esa instruccion hasta el final de la linea. Cada casillero guarda de
- * que direccion es; el bit 1 dice que esa parte de la linea no se trajo. */
+/* --- the processor's instruction memory ----------------------------------------------- */
+/* 4 KB in 256 lines of 4 instructions. What is already in it costs nothing; if not, it is brought
+ * from memory from that instruction to the end of the line. Each slot stores which
+ * address it is; bit 1 says that that part of the line was not brought. */
 uint32_t g_psx_icache_tv[1024];
 void psx_icache_reset(void) { for (int i = 0; i < 1024; i++) g_psx_icache_tv[i] = 1u; }

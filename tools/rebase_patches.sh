@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# rebase_patches.sh - lleva la serie de patches/<sub> a un commit nuevo de upstream.
+# rebase_patches.sh - takes the series patches/<sub> to a new upstream commit.
 #
 #   tools/rebase_patches.sh start  <psxrecomp> [ref]   (ref: origin/master;
-#                                                                 "fijado" = sin actualizar)
+#                                                                 "fijado" = without updating)
 #   tools/rebase_patches.sh export <psxrecomp>
 #
-# start: crea un worktree en .rebase/<sub> en el commit fijado, convierte cada
-#        parche en un commit (mensaje = nombre del archivo) y los rebasa sobre
-#        ref. Si hay conflictos se detiene: resolverlos en .rebase/<sub>,
-#        "git add" y "git rebase --continue" ahi mismo.
-# export: escribe cada commit como patches/<sub>/<nombre>.patch, mueve el
-#        submodulo del repo al commit nuevo y borra el worktree. Despues:
-#        python tools/apply_patches.py, compilar, probar y commitear.
-# Ver docs/MAINTENANCE.md.
+# start: creates a worktree in .rebase/<sub> at the pinned commit, turns each
+#        patch into a commit (message = name of the file) and rebases them onto
+#        ref. If there are conflicts it stops: solve them in .rebase/<sub>,
+#        "git add" and "git rebase --continue" right there.
+# export: writes each commit as patches/<sub>/<name>.patch, moves the
+#        repo's submodule to the new commit and deletes the worktree. Then:
+#        python tools/apply_patches.py, build, test and commit.
+# See docs/MAINTENANCE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 mode="${1:-}"; sub="${2:-}"; ref="${3:-origin/master}"
-case "$sub" in psxrecomp) ;; *) echo "uso: $0 start|export psxrecomp [ref]" >&2; exit 2;; esac
+case "$sub" in psxrecomp) ;; *) echo "usage: $0 start|export psxrecomp [ref]" >&2; exit 2;; esac
 wt="$ROOT/.rebase/$sub"
 
 case "$mode" in
 start)
-    [ -e "$wt" ] && { echo "ya existe $wt (export o borralo con: git -C $sub worktree remove --force $wt)" >&2; exit 1; }
+    [ -e "$wt" ] && { echo "$wt already exists (export or delete it with: git -C $sub worktree remove --force $wt)" >&2; exit 1; }
     pin="$(git ls-files -s -- "$sub" | awk '{print $2}')"
     git -C "$sub" fetch -q origin
     [ "$ref" = fijado ] && ref="$pin"
@@ -40,18 +40,18 @@ start)
     git -C "$wt" checkout -q -B sfex-topics
     echo "$target" > "$ROOT/.rebase/$sub.target"
     if git -C "$wt" rebase -q "$target"; then
-        echo "Rebase sin conflictos. Revisa y luego: $0 export $sub"
+        echo "Rebase without conflicts. Check and then: $0 export $sub"
     else
         echo
-        echo "Conflictos: resuelvelos en $wt, git add, git rebase --continue;"
-        echo "al terminar: $0 export $sub"
+        echo "Conflicts: solve them in $wt, git add, git rebase --continue;"
+        echo "when done: $0 export $sub"
         exit 1
     fi
     ;;
 export)
-    [ -d "$wt" ] || { echo "no hay $wt (corre start primero)" >&2; exit 1; }
-    git -C "$wt" status --porcelain | grep -q . && { echo "el worktree tiene cambios sin commitear" >&2; exit 1; }
-    [ -d "$wt/.git/rebase-merge" ] || [ -d "$(git -C "$wt" rev-parse --git-dir)/rebase-merge" ] && { echo "el rebase no termino" >&2; exit 1; }
+    [ -d "$wt" ] || { echo "$wt does not exist (run start first)" >&2; exit 1; }
+    git -C "$wt" status --porcelain | grep -q . && { echo "the worktree has uncommitted changes" >&2; exit 1; }
+    [ -d "$wt/.git/rebase-merge" ] || [ -d "$(git -C "$wt" rev-parse --git-dir)/rebase-merge" ] && { echo "the rebase did not finish" >&2; exit 1; }
     target="$(cat "$ROOT/.rebase/$sub.target")"
     git rm -q --cached "patches/$sub/"*.patch 2>/dev/null || true
     rm -f "patches/$sub/"*.patch
@@ -65,7 +65,7 @@ export)
     git -C "$sub" branch -q -D sfex-topics 2>/dev/null || true
     rm -f "$ROOT/.rebase/$sub.target"
     git update-index --cacheinfo "160000,$target,$sub"
-    echo "Submodulo $sub fijado en ${target:0:8}. Ahora: python tools/apply_patches.py"
+    echo "Submodule $sub pinned at ${target:0:8}. Now: python tools/apply_patches.py"
     ;;
-*) echo "uso: $0 start|export psxrecomp [ref]" >&2; exit 2;;
+*) echo "usage: $0 start|export psxrecomp [ref]" >&2; exit 2;;
 esac

@@ -1,10 +1,10 @@
-/* Banco de la GPU: el codigo grafico del port (gpu.c, dibujo por software) con
- * la lista de dibujos de un savestate. build.sh lo compila, ver.py dibuja. */
+/* Bench of the GPU: the port's graphics code (gpu.c, software drawing) with
+ * the drawing list of a savestate. build.sh compiles it, ver.py draws. */
 #include <stdint.h>
 #include <string.h>
 void gpu_init(void);void gpu_write_gp0(uint32_t);void gr_vram_transfer_in(int,int,int,int,const uint16_t*);void gr_vram_transfer_out(int,int,int,int,uint16_t*);
 void gpu_set_reveal_top_rows(int,int,int,int);
-/* env[8]: palabras E1..E6 antes de la lista */
+/* env[8]: words E1..E6 before the list */
 void t_run(const uint8_t*ram,const uint16_t*vram,uint32_t head,int buf,int rows,uint16_t*out){
  static int once;if(!once){gpu_init();once=1;}
  gpu_set_reveal_top_rows(12,252,216,rows);

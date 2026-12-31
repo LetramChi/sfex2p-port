@@ -1,5 +1,5 @@
-/* sfex2p-port: las teclas (keybinds.ini). Viene de psx_keybinds.c de psxrecomp, con su
- * misma licencia; aqui solo cambia el texto que se escribe en el archivo. */
+/* sfex2p-port: the keys (keybinds.ini). It comes from psxrecomp's psx_keybinds.c, with its
+ * same license; only the text written in the file changes here. */
 /*
  * psx_keybinds.c — configurable keyboard -> DualShock keybinds, INI-driven.
  *

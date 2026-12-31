@@ -1,4 +1,4 @@
-/* sfex2p-port: lo poco que otros esperan de partes de la consola que este juego no usa.
+/* sfex2p-port: the little that others expect from parts of the console this game does not use.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -6,17 +6,17 @@
 
 #include "sfex_cpu.h"
 
-/* --- para informes y para el codigo traducido --------------------------------- */
-uint64_t          s_frame_count;                 /* lo avanza el bucle principal */
+/* --- for reports and for the translated code --------------------------------- */
+uint64_t          s_frame_count;                 /* the main loop advances it */
 CPUState*         debug_cpu_ptr;                 /* sfex_crash.c */
-volatile uint32_t g_psx_last_fn_entry;           /* donde estaba el juego; sfex_crash.c */
+volatile uint32_t g_psx_last_fn_entry;           /* where the game was; sfex_crash.c */
 uint32_t          g_debug_last_store_pc;
-int               g_psx_cps_mode;                /* lo pone generated/SLUS_011.05_dispatch.c; nadie lo mira */
+int               g_psx_cps_mode;                /* set by generated/SLUS_011.05_dispatch.c; nobody looks at it */
 
-/* --- video de la consola (MDEC) --------------------------------------------- */
-/* El chip en reposo. Su seccion en savestates, repeticiones y comprobaciones de
- * red se conserva igual, byte por byte: los archivos anteriores siguen sirviendo
- * y los nuevos abren en una version anterior. */
+/* --- the console's video (MDEC) --------------------------------------------- */
+/* The chip at rest. Its section in savestates, replays and online
+ * checks is kept the same, byte for byte: earlier files are still good
+ * and new ones open in an earlier version. */
 enum {
     MD_BYTES = 4 + 14 * 4 + 8 + 64 + 64 + 128 + 4 + 4 + 8,
     MD_STATUS = 4 + 2 * 4,              /* last_status */
@@ -45,13 +45,13 @@ void mdec_init(void)
     memset(s_md, 0, sizeof s_md);
     md_idle();
     memset(s_md + MD_QUANT, 1, 128);
-    memset(s_md + MD_AGE, 0xFF, 8);     /* nunca decodifico */
+    memset(s_md + MD_AGE, 0xFF, 8);     /* never decoded */
 }
 uint32_t mdec_snapshot_bytes(void) { return MD_BYTES; }
 void     mdec_snapshot_write(uint8_t* p) { if (p) memcpy(p, s_md, MD_BYTES); }
 int mdec_snapshot_validate(const uint8_t* p, uint32_t len)
 {
-    /* Sin datos en transito: este juego nunca los tiene. */
+    /* No data in transit: this game never has any. */
     return p && len >= MD_BYTES && (md_get(p, 0) == 2u || md_get(p, 0) == 1u) &&
            !md_get(p, MD_COUNTS) && !md_get(p, MD_COUNTS + 4);
 }

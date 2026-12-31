@@ -66,5 +66,5 @@ python tools/make_portable.py build-release
 | Message | What to do |
 |---|---|
 | `The game is still open` | Close the game and try again |
-| `No encuentro MSYS2` (MSYS2 not found) | Install it in `C:\msys64` or use `-Msys` |
+| `MSYS2 not found` | Install it in `C:\msys64` or use `-Msys` |
 | `building needs the .cue with its .bin files` | Build from the `.cue`, not from the `.chd` |

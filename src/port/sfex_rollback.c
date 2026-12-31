@@ -1,14 +1,14 @@
-/* sfex2p-port: volver atras unos cuadros y jugarlos de nuevo.
+/* sfex2p-port: going back some frames and playing them again.
  *
- * Un cuadro va de un fin de cuadro (gpu_vblank_tick) al siguiente. Se guarda en el primer
- * punto entre dos bloques de codigo, ya con los botones de ese cuadro leidos; volver ahi y
- * seguir usa los del cuadro que viene.
+ * A frame goes from one end of frame (gpu_vblank_tick) to the next. It is saved at the first
+ * point between two blocks of code, with that frame's buttons already read; going back there and
+ * continuing uses those of the frame that comes next.
  *
- * Guardar: la memoria del juego (2 MB), la de sonido (512 KB) y las texturas y paletas van en
- * paginas de 4 KB y solo se copian las que cambiaron desde el guardado anterior; el resto se
- * comparte entre momentos. Lo demas (procesador, relojes, chips) son unos KB y se copia
- * entero. Las dos pantallas de la memoria de video no se guardan: el juego las dibuja de
- * nuevo en cada cuadro. */
+ * Saving: the game's memory (2 MB), the sound's (512 KB) and the textures and palettes go in
+ * 4 KB pages and only those that changed since the previous save are copied; the rest is
+ * shared between moments. Everything else (processor, clocks, chips) is a few KB and is copied
+ * whole. The two screens in video memory are not saved: the game draws them
+ * again on each frame. */
 #include "sfex_rollback.h"
 
 #include "sfex_console.h"
@@ -35,19 +35,19 @@ extern uint8_t* spu_get_ram_ptr(void);
 
 int g_sfex_resimulating;
 
-/* --- los momentos guardados ------------------------------------------------------------------ */
+/* --- the saved moments ---------------------------------------------------------------------- */
 #define PAGE      4096u
 #define RAM_PAGES (0x200000u / PAGE)
 #define TEX_PAGE  (RAM_PAGES + 0x80000u / PAGE)
 #define PAGES     (TEX_PAGE + 0x100000u / PAGE)
 #define SLOTS     (SFEX_ROLLBACK_MOST + 2)
-#define CHUNK     1024u                   /* las copias se piden de a 4 MB, cuando hacen falta */
-#define CHUNKS    48u                     /* 192 MB: solo se llega al ver repeticiones largas */
+#define CHUNK     1024u                   /* the copies are requested 4 MB at a time, when needed */
+#define CHUNKS    48u                     /* 192 MB: only reached when watching long replays */
 #define COPIES    (CHUNK * CHUNKS)
 
 static uint8_t* s_chunk[CHUNKS];
 static uint32_t s_chunks;
-static uint32_t s_sum[COPIES];            /* de cada copia, para comparar con el otro PC */
+static uint32_t s_sum[COPIES];            /* of each copy, to compare with the other PC */
 static uint16_t s_uses[COPIES];
 static uint16_t s_free[COPIES];
 static uint32_t s_free_n;
@@ -55,11 +55,11 @@ static uint8_t* copy_at(uint32_t c) { return s_chunk[c / CHUNK] + (size_t)(c % C
 typedef struct { uint16_t page[PAGES]; uint8_t* rest; size_t cap, len; int full; } Moment;
 _Static_assert(SFEX_WIDE_MOMENTS == SLOTS, "sfex_wide.h");
 static Moment    s_moment[SLOTS];
-static const Moment* s_last;              /* contra este se compara al guardar */
+static const Moment* s_last;              /* saving compares against this one */
 
-/* Texturas y paletas: copia de lo que el juego subio, para no leersela a la tarjeta. */
-static uint16_t s_tex[512][1024], s_shown[512][1024];    /* la del juego; la que tiene la tarjeta */
-static uint8_t  s_tex_new[256], s_tex_late[256];         /* paginas (2 filas) sin guardar; sin subir */
+/* Textures and palettes: copy of what the game uploaded, so as not to read it from the card. */
+static uint16_t s_tex[512][1024], s_shown[512][1024];    /* the game's; the one the card has */
+static uint8_t  s_tex_new[256], s_tex_late[256];         /* pages (2 rows) not saved; not uploaded */
 
 static uint8_t* page_at(uint32_t p)
 {
@@ -69,7 +69,7 @@ static uint8_t* page_at(uint32_t p)
 }
 static int ready(void)
 {
-    while (s_free_n < PAGES) {            /* lo mas que puede pedir un momento */
+    while (s_free_n < PAGES) {            /* the most a moment can ask for */
         if (s_chunks == CHUNKS || !(s_chunk[s_chunks] = malloc((size_t)CHUNK * PAGE))) return 0;
         for (uint32_t i = CHUNK; i--;) s_free[s_free_n++] = (uint16_t)(s_chunks * CHUNK + i);
         s_chunks++;
@@ -84,7 +84,7 @@ static uint32_t sum_page(const uint8_t* p)
 }
 static void drop(uint16_t copy) { if (!--s_uses[copy]) s_free[s_free_n++] = copy; }
 
-/* Devuelve cuantas paginas copio, o -1. */
+/* Returns how many pages it copied, or -1. */
 static int save(Moment* m, const CPUState* cpu)
 {
     uint16_t old[PAGES];
@@ -130,9 +130,9 @@ static int load(const Moment* m, CPUState* cpu)
     return 1;
 }
 
-/* --- jugar de nuevo sin dibujar ----------------------------------------------------------------
- * s_live anota lo que el juego sube y se lo pasa a quien dibuja; s_quiet solo lo anota, y al
- * volver a dibujar se sube junto lo que quedo distinto. */
+/* --- playing again without drawing --------------------------------------------------------------
+ * s_live writes down what the game uploads and passes it to whoever draws; s_quiet only writes it down, and on
+ * drawing again what ended up different is uploaded together. */
 static const SfexDraw* s_real;
 static SfexDraw s_live, s_quiet;
 static struct { uint32_t frames, puts, copies, late, odd; } s_video;
@@ -159,28 +159,28 @@ static void note_fill(int x, int y, int w, int h, uint16_t v, int late)
 static void note_copy(int sx, int sy, int dx, int dy, int w, int h, int late)
 {
     if (in_picture(dx, dy)) return;
-    if (in_picture(sx, sy)) { s_video.odd++; return; }           /* un pedazo de pantalla como textura */
+    if (in_picture(sx, sy)) { s_video.odd++; return; }           /* a piece of the screen as a texture */
     uint16_t line[1024];
     for (int r = 0; r < h; r++) {
         for (int c = 0; c < w && c < 1024; c++) line[c] = s_tex[(sy + r) & 511][(sx + c) & 1023];
         for (int c = 0; c < w && c < 1024; c++) set_tex(dx + c, dy + r, line[c], late);
     }
 }
-static uint32_t s_live_puts;               /* subidas del juego a la tarjeta */
+static uint32_t s_live_puts;               /* the game's uploads to the card */
 static void live_put(int x, int y, int w, int h, const uint16_t* p) { s_live_puts++; s_real->put(x, y, w, h, p); note_put(x, y, w, h, p); }
 static void live_fill(int x, int y, int w, int h, uint16_t c) { s_real->fill(x, y, w, h, c); note_fill(x, y, w, h, c, 0); }
 static void live_copy(int sx, int sy, int dx, int dy, int w, int h) { s_real->copy(sx, sy, dx, dy, w, h); note_copy(sx, sy, dx, dy, w, h, 0); }
 
-/* Las subidas si se hacen: son pocas, y sfex_gpu.c ya las escribio en su memoria de video. */
+/* Uploads are done: they are few, and sfex_gpu.c already wrote them in its video memory. */
 static void quiet_put(int x, int y, int w, int h, const uint16_t* p) { s_video.puts++; live_put(x, y, w, h, p); }
 static void quiet_fill(int x, int y, int w, int h, uint16_t c) { note_fill(x, y, w, h, c, 1); }
 static void quiet_copy(int sx, int sy, int dx, int dy, int w, int h) { s_video.copies++; note_copy(sx, sy, dx, dy, w, h, 1); }
-/* El juego tambien dibuja sobre las paletas: las oscurece con un rectangulo que resta. */
+/* The game also draws over the palettes: it darkens them with a rectangle that subtracts. */
 static int s_area[4] = { 0, 0, 1023, 511 }, s_semi, s_mode, s_mask_set, s_mask_check;
 static void set_area(int a, int b, int c, int d) { s_area[0] = a; s_area[1] = b; s_area[2] = c; s_area[3] = d; s_real->set_area(a, b, c, d); }
 static void set_semi(int on, int mode) { s_semi = on; s_mode = mode; s_real->set_semi(on, mode); }
 static void set_mask(int set, int check) { s_mask_set = set; s_mask_check = check; s_real->set_mask(set, check); }
-static int touches_tex(int x0, int y0, int x1, int y1)       /* cae fuera de las dos pantallas? */
+static int touches_tex(int x0, int y0, int x1, int y1)       /* does it fall outside the two screens? */
 {
     if (s_area[2] < 512 && s_area[3] < 480) return 0;
     if (x0 < s_area[0]) x0 = s_area[0];
@@ -221,8 +221,8 @@ static void quiet_tex_rect(int x, int y, int w, int h, int a, int b, int c, int 
 { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)i; (void)r; s_video.odd += touches_tex(x, y, x + w - 1, y + h - 1); }
 static void quiet_line(int a, int b, uint16_t c, int d, int e, uint16_t f, int s) { (void)c; (void)f; (void)s; s_video.odd += touches_tex(a < d ? a : d, b < e ? b : e, a > d ? a : d, b > e ? b : e); }
 
-static uint16_t quiet_read(int x, int y) { return in_picture(x, y) ? s_real->read(x, y) : s_tex[y & 511][x & 1023]; }   /* la tarjeta va adelantada */
-static void follow_video(void)            /* desde ahora se anota lo que sube el juego */
+static uint16_t quiet_read(int x, int y) { return in_picture(x, y) ? s_real->read(x, y) : s_tex[y & 511][x & 1023]; }   /* the card is ahead */
+static void follow_video(void)            /* from now on what the game uploads is written down */
 {
     if (s_real) return;
     s_real = sfex_draw;
@@ -263,7 +263,7 @@ static void drawing(int on)
     }
 }
 
-/* --- lo que usa el juego en red (src/net/sfex_net.c) ----------------------------------------------- */
+/* --- what online play uses (src/net/sfex_net.c) ---------------------------------------------------- */
 int sfex_moment_save(uint32_t slot, const CPUState* cpu, unsigned* sum)
 {
     Moment* const m = &s_moment[slot % SLOTS];
@@ -288,34 +288,34 @@ void sfex_moment_live(void)
     drawing(1);
 }
 
-static int s_rw_on;                       /* rebobinar: mas abajo */
+static int s_rw_on;                       /* rewinding: further down */
 
-/* --- la prueba ----------------------------------------------------------------------------------- */
+/* --- the test ------------------------------------------------------------------------------------ */
 typedef struct { uint16_t buttons[2]; uint8_t sticks[2][4]; } Pads;
 enum { LIVE, WRONG, AGAIN };
-enum { PAUSE = 30 };                      /* cuadros entre dos vueltas de --rollback-test */
+enum { PAUSE = 30 };                      /* frames between two trips back of --rollback-test */
 
-static int      s_back, s_every;          /* cuantos cuadros; en todos los cuadros */
+static int      s_back, s_every;          /* how many frames; on every frame */
 static int      s_phase, s_due, s_left;
-static uint32_t s_now;                    /* cuadro del juego */
-static uint32_t s_end;                    /* donde estaba antes de volver */
+static uint32_t s_now;                    /* frame of the game */
+static uint32_t s_end;                    /* where it was before going back */
 static uint32_t s_wait;
-static uint32_t s_history;                /* cuantos cuadros seguidos hay guardados */
+static uint32_t s_history;                /* how many frames in a row are saved */
 static Pads     s_pads[SLOTS];
 static uint32_t s_random = 0x5FE2B105u;
 static uint32_t s_tests, s_bad, s_logged;
 
 typedef struct { double sum, most; uint32_t n; } Time;
 static Time     s_game, s_whole, s_work, s_save, s_load, s_resume, s_sim, s_edge, s_total;
-static uint64_t s_polygons;               /* incluye los que se repiten sin dibujar */
+static uint64_t s_polygons;               /* includes those repeated without drawing */
 static uint64_t s_pages, s_t_edge, s_t_sim, s_t_total, s_t_frame, s_t_resume;
 static double   s_disc_at, s_disc_most;
 static uint32_t s_put_pauses, s_fetch_pauses, s_show_pauses, s_puts_seen;
 static double   s_slept_at, s_show_at, s_fetch_at;
 static Time     s_slept, s_show, s_fetch;
-static uint32_t s_pauses, s_disc_pauses;  /* cuadros de mas de 50 ms; los que esperaban al disco */
+static uint32_t s_pauses, s_disc_pauses;  /* frames over 50 ms; those that were waiting for the disk */
 static double   s_disc_sum;
-static double   s_save_last, s_check, s_spent;                  /* de la medicion misma: no cuenta */
+static double   s_save_last, s_check, s_spent;                  /* from the measurement itself: does not count */
 static uint32_t s_frames, s_no_edge, s_slow, s_rest_len;
 
 static uint64_t clock_now(void) { return SDL_GetPerformanceCounter(); }
@@ -334,7 +334,7 @@ static void give_pads(const Pads* p)
 }
 static uint32_t dice(void) { s_random ^= s_random << 13; s_random ^= s_random >> 17; return s_random ^= s_random << 5; }
 
-/* Que cambio entre lo que hay y lo guardado: pagina de memoria o bloque del resto. */
+/* What changed between what is there and what was saved: page of memory or block of the rest. */
 static int differs(const Moment* m, const CPUState* cpu, uint32_t frame)
 {
     static uint8_t* rest;
@@ -352,16 +352,16 @@ static int differs(const Moment* m, const CPUState* cpu, uint32_t frame)
         while (now[at] == was[at]) at++;
         const size_t n = strlen(where);
         if (n < sizeof where - 48)
-            snprintf(where + n, sizeof where - n, " %s %05X(%02X era %02X)", p < RAM_PAGES ? "ram" : p < TEX_PAGE ? "sonido" : "textura",
+            snprintf(where + n, sizeof where - n, " %s %05X(%02X was %02X)", p < RAM_PAGES ? "ram" : p < TEX_PAGE ? "sound" : "texture",
                      (p < RAM_PAGES ? p : p < TEX_PAGE ? p - RAM_PAGES : p - TEX_PAGE) * PAGE + at, now[at], was[at]);
     }
-    if (sfex_wide_moment_differs((int)(m - s_moment))) { bad = 1; snprintf(where + strlen(where), sizeof where - strlen(where), " medidor"); }
-    if (bad && s_logged++ < 40) sfex_logf("rollback: DISTINTO en el cuadro %u (vuelta de %d):%s\n", frame, s_back, where);
+    if (sfex_wide_moment_differs((int)(m - s_moment))) { bad = 1; snprintf(where + strlen(where), sizeof where - strlen(where), " meter"); }
+    if (bad && s_logged++ < 40) sfex_logf("rollback: DIFFERENT at frame %u (trip back of %d):%s\n", frame, s_back, where);
     return bad;
 }
 
-/* Las peores, en orden de cuadro: si dos corridas de la misma pelea paran en los mismos, es el
- * juego; si no, el PC. */
+/* The worst ones, in frame order: if two runs of the same fight stop at the same ones, it is the
+ * game; if not, the PC. */
 enum { WORST = 60 };
 typedef struct { uint32_t frame; double ms, disc, show, fetch, slept; uint32_t puts, faults; float save; double back; } Pause;
 static Pause  s_worst[WORST];
@@ -371,7 +371,7 @@ static int by_frame(const void* a, const void* b) { const Pause *x = a, *y = b; 
 static void write_worst(FILE* f)
 {
     qsort(s_worst, WORST, sizeof *s_worst, by_frame);
-    fputs("  pausas (cuadro: ms [de eso: d disco, m mostrar, t traer, e espera, v volver atras; s subidas; p paginas de memoria traidas]):", f);
+    fputs("  pauses (frame: ms [of that: d disk, m show, t fetch, e wait, v go back; s uploads; p pages of memory brought in]):", f);
     for (int i = 0, n = 0; i < WORST; i++) {
         const Pause* const p = &s_worst[i];
         if (p->ms <= 0) continue;
@@ -411,8 +411,8 @@ static const char* power(void)
     int percent = -1;
     static char text[40];
     const SDL_PowerState state = SDL_GetPowerInfo(NULL, &percent);
-    if (state != SDL_POWERSTATE_ON_BATTERY) return "con corriente";
-    snprintf(text, sizeof text, "con BATERIA (%d%%)", percent);
+    if (state != SDL_POWERSTATE_ON_BATTERY) return "plugged in";
+    snprintf(text, sizeof text, "on BATTERY (%d%%)", percent);
     return text;
 }
 static void start_over(void)
@@ -428,20 +428,20 @@ static void start_over(void)
     s_pages = s_polygons = 0;
     s_tests = s_bad = s_frames = s_no_edge = s_slow = 0;
 }
-/* Al registro y, agregado al final, a rollback-result.txt al lado del ejecutable. */
+/* To the log and, added at the end, to rollback-result.txt next to the executable. */
 void sfex_rollback_report(void)
 {
     if (!s_back || !s_frames) return;
     char text[2100];
     snprintf(text, sizeof text,
-             "rollback %d%s, escenario %d: %u cuadros, %u vueltas, %u distintas, %u sin punto para guardar\n"
-             "  trabajo por cuadro %.2f ms (max %.1f) | cuadro completo %.2f ms (max %.1f), %u de mas de 20 ms\n"
-             "  juego %.2f ms (max %.1f) | vuelta completa %.2f ms (max %.1f) | re-simular un cuadro %.2f ms (max %.1f)\n"
-             "  guardar %.3f ms (max %.2f), %.0f paginas + %u KB | volver %.3f ms (max %.2f)\n"
-             "  al re-simular: %u cuadros, %u subidas, %u copias, %u filas repuestas, %u dibujos sobre texturas\n"
-             "  dibujos por cuadro: %.0f | pausas de mas de 50 ms: %u, por el disco: %u | disco: %.0f ms en total, max %.1f\n"
-             "  mostrar %.2f ms (max %.1f) | traer de la tarjeta %.2f ms (max %.1f) | espera libre %.2f ms | pausas: %u con subida, %u trayendo, %u mostrando | %s\n",
-             s_back, s_every ? " en todos los cuadros" : " cada tanto", sfex_test_stage, s_frames, s_tests, s_bad, s_no_edge,
+             "rollback %d%s, stage %d: %u frames, %u trips back, %u different, %u without a point to save\n"
+             "  work per frame %.2f ms (max %.1f) | whole frame %.2f ms (max %.1f), %u over 20 ms\n"
+             "  game %.2f ms (max %.1f) | whole trip back %.2f ms (max %.1f) | re-simulating a frame %.2f ms (max %.1f)\n"
+             "  saving %.3f ms (max %.2f), %.0f pages + %u KB | going back %.3f ms (max %.2f)\n"
+             "  when re-simulating: %u frames, %u uploads, %u copies, %u rows put back, %u drawings over textures\n"
+             "  drawings per frame: %.0f | pauses over 50 ms: %u, because of the disk: %u | disk: %.0f ms in total, max %.1f\n"
+             "  showing %.2f ms (max %.1f) | fetching from the card %.2f ms (max %.1f) | free wait %.2f ms | pauses: %u with an upload, %u fetching, %u showing | %s\n",
+             s_back, s_every ? " on every frame" : " every so often", sfex_test_stage, s_frames, s_tests, s_bad, s_no_edge,
              mean(&s_work), s_work.most, mean(&s_whole), s_whole.most, s_slow,
              mean(&s_game), s_game.most, mean(&s_total), s_total.most, mean(&s_sim), s_sim.most,
              mean(&s_save), s_save.most, s_save.n ? (double)s_pages / s_save.n : 0.0, s_rest_len / 1024u, mean(&s_load), s_load.most,
@@ -461,7 +461,7 @@ int sfex_rollback_frame_begin(void)
     if (s_rw_on) return rewind_again();
     if (sfex_net_on()) { if (g_sfex_resimulating) sfex_net_tick(); return 0; }
     if (!s_back) return 0;
-    if (g_sfex_resimulating) {            /* aca no hay programa: solo los botones */
+    if (g_sfex_resimulating) {            /* there is no program here: only the buttons */
         add(&s_sim, ms_since(s_t_sim) - s_spent);
         s_spent = 0;
         s_t_sim = clock_now();
@@ -469,7 +469,7 @@ int sfex_rollback_frame_begin(void)
         s_now++;
         if (s_phase == WRONG) {
             Pads p = s_pads[s_now % SLOTS];
-            for (int i = 0; i < 2; i++) p.buttons[i] = (uint16_t)(dice() | dice() | 0x0909u);   /* sin START ni SELECT */
+            for (int i = 0; i < 2; i++) p.buttons[i] = (uint16_t)(dice() | dice() | 0x0909u);   /* without START or SELECT */
             give_pads(&p);
         } else give_pads(&s_pads[s_now % SLOTS]);
         s_due = 1;
@@ -493,7 +493,7 @@ void sfex_rollback_frame_end(void)
     if (s_rw_on) { rewind_frame(); return; }
     if (sfex_net_on()) { sfex_net_tick(); return; }
     if (!s_back || g_sfex_resimulating) return;
-    if (replay_session_state() == REPLAY_PLAYING && !s_replay) { s_replay = 1; start_over(); sfex_stall_watch(); }      /* antes solo hubo menus */
+    if (replay_session_state() == REPLAY_PLAYING && !s_replay) { s_replay = 1; start_over(); sfex_stall_watch(); }      /* there were only menus before */
     if (s_due) { s_no_edge++; s_history = 0; }
     if (s_t_frame) { const double ms = ms_since(s_t_frame); add(&s_whole, ms); s_slow += ms > 20.0; note_disc(ms); }
     s_t_frame = s_t_edge = clock_now();
@@ -508,7 +508,7 @@ void sfex_rollback_frame_end(void)
     s_drawn = draw;
 }
 
-static int s_demo;                        /* cuadros que faltan de la demo: 600 de carga y 1500 medidos */
+static int s_demo;                        /* frames left of the demo: 600 of loading and 1500 measured */
 void sfex_rollback_fight(void) { if (!s_demo && !sfex_replay_playing()) s_demo = 2100; }
 static void demo_frame(void)
 {
@@ -523,10 +523,10 @@ static void go_back(CPUState* cpu, uint32_t to)
 {
     g_sfex_resimulating = 1;
     const uint64_t t = clock_now();
-    if (!load(moment(to), cpu)) { sfex_logf("rollback: no se pudo volver al cuadro %u\n", to); g_sfex_resimulating = 0; s_phase = LIVE; s_back = 0; return; }
+    if (!load(moment(to), cpu)) { sfex_logf("rollback: could not go back to frame %u\n", to); g_sfex_resimulating = 0; s_phase = LIVE; s_back = 0; return; }
     drawing(0);
     add(&s_load, ms_since(t));
-    give_pads(&s_pads[to % SLOTS]);       /* el juego los lee recien despues de este punto */
+    give_pads(&s_pads[to % SLOTS]);       /* the game reads them only after this point */
     s_now = to;
     s_due = 0;
     s_t_resume = clock_now();
@@ -535,7 +535,7 @@ static void go_back(CPUState* cpu, uint32_t to)
 static void poll(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t))
 {
     (void)can_resume;
-    if (s_t_resume) {                     /* recien volvio */
+    if (s_t_resume) {                     /* just went back */
         add(&s_resume, ms_since(s_t_resume));
         s_t_resume = 0;
         s_t_sim = clock_now();
@@ -551,10 +551,10 @@ static void poll(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t))
         follow_video();
         const int copied = save(moment(s_now), &at);
         const double ms = ms_since(t0);
-        if (copied < 0) { sfex_logf("rollback: no se pudo guardar\n"); s_back = 0; return; }
+        if (copied < 0) { sfex_logf("rollback: could not save\n"); s_back = 0; return; }
         s_pages += (uint32_t)copied;
         s_rest_len = (uint32_t)moment(s_now)->len;
-        if (s_history) add(&s_save, ms);  /* el primero copia todo */
+        if (s_history) add(&s_save, ms);  /* the first one copies everything */
         s_history++;
         s_spent += s_save_last = ms;
         if (s_history <= (uint32_t)s_back || (!s_every && ++s_wait < PAUSE + (uint32_t)s_back)) return;
@@ -575,7 +575,7 @@ static void poll(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t))
         return;
     }
     const int last = !s_left;
-    if (!last && s_every) { save(moment(s_now), &at); return; }        /* como en la red */
+    if (!last && s_every) { save(moment(s_now), &at); return; }        /* as online */
     if (last || !s_every) {
         if (last) add(&s_total, s_back_last = ms_since(s_t_total));
         const uint64_t t1 = clock_now();
@@ -598,15 +598,15 @@ void sfex_rollback_test(int frames, int every_frame)
     s_back = frames;
     s_every = every_frame;
     g_sfex_state_probe = &k_probe;
-    sfex_logf("rollback: prueba de %d cuadros%s\n", frames, every_frame ? ", en todos los cuadros" : "");
+    sfex_logf("rollback: test of %d frames%s\n", frames, every_frame ? ", on every frame" : "");
 }
 
-/* --- rebobinar una repeticion ---------------------------------------------------------------------
- * Mientras se ve, se guarda un punto cada KEY_EVERY cuadros. Para ir a un cuadro se vuelve al punto
- * anterior y se juega hasta ahi con los botones de la cinta, sin imagen ni sonido; los ultimos se
- * dibujan, porque las dos pantallas no se guardan. Como la pelea sale siempre igual, los puntos de
- * mas adelante siguen sirviendo. Si se acaba el lugar se suelta uno de cada dos de los viejos: se
- * llega igual, jugando mas cuadros. `at` es la posicion de la cinta (replay_session_position). */
+/* --- rewinding a replay ---------------------------------------------------------------------------
+ * While it is being watched, a point is saved every KEY_EVERY frames. To go to a frame it goes back to the point
+ * before it and plays up to there with the tape's buttons, without picture or sound; the last ones are
+ * drawn, because the two screens are not saved. Since the fight always comes out the same, the points
+ * further ahead are still good. If the room runs out, one of every two old ones is released: it gets
+ * there anyway, playing more frames. `at` is the position in the tape (replay_session_position). */
 enum { KEY_EVERY = 15, KEY_MOST = 2400, KEY_DRAW = 4, KEY_RECENT = 16 };
 #define NO_FRAME UINT32_MAX
 typedef struct { uint32_t at; void* look; Moment m; } Key;
@@ -615,7 +615,7 @@ static uint32_t s_keys, s_rw_frames;
 static uint32_t s_rw_want = NO_FRAME, s_rw_target;
 static int      s_rw_due, s_rw_drawing, s_rw_landing, s_rw_test, s_rw_jumps;
 static uint32_t s_rw_most_keys;
-static Pads*    s_rw_pads;                /* los de cada cuadro de la cinta */
+static Pads*    s_rw_pads;                /* those of each frame of the tape */
 static Time     s_rw_time;
 
 static void free_key(Key* k)
@@ -628,7 +628,7 @@ static void free_key(Key* k)
 }
 static void thin_keys(void)
 {
-    uint32_t n = 1;                       /* el primero queda: es el inicio */
+    uint32_t n = 1;                       /* the first one stays: it is the start */
     if (s_keys <= KEY_RECENT + 2u) return;
     const uint32_t old = s_keys - KEY_RECENT;
     for (uint32_t i = 1; i < s_keys; i++) {
@@ -667,7 +667,7 @@ static void rewind_poll(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t))
     s_rw_want = NO_FRAME;
     while (i > 1 && s_key[i - 1]->at + KEY_DRAW > s_rw_target) i--;
     Key* const k = s_key[i - 1];
-    if (!load(&k->m, cpu)) { sfex_logf("repeticion: no se pudo volver al cuadro %u\n", (unsigned)k->at); return; }
+    if (!load(&k->m, cpu)) { sfex_logf("replay: could not go back to frame %u\n", (unsigned)k->at); return; }
     replay_session_go_to(k->at);
     sfex_wide_look_load(k->look);
     give_pads(&s_rw_pads[k->at - 1u]);
@@ -679,7 +679,7 @@ static void rewind_poll(CPUState* cpu, uint32_t pc, int (*can_resume)(uint32_t))
 }
 static const SfexStateProbe k_rewind = { rewind_due, rewind_poll };
 
-/* Fin de un cuadro. 1: es uno de los que no se muestran. */
+/* End of a frame. 1: it is one of those not shown. */
 static int rewind_again(void)
 {
     if (!g_sfex_resimulating) return 0;
@@ -687,7 +687,7 @@ static int rewind_again(void)
     replay_session_go_to(at + 1u);
     give_pads(&s_rw_pads[at]);
     if (!s_rw_drawing && at + 1u + KEY_DRAW >= s_rw_target) { s_rw_drawing = 1; drawing(1); }
-    if (at + 1u >= s_rw_target) {         /* el que viene ya se muestra */
+    if (at + 1u >= s_rw_target) {         /* the next one is already shown */
         g_sfex_resimulating = 0;
         add(&s_rw_time, ms_since(s_t_total));
         if (psx_host_pause_depth() > 0) psx_host_pause_step();
@@ -699,7 +699,7 @@ static void rewind_frame(void)
     const uint32_t at = replay_session_position();
     if (s_rw_want == NO_FRAME) {
         s_rw_landing = 0;
-        if (replay_session_seat() >= 0 || !at || at > s_rw_frames) return;    /* TAKE OVER: ya no es la cinta */
+        if (replay_session_seat() >= 0 || !at || at > s_rw_frames) return;    /* TAKE OVER: it is no longer the tape */
         read_pads(&s_rw_pads[at - 1u]);
         if (s_rw_test && s_keys && at % 200u == 0 && s_rw_jumps < (int)(at / 200u)) {
             s_rw_jumps++;
@@ -714,7 +714,7 @@ static void rewind_frame(void)
 void sfex_rewind_start(uint32_t frames)
 {
     if (s_rw_on || sfex_net_on() || g_sfex_state_probe || !frames || !(s_rw_pads = calloc(frames + 1u, sizeof *s_rw_pads))) return;
-    unfollow_video();                     /* pudo quedar de antes, y cargar la repeticion cambio la imagen */
+    unfollow_video();                     /* it may be left from before, and loading the replay changed the picture */
     s_rw_frames = frames;
     s_rw_want = NO_FRAME;
     s_rw_due = s_rw_landing = s_rw_jumps = 0;
@@ -726,7 +726,7 @@ void sfex_rewind_start(uint32_t frames)
 void sfex_rewind_stop(void)
 {
     if (!s_rw_on) return;
-    sfex_logf("repeticion: %u puntos guardados (%u MB), %u vueltas de %.1f ms (max %.1f)\n", (unsigned)s_rw_most_keys,
+    sfex_logf("replay: %u points saved (%u MB), %u trips back of %.1f ms (max %.1f)\n", (unsigned)s_rw_most_keys,
               (unsigned)(s_chunks * CHUNK * PAGE >> 20), (unsigned)s_rw_time.n, mean(&s_rw_time), s_rw_time.most);
     s_rw_on = s_rw_due = s_rw_landing = 0;
     s_rw_want = NO_FRAME;
@@ -736,7 +736,7 @@ void sfex_rewind_stop(void)
     while (s_keys) free_key(s_key[--s_keys]);
     free(s_rw_pads);
     s_rw_pads = NULL;
-    if (s_free_n == s_chunks * CHUNK) {   /* nadie mas los usa */
+    if (s_free_n == s_chunks * CHUNK) {   /* nobody else uses them */
         while (s_chunks) free(s_chunk[--s_chunks]);
         s_free_n = 0;
     }

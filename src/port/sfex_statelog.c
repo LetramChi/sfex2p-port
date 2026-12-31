@@ -1,15 +1,15 @@
-/* sfex_statelog.c - registro cuadro a cuadro del estado de ambos jugadores,
- * para investigar el medidor de cuadros (docs/RAM_MAP.md). Solo se activa con
- * la variable de entorno SFEX_STATE_LOG=1 (un archivo olvidado junto al exe lo
- * dejaba escribiendo en cada pelea, y desde un pendrive eso frena); escribe sfex_state_log.bin junto
- * al exe y solo durante las peleas.
+/* sfex_statelog.c - frame by frame log of both players' state,
+ * to investigate the frame meter (docs/RAM_MAP.md). It is only turned on with
+ * the environment variable SFEX_STATE_LOG=1 (a file forgotten next to the exe left it
+ * writing in every fight, and from a USB drive that slows it down); it writes sfex_state_log.bin next
+ * to the exe and only during fights.
  *
- * Formato (little endian):
- *   cabecera: "SFXL", u32 version (1), u32 n_regiones, y por region
- *             u32 direccion, u32 largo
- *   cuadro:   u32 cuadro, u16 pad P1, u16 pad P2, u16 n_cambios,
- *             n_cambios x (u16 offset, u8 valor)
- *   El offset recorre las regiones concatenadas; el primer cuadro trae todo. */
+ * Format (little endian):
+ *   header:  "SFXL", u32 version (1), u32 n_regions, and per region
+ *            u32 address, u32 length
+ *   frame:   u32 frame, u16 pad P1, u16 pad P2, u16 n_changes,
+ *            n_changes x (u16 offset, u8 value)
+ *   The offset runs over the concatenated regions; the first frame has everything. */
 #include "sfex_log.h"
 #include "sfex_statelog.h"
 
@@ -22,19 +22,19 @@
 
 typedef struct Region { uint32_t addr, len; } Region;
 static const Region k_regions[] = {
-    { 0x801E7FD0u, 0x30F8u },   /* estructuras de P1 y P2 (0x187C cada una) */
-    { 0x801E6660u, 0x40u },     /* round, tiempo, rounds ganados */
-    { 0x801F43A0u, 0x20u },     /* barras de vida del marcador */
-    /* agregadas para buscar el fin de la demostracion (ranking): variables
-     * globales alrededor de escena, modo, modulo y marcador */
-    { 0x801DDE00u, 0x200u },    /* escena 0x801DDEBD */
-    { 0x801E6000u, 0x660u },    /* antes de round/tiempo; modulo 0x801E6670 queda en la de arriba */
-    { 0x801EEA00u, 0x200u },    /* modo 0x801EEAB0 */
-    { 0x801F0000u, 0x43A0u },   /* globales hasta el marcador */
-    { 0x801F43C0u, 0xE40u },    /* resto del marcador y ranking 0x801F5298 */
-    /* agregadas para buscar la tabla de botones que edita BUTTON CONFIG desde
-     * la pausa (0x801F54A0 no cambia): cursor del menu 0x801EB0CC y lo que
-     * sigue a la tabla de arranque */
+    { 0x801E7FD0u, 0x30F8u },   /* structures of P1 and P2 (0x187C each) */
+    { 0x801E6660u, 0x40u },     /* round, time, rounds won */
+    { 0x801F43A0u, 0x20u },     /* health bars of the scoreboard */
+    /* added to look for the end of the demo (ranking): global
+     * variables around scene, mode, module and scoreboard */
+    { 0x801DDE00u, 0x200u },    /* scene 0x801DDEBD */
+    { 0x801E6000u, 0x660u },    /* before round/time; module 0x801E6670 is in the one above */
+    { 0x801EEA00u, 0x200u },    /* mode 0x801EEAB0 */
+    { 0x801F0000u, 0x43A0u },   /* globals up to the scoreboard */
+    { 0x801F43C0u, 0xE40u },    /* rest of the scoreboard and ranking 0x801F5298 */
+    /* added to look for the button table BUTTON CONFIG edits from
+     * the pause (0x801F54A0 does not change): menu cursor 0x801EB0CC and what
+     * follows the starting table */
     { 0x801EB0C8u, 0x400u },
     { 0x801F5200u, 0x800u },
 };
@@ -59,7 +59,7 @@ static int open_log(void)
     snprintf(path, sizeof(path), "%ssfex_state_log.bin", base ? base : "");
     s_f = fopen(path, "wb");
     if (!s_f) {
-        sfex_logf("sfex: no se pudo crear %s\n", path);
+        sfex_logf("sfex: could not create %s\n", path);
         return 0;
     }
     uint8_t h[12 + N_REGIONS * 8];
@@ -71,7 +71,7 @@ static int open_log(void)
         put32(h + 16 + i * 8, k_regions[i].len);
     }
     fwrite(h, 1, sizeof(h), s_f);
-    sfex_logf("sfex: registrando estado en %s\n", path);
+    sfex_logf("sfex: logging state to %s\n", path);
     return 1;
 }
 

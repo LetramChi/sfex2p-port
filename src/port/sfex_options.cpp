@@ -1,17 +1,17 @@
-/* sfex_options.cpp - las opciones del port y sus enganches con el juego.
+/* sfex_options.cpp - the port's options and their hooks into the game.
  *
- * Reemplaza mod_runtime.cpp, mod_packages.cpp, iso_reader_c.cpp y la biblioteca
- * recomp-mod-core de psxrecomp (12.000 lineas para instalar, comprobar y mezclar paquetes de
- * mods) con lo que este port usa: una lista fija de funciones, lo que el jugador
- * eligio y a quien avisar.
+ * It replaces psxrecomp's mod_runtime.cpp, mod_packages.cpp, iso_reader_c.cpp and the
+ * recomp-mod-core library (12,000 lines to install, check and mix mod
+ * packages) with what this port uses: a fixed list of features, what the player
+ * chose and who to notify.
  *
- *  - kFeatures es la lista, en el orden en que se activan. El orden importa: las
- *    repeticiones grabadas dependen de el.
- *  - Lo elegido se guarda en mods/state.toml, el mismo archivo y formato de antes.
- *  - Cada funcion se engancha con los psx_mod_register_* de mod_plugins.h, desde su
- *    propio archivo (sfex_port.c, sfex_blood.c...).
- *  - Lo que rige en la partida (`run`) se fija al arrancar; el menu cambia lo elegido
- *    (`pick`) y, si la funcion lo admite, tambien lo que rige. */
+ *  - kFeatures is the list, in the order in which they are turned on. The order matters:
+ *    recorded replays depend on it.
+ *  - What was chosen is saved in mods/state.toml, the same file and format as before.
+ *  - Each feature hooks itself with the psx_mod_register_* of mod_plugins.h, from its
+ *    own file (sfex_port.c, sfex_blood.c...).
+ *  - What applies in the game (`run`) is fixed at start; the menu changes what was chosen
+ *    (`pick`) and, if the feature allows it, also what applies. */
 #include "sfex_rollback.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -55,22 +55,22 @@ namespace {
 
 const char kPackage[] = "sfex.port";
 
-/* ---- la lista ------------------------------------------------------------------- */
+/* ---- the list -------------------------------------------------------------------- */
 struct Choice { const char *value, *label; };
 struct Option {
     const char *id, *def;
-    const char *label, *help;           /* sin label: fija, no se ofrece */
-    std::vector<Choice> choices;        /* vacia: si / no */
+    const char *label, *help;           /* without a label: fixed, not offered */
+    std::vector<Choice> choices;        /* empty: yes / no */
     std::string pick, run;
-    bool chosen = false;                /* lo eligio el jugador */
+    bool chosen = false;                /* the player chose it */
 };
 struct Feature {
     const char *id;
-    bool def, fixed;                    /* fixed: viene de fabrica, sin interruptor */
+    bool def, fixed;                    /* fixed: built in, without a switch */
     const char *name, *help;
     std::vector<const char*> plugins;
     std::vector<Option> options;
-    std::string artwork;                /* solo wide-overlay: imagen propia de los lados */
+    std::string artwork;                /* only wide-overlay: own image for the sides */
     bool pick = false, run = false, chosen = false;
 };
 
@@ -119,7 +119,7 @@ std::vector<Feature>& features()
           {"frame-meter", "off", "Frame meter",
            "What each player does, a cell a frame: green startup, red active, blue recovery, yellow hit, orange guard. Each player's last move in numbers, 3(4)2 when it hits in parts, and at the right the advantage. Hit stop is not counted.",
            {{"off", "Off"}, {"on", "On"}}},
-          /* El id y los valores son de cuando habia una franja negra abajo: respetan lo guardado. */
+          /* The id and the values are from when there was a black band at the bottom: they respect what was saved. */
           {"bottom-band", "info", "Hits and damage",
            "Hits, damage and percentage of each player's last combo, at the bottom of the picture.",
            {{"empty", "Off"}, {"info", "On"}}}}},
@@ -167,7 +167,7 @@ bool valid(const Option& o, const std::string& value)
     if (o.choices.empty()) return value == "true" || value == "false";
     return std::any_of(o.choices.begin(), o.choices.end(), [&](const Choice& c) { return value == c.value; });
 }
-/* Lo que se ofrece en el menu. */
+/* What is offered in the menu. */
 std::vector<Option*> offered(Feature& f)
 {
     std::vector<Option*> list;
@@ -191,7 +191,7 @@ std::string trimmed(const std::string& v)
     const size_t a = v.find_first_not_of(" \t\r"), b = v.find_last_not_of(" \t\r");
     return a == std::string::npos ? std::string() : v.substr(a, b - a + 1);
 }
-/* "texto", 'texto', true o 30; lo que sigue (un comentario) no cuenta. */
+/* "text", 'text', true or 30; what follows (a comment) does not count. */
 std::string scalar(const std::string& v)
 {
     if (v.empty()) return v;
@@ -214,7 +214,7 @@ void load()
     }
     std::ifstream in(s_root / "state.toml");
     std::string line, package, id, enabled;
-    int part = 0;                       /* 1 [[feature]], 2 sus valores, 3 sus archivos */
+    int part = 0;                       /* 1 [[feature]], 2 its values, 3 its files */
     Feature* f = nullptr;
     auto resolve = [&] {
         f = feature(package.c_str(), id.c_str());
@@ -291,30 +291,30 @@ int set_option(const char* package, const char* id, const char* name, const char
     return save();
 }
 
-/* ---- quien se engancho ------------------------------------------------------------- */
+/* ---- who hooked in ------------------------------------------------------------------ */
 struct Plugin {
     std::string id;
     void (*activate)(void) = nullptr;
     void (*vblank)(void) = nullptr;
-    bool host = false;              // lo de cada cuadro no toca el juego: no se repite
+    bool host = false;              // what is done each frame does not touch the game: it is not repeated
     void (*reset)(void) = nullptr;
     void (*state_loaded)(void) = nullptr;
     PSXModOptionChangedCallback changed = nullptr;
     Feature* owner = nullptr;
 };
 struct Hook {
-    uint32_t key, expected;             /* expected: solo en instrucciones */
+    uint32_t key, expected;             /* expected: only on instructions */
     PSXModFunctionEntryCallback call;
     const char* id;
     Plugin* plugin;
 };
-std::deque<Plugin>& registered() { static std::deque<Plugin> list; return list; }   /* no mueve lo ya guardado */
+std::deque<Plugin>& registered() { static std::deque<Plugin> list; return list; }   /* does not move what is already stored */
 std::vector<Hook>& entries()      { static std::vector<Hook> list; return list; }
 std::vector<Hook>& instructions() { static std::vector<Hook> list; return list; }
 
-std::vector<Plugin*> s_active;          /* en orden de activacion */
-std::vector<Hook> s_entries, s_instructions;    /* los de las funciones activas, por direccion */
-bool s_ready;                           /* las opciones de esta partida estan fijadas */
+std::vector<Plugin*> s_active;          /* in the order they are turned on */
+std::vector<Hook> s_entries, s_instructions;    /* those of the active features, by address */
+bool s_ready;                           /* the options of this session are fixed */
 
 Plugin* plugin(const char* id)
 {
@@ -324,14 +324,14 @@ Plugin* plugin(const char* id)
     return &registered().back();
 }
 
-/* Funciones del juego que hace otra nuestra. */
+/* Functions of the game done by one of ours. */
 struct Replacement { uint32_t key; PSXModFunctionReplacement call; };
 std::vector<Replacement> s_replacements;
 uint32_t s_replacing;
 
-/* A quien se esta llamando. El juego puede saltar fuera de una llamada (cambio de tarea,
- * longjmp): sfex_irq.c y sfex_threads.c guardan y reponen esto, asi que no puede depender de
- * destructores. */
+/* Who is being called. The game can jump out of a call (task change,
+ * longjmp): sfex_irq.c and sfex_threads.c save and put this back, so it cannot depend on
+ * destructors. */
 struct { const Plugin* plugin; CPUState* cpu; unsigned depth; bool finished; } s_call;
 
 template <class F> bool invoke(const Plugin* p, CPUState* cpu, bool entry, F call)
@@ -415,10 +415,10 @@ int menu_choice(const char* package, const char* id, const char* name, int index
     return 1;
 }
 
-/* ---- los archivos del juego (data/ o la imagen) --------------------------------------- */
+/* ---- the game's files (data/ or the image) ---------------------------------------------- */
 std::filesystem::path s_disc;
-SfexImage* s_mounted;                   /* el que abrio sfex_disc.c */
-SfexImage s_early;                      /* antes de eso, para lo que lee al activarse */
+SfexImage* s_mounted;                   /* the one sfex_disc.c opened */
+SfexImage s_early;                      /* before that, for what it reads when turned on */
 
 SfexImage* files()
 {
@@ -429,13 +429,13 @@ SfexImage* files()
 
 }  // namespace
 
-/* ---- lo que pide el arranque (sfex_host.cpp) --------------------------------------------- */
+/* ---- what the start asks for (sfex_host.cpp) -------------------------------------------- */
 void sfex_options_initialize(const std::filesystem::path& root)
 {
     s_root = root;
     load();
 }
-/* Desde aqui rige lo elegido; lo que cambie el menu vale en vivo o al reiniciar. */
+/* From here on what was chosen applies; what the menu changes counts live or on restarting. */
 void sfex_options_commit(const std::filesystem::path& disc)
 {
     s_disc = disc;
@@ -445,7 +445,7 @@ void sfex_options_commit(const std::filesystem::path& disc)
     for (Feature& f : features()) {
         f.run = f.pick;
         for (Option& o : f.options) o.run = o.pick;
-        if (!f.run && std::strcmp(f.id, "unlock-all")) continue;    /* en red va siempre: lo decide sfex_port.c */
+        if (!f.run && std::strcmp(f.id, "unlock-all")) continue;    /* online it is always on: sfex_port.c decides it */
         for (const char* id : f.plugins) {
             Plugin* p = plugin(id);
             p->owner = &f;
@@ -454,8 +454,8 @@ void sfex_options_commit(const std::filesystem::path& disc)
     }
     s_ready = true;
 }
-/* Va en las repeticiones, para dejar dicho en el registro si las opciones que tocan la
- * partida eran otras. */
+/* Goes in the replays, to leave written in the log whether the options that touch the
+ * game were different. */
 const std::string& sfex_options_fingerprint()
 {
     static std::string text;
@@ -473,7 +473,7 @@ extern "C" {
 
 void sfex_options_activate(void)
 {
-    /* El reinicio de cada una, por orden de nombre como siempre. */
+    /* Each one's reset, in order of name as always. */
     std::vector<Plugin*> all;
     for (Plugin& p : registered()) all.push_back(&p);
     std::sort(all.begin(), all.end(), [](Plugin* a, Plugin* b) { return a->id < b->id; });
@@ -500,7 +500,7 @@ void sfex_options_state_loaded(void)
         if (p->state_loaded) invoke(p, nullptr, false, [&] { p->state_loaded(); return false; });
 }
 
-/* ---- enganches: registro ------------------------------------------------------------------- */
+/* ---- hooks: registration ------------------------------------------------------------------- */
 int psx_mod_register_activation_plugin(const char* id, void (*f)(void))    { plugin(id)->activate = f; return 1; }
 int psx_mod_register_vblank_plugin(const char* id, void (*f)(void))        { plugin(id)->vblank = f; return 1; }
 int psx_mod_register_host_vblank_plugin(const char* id, void (*f)(void))   { plugin(id)->host = true; return psx_mod_register_vblank_plugin(id, f); }
@@ -522,8 +522,8 @@ int psx_mod_register_instruction_plugin(const char* id, uint32_t address, uint32
     return 1;
 }
 
-/* ---- enganches: las llamadas desde el codigo del juego ----------------------------------------- */
-/* Al entrar a una funcion. 1 = el enganche ya hizo su trabajo y la funcion no corre. */
+/* ---- hooks: the calls from the game's code -------------------------------------------------- */
+/* On entering a function. 1 = the hook already did its job and the function does not run. */
 int psx_mod_function_entry(CPUState* cpu, uint32_t address)
 {
     if (!g_psx_mod_function_entry_hooks) return 0;
@@ -552,7 +552,7 @@ int psx_mod_set_function_replacement(uint32_t address, PSXModFunctionReplacement
     else s_replacements.push_back({key, call});
     return 1;
 }
-/* 1 = la nuestra ya hizo el trabajo; 0 = corre la del juego. */
+/* 1 = ours already did the job; 0 = the game's runs. */
 int psx_mod_try_function_replacement(CPUState* cpu, uint32_t address)
 {
     const uint32_t key = key_of(address);
@@ -568,7 +568,7 @@ int psx_mod_try_function_replacement(CPUState* cpu, uint32_t address)
     return 0;
 }
 
-/* Antes de una instruccion, si es la que el enganche espera. */
+/* Before an instruction, if it is the one the hook expects. */
 void psx_mod_instruction(CPUState* cpu, uint32_t address, uint32_t instruction)
 {
     if (!g_psx_mod_instruction_hooks) return;
@@ -599,7 +599,7 @@ void mod_runtime_function_entry_context_restore(const ModFunctionEntryContext* i
     s_call.finished = in->finished != 0;
 }
 
-/* ---- opciones --------------------------------------------------------------------------------------- */
+/* ---- options ---------------------------------------------------------------------------------------- */
 int psx_mod_feature_enable(const char* package, const char* id, int on) { return set_enabled(package, id, on); }
 int psx_mod_feature_set_option(const char* package, const char* id, const char* name, const char* value)
 {
@@ -617,7 +617,7 @@ int psx_mod_option_live_capable(const char* package, const char* id)
     if (f) for (const Plugin* p : s_active) if (p->owner == f && p->changed) return 1;
     return 0;
 }
-/* Cambia lo que rige ahora, si la funcion lo acepta. */
+/* Changes what applies now, if the feature accepts it. */
 int psx_mod_set_option_live(const char* package, const char* id, const char* name, const char* value)
 {
     Feature* f = feature(package, id);
@@ -644,7 +644,7 @@ int psx_mod_current_option_value(const char* name, char* out, uint32_t size)
     if (out && size) out[0] = 0;
     return s_call.plugin && s_call.plugin->owner ? psx_mod_option_value(kPackage, s_call.plugin->owner->id, name, out, size) : 0;
 }
-/* La imagen propia para los lados; una ruta suelta es relativa a mods/. */
+/* The own image for the sides; a bare path is relative to mods/. */
 int psx_mod_current_resource_path(const char* name, char* out, uint32_t size)
 {
     if (out && size) out[0] = 0;
@@ -656,7 +656,7 @@ int psx_mod_current_resource_path(const char* name, char* out, uint32_t size)
     return 1;
 }
 
-/* ---- memoria del juego ------------------------------------------------------------------------------- */
+/* ---- the game's memory ------------------------------------------------------------------------------- */
 int      psx_mod_game_started(void) { return sfex_game_started(); }
 uint8_t  psx_mod_read_byte(uint32_t a) { return psx_read_byte(a); }
 uint16_t psx_mod_read_half(uint32_t a) { return psx_read_half(a); }
@@ -670,10 +670,10 @@ void     psx_mod_write_code_word(uint32_t a, uint32_t v)
     dirty_ram_mark_executable_range(key_of(a), 4u);
 }
 
-/* ---- archivos del juego -------------------------------------------------------------------------------- */
-/* El juego lee musica y archivos en plena pelea: desde un pendrive o un disco dormido cada lectura
- * lo frena. Al abrir el disco se lee todo una vez, aparte, y queda en la memoria que Windows usa
- * para archivos. */
+/* ---- the game's files ------------------------------------------------------------------------------------ */
+/* The game reads music and files in the middle of a fight: from a USB drive or a sleeping disk each read
+ * slows it down. On opening the disc everything is read once, separately, and stays in the memory Windows uses
+ * for files. */
 }  // extern "C"
 namespace {
 class ReadAhead {
@@ -687,8 +687,8 @@ public:
     }
 private:
     void finish() { stop_ = true; if (thread_.joinable()) thread_.join(); }
-    /* El codigo del juego son 70 MB y Windows lo trae del .exe recien cuando se usa: desde un
-     * pendrive, un super que sale por primera vez frena. Se toca una vez cada pagina. */
+    /* The game's code is 70 MB and Windows brings it from the .exe only when it is used: from a
+     * USB drive, a super that comes out for the first time slows it down. Each page is touched once. */
     void program()
     {
 #ifdef _WIN32
@@ -704,7 +704,7 @@ private:
                 if (pages % 1024 == 1023) std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
         }
-        if (!stop_) sfex_logf("sfex: programa leido por adelantado: %u MB en %.1f s\n", (unsigned)(pages >> 8),
+        if (!stop_) sfex_logf("sfex: program read ahead of time: %u MB in %.1f s\n", (unsigned)(pages >> 8),
                               std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
 #endif
     }
@@ -726,17 +726,17 @@ private:
             while (!stop_ && in) {
                 in.read(part.data(), (std::streamsize)part.size());
                 bytes += (uint64_t)in.gcount();
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));   /* primero, el juego */
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));   /* first, the game */
             }
         }
-        if (!stop_) sfex_logf("sfex: disco leido por adelantado: %u MB en %.1f s\n", (unsigned)(bytes >> 20),
+        if (!stop_) sfex_logf("sfex: disc read ahead of time: %u MB in %.1f s\n", (unsigned)(bytes >> 20),
                               std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
     }
     std::thread thread_;
     std::atomic<bool> stop_{false};
 };
 ReadAhead s_ahead;
-/* Lo que el juego espero al disco (sfex_rollback.c lo informa). */
+/* How long the game waited for the disk (sfex_rollback.c reports it). */
 struct DiscClock {
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now();
     ~DiscClock() { g_sfex_disc_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
@@ -768,7 +768,7 @@ int psx_mod_disc_file_extent(const char* path, uint32_t* lba, uint32_t* size)
     *size = found ? f.bytes : 0;
     return found;
 }
-/* Sin destino: solo el tamano. */
+/* Without a destination: only the size. */
 int psx_mod_read_disc_file(const char* path, void* out, uint32_t room, uint32_t* size)
 {
     SfexImage::File f;

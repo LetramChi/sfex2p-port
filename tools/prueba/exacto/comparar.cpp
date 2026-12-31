@@ -1,6 +1,6 @@
-// Posiciones exactas (PGXP): los mismos vertices, escrituras y copias a memoria, al azar, por el
-// calculo 3D y el PGXP de psxrecomp y por los del port; compara los registros del juego y lo que
-// contesta cada uno al dibujar.
+// Exact positions (PGXP): the same vertices, writes and copies to memory, at random, through
+// psxrecomp's 3D math and PGXP and through the port's; it compares the game's registers and what
+// each one answers when drawing.
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -18,7 +18,7 @@ BOTH(void, gte_canonicalize_cpu_state, (CPUState*))
 BOTH(void, gte_precision_store_word, (uint32_t, uint8_t))
 void gte_geometry_correction_set(int);
 int  gte_precision_load_word(uint32_t, uint32_t, int32_t*, int32_t*, uint16_t*);
-// lo demas que piden los viejos, apagado como en el port
+// the rest that the old ones ask for, turned off as in the port
 uint32_t g_debug_last_store_pc, g_psx_ram_mask = 0x1FFFFF, g_psx_ram_size = 0x200000; uint64_t s_frame_count;
 int  gpu_render_projective_enabled(void) { return 0; }
 void gpu_ws_note_gte_sxy(int32_t, int32_t) {}
@@ -44,7 +44,7 @@ int main(int argc, char** argv)
     const uint64_t rounds = (uint64_t)(argc > 1 ? atof(argv[1]) * 1e6 : 20e6);
     uint64_t asked = 0, found[3] = {}, deep = 0, far_away = 0;
     int geometry = 0, perspective = 0;
-    static uint32_t word[256];                          // lo que hay en la memoria del juego
+    static uint32_t word[256];                          // what is in the game's memory
     pgxp_set_tolerance(0.5f); pgxp_set_position_fallback(1); pgxp_set_preserve_projection(1);
     for (uint64_t n = 0; n < rounds; n++) {
         if (n % 4096u == 0) {
@@ -62,7 +62,7 @@ int main(int argc, char** argv)
         const uint32_t what = rnd() % 16u;
         if (what < 5u) {
             const uint32_t op = rnd() & 1u ? 0x0180001 : 0x0280030;     // RTPS, RTPT
-            if (rnd() % 8u == 0) {                      // otra camara: cerca, lejos o cualquiera
+            if (rnd() % 8u == 0) {                      // another camera: near, far or any
                 const int far = (int)(rnd() % 4u);
                 const uint32_t h = rnd() % 16u ? 200 + rnd() % 800 : rnd() & 0xFFFF;
                 const uint32_t t[3] = { (uint32_t)((int32_t)rnd() >> (far ? 18 : 12)), (uint32_t)((int32_t)rnd() >> 18),
@@ -75,18 +75,18 @@ int main(int argc, char** argv)
                 gte_write_data(&a, (uint8_t)i, v); new_gte_write_data(&b, (uint8_t)i, v);
             }
             gte_execute(&a, op); new_gte_execute(&b, op);
-        } else if (what < 10u) {                        // SWC2 de un vertice
+        } else if (what < 10u) {                        // SWC2 of a vertex
             const uint32_t at = rnd() & 255u; const uint8_t reg = (uint8_t)(12 + rnd() % 4u);
             word[at] = a.gte_data[reg == 15 ? 14 : reg];
             gte_precision_store_word(0x80100000u + at * 4u, reg); new_gte_precision_store_word(0x80100000u + at * 4u, reg);
-        } else if (what == 10u && rnd() % 4u == 0) {    // el juego pone un vertice suyo
+        } else if (what == 10u && rnd() % 4u == 0) {    // the game puts a vertex of its own
             const uint8_t reg = (uint8_t)(12 + rnd() % 4u); const uint32_t v = word[rnd() & 255u];
             gte_write_data(&a, reg, v); new_gte_write_data(&b, reg, v);
-        } else if (what == 11u && rnd() % 4u == 0) {    // memoria que cambia: por DMA o por la CPU
+        } else if (what == 11u && rnd() % 4u == 0) {    // memory that changes: by DMA or by the CPU
             const uint32_t at = rnd() & 255u;
             if (rnd() & 1u) { pgxp_invalidate_word(0x100000u + at * 4u); sfex_exact_erase(0x100000u + at * 4u); }
             else word[at] ^= 1u << (rnd() & 31u);
-        } else {                                        // al dibujar
+        } else {                                        // when drawing
             const uint32_t at = rnd() & 255u, w = word[at], addr = rnd() % 64u ? 0x100000u + at * 4u : 0xFFFFFFFFu;
             const int32_t x = (int32_t)(w << 21) >> 21, y = (int32_t)(w << 5) >> 21;
             int32_t p[4]; uint16_t z = 0, zw = 0; float zf;
@@ -97,19 +97,19 @@ int main(int argc, char** argv)
             if (zw == 65535u && pgxp_get_unclamped_depth(addr, w) > 0) depth = pgxp_get_unclamped_depth(addr, w);
             const float got = addr == 0xFFFFFFFFu ? 0 : sfex_exact_depth(addr, w);
             asked++; found[r]++; deep += depth > 0; far_away += depth >= 65535;
-            // sin la opcion de geometria nadie pide la posicion de respaldo
+            // without the geometry option nobody asks for the fallback position
             if (r != s || p[0] != p[2] || p[1] != p[3] || want != zf || depth != got) {
-                printf("DISTINTO en %llu: palabra %08X: %d/%d  %08X,%08X / %08X,%08X  z %g/%g  %g/%g\n", (unsigned long long)n, w,
+                printf("DIFFERENT at %llu: word %08X: %d/%d  %08X,%08X / %08X,%08X  z %g/%g  %g/%g\n", (unsigned long long)n, w,
                        r, s, p[0], p[1], p[2], p[3], want, zf, depth, got);
                 return 1;
             }
         }
         if (memcmp(a.gte_data, b.gte_data, sizeof a.gte_data) || memcmp(a.gte_ctrl, b.gte_ctrl, sizeof a.gte_ctrl)) {
-            printf("registros DISTINTOS en %llu\n", (unsigned long long)n);
+            printf("registers DIFFERENT at %llu\n", (unsigned long long)n);
             return 1;
         }
     }
-    printf("%llu pasos, 0 distintos; consultas %llu: sin dato %llu, por pixel %llu, seguidas %llu; con distancia %llu (%llu recortadas)\n",
+    printf("%llu steps, 0 different; queries %llu: no data %llu, by pixel %llu, followed %llu; with distance %llu (%llu clipped)\n",
            (unsigned long long)rounds, (unsigned long long)asked, (unsigned long long)found[0], (unsigned long long)found[1],
            (unsigned long long)found[2], (unsigned long long)deep, (unsigned long long)far_away);
     return 0;

@@ -50,7 +50,7 @@ psxrecomp; netplay is looked at when that is ready. License: PolyForm Noncommerc
 - Saving progress from the game (MEMORY CARD): the game writes 64 sectors
   or more; the file is written once, when it finishes (memcard_service, 20
   quiet frames), and meanwhile it runs at Fast loading speed (x8).
-  The log says how long it took ("guardado desde el juego en N ms"). Tested by
+  The log says how long it took ("saved from the game in N ms"). Tested by
   LetramChi before this change: more than 6 seconds.
 - Invalid file: it goes to saves/backup/ and the .bak is used.
 
@@ -166,8 +166,8 @@ server and histories, overlay compiler, virtual reality, PS1 video
   next VBlank). It was made by looking at the code of OpenBIOS (MIT, license in licenses/).
 - All its state lives in the game's RAM (0x500-0x7FFF), so savestates,
   replays and rollback save it with nothing extra.
-- A call it does not know is written once to the log ("sfex: nucleo: llamada ...
-  sin hacer") and returns 0. None came up in the tests.
+- A call it does not know is written once to the log ("sfex: core: call ...
+  not implemented") and returns 0. None came up in the tests.
 - sfex_kernel_dispatch.c is the dispatcher psxrecomp generates for a BIOS, without
   the BIOS table. **When updating psxrecomp it has to be compared with the new one**
   (recompiler, generation of the OpenBIOS dispatch).
@@ -231,8 +231,8 @@ server and histories, overlay compiler, virtual reality, PS1 video
   none stays pressed; the keyboard keeps working.
 - The thread starts with the first frame and stops when the game window closes: the
   launcher and the setup screen use SDL directly.
-- sfex_port.log: "control conectado / desconectado" and "Windows tardo N ms en revisar los
-  controles".
+- sfex_port.log: controllers connected / disconnected and "Windows took N ms to check the
+  controllers".
 - Test with a virtual controller and forced searches of 2 and 1.5 s: before, the game
   stopped for 2081 and 1543 ms; now it does not stop.
 
@@ -256,8 +256,8 @@ server and histories, overlay compiler, virtual reality, PS1 video
   Practice, Barrel, Bison II and Director: the game uses 24 ADPCM voices with pitch, volume
   and envelope, plus the music (sfex_cd.c). It never asks for reverb, noise, modulation,
   sweeps, capture or interrupts.
-- If some screen asked for any of that, sfex_port.log says "el juego pidio un efecto
-  de sonido que no esta": report it and add it.
+- If some screen asked for any of that, sfex_port.log says "the game asked for a missing
+  sound effect": report it and add it.
 - Test: tools/prueba/sonido/comparar.c puts through the mixer what the game asked for
   (recorded with spu.c, with its timing) and compares the result: 172 s, 12.3 million
   values, 0 different.
@@ -271,7 +271,7 @@ server and histories, overlay compiler, virtual reality, PS1 video
   port (sfex_cd.c): the game only greets the reader at the start (CdInit) and waits for its
   notices. sfex_disc.c gives them and leaves the image or data/ mounted for reading.
 - If a file cannot be read there is no longer a reader to fall back on: it is tried again on each
-  frame and written to sfex_port.log ("carga: no se pudo leer el sector").
+  frame and written to sfex_port.log ("load: could not read sector").
 - Pending: 1 of every several new replays says "out of sync" from frame 0
   ("core" part) although it ends with 0 different pages. Seen 1 time in 4 recordings;
   it is not known whether it happened before. Look for which piece of data does not travel in the state (interrupts,
@@ -366,7 +366,7 @@ timing); 3) states and replays; 4) window, options, mods, launcher and start.
 
 - Replaces psxrecomp's gte.cpp (2,900 lines) with about 480. The game uses 10 of the 22
   GTE operations, in 17 variants (counted in the generated code). If another one
-  came up, sfex_port.log says "3D: operacion ... que no estaba prevista".
+  came up, sfex_port.log says "3D: unexpected operation".
 - PGXP stays the same, with its fallback by screen position: this build does not have the
   per-instruction notices (PSX_PGXP=1), so that fallback is used.
 - Test: tools/prueba/gte/comparar.sh puts the same random registers and operations
@@ -378,7 +378,7 @@ timing); 3) states and replays; 4) window, options, mods, launcher and start.
 
 - They replace dma.c, dma_gpu_ll.c and timers.c (2,400 lines) with about 510. Of the seven
   channels the game uses three: drawing, sound and the ordering table. Any other request is written to
-  sfex_port.log ("dma: pedido que no estaba previsto") and taken as finished.
+  sfex_port.log ("dma: unexpected request") and taken as finished.
 - Each frame's list is read straight from memory; before, it was copied whole first.
 - Same format in the states (the places for the videos and the reader, at zero).
 - Test: tools/prueba/dma/comparar.sh, random requests through both: 40 million
@@ -392,7 +392,7 @@ timing); 3) states and replays; 4) window, options, mods, launcher and start.
   notice; sfex_irq.c interrupts the game at each end of frame; sfex_threads.c passes the
   turn between the game's threads, and by the same path loads states and restarts.
 - The game uses a single route: one notice per frame, never one inside another. If one
-  came back to another place, sfex_port.log says "aviso atendido en ... vuelve a ...". In front of a
+  came back to another place, sfex_port.log says "notice handled at ... comes back to ...". In front of a
   GTE command the notice waits for the next block: the system comes back after the command, in the
   middle of a block, and the game closed (31 Dec 2026, in the CONTINUE menu of Versus). A
   SYSCALL or BREAK with nobody to handle it stops the game with its address.
@@ -409,7 +409,7 @@ timing); 3) states and replays; 4) window, options, mods, launcher and start.
   writes on top of the program, that part no longer runs translated).
 - Out: BIOS in a file, 8 MB, separate memory for mods, isolating the cache, test
   modes and fixes for other games. An access nobody expected is written to sfex_port.log
-  ("memoria: ... no estaba prevista", with the PC); none came up in the tests.
+  ("memory: unexpected ...", with the PC); none came up in the tests.
 - Test: tools/prueba/memoria/comparar.sh, random accesses and queries through both: 100
   million steps, 0 different in data, cycles, notices, pages and requests to the
   devices. Old and new fights in sync, with the same final cycle.

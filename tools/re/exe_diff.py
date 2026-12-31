@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Compara dos ejecutables PS-X EXE (p. ej. SLUS_011.05 vs SLPS_025.08)
-ignorando direcciones (jal/j, inmediatos de lui/addiu/lw/sw...), para ver
-que codigo es propio de cada version.
+"""Compares two PS-X EXE executables (e.g. SLUS_011.05 vs SLPS_025.08)
+ignoring addresses (jal/j, immediates of lui/addiu/lw/sw...), to see
+which code belongs to each version.
 
     python tools/re/exe_diff.py us/SLUS_011.05 jp/SLPS_025.08 [--min 4]
 
-Lista los tramos distintos (US..US / JP..JP, en palabras). Con capstone
-instalado (pip install capstone) agrega el desensamblado de los tramos
-cortos en <salida>.hunks.txt.
+Lists the stretches that differ (US..US / JP..JP, in words). With capstone
+installed (pip install capstone) it adds the disassembly of the short
+stretches in <output>.hunks.txt.
 """
 import argparse, difflib, struct
 
@@ -35,7 +35,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("a")
     ap.add_argument("b")
-    ap.add_argument("--min", type=int, default=1, help="largo minimo del tramo (palabras)")
+    ap.add_argument("--min", type=int, default=1, help="minimum length of the stretch (words)")
     ap.add_argument("--out", default="exe_diff")
     a = ap.parse_args()
     ta, A = load(a.a)
@@ -51,7 +51,7 @@ def main():
     try:
         import capstone
     except ImportError:
-        print(f"{len(ops)} tramos -> {a.out}.txt (sin capstone: sin desensamblado)")
+        print(f"{len(ops)} stretches -> {a.out}.txt (no capstone: no disassembly)")
         return
     md = capstone.Cs(capstone.CS_ARCH_MIPS, capstone.CS_MODE_MIPS32 + capstone.CS_MODE_LITTLE_ENDIAN)
 
@@ -63,7 +63,7 @@ def main():
             if tag == "replace" and i2 - i1 <= 3 and j2 - j1 <= 3:
                 f.write(f"A {ta + i1 * 4:#x}: {dis(A[i1:i2], ta + i1 * 4)}   ||   "
                         f"B {tb + j1 * 4:#x}: {dis(B[j1:j2], tb + j1 * 4)}\n")
-    print(f"{len(ops)} tramos -> {a.out}.txt, {a.out}.hunks.txt")
+    print(f"{len(ops)} stretches -> {a.out}.txt, {a.out}.hunks.txt")
 
 
 if __name__ == "__main__":

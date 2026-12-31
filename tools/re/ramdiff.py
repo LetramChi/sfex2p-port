@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Compara la RAM de varios savestates (.pst) para encontrar variables.
+"""Compares the RAM of several savestates (.pst) to find variables.
 
-Uso:
+Usage:
   python tools/re/ramdiff.py --same 1,2,6 --diff 0,3,7 --same 3,4,5 \
       --dir build-release/saves/scph1001 [--lo 0x80130000 --hi 0x80200000] [--max 64]
 
---same A,B,C : la variable vale lo mismo en esos slots (se puede repetir)
---diff X,Y   : en esos slots vale distinto que en el primer grupo --same
-Imprime direccion y valor (byte) en cada slot.
+--same A,B,C : the variable has the same value in those slots (can be repeated)
+--diff X,Y   : in those slots its value differs from the first --same group
+Prints address and value (byte) in each slot.
 """
 import argparse, os, sys
 sys.path.insert(0, os.path.dirname(__file__))

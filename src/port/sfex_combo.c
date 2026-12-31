@@ -21,8 +21,8 @@ static void set_result(SfexCombo* c, int hits, int dmg)
 
 void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count, uint8_t action)
 {
-    /* el cuadro en que baja la vida por bloquear la accion puede cambiar ya
-     * (KO por dano de bloqueo): basta con que uno de los dos sea bloqueo */
+    /* on the frame in which health goes down from blocking, the action may already change
+     * (KO by block damage): it is enough for one of the two to be blocking */
     int blocking = action == SFEX_ACT_BLOCK || c->prev_action == SFEX_ACT_BLOCK;
     c->prev_action = action;
 
@@ -30,9 +30,9 @@ void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count, uint8_t action)
         c->active = 0;
         c->last_count = 0;
         int valid = life <= SFEX_LIFE_MAX;
-        int now = valid ? life : 0;             /* 0xFF tras vida valida = KO */
+        int now = valid ? life : 0;             /* 0xFF after a valid health = KO */
         if (c->base_valid && now < c->base_life && !blocking) {
-            /* dano sin contador y sin bloquear: agarre */
+            /* damage without the counter and without blocking: throw */
             if (!c->throw_active) {
                 c->throw_active = 1;
                 c->throw_start = c->base_life;
@@ -42,7 +42,7 @@ void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count, uint8_t action)
         } else if (c->throw_active && ++c->throw_idle > SFEX_THROW_WINDOW) {
             c->throw_active = 0;
         }
-        /* 0xFF al iniciar el round o tras el KO: no sirve de referencia */
+        /* 0xFF at the start of the round or after the KO: no use as a reference */
         c->base_valid = valid;
         if (valid) c->base_life = life;
         c->prev_life = valid ? life : 0;
@@ -50,16 +50,16 @@ void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count, uint8_t action)
         return;
     }
 
-    /* contador > 0 sin haberlo visto antes en 0 con una vida valida: no es un
-     * combo (pantallas fuera de pelea, como el ranking del inicio, dejan basura
-     * en estas direcciones). */
+    /* counter > 0 without having seen it at 0 before with a valid health: it is not a
+     * combo (screens outside a fight, like the ranking at the start, leave garbage
+     * at these addresses). */
     if (!c->active && !c->base_valid) return;
 
-    /* contador > 0: combo en curso. Si baja sin pasar por 0 es un combo nuevo. */
+    /* counter > 0: combo in progress. If it goes down without passing through 0 it is a new combo. */
     int now = life <= SFEX_LIFE_MAX ? life : 0;          /* 0xFF = KO */
     if (!c->active) {
         c->active = 1;
-        /* combo justo despues de un agarre: suma el dano del agarre */
+        /* combo right after a throw: adds the throw's damage */
         c->start_life = c->throw_active ? c->throw_start : c->base_life;
         c->throw_active = 0;
     } else if (count < c->last_count) {
@@ -67,7 +67,7 @@ void sfex_combo_step(SfexCombo* c, uint8_t life, uint8_t count, uint8_t action)
     }
     c->last_count = count;
     c->prev_life = (uint8_t)now;
-    /* referencia al dia: al volver el contador a 0 no hay "bajada" de vida */
+    /* reference up to date: when the counter goes back to 0 there is no "drop" in health */
     c->base_valid = life <= SFEX_LIFE_MAX;
     if (c->base_valid) c->base_life = life;
     set_result(c, count, c->start_life - now);

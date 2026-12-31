@@ -1,8 +1,8 @@
-/* sfex_hud_gl.c - dibuja la imagen del dialogo en la capa HUD (OpenGL 3.3).
+/* sfex_hud_gl.c - draws the dialog's image on the HUD layer (OpenGL 3.3).
  *
- * Corre en el hilo dueno del contexto GL (callback de psx_host_set_hud_draw_cb).
- * Deja el estado GL como lo encontro. Funciones cargadas con
- * SDL_GL_GetProcAddress para no depender de un loader externo.
+ * It runs on the thread that owns the GL context (callback of psx_host_set_hud_draw_cb).
+ * It leaves the GL state as it found it. Functions loaded with
+ * SDL_GL_GetProcAddress so as not to depend on an external loader.
  */
 #include "sfex_hud_gl.h"
 #include "sfex_exit_dialog.h"
@@ -15,15 +15,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* --- capas compartidas entre hilos ------------------------------------------
- * El hilo principal publica cada capa (visible, version, pixeles, rect); el
- * hilo GL copia cuando cambia la version. Protegido por un spinlock minimo.
- * Capas: 0 = panel izquierdo, 1 = panel derecho, 2 = dialogo (encima). */
+/* --- layers shared between threads ------------------------------------------
+ * The main thread publishes each layer (visible, version, pixels, rect); the
+ * GL thread copies when the version changes. Protected by a minimal spinlock.
+ * Layers: 0 = left panel, 1 = right panel, 2 = dialog (on top). */
 typedef struct HudLayer {
-    int visible, w, h;          /* tamano de la imagen */
-    int x, y, dw, dh;           /* rect destino en pixeles; x < 0 = centrado */
+    int visible, w, h;          /* size of the image */
+    int x, y, dw, dh;           /* destination rect in pixels; x < 0 = centered */
     uint32_t version;
-    uint8_t* pix;               /* copia publicada */
+    uint8_t* pix;               /* published copy */
     size_t cap;
 } HudLayer;
 
@@ -31,7 +31,7 @@ static atomic_int s_lock;
 static HudLayer s_pub[SFEX_HUD_LAYERS];
 static atomic_int s_draw_w, s_draw_h;
 static void* _Atomic s_window;
-static atomic_uint s_presents;   /* cuadros presentados (hilo GL) */
+static atomic_uint s_presents;   /* frames presented (GL thread) */
 
 static void lock(void)   { int z = 0; while (!atomic_compare_exchange_weak(&s_lock, &z, 1)) z = 0; }
 static void unlock(void) { atomic_store(&s_lock, 0); }
@@ -107,7 +107,7 @@ static int s_tex_w[SFEX_HUD_LAYERS], s_tex_h[SFEX_HUD_LAYERS];
 
 static const char* VS =
     "#version 330 core\n"
-    "uniform vec4 u_rect;\n" /* x0,y0,x1,y1 en NDC */
+    "uniform vec4 u_rect;\n" /* x0,y0,x1,y1 in NDC */
     "out vec2 v_uv;\n"
     "void main(){\n"
     "  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n"
@@ -160,11 +160,11 @@ static int init_gl(void)
     return 1;
 }
 
-/* Rect destino de una capa: el dialogo va centrado con escala entera. */
+/* A layer's destination rect: the dialog goes centered with a whole-number scale. */
 static void layer_rect(const HudLayer* L, int width, int height, int* x, int* y, int* w, int* h)
 {
     if (L->x >= 0) { *x = L->x; *y = L->y; *w = L->dw; *h = L->dh; return; }
-    if (L->x == -2) {   /* aviso: abajo a la derecha de la imagen */
+    if (L->x == -2) {   /* message: at the bottom right of the picture */
         int s = height / (L->h * 30);
         if (s < 1) s = 1;
         int gw = sfex_game_width(height);
@@ -190,8 +190,8 @@ void sfex_hud_draw(int width, int height, void* ctx)
     atomic_fetch_add(&s_presents, 1u);
     atomic_store(&s_draw_w, width);
     atomic_store(&s_draw_h, height);
-    /* Ventana nueva (se paso por el launcher): los objetos GL eran de la otra. El
-     * numero de ventana no se repite; los punteros si pueden repetirse. */
+    /* New window (it went through the launcher): the GL objects belonged to the other one. The
+     * window number is never repeated; the pointers can be. */
     static uint32_t s_window_id;
     SDL_Window* const win = SDL_GL_GetCurrentWindow();
     const uint32_t id = win ? (uint32_t)SDL_GetWindowID(win) : 0;
@@ -203,7 +203,7 @@ void sfex_hud_draw(int width, int height, void* ctx)
     }
     if (s_gl_failed || width <= 0 || height <= 0) return;
 
-    /* Copia local de lo publicado (solo pixeles de capas que cambiaron). */
+    /* Local copy of what was published (only pixels of layers that changed). */
     static HudLayer local[SFEX_HUD_LAYERS];
     int any = 0, changed[SFEX_HUD_LAYERS] = {0};
     lock();
@@ -232,7 +232,7 @@ void sfex_hud_draw(int width, int height, void* ctx)
         s_gl_ready = 1;
     }
 
-    /* Guardar estado */
+    /* Save state */
     GLint prev_prog, prev_vao, prev_tex, prev_active, prev_vp[4], prev_unpack;
     GLboolean prev_blend = glIsEnabled(GL_BLEND), prev_depth = glIsEnabled(GL_DEPTH_TEST);
     GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST), prev_cull = glIsEnabled(GL_CULL_FACE);
@@ -283,7 +283,7 @@ void sfex_hud_draw(int width, int height, void* ctx)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    /* Restaurar estado */
+    /* Restore state */
     p_glBindVertexArray((GLuint)prev_vao);
     p_glUseProgram((GLuint)prev_prog);
     glBindTexture(GL_TEXTURE_2D, (GLuint)prev_tex);

@@ -1,4 +1,4 @@
-/* sfex_replay.c - repeticiones de peleas (ver sfex_replay.h). */
+/* sfex_replay.c - fight replays (see sfex_replay.h). */
 #include "sfex_replay.h"
 #include "sfex_log.h"
 
@@ -22,7 +22,7 @@
 #include <direct.h>
 #endif
 
-#define KEEP       50                 /* repeticiones que se conservan */
+#define KEEP       50                 /* replays that are kept */
 #define LIST_MAX   KEEP
 #define NAME_MAX_  128
 #define PATH_MAX_  1024
@@ -31,18 +31,18 @@
 
 enum { RP_IDLE, RP_RECORDING, RP_STOPPING, RP_SAVE_RETURN, RP_PLAYING, RP_RESTORE };
 static int s_state = RP_IDLE;
-static int s_enabled;                 /* funcion fight-replays activa (la lista) */
-static int s_save;                    /* opcion "save": grabar las peleas */
+static int s_enabled;                 /* fight-replays feature active (the list) */
+static int s_save;                    /* "save" option: record the fights */
 static int s_was_fight;
-static int s_hold;                    /* no grabar hasta que termine esta pelea */
+static int s_hold;                    /* do not record until this fight ends */
 static int s_rec_played;
-static uint32_t s_rec_frames;         /* cuadros grabados, para la duracion */
-static int s_res_winner = -1;         /* resultado de la pelea grabada (-1 sin terminar) */
+static uint32_t s_rec_frames;         /* recorded frames, for the length */
+static int s_res_winner = -1;         /* result of the recorded fight (-1 not finished) */
 static int s_res_rounds[2];
 static char s_rec_path[PATH_MAX_];
 static char s_play_path[PATH_MAX_];
 static int s_play_pending, s_stop_pending;
-static uint8_t* s_ret;                /* la partida en curso, para volver */
+static uint8_t* s_ret;                /* the current game, to go back to */
 static size_t s_ret_size;
 static uint8_t* s_ret_cards;
 static char s_status[96];
@@ -51,7 +51,7 @@ static char s_list[LIST_MAX][NAME_MAX_];
 static int s_count;
 static int s_dirty = 1;
 
-/* --- carpeta y lista --------------------------------------------------------- */
+/* --- folder and list --------------------------------------------------------- */
 static int replay_dir(char* out, size_t cap)
 {
     const char* root = savestate_root_dir();
@@ -67,9 +67,9 @@ static int replay_dir(char* out, size_t cap)
 
 int sfex_blood_active(void);              /* sfex_blood.c */
 void sfex_blood_replay(int without_blood);
-static int s_rec_blood;                /* la pelea se graba con la sangre encendida */
+static int s_rec_blood;                /* the fight is recorded with the blood on */
 
-/* "-95sB.psxrpl": grabada con sangre. Sin la B, sin sangre. */
+/* "-95sB.psxrpl": recorded with blood. Without the B, without blood. */
 static int has_blood_mark(const char* path)
 {
     const size_t l = strlen(path), e = strlen(EXT);
@@ -84,23 +84,23 @@ static int is_ours(const char* n)
 
 static int newest_first(const void* a, const void* b) { return strcmp((const char*)b, (const char*)a); }
 
-/* Relee la carpeta; con prune borra las que pasan de KEEP. */
-static time_t s_scanned;              /* ultima lectura de la carpeta */
+/* Reads the folder again; with prune it deletes those over KEEP. */
+static time_t s_scanned;              /* last reading of the folder */
 static void refresh(int prune)
 {
     char dir[896];
     s_count = 0;
     s_scanned = time(NULL);
-    /* El menu pide la lista apenas arranca, antes de que el runtime fije la
-     * carpeta de saves: entonces queda pendiente y se vuelve a leer. */
+    /* The menu asks for the list as soon as it starts, before the runtime sets the
+     * saves folder: then it stays pending and is read again. */
     if (!replay_dir(dir, sizeof dir)) {
         static int s_logged_none;
-        if (!s_logged_none++) sfex_logf("sfex: repeticiones: sin carpeta de saves todavia\n");
+        if (!s_logged_none++) sfex_logf("sfex: replays: no saves folder yet\n");
         return;
     }
     DIR* d = opendir(dir);
     if (!d) {
-        sfex_logf("sfex: repeticiones: no se pudo abrir %s\n", dir);
+        sfex_logf("sfex: replays: could not open %s\n", dir);
         return;
     }
     s_dirty = 0;
@@ -131,13 +131,13 @@ static void refresh(int prune)
     }
     free(all);
     static int s_logged = -1;
-    if ((int)n != s_logged) {            /* para saber donde se buscan */
+    if ((int)n != s_logged) {            /* to know where they are looked for */
         s_logged = (int)n;
-        sfex_logf("sfex: repeticiones en %s: %u\n", dir, (unsigned)n);
+        sfex_logf("sfex: replays in %s: %u\n", dir, (unsigned)n);
     }
 }
 
-/* Nombre para el archivo: letras y digitos; lo demas, '_'. */
+/* Name for the file: letters and digits; the rest, '_'. */
 static void token(char* out, size_t cap, const char* in)
 {
     size_t j = 0;
@@ -150,8 +150,8 @@ static void token(char* out, size_t cap, const char* in)
     if (!j) snprintf(out, cap, "UNKNOWN");
 }
 
-/* Modos conocidos (0x801EEAB0, docs/RAM_MAP.md); los demas van como MODE<n>
- * para poder identificarlos. VS Bison II (Bonus) corre en el modo 1: sale VS. */
+/* Known modes (0x801EEAB0, docs/RAM_MAP.md); the others go as MODE<n>
+ * so that they can be identified. VS Bison II (Bonus) runs in mode 1: it shows VS. */
 static const char* mode_token(int mode)
 {
     static char other[12];
@@ -182,12 +182,12 @@ static int new_path(char* out, size_t cap, const SfexReplayFrame* f)
     return 1;
 }
 
-/* Al guardar se agrega al nombre la duracion en segundos y, si la pelea
- * termino, los rounds de cada lado (como Fightcade: el marcador dice quien
- * gano):
+/* On saving, the name gets the length in seconds and, if the fight
+ * ended, each side's rounds (like Fightcade: the score says who
+ * won):
  *   sfex-20261210-123045-VS-RYU-KEN-2-1-95s.psxrpl -> "10/12 12:30  VS  RYU 2-1 KEN  1:35"
  *   sfex-20261210-123045-VS-RYU-KEN-95s.psxrpl     -> "10/12 12:30  VS  RYU - KEN  1:35"
- * Los archivos sin esos datos (anteriores) se muestran sin ellos. */
+ * Files without that data (earlier ones) are shown without it. */
 static void describe(const char* name, char* out, size_t cap)
 {
     char buf[NAME_MAX_];
@@ -215,7 +215,7 @@ static void describe(const char* name, char* out, size_t cap)
              part[2], part[3], score, part[4], dur);
 }
 
-/* El archivo recien guardado pasa a llevar duracion y resultado en el nombre. */
+/* The file just saved now carries length and result in its name. */
 static void name_result(void)
 {
     char to[PATH_MAX_ + 32], tail[40];
@@ -229,7 +229,7 @@ static void name_result(void)
         snprintf(tail, sizeof tail, "-%us%s", secs, mark);
     snprintf(to, sizeof to, "%.*s%s" EXT, (int)(l - e), s_rec_path, tail);
     if (rename(s_rec_path, to) == 0) snprintf(s_rec_path, sizeof s_rec_path, "%s", to);
-    else sfex_logf("sfex: no se pudo renombrar la repeticion a %s\n", to);
+    else sfex_logf("sfex: could not rename the replay to %s\n", to);
 }
 
 void sfex_replay_note_result(int winner, int rounds_p1, int rounds_p2)
@@ -241,8 +241,8 @@ void sfex_replay_note_result(int winner, int rounds_p1, int rounds_p2)
 }
 
 /* --- menu F1 ---------------------------------------------------------------- */
-/* La lista se relee si quedo pendiente y, con el menu abierto, cada pocos
- * segundos (archivos copiados a mano a la carpeta aparecen solos). */
+/* The list is read again if it was pending and, with the menu open, every few
+ * seconds (files copied by hand to the folder show up by themselves). */
 static int m_count(void)
 {
     if (s_dirty || time(NULL) - s_scanned >= 3) refresh(0);
@@ -284,7 +284,7 @@ void sfex_replay_init(void)
     s_save = psx_mod_current_option_value("save", v, sizeof v) && strcmp(v, "true") == 0;
 }
 
-/* Desde el menu: vale para la pelea siguiente; la que se graba, termina. */
+/* From the menu: counts for the next fight; the one being recorded goes on to its end. */
 int sfex_replay_option_changed(const char* option_id, const char* value)
 {
     if (!option_id || strcmp(option_id, "save") != 0) return 0;
@@ -297,18 +297,18 @@ void sfex_replay_reset(void)
 {
     s_enabled = 0;
     sfex_blood_replay(0);
-    viewer_reset();                        /* sin pausa ni velocidad cambiada */
+    viewer_reset();                        /* without a pause or a changed speed */
 }
 
-/* --- grabacion y reproduccion ------------------------------------------------- */
+/* --- recording and playing back ---------------------------------------------- */
 static void finish_stop(void)
 {
-    if (!s_rec_played) {           /* la demostracion: nadie jugo */
+    if (!s_rec_played) {           /* the demo: nobody played */
         remove(s_rec_path);
-        sfex_logf("sfex: repeticion descartada (nadie jugo): %s\n", s_rec_path);
+        sfex_logf("sfex: replay discarded (nobody played): %s\n", s_rec_path);
     } else {
         name_result();
-        sfex_logf("sfex: repeticion guardada: %s\n", s_rec_path);
+        sfex_logf("sfex: replay saved: %s\n", s_rec_path);
     }
     refresh(1);
     s_state = RP_IDLE;
@@ -333,8 +333,8 @@ static void set_result_status(void)
     uint32_t frame = 0;
     unsigned parts = 0;
     const int div = replay_session_first_divergence(&frame, &parts);
-    sfex_logf("sfex: repeticion terminada: resultado %d%s (diverge en el cuadro %u, partes %x)\n",
-              (int)replay_session_last_result(), div ? "" : " sin divergencia", (unsigned)frame, parts);
+    sfex_logf("sfex: replay ended: result %d%s (diverges at frame %u, parts %x)\n",
+              (int)replay_session_last_result(), div ? "" : " without divergence", (unsigned)frame, parts);
     switch (replay_session_last_result()) {
     case REPLAY_RESULT_IN_SYNC:     snprintf(s_status, sizeof s_status, "Last replay: in sync"); break;
     case REPLAY_RESULT_OUT_OF_SYNC: snprintf(s_status, sizeof s_status, "Last replay: OUT OF SYNC"); break;
@@ -344,15 +344,15 @@ static void set_result_status(void)
     }
 }
 
-/* --- visor --------------------------------------------------------------------- */
-#define RAM_ROUND 0x801E6679u          /* round actual; cambia al empezar cada round */
+/* --- viewer -------------------------------------------------------------------- */
+#define RAM_ROUND 0x801E6679u          /* current round; changes at the start of each round */
 static const int k_speeds[] = { 25, 50, 100, 200, 400 };
 #define SPEED_NORMAL 2
 #define SPEED_COUNT ((int)(sizeof k_speeds / sizeof k_speeds[0]))
-#define SKIP_SPEED 800                 /* avance hasta el siguiente round */
-static int s_vpaused;                  /* pausa del visor empujada al host */
+#define SKIP_SPEED 800                 /* going forward to the next round */
+static int s_vpaused;                  /* the viewer's pause pushed to the host */
 static int s_speed_i = SPEED_NORMAL;
-static int s_skip_round = -1;          /* round en que se pidio saltar; -1 sin salto */
+static int s_skip_round = -1;          /* round in which the skip was requested; -1 no skip */
 static int s_hint_shown;
 static int s_back_held, s_back_running, s_back_resume;
 static uint64_t s_back_since, s_back_last;
@@ -371,7 +371,7 @@ static void speed_osd(void)
     host_osd_push(m, 1200);
 }
 
-/* Al salir de la repeticion: sin pausa, velocidad normal. */
+/* On leaving the replay: no pause, normal speed. */
 static void viewer_reset(void)
 {
     if (s_vpaused) {
@@ -388,7 +388,7 @@ static void viewer_reset(void)
 int sfex_replay_viewer_active(void)
 {
     return s_state == RP_PLAYING && replay_session_state() == REPLAY_PLAYING &&
-           replay_session_seat() < 0;          /* tras TAKE OVER los botones son del juego */
+           replay_session_seat() < 0;          /* after TAKE OVER the buttons belong to the game */
 }
 
 int sfex_replay_viewer_paused(void) { return s_vpaused; }
@@ -409,9 +409,9 @@ static void viewer_pause(int on)
     }
 }
 
-/* Rebobinar: un toque de izquierda es un cuadro atras, en pausa; mantenida, retrocede a 2x y a
- * los 2,5 s a 4x. Al soltarla sigue como estaba: corriendo o en pausa. */
-static uint32_t s_seat_at;             /* cuadro de la cinta en que se tomo el control */
+/* Rewinding: a tap on left is one frame back, paused; held, it goes back at 2x and after
+ * 2.5 s at 4x. On release it goes on as it was: running or paused. */
+static uint32_t s_seat_at;             /* frame of the tape at which control was taken */
 
 static void go_back(int frames)
 {
@@ -421,7 +421,7 @@ static void go_back(int frames)
         host_osd_push("Start of the replay", 700);
         return;
     }
-    psx_host_pause_step();                             /* deja pasar el cuadro que se descarta */
+    psx_host_pause_step();                             /* lets the discarded frame go by */
     const uint32_t at = replay_session_position() > (uint32_t)frames ? (replay_session_position() - (uint32_t)frames) / 60u : 0;
     snprintf(m, sizeof m, "%s  %u:%02u / %u:%02u", s_back_running ? "<< Rewind" : "< Frame", (unsigned)(at / 60u), (unsigned)(at % 60u),
              (unsigned)(all / 60u), (unsigned)(all % 60u));
@@ -443,14 +443,14 @@ void sfex_replay_viewer_back(int down)
     s_back_since = s_back_last = SDL_GetTicks();
     go_back(1);
 }
-/* En pausa, muchas veces por segundo (sfex_host.cpp). */
+/* While paused, many times per second (sfex_host.cpp). */
 void sfex_replay_pause_tick(void)
 {
     const uint64_t now = SDL_GetTicks();
     if (!s_back_held) return;
     if (!s_vpaused || psx_host_pause_depth() != 1 || !sfex_replay_viewer_active()) { s_back_held = s_back_running = 0; return; }
     if (now - s_back_since < 300u) { s_back_last = now; return; }
-    if (sfex_rewind_busy()) return;                    /* primero se muestra el cuadro al que se llego */
+    if (sfex_rewind_busy()) return;                    /* first the frame that was reached is shown */
     const uint32_t ms = now - s_back_last > 250u ? 250u : (uint32_t)(now - s_back_last);
     const int frames = (int)(ms * 60u / 1000u) * (now - s_back_since > 2800u ? 4 : 2);
     if (frames < 4) return;
@@ -458,7 +458,7 @@ void sfex_replay_pause_tick(void)
     s_back_running = 1;
     go_back(frames);
 }
-/* Tras TAKE OVER: de vuelta al cuadro en que se tomo el control, en pausa y otra vez en el visor. */
+/* After TAKE OVER: back to the frame at which control was taken, paused and in the viewer again. */
 int sfex_replay_try_again(void)
 {
     if (s_state != RP_PLAYING || replay_session_seat() < 0 || s_vpaused || psx_host_pause_depth()) return 0;
@@ -467,7 +467,7 @@ int sfex_replay_try_again(void)
     s_vpaused = 1;
     psx_host_pause_step();
     host_osd_push("Back to where you took over  |  L1/L2 take P1/P2, START play", 3000);
-    sfex_logf("sfex: visor: de nuevo desde el cuadro %u\n", (unsigned)s_seat_at);
+    sfex_logf("sfex: viewer: again from frame %u\n", (unsigned)s_seat_at);
     return 1;
 }
 
@@ -496,7 +496,7 @@ void sfex_replay_viewer_action(int action)
         viewer_pause(0);
         apply_speed();
         host_osd_push("Next round...", 1200);
-        sfex_logf("sfex: visor: siguiente round (desde el round %d)\n", s_skip_round);
+        sfex_logf("sfex: viewer: next round (from round %d)\n", s_skip_round);
         break;
     case SFEX_RV_STOP:
         viewer_pause(0);
@@ -513,7 +513,7 @@ void sfex_replay_viewer_action(int action)
         if (!replay_session_take_seat(side)) break;
         host_osd_push(side ? "TAKE OVER: you are P2  |  L3 or F8: try again"
                            : "TAKE OVER: you are P1  |  L3 or F8: try again", 3000);
-        sfex_logf("sfex: visor: TAKE OVER como P%d\n", side + 1);
+        sfex_logf("sfex: viewer: TAKE OVER as P%d\n", side + 1);
         break;
     }
     default:
@@ -521,7 +521,7 @@ void sfex_replay_viewer_action(int action)
     }
 }
 
-/* Una vez por cuadro de la repeticion. */
+/* Once per frame of the replay. */
 static void viewer_vblank(void)
 {
     if (replay_session_state() != REPLAY_PLAYING) return;
@@ -540,8 +540,8 @@ static void viewer_vblank(void)
 
 void sfex_replay_vblank(const SfexReplayFrame* f)
 {
-    /* En red nada de esto: la grabacion arma un savestate (anclaje) y la
-     * reproduccion carga estados, y una partida en red no admite ninguno. */
+    /* Online none of this: recording builds a savestate (anchor) and
+     * playing back loads states, and an online match allows neither. */
     if (psx_netplay_active()) return;
     const ReplayState rs = replay_session_state();
     if (!f->fight) s_hold = 0;
@@ -549,7 +549,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
     case RP_IDLE:
         if (s_play_pending) {
             s_play_pending = 0;
-            if (sfex_net_on()) {                       /* la sala vive con el juego, y la partida puede empezar */
+            if (sfex_net_on()) {                       /* the room lives with the game, and the match can start */
                 host_osd_push("Replay: close the netplay room first", 2400);
                 psx_menu_request_open();
                 break;
@@ -564,27 +564,27 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
         }
         if (s_enabled && s_save && f->fight && !s_was_fight) {
             if (s_hold || rs != REPLAY_IDLE) {
-                sfex_logf("sfex: pelea sin grabar (%s)\n", s_hold ? "se volvio de una repeticion"
-                                                                   : "el grabador esta ocupado");
+                sfex_logf("sfex: fight not recorded (%s)\n", s_hold ? "came back from a replay"
+                                                                   : "the recorder is busy");
             } else if (!new_path(s_rec_path, sizeof s_rec_path, f)) {
-                sfex_logf("sfex: pelea sin grabar (sin carpeta de saves)\n");
+                sfex_logf("sfex: fight not recorded (no saves folder)\n");
             } else if (!replay_session_record_to(s_rec_path)) {
-                sfex_logf("sfex: pelea sin grabar (el grabador la rechazo: ver el aviso)\n");
+                sfex_logf("sfex: fight not recorded (the recorder rejected it: see the message)\n");
             } else {
                 s_rec_played = 0;
                 s_rec_frames = 0;
                 s_rec_blood = sfex_blood_active();
                 s_res_winner = -1;
                 s_state = RP_RECORDING;
-                sfex_logf("sfex: grabando repeticion %s\n", s_rec_path);
+                sfex_logf("sfex: recording replay %s\n", s_rec_path);
             }
         }
         break;
     case RP_RECORDING:
         if (f->played) s_rec_played = 1;
         s_rec_frames++;
-        if (rs == REPLAY_IDLE) {                               /* el grabador se detuvo solo */
-            sfex_logf("sfex: el grabador se detuvo antes del fin de la pelea\n");
+        if (rs == REPLAY_IDLE) {                               /* the recorder stopped by itself */
+            sfex_logf("sfex: the recorder stopped before the end of the fight\n");
             finish_stop();
             break;
         }
@@ -614,9 +614,9 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
         s_ret_size = size;
         s_stop_pending = 0;
         replay_session_set_takeover(0);
-        sfex_logf("sfex: reproduciendo %s\n", s_play_path);
+        sfex_logf("sfex: playing back %s\n", s_play_path);
         if (has_blood_mark(s_play_path) && !sfex_blood_active())
-            sfex_logf("sfex: repeticion grabada con sangre y la opcion esta apagada: puede desincronizarse\n");
+            sfex_logf("sfex: replay recorded with blood and the option is off: it may go out of sync\n");
         sfex_blood_replay(!has_blood_mark(s_play_path));
         if (replay_session_play_file(s_play_path)) {
             s_state = RP_PLAYING;
@@ -630,7 +630,7 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
     case RP_PLAYING:
         if (s_stop_pending && (rs == REPLAY_PLAYING || rs == REPLAY_LOADING)) {
             s_stop_pending = 0;
-            replay_session_shutdown();                 /* termina la reproduccion */
+            replay_session_shutdown();                 /* playback ends */
         }
         if (replay_session_state() == REPLAY_IDLE) {
             viewer_reset();
@@ -638,8 +638,8 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
             restore_game();
             break;
         }
-        if (replay_session_seat() >= 0 && !f->fight) {  /* TAKE OVER: termino la pelea */
-            sfex_logf("sfex: visor: fin de la pelea tomada\n");
+        if (replay_session_seat() >= 0 && !f->fight) {  /* TAKE OVER: the fight ended */
+            sfex_logf("sfex: viewer: end of the fight taken over\n");
             replay_session_shutdown();
             break;
         }
@@ -647,13 +647,13 @@ void sfex_replay_vblank(const SfexReplayFrame* f)
         break;
     case RP_RESTORE:
         if (!savestate_pending()) {
-            sfex_logf("sfex: de vuelta en la partida\n");
+            sfex_logf("sfex: back in the game\n");
             free(s_ret);
             s_ret = NULL;
-            s_hold = 1;                                /* la pelea a la que se volvio no se graba */
+            s_hold = 1;                                /* the fight it came back to is not recorded */
             replay_session_set_takeover(1);
             s_state = RP_IDLE;
-            psx_menu_request_open();                   /* de vuelta en la lista de repeticiones */
+            psx_menu_request_open();                   /* back on the replay list */
         }
         break;
     }
@@ -669,6 +669,6 @@ int sfex_replay_playing(void)
 
 void sfex_replay_stop(void)
 {
-    viewer_pause(0);                 /* pausada por el visor: sin esto no avanzaria a detenerse */
+    viewer_pause(0);                 /* paused by the viewer: without this it would not advance to stop */
     if (s_state == RP_PLAYING) s_stop_pending = 1;
 }

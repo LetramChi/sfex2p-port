@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# build.sh - genera y compila Street Fighter EX2 Plus desde TU disco.
+# build.sh - generates and builds Street Fighter EX2 Plus from YOUR disc.
 #
-# Uso:  ./build.sh "/ruta/Street Fighter EX2 Plus (USA).cue"
-#       (no desde un .chd: los modulos del juego se leen del .cue)
-# En Windows usa build.ps1 (llama a este script dentro de MSYS2 MinGW64).
+# Usage:  ./build.sh "/path/Street Fighter EX2 Plus (USA).cue"
+#       (not from a .chd: the game's modules are read from the .cue)
+# On Windows use build.ps1 (it calls this script inside MSYS2 MinGW64).
 #
-# Pasos: submodulos -> parches -> identidad del disco -> generar C -> compilar
-# -> paquete portable para testers (dist/).
+# Steps: submodules -> patches -> disc identity -> generate C -> compile
+# -> portable package for testers (dist/).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -23,41 +23,41 @@ esac
 
 PY="${PYTHON:-python3}"
 command -v "$PY" >/dev/null || PY=python
-command -v cmake >/dev/null || die "falta cmake"
-command -v ninja >/dev/null || die "falta ninja"
+command -v cmake >/dev/null || die "cmake is missing"
+command -v ninja >/dev/null || die "ninja is missing"
 
-echo "== 1-2/6 submodulos y parches propios (patches/)"
-# psxrecomp solo traduce el juego a C (paso 4). Restaura el submodulo y aplica la
-# serie entera si cambio el commit fijado o algun parche (tools/apply_patches.py); si no, no toca nada.
+echo "== 1-2/6 submodules and our own patches (patches/)"
+# psxrecomp only translates the game to C (step 4). Restores the submodule and applies the
+# whole series if the pinned commit or any patch changed (tools/apply_patches.py); if not, it touches nothing.
 "$PY" tools/apply_patches.py --update-submodules
 
-echo "== 3/6 identidad del disco"
+echo "== 3/6 disc identity"
 mkdir -p disc seeds
 "$PY" psxrecomp/tools/new_project_layout/probe_disc.py "$DISC" \
     --json-out disc/probe.json --out-dir disc --players 2 \
     $( [ -s seeds/ghidra_funcs.txt ] || echo "--write-seeds seeds/ghidra_funcs.txt" )
 "$PY" tools/apply_probe.py disc/probe.json game.toml
 
-echo "== 4/6 generar el C del juego (tarda varios minutos la primera vez)"
-# Tambien los modulos del disco (aot/overlays.json): personajes, menus, escenarios.
+echo "== 4/6 generate the game's C (takes several minutes the first time)"
+# Also the disc's modules (aot/overlays.json): characters, menus, stages.
 "$PY" psxrecomp/psxrecomp_cli.py generate \
     --config game.toml --project-root . --disc "$DISC"
 
-echo "== 5/6 compilar"
+echo "== 5/6 compile"
 cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_DIR" --target sfex2plus
 
-# De builds anteriores al 25 dic 2026 (con las instrucciones de psxrecomp): ya no sirven.
+# From builds before 25 Dec 2026 (with psxrecomp's instructions): no longer useful.
 rm -rf "$BUILD_DIR"/CMakeFiles/psx-runtime* "$BUILD_DIR/shared-cores" "$BUILD_DIR/psx_execution" \
     "$BUILD_DIR/recomp-net" "$BUILD_DIR/assets" "$BUILD_DIR"/_deps/psx_libwebp* "$BUILD_DIR"/_deps/libjuice*
 
-# Windows: copiar las DLL de MinGW (zlib, libstdc++, etc.) junto al .exe
+# Windows: copy the MinGW DLLs (zlib, libstdc++, etc.) next to the .exe
 bash tools/copy_dlls.sh "$BUILD_DIR"
 case "$(uname -s)" in MINGW*|MSYS*) cp tools/netplay-*.bat "$BUILD_DIR/";; esac
 
-echo "== 6/6 paquete portable para testers"
+echo "== 6/6 portable package for testers"
 "$PY" tools/make_portable.py "$BUILD_DIR" --out-dir dist
 
 echo
-echo "Listo. El ejecutable quedo en $BUILD_DIR/ (Street_Fighter_EX2_Plus)."
-echo "Para testers: el .zip de dist/ (carpeta SFEX2Plus con LEEME.txt y README.txt)."
+echo "Done. The executable is in $BUILD_DIR/ (Street_Fighter_EX2_Plus)."
+echo "For testers: the .zip in dist/ (SFEX2Plus folder with LEEME.txt and README.txt)."

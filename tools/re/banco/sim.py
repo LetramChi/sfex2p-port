@@ -1,8 +1,8 @@
-"""Corre peleas reales con el codigo del port, fuera del juego.
+"""Runs real fights with the port's code, outside the game.
 
-SFEX_DISCO=<carpeta con los archivos del disco>  python3 meteor.py <savestate>
-Compila solo harness.c y rast.c en /tmp/sfex_banco. Tras cada cuadro se puede
-revisar la memoria de efectos con heap() y dibujar con img()."""
+SFEX_DISCO=<folder with the disc's files>  python3 meteor.py <savestate>
+It compiles only harness.c and rast.c in /tmp/sfex_banco. After each frame the
+effects memory can be checked with heap() and drawn with img()."""
 import os,subprocess,sys,struct,ctypes as C
 AQUI=os.path.dirname(os.path.abspath(__file__)); RAIZ=os.path.join(AQUI,'../../..')
 sys.path.insert(0,os.path.join(AQUI,'..'))
@@ -51,9 +51,9 @@ class Sim:
     def heap(s):
         a=s.u(0x801E4D38); o=[]; prev=0
         while a:
-            assert 0x800AC000<=a<0x800D0000 and s.u(a)==prev and len(o)<200,('lista rota',hex(a),hex(s.u(a)),hex(prev))
+            assert 0x800AC000<=a<0x800D0000 and s.u(a)==prev and len(o)<200,('broken list',hex(a),hex(s.u(a)),hex(prev))
             o.append((a,s.u(a+12),s.u(a+8))); prev=a; a=s.u(a+4)
-        assert sum(x[1]+16 for x in o)==0x24000-0,('suma',hex(sum(x[1]+16 for x in o)))
+        assert sum(x[1]+16 for x in o)==0x24000-0,('sum',hex(sum(x[1]+16 for x in o)))
         return o
     def img(s,name,W=512,H=240,z=2):
         o=(C.c_uint8*(W*H*3))(); n=Rz.walk(s.buf,s.vram,C.c_uint32(s.top),o,W,H,0,0)

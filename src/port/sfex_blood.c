@@ -1,28 +1,28 @@
-/* sfex2p-port: sangre como en la version japonesa.
+/* sfex2p-port: blood as in the Japanese version.
  *
- * Comparando SLUS-01105 con SLPS-02508 (docs/US_VS_JP.md): la version
- * americana dejo vacias las dos funciones que crean el efecto de sangre
- * (objeto de tipo 7 del juego; su manejador sigue en US, pero pinta verde) y, en la
- * funcion que reacciona a un golpe, cambio "golpe de tipo 3 = sangre" por la
- * chispa normal:
+ * Comparing SLUS-01105 with SLPS-02508 (docs/US_VS_JP.md): the American
+ * version left empty the two functions that create the blood effect
+ * (object of type 7 of the game; its handler is still in US, but paints green) and, in the
+ * function that reacts to a hit, changed "hit of type 3 = blood" to the
+ * normal spark:
  *
- *   JP 0x8019E658: if (hit[7] == 3) sangre(jugador, x, y, z, h)
- *                  else if (!(hit[0xC] & 8)) chispa(jugador)
- *   US 0x8019DE80: if (hit[7] == 3 || !(hit[0xC] & 8)) chispa(jugador)
+ *   JP 0x8019E658: if (hit[7] == 3) blood(player, x, y, z, h)
+ *                  else if (!(hit[0xC] & 8)) spark(player)
+ *   US 0x8019DE80: if (hit[7] == 3 || !(hit[0xC] & 8)) spark(player)
  *
- * Con la opcion encendida el port devuelve el comportamiento japones:
- *  - reemplaza la chispa (0x801789D8) cuando la llama esa funcion de golpe
- *    ($ra = 0x8019DEAC) con un golpe de tipo 3, y crea la sangre como la
- *    funcion japonesa 0x80167108;
- *  - reemplaza el cuerpo vacio de 0x801669A4 (en JP 0x801670A8), que siguen
- *    llamando los overlays de Blanka y Vulcano Rosso.
- *  - devuelve el rojo: el manejador (US 0x801669BC, JP 0x8016719C) es igual
- *    en las dos salvo que US guarda el 0xA0 del color en el verde y no en el
- *    rojo, en tres lugares. Se corrige justo despues de escribirlo, con
- *    ganchos de instruccion ([recompiler] mod_instruction_sites).
- * Los dos primeros puntos estan en game.toml [recompiler] mod_function_entry_funcs.
- * El objeto se pide al asignador del juego (0x801442C0, en JP 0x8014428C).
- * Los golpes propios de Hayate y Shadowgeist van aparte, mas abajo. */
+ * With the option on, the port brings back the Japanese behavior:
+ *  - it replaces the spark (0x801789D8) when that hit function calls it
+ *    ($ra = 0x8019DEAC) with a hit of type 3, and creates the blood like the
+ *    Japanese function 0x80167108;
+ *  - it replaces the empty body of 0x801669A4 (in JP 0x801670A8), still
+ *    called by the overlays of Blanka and Vulcano Rosso.
+ *  - it brings back the red: the handler (US 0x801669BC, JP 0x8016719C) is the same
+ *    in both except that US stores the color's 0xA0 in the green and not in the
+ *    red, in three places. It is corrected right after it is written, with
+ *    instruction hooks ([recompiler] mod_instruction_sites).
+ * The first two points are in game.toml [recompiler] mod_function_entry_funcs.
+ * The object is requested from the game's allocator (0x801442C0, in JP 0x8014428C).
+ * The own attacks of Hayate and Shadowgeist go separately, below. */
 #include <stdint.h>
 #include <string.h>
 
@@ -30,10 +30,10 @@
 #include "sfex_game.h"
 #include "sfex_log.h"
 
-#define US_SPARK        0x801789D8u   /* chispa del golpe */
-#define US_HIT_RET      0x8019DEACu   /* retorno de esa llamada en la funcion de golpe */
-#define US_BLOOD_SMALL  0x801669A4u   /* JP 0x801670A8, vacia en US */
-#define US_ALLOC        0x801442C0u   /* objeto del juego por tipo */
+#define US_SPARK        0x801789D8u   /* hit spark */
+#define US_HIT_RET      0x8019DEACu   /* return address of that call in the hit function */
+#define US_BLOOD_SMALL  0x801669A4u   /* JP 0x801670A8, empty in US */
+#define US_ALLOC        0x801442C0u   /* the game's object by type */
 #define OBJ_KIND_BLOOD  7u
 
 #define REG_A0 4
@@ -44,19 +44,19 @@
 #define REG_RA 31
 
 static int s_on;
-static int s_replay_off;   /* repeticion grabada sin sangre: no crearla */
+static int s_replay_off;   /* replay recorded without blood: do not create it */
 
-/* La sangre gasta numeros al azar del juego (0x801C0D58), asi que una
- * repeticion solo sigue igual con la misma opcion con que se grabo.
- * sfex_replay.c la anota en el nombre y avisa aqui al reproducir. */
+/* The blood uses up random numbers from the game (0x801C0D58), so a
+ * replay only stays the same with the same option it was recorded with.
+ * sfex_replay.c writes it in the name and tells us here when playing back. */
 int sfex_blood_active(void) { return s_on; }
 void sfex_blood_replay(int without_blood) { s_replay_off = without_blood; }
 static uint32_t s_spawned;
 
 static uint32_t phys(uint32_t a) { return a & 0x1FFFFFFFu; }
 
-/* Pide un objeto del juego de ese tipo; devuelve su direccion y la de su area de trabajo
- * (obj+0xB8), o 0 si no hay lugar (el juego hace lo mismo: no aparece). */
+/* Asks for a game object of that type; returns its address and that of its work area
+ * (obj+0xB8), or 0 if there is no room (the game does the same: it does not appear). */
 static uint32_t alloc_object(struct CPUState* cpu, uint32_t kind, uint32_t* work)
 {
     uint32_t obj = psx_mod_call_guest(cpu, US_ALLOC, cpu->gpr[REG_RA],
@@ -66,7 +66,7 @@ static uint32_t alloc_object(struct CPUState* cpu, uint32_t kind, uint32_t* work
     return obj;
 }
 
-/* JP 0x80167108(jugador, x, y, z, h). */
+/* JP 0x80167108(player, x, y, z, h). */
 static void blood_at(struct CPUState* cpu, uint32_t player, uint32_t x, uint32_t y, uint32_t z)
 {
     const uint16_t h = psx_mod_read_half(player + 0x4Au);
@@ -85,14 +85,14 @@ static void blood_at(struct CPUState* cpu, uint32_t player, uint32_t x, uint32_t
     psx_mod_write_half(work + 0x21Eu, h);
 }
 
-/* Sangre del golpe de tipo 3, en el punto del impacto. */
+/* Blood of the type 3 hit, at the point of impact. */
 static void blood_from_hit(struct CPUState* cpu, uint32_t player)
 {
     blood_at(cpu, player, (uint32_t)(int32_t)(int16_t)psx_mod_read_half(player + 0x162Cu),
              (uint32_t)(int32_t)(int16_t)psx_mod_read_half(player + 0x162Eu),
              (uint32_t)(int32_t)(int16_t)psx_mod_read_half(player + 0x1630u));
     if (s_spawned++ == 0)
-        sfex_logf("sfex: sangre: primer efecto (golpe de tipo 3)\n");
+        sfex_logf("sfex: blood: first effect (hit of type 3)\n");
 }
 
 static int spark_replacement(struct CPUState* cpu, uint32_t address)
@@ -102,17 +102,17 @@ static int spark_replacement(struct CPUState* cpu, uint32_t address)
         return 0;
     const uint32_t hit = cpu->gpr[REG_S1];
     if (psx_mod_read_byte(hit + 7u) != 3)
-        return 0;                       /* golpe normal: la chispa de siempre */
+        return 0;                       /* normal hit: the usual spark */
     blood_from_hit(cpu, cpu->gpr[REG_A0]);
-    return 1;                           /* en JP el golpe de tipo 3 no lleva chispa */
+    return 1;                           /* in JP the type 3 hit has no spark */
 }
 
-/* JP 0x801670A8(dueno, variante, duracion). */
+/* JP 0x801670A8(owner, variant, duration). */
 static int blood_small_replacement(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
     if (!s_on || s_replay_off)
-        return 0;                       /* el cuerpo americano: no hace nada */
+        return 0;                       /* the American body: does nothing */
     const uint32_t owner = cpu->gpr[REG_A0];
     const uint8_t variant = (uint8_t)cpu->gpr[REG_A1];
     const uint16_t frames = (uint16_t)cpu->gpr[REG_A2];
@@ -124,16 +124,16 @@ static int blood_small_replacement(struct CPUState* cpu, uint32_t address)
         psx_mod_write_half(obj + 0xAu, 0);
         psx_mod_write_word(work, owner);
         if (s_spawned++ == 0)
-            sfex_logf("sfex: sangre: primer efecto (variante %u)\n", variant);
+            sfex_logf("sfex: blood: first effect (variant %u)\n", variant);
     }
     return 1;
 }
 
-/* --- golpes propios de Hayate y Shadowgeist ------------------------------------
- * US agrego en sus overlays una funcion que pone una chispa donde JP ponia
- * sangre (docs/US_VS_JP.md). Se reemplaza esa funcion. En esa direccion hay
- * otro codigo con otros personajes: se comparan antes sus palabras. P1 en
- * 0x8002C000, P2 en 0x8006C000. */
+/* --- own attacks of Hayate and Shadowgeist --------------------------------------
+ * US added in their overlays a function that puts a spark where JP put
+ * blood (docs/US_VS_JP.md). That function is replaced. At that address there is
+ * other code with other characters: its words are compared first. P1 at
+ * 0x8002C000, P2 at 0x8006C000. */
 #define HAYATE_SPARK   0x80031CA0u
 #define SHADOW_SPARK   0x800338E8u
 #define P2_OVERLAY     0x00040000u
@@ -146,8 +146,8 @@ static int is_code(uint32_t address, const uint32_t* words, unsigned n)
     return 1;
 }
 
-/* US (a0 = quien recibe, a1 = parte del cuerpo): JP crea dos veces la sangre
- * en la posicion de esa parte. */
+/* US (a0 = who is hit, a1 = body part): JP creates the blood twice
+ * at the position of that part. */
 static int hayate_replacement(struct CPUState* cpu, uint32_t address)
 {
     static const uint32_t k_us[] = { 0x27BDFFE0u, 0xAFB10014u, 0x00808821u, 0xAFB00010u,
@@ -160,12 +160,12 @@ static int hayate_replacement(struct CPUState* cpu, uint32_t address)
                    z = psx_mod_read_word(part + 8u);
     blood_at(cpu, player, x, y, z);
     blood_at(cpu, player, x, y, z);
-    if (!logged) { logged = 1; sfex_logf("sfex: sangre: golpe propio de Hayate\n"); }
+    if (!logged) { logged = 1; sfex_logf("sfex: blood: Hayate's own attack\n"); }
     return 1;
 }
 
-/* US (a0 = Shadowgeist): JP crea su propio chorro de sangre (tipo 0x6E, que
- * sigue en US). $s2 es el dato del golpe: +0xD duracion, +0xA parte. */
+/* US (a0 = Shadowgeist): JP creates its own blood jet (type 0x6E, which
+ * is still in US). $s2 is the hit data: +0xD duration, +0xA part. */
 static int shadow_replacement(struct CPUState* cpu, uint32_t address)
 {
     static const uint32_t k_us[] = { 0x27BDFFE8u, 0xAFB00010u, 0x00808021u, 0xAFBF0014u,
@@ -182,26 +182,26 @@ static int shadow_replacement(struct CPUState* cpu, uint32_t address)
         psx_mod_write_half(obj + 8u, frames);
         psx_mod_write_half(obj + 0xAu, part);
     }
-    if (!logged) { logged = 1; sfex_logf("sfex: sangre: golpe propio de Shadowgeist\n"); }
+    if (!logged) { logged = 1; sfex_logf("sfex: blood: Shadowgeist's own attack\n"); }
     return 1;
 }
 
-/* Color de un poligono: +4 rojo, +5 verde, +6 azul (el azul ya va en 0). */
+/* Color of a polygon: +4 red, +5 green, +6 blue (blue is already 0). */
 static void paint_red(uint32_t prim)
 {
     psx_mod_write_byte(prim + 4u, 0xA0);
     psx_mod_write_byte(prim + 5u, 0);
 }
 
-/* 0x80166BC4 sb zero,6(v1): color inicial, $v1 = poligono. */
+/* 0x80166BC4 sb zero,6(v1): starting color, $v1 = polygon. */
 static void color_init_hook(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
     if (s_on) paint_red(cpu->gpr[3]);
 }
 
-/* 0x801670E4 sb zero,6(v0): color al reponer una gota, $v0 = $s2 + 0x16C;
- * el otro poligono del par (doble buffer) es $s2 + 0xCC. */
+/* 0x801670E4 sb zero,6(v0): color when putting back a drop, $v0 = $s2 + 0x16C;
+ * the other polygon of the pair (double buffer) is $s2 + 0xCC. */
 static void color_drop_hook(struct CPUState* cpu, uint32_t address)
 {
     (void)address;
@@ -221,7 +221,7 @@ static void blood_activate(void)
         c &= psx_mod_set_function_replacement(HAYATE_SPARK + p, hayate_replacement);
         c &= psx_mod_set_function_replacement(SHADOW_SPARK + p, shadow_replacement);
     }
-    sfex_logf("sfex: sangre (version japonesa)%s\n", a && b && c ? "" : " -- no se pudo enganchar");
+    sfex_logf("sfex: blood (Japanese version)%s\n", a && b && c ? "" : " -- could not be hooked");
 }
 
 static void blood_reset(void)
@@ -235,5 +235,5 @@ void sfex_blood_register(void)
     psx_mod_register_session_reset_plugin("sfex.blood", blood_reset);
     if (!psx_mod_register_instruction_plugin("sfex.blood", 0x80166BC4u, 0xA0600006u, color_init_hook) ||
         !psx_mod_register_instruction_plugin("sfex.blood", 0x801670E4u, 0xA0400006u, color_drop_hook))
-        sfex_logf("sfex: sangre: no se pudo registrar el color rojo\n");
+        sfex_logf("sfex: blood: the red color could not be registered\n");
 }

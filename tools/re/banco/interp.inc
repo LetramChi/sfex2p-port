@@ -1,6 +1,6 @@
 #include <stdint.h>
 #include <string.h>
-/* R3000 minimo para probar los overlays: cop2 = registros sin calculo */
+/* Minimal R3000 to test the overlays: cop2 = registers without math */
 uint8_t *R; uint8_t S[0x1000]; uint32_t g[32],hi,lo; uint32_t c2[64];
 uint32_t base_,maxw,errpc,erra; int nw; uint32_t rlo,rhi,nread;
 static uint8_t IO[0x2010];

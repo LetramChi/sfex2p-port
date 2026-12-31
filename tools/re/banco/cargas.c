@@ -1,9 +1,9 @@
-/* Banco de las cargas: LoadFile y la tarea del CD del juego (codigo real,
- * interpretado) con src/port/sfex_loads.c. Carga todos los archivos de la lista
- * y compara la RAM con el archivo.
+/* Bench of the loads: LoadFile and the game's CD task (real code,
+ * interpreted) with src/port/sfex_loads.c. It loads all the files in the list
+ * and compares the RAM with the file.
  *   gcc -O2 -w -Itools/re/banco -Isrc/port -Ipsxrecomp/runtime/include \
  *       tools/re/banco/cargas.c src/port/sfex_loads.c -o cargas
- *   ./cargas <carpeta del disco extraido> <files.txt> */
+ *   ./cargas <folder of the extracted disc> <files.txt> */
 #include "interp.inc"
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,18 +37,18 @@ int call_hook(uint32_t to) {
     switch (to) {
     case 0x80145A7C: memcpy(cs.gpr, g, sizeof g); e_load(&cs, to); return 0;
     case 0x80144F98: memcpy(cs.gpr, g, sizeof g); e_task(&cs, to); return 0;
-    case 0x80130878: frames++; if (frames > 100000) { puts("se quedo esperando"); exit(1); } vb(); if (nested(0x80144F98)) { printf("err %x %x\n", errpc, erra); exit(1); } return 1;
+    case 0x80130878: frames++; if (frames > 100000) { puts("it kept waiting"); exit(1); } vb(); if (nested(0x80144F98)) { printf("err %x %x\n", errpc, erra); exit(1); } return 1;
     case 0x801CAB38: { /* CdSearchFile(a0, "\\PL\\P00X.PAC;1") */
         memcpy(cs.gpr, g, sizeof g); if (r_search && r_search(&cs, to)) { g[2] = cs.gpr[2]; return 1; } searches++;
         char p[80]; int n = 0; const char* q = (char*)m(g[5]) + 1; for (; *q && *q != ';'; q++) p[n++] = *q == '\\' ? '/' : *q; p[n] = 0;
-        int i = find(p); if (i < 0) { printf("no esta %s\n", p); exit(1); }
+        int i = find(p); if (i < 0) { printf("%s is not there\n", p); exit(1); }
         uint32_t l = F[i].lba + 150, a = g[4]; *m(a) = bcd(l / 4500); *m(a + 1) = bcd(l / 75 % 60); *m(a + 2) = bcd(l % 75); *(uint32_t*)m(a + 4) = F[i].size; g[2] = 1; return 1; }
-    case 0x801469E4: if (*(char*)m(g[6])) letters++; g[2] = 0; return 1; /* texto */
+    case 0x801469E4: if (*(char*)m(g[6])) letters++; g[2] = 0; return 1; /* text */
     case 0x8013576C: g[2] = 0; return 1;            /* AddPrim */
     case 0x801C2534: case 0x801C28A0: g[2] = 0; return 1;
     case 0x801CCD14: cdcalls++; g[2] = 1; return 1; /* CdControl */
-    case 0x801CCBB8: g[2] = 2; return 1;            /* CdSync: listo */
-    case 0x801CD6B8: { /* CdRead: queda leido; CdReadSync da 0 */
+    case 0x801CCBB8: g[2] = 2; return 1;            /* CdSync: ready */
+    case 0x801CD6B8: { /* CdRead: it is read at once; CdReadSync gives 0 */
         for (int i = 0; i < nf; i++) { uint32_t l = F[i].lba + 150; if (*m(0x801E4D50) == bcd(l / 4500) && *m(0x801E4D51) == bcd(l / 75 % 60) && *m(0x801E4D52) == bcd(l % 75)) { uint32_t s; psx_mod_read_disc_file(F[i].n, m(g[5]), F[i].size, &s); } } g[2] = 1; return 1; }
     case 0x801CD854: case 0x801C99D8: case 0x801C0F18: case 0x80145750: case 0x801456C4: g[2] = 0; return 1; }
     return 0; }
@@ -58,23 +58,23 @@ int main(int c, char** v) {
     disc = v[1]; R = calloc(1, 0x800000); char f[300], line[400]; snprintf(f, 300, "%s/SLUS_011.05", disc); FILE* h = fopen(f, "rb"); fseek(h, 0x800, 0); fread(R + 0x130000, 1, 0xB5000, h); fclose(h);
     h = fopen(v[2], "r"); fgets(line, 400, h); while (fgets(line, 400, h)) if (sscanf(line, "%63s %u %u", F[nf].n, &F[nf].lba, &F[nf].size) == 3 && strncmp(F[nf].n, "SLUS", 4)) nf++; fclose(h);
     sfex_loads_register(); act();
-    static uint8_t buf[0x200000]; const char* names[] = { "directo", "directo, con musica sonando", "grabando (lector)", "en red (lector)" };
+    static uint8_t buf[0x200000]; const char* names[] = { "direct", "direct, with music playing", "recording (reader)", "online (reader)" };
     for (int mode = 0; mode < 4; mode++) { idle = mode != 2; netplay = mode == 3; int bad = 0, n = 0, fr = 0; cdcalls = 0;
         for (int i = 0; i < nf; i++) { uint32_t s; if (F[i].size > 0x100000 || !psx_mod_read_disc_file(F[i].n, buf, sizeof buf, &s) || s != F[i].size) continue;
             memset(R + 0x20000, 0xEE, 0x100000); if (mode == 1) { *(uint32_t*)m(0x801D0E2C) = 9; *(uint32_t*)m(0x801E4D70) = 0x80; }
             frames = 0; uint32_t r = load(F[i].n, 0x80020000); n++; fr += frames;
             if (r != s || memcmp(buf, R + 0x20000, s) || *(uint32_t*)m(0x801D0E2C) || *m(0x80020000 + (s + 2047) / 2048 * 2048) != 0xEE) bad++; }
-        printf("%-30s %d archivos, %d mal, %.1f cuadros por archivo, %d ordenes al CD; aviso '%s'\n", names[mode], n, bad, (double)fr / n, cdcalls, (char*)m(0x801D0464)); }
-    /* La tabla de archivos del arranque, con el lector y con el port. */
+        printf("%-30s %d files, %d wrong, %.1f frames per file, %d commands to the CD; message '%s'\n", names[mode], n, bad, (double)fr / n, cdcalls, (char*)m(0x801D0464)); }
+    /* The file table of the start, with the reader and with the port. */
     for (int i = 0; i < 5; i++) { sprintf(F[nf].n, "STR/M%02d.XA", i); F[nf].lba = 90000 + i * 7000; F[nf++].size = 12345678 + i; }
     { static uint8_t t[2][0x600]; PSXModFunctionReplacement keep = r_search; idle = 1; netplay = 0;
       for (int k = 0; k < 2; k++) { r_search = k ? keep : 0; searches = 0; g[29] = 0x801FF000; for (int i = 0; i < 116; i++) memset(m(0x801DD7B8 + i * 12 + 4), 0, 8);
-        if (nested(0x801455D8)) { printf("err %x %x\n", errpc, erra); return 1; } memcpy(t[k], m(0x801DD7B8), 0x600); printf("arranque %s: %d busquedas en el lector\n", k ? "con la opcion" : "original", searches); }
-      printf("tabla de archivos: %s\n", memcmp(t[0], t[1], 0x600) ? "DISTINTA" : "igual"); }
-    /* El aviso: textos con letras y color del recuadro, antes y despues. */
+        if (nested(0x801455D8)) { printf("err %x %x\n", errpc, erra); return 1; } memcpy(t[k], m(0x801DD7B8), 0x600); printf("start %s: %d searches in the reader\n", k ? "with the option" : "original", searches); }
+      printf("file table: %s\n", memcmp(t[0], t[1], 0x600) ? "DIFFERENT" : "same"); }
+    /* The message: texts with letters and color of the box, before and after. */
     fseek(h = fopen(f, "rb"), 0x800, 0); fread(R + 0x130000, 1, 0xB5000, h); fclose(h); idle = 1; netplay = 0;
     g[29] = 0x801FF000; nested(0x80132028);
     for (int after = 0; after < 2; after++) { if (after) vb(); letters = 0;
         for (int kind = 1; kind < 7; kind++) { *m(0x801F4F18) = 0; *m(0x801F4F07) = kind; for (int i = 0; i < 120; i++) { if (!i) *m(0x801F4F18) = kind; if (nested(0x801320B0)) { printf("err %x %x\n", errpc, erra); return 1; } } }
-        printf("aviso %s: %d textos dibujados, recuadro %08x %08x\n", after ? "con la opcion" : "original", letters, *(uint32_t*)m(0x801E4C74), *(uint32_t*)m(0x801E4C84)); }
+        printf("message %s: %d texts drawn, box %08x %08x\n", after ? "with the option" : "original", letters, *(uint32_t*)m(0x801E4C74), *(uint32_t*)m(0x801E4C84)); }
     return 0; }

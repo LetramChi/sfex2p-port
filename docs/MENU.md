@@ -190,7 +190,7 @@ While watching one: START / Space / Enter pauses; right, one frame; left, one fr
 rewinds at 2x (after 2.5 s, at 4x); up / down, speed; R1 / N, next round; L1 / L2 (1 / 2), TAKE OVER;
 triangle / Backspace, to the list. When left is released it goes on running or paused, as it was.
 
-**How it rewinds** (`sfex_rollback.c`, "rebobinar una repeticion"): it saves a point every 15 frames with the same thing the
+**How it rewinds** (`sfex_rollback.c`, "rewinding a replay"): it saves a point every 15 frames with the same thing the
 game uses online; to go to a frame it loads the point before it and plays up to there, without showing it, with the buttons from
 the tape. Panels, meter, hits and wins go back with it (`sfex_wide_look_*`). It uses 1 to 1.5 MB per second of
 fight, up to 192 MB: after that it drops one of every two old points. It is freed at the end. The log says how many

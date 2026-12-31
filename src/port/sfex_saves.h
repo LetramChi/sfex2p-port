@@ -1,4 +1,4 @@
-/* sfex2p-port: el progreso en archivos propios (sfex_saves.cpp). */
+/* sfex2p-port: the progress in files of our own (sfex_saves.cpp). */
 #ifndef SFEX_SAVES_H
 #define SFEX_SAVES_H
 
@@ -7,23 +7,23 @@
 extern "C" {
 #endif
 
-/* progress.mcs -> progress.mcs.bak, como se leyo o escribio por ultima vez. */
+/* progress.mcs -> progress.mcs.bak, as it was last read or written. */
 int sfex_saves_backup(void);
-/* Datos (sin la entrada de directorio) del respaldo; 0 = no hay o no sirve. */
+/* Data (without the directory entry) of the backup; 0 = there is none or it is no good. */
 int sfex_saves_read_backup(uint8_t* data, uint32_t size);
-/* Saves que viven fuera de la tarjeta (sfex_director.c): el juego los abre por
- * nombre y el port responde. direct(1) antes de armar la tarjeta. */
+/* Saves that live outside the card (sfex_director.c): the game opens them by
+ * name and the port answers. direct(1) before building the card. */
 void sfex_saves_direct(int on);
-void sfex_saves_open(const char* dir, const char* old1, const char* old2);   /* arma las ranuras */
-int sfex_saves_bound(void);                    /* las ranuras son las del jugador */
-/* slot: 0 o 1, la ranura del juego ("bu00:" / "bu10:"). */
+void sfex_saves_open(const char* dir, const char* old1, const char* old2);   /* builds the slots */
+int sfex_saves_bound(void);                    /* the slots are the player's */
+/* slot: 0 or 1, the game's slot ("bu00:" / "bu10:"). */
 int sfex_saves_is_direct(int slot, const char* id);
-uint32_t sfex_saves_size(int slot, const char* id); /* bytes de datos; 0 = no existe */
+uint32_t sfex_saves_size(int slot, const char* id); /* bytes of data; 0 = does not exist */
 const uint8_t* sfex_saves_data(int slot, const char* id);
 int sfex_saves_create(int slot, const char* id, uint32_t blocks);
 int sfex_saves_write(int slot, const char* id, uint32_t at, const uint8_t* data, uint32_t bytes);
 
-/* --- las dos tarjetas, como las lee y escribe el juego: 1024 sectores de 128 bytes --- */
+/* --- the two cards, as the game reads and writes them: 1024 sectors of 128 bytes --- */
 #define MEMCARD_SIZE         (128 * 1024)
 #define MEMCARD_SECTORS      1024
 int memcard_last_flush_result(int card);
@@ -38,7 +38,7 @@ int memcard_export_raw(int card, uint8_t *dst);
 int memcard_replay_begin(const uint8_t *images, uint32_t mask);
 void memcard_replay_end(void);
 
-/* Aviso de la carga ("Save data imported"...), "" si no hay. */
+/* Message of the load ("Save data imported"...), "" if there is none. */
 const char* sfex_saves_note(void);
 
 #ifdef __cplusplus

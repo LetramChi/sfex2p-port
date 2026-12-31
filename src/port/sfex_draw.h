@@ -1,6 +1,6 @@
-/* sfex2p-port: quien dibuja. sfex_gpu.c traduce las ordenes del juego a estas funciones y las
- * hace OpenGL (sfex_gl.c) o la CPU (sfex_soft.c). La memoria de video tiene 1024 x 512 pixeles
- * de 15 bits y los dos la dejan igual, salvo la resolucion interna. */
+/* sfex2p-port: who draws. sfex_gpu.c translates the game's commands to these functions and they are
+ * done by OpenGL (sfex_gl.c) or the CPU (sfex_soft.c). Video memory has 1024 x 512 pixels
+ * of 15 bits and both leave it the same, except for the internal resolution. */
 #ifndef SFEX_DRAW_H
 #define SFEX_DRAW_H
 #include <stdint.h>
@@ -8,25 +8,25 @@
 extern "C" {
 #endif
 
-#define SFEX_GL_MAX_SCALE   32      /* sfex_gl.c la baja a lo que pueda la tarjeta */
+#define SFEX_GL_MAX_SCALE   32      /* sfex_gl.c lowers it to what the card can do */
 #define SFEX_SOFT_MAX_SCALE 4
 
 typedef struct SfexDraw {
     void (*init)(uint16_t *vram);
-    void (*set_scale)(int scale);               /* resolucion interna: 1, 2, 3... */
+    void (*set_scale)(int scale);               /* internal resolution: 1, 2, 3... */
     int  (*scale)(void);
-    void (*set_filter)(int filter);             /* de texturas; la CPU no filtra */
-    /* ajustes de las ordenes E1 a E6 */
+    void (*set_filter)(int filter);             /* of textures; the CPU does not filter */
+    /* settings of commands E1 to E6 */
     void (*set_semi)(int on, int mode);
     void (*set_mask)(int set, int check);
     void (*set_window)(uint32_t raw);
     void (*set_area)(int x0, int y0, int x1, int y1);
     void (*set_dither)(int on);
-    /* PGXP, solo para el triangulo que sigue. NULL = no hay. */
-    void (*set_exact)(const int32_t *x16, const int32_t *y16);   /* puntas en 16.16 */
-    void (*set_q)(const float *q);              /* 1 / profundidad */
+    /* PGXP, only for the next triangle. NULL = none. */
+    void (*set_exact)(const int32_t *x16, const int32_t *y16);   /* corners in 16.16 */
+    void (*set_q)(const float *q);              /* 1 / depth */
     void (*set_z)(const float *z);
-    /* dibujos; los colores son de 15 bits y los de una textura, de 24 */
+    /* drawings; colors are 15-bit and those of a texture, 24 */
     void (*fill)(int x, int y, int w, int h, uint16_t color);
     void (*copy)(int sx, int sy, int dx, int dy, int w, int h);
     void (*triangle)(const int *x, const int *y, const uint16_t *color, int shaded);
@@ -36,17 +36,17 @@ typedef struct SfexDraw {
     void (*tex_rect)(int x, int y, int w, int h, int u0, int v0, int u1, int v1, uint32_t color,
                      uint16_t clut_x, uint16_t clut_y, uint16_t page, int raw);
     void (*line)(int x0, int y0, uint16_t c0, int x1, int y1, uint16_t c1, int shaded);
-    /* memoria de video */
+    /* video memory */
     uint16_t (*read)(int x, int y);
     void (*put)(int x, int y, int w, int h, const uint16_t *pixels);
     void (*get_all)(uint16_t *pixels);
 } SfexDraw;
 
 extern const SfexDraw SFEX_DRAW_GL, SFEX_DRAW_SOFT;
-extern const SfexDraw *sfex_draw;               /* el elegido */
+extern const SfexDraw *sfex_draw;               /* the chosen one */
 
-/* --- la ventana con OpenGL (sfex_gl.c y sfex_gl_present.c) --- */
-/* Filtro de texturas (set_filter). STABLE_WORLD: solo en el escenario y los personajes. */
+/* --- the window with OpenGL (sfex_gl.c and sfex_gl_present.c) --- */
+/* Texture filter (set_filter). STABLE_WORLD: only on the stage and the characters. */
 #define PSX_TEXTURE_FILTER_NEAREST      0
 #define PSX_TEXTURE_FILTER_BILINEAR     1
 #define PSX_TEXTURE_FILTER_STABLE_WORLD 2
@@ -82,7 +82,7 @@ int  gl_renderer_set_internal_scale_live(int scale);
 int  gl_renderer_internal_scale_live_capable(void);
 void gl_renderer_shutdown(void);
 
-/* La pantalla que dejo la CPU, ampliada por su resolucion interna. */
+/* The screen the CPU left, enlarged by its internal resolution. */
 void sfex_soft_picture(uint32_t *argb, int pitch, int x, int y, int w, int h);
 
 #ifdef __cplusplus

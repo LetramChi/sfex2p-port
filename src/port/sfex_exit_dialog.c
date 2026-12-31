@@ -1,17 +1,17 @@
-/* sfex_exit_dialog.c - logica e imagen del dialogo de salida. */
+/* sfex_exit_dialog.c - logic and image of the exit dialog. */
 #include "sfex_exit_dialog.h"
 #include "font8x8_basic.h"
 
 #include <string.h>
 
 static int s_open;
-static int s_yes;            /* 0 = NO marcado (por defecto), 1 = YES */
+static int s_yes;            /* 0 = NO marked (default), 1 = YES */
 static uint32_t s_version;
 static uint8_t s_img[SFEX_DLG_W * SFEX_DLG_H * 4];
 
 typedef struct Rgba { uint8_t r, g, b, a; } Rgba;
 
-/* Tema "clasico oscuro" del menu F2 de KOF XI: naranja sobre carbon. */
+/* "Classic dark" theme of KOF XI's F2 menu: orange on charcoal. */
 static const Rgba C_BG     = { 24, 24, 28, 230 };
 static const Rgba C_BORDER = { 255, 140, 0, 255 };
 static const Rgba C_TITLE  = { 255, 140, 0, 255 };
@@ -52,7 +52,7 @@ static void redraw(void)
     const char* title = "EXIT GAME?";
     text((SFEX_DLG_W - text_w(title)) / 2, 10, title, C_TITLE);
 
-    /* Opciones: la marcada lleva > < y color amarillo. */
+    /* Options: the marked one gets > < and yellow. */
     const char* no  = s_yes ? " NO " : ">NO<";
     const char* yes = s_yes ? ">YES<" : " YES ";
     int total = text_w(no) + 24 + text_w(yes);
@@ -100,7 +100,7 @@ void sfex_dlg_render_hold(const char* label, int percent)
 {
     if (percent < 0) percent = 0;
     if (percent > 100) percent = 100;
-    /* fondo transparente fuera del recuadro */
+    /* transparent background outside the box */
     memset(s_img, 0, sizeof(s_img));
     const int bx = 4, by = 18, bw = SFEX_DLG_W - 8, bh = 28;
     for (int y = by; y < by + bh; y++)

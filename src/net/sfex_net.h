@@ -1,4 +1,4 @@
-/* sfex2p-port: juego en red entre dos PC, con rollback (docs/NETPLAY_GEKKONET.md). */
+/* sfex2p-port: online play between two PCs, with rollback (docs/NETPLAY_GEKKONET.md). */
 #ifndef SFEX_NET_H
 #define SFEX_NET_H
 #include <stddef.h>
@@ -9,56 +9,56 @@ extern "C" {
 
 enum { SFEX_NET_DIRECT, SFEX_NET_CREATE, SFEX_NET_JOIN };
 typedef struct SfexNetConfig {
-    int room;                  /* DIRECT: por IP. CREATE: abrir una sala y ser P1. JOIN: buscar salas, o entrar a `code` */
-    const char* code;          /* JOIN: NULL = solo buscar en esta red (sfex_net_call despues) */
-    const char* name;          /* de este jugador */
-    const char* peer;          /* DIRECT: NULL = anfitrion (P1); "ip" o "ip:puerto" = invitado (P2) */
+    int room;                  /* DIRECT: by IP. CREATE: open a room and be P1. JOIN: look for rooms, or enter `code` */
+    const char* code;          /* JOIN: NULL = only look on this network (sfex_net_call later) */
+    const char* name;          /* of this player */
+    const char* peer;          /* DIRECT: NULL = host (P1); "ip" or "ip:port" = guest (P2) */
     uint16_t port;
-    int set;                   /* CREATE: 0 sin set, 1 a 3: FT3, FT5, FT10 */
-    int delay;                 /* cuadros entre apretar y que el juego lo use, 0..8; -1 = segun el ping */
-    int rollback;              /* cuantos cuadros se puede adelantar al rival, 1..8 */
-    const char* tape;          /* prueba: jugar con los botones de una repeticion y comparar el final */
+    int set;                   /* CREATE: 0 no set, 1 to 3: FT3, FT5, FT10 */
+    int delay;                 /* frames between pressing and the game using it, 0..8; -1 = by the ping */
+    int rollback;              /* how many frames it can get ahead of the rival, 1..8 */
+    const char* tape;          /* test: play with the buttons of a replay and compare the end */
 } SfexNetConfig;
 enum { SFEX_NET_PORT = 7845 };
 
 int    sfex_net_start(const SfexNetConfig* config);
-void   sfex_net_leave(void);                    /* lo pide el jugador, al terminar el cuadro: de la partida a la sala, de la sala afuera */
-void   sfex_net_stop(const char* why);         /* why: aviso en pantalla, o NULL */
-int    sfex_net_call(const char* code);         /* buscando: entrar a esa sala */
+void   sfex_net_leave(void);                    /* the player asks for it, when the frame ends: from the match to the room, from the room out */
+void   sfex_net_stop(const char* why);         /* why: message on screen, or NULL */
+int    sfex_net_call(const char* code);         /* looking: enter that room */
 
-/* Para el menu (F1 > NETPLAY). */
-/* MET: los dos en la sala; empieza cuando ambos dicen READY. PREPARES: se manda la partida. */
+/* For the menu (F1 > NETPLAY). */
+/* MET: both in the room; it starts when both say READY. PREPARES: the match is being sent. */
 enum { SFEX_ROOM_NONE, SFEX_ROOM_LOOKS, SFEX_ROOM_WAITS, SFEX_ROOM_CALLS, SFEX_ROOM_MET, SFEX_ROOM_PREPARES, SFEX_ROOM_PLAYS };
 typedef struct SfexNetRoom {
     int  state;
-    int  host, ready, he_is, ping;             /* MET: soy P1; dije READY; lo dijo el; ms, o -1 */
-    int  at_menu;              /* P1: ya paso por MODE SELECT, de donde parte la partida */
-    int  set;                  /* el de la sala, como en SfexNetConfig */
-    char last_set[96];         /* como termino el ultimo, o "" */
-    char code[8], rival[32], text[96];         /* text: como va, o por que termino */
-    int  near_count;           /* salas de esta red */
+    int  host, ready, he_is, ping;             /* MET: I am P1; I said READY; they said it; ms, or -1 */
+    int  at_menu;              /* P1: has already been in MODE SELECT, where the match starts from */
+    int  set;                  /* the room's, as in SfexNetConfig */
+    char last_set[96];         /* how the last one ended, or "" */
+    char code[8], rival[32], text[96];         /* text: how it is going, or why it ended */
+    int  near_count;           /* rooms on this network */
     char near_code[4][8], near_name[4][32];
 } SfexNetRoom;
-/* El nombre de cada jugador durante la partida; NULL si no se juega en red. */
+/* Each player's name during the match; NULL if not playing online. */
 const char* sfex_net_player(int side);
-int    sfex_net_first_to(void);                 /* jugando un set: a cuantas victorias (3, 5, 10); 0 = sin set */
-void   sfex_net_choose_set(int set);            /* el anfitrion, en la sala: los dos tienen que decir READY otra vez */
+int    sfex_net_first_to(void);                 /* playing a set: up to how many wins (3, 5, 10); 0 = no set */
+void   sfex_net_choose_set(int set);            /* the host, in the room: both have to say READY again */
 void   sfex_net_room(SfexNetRoom* out);
-int    sfex_net_ready(int yes);                /* 0 = todavia no se puede: sfex_net_room().text dice por que */
-void   sfex_net_tune(int delay, int rollback); /* para la proxima partida; como en SfexNetConfig */
-int    sfex_net_take_menu(void);               /* una vez: el menu se abre solo, en NETPLAY */
-int    sfex_net_status(char* out, size_t cap); /* "Ping 120 ms ...", mientras se juega */
+int    sfex_net_ready(int yes);                /* 0 = not possible yet: sfex_net_room().text says why */
+void   sfex_net_tune(int delay, int rollback); /* for the next match; as in SfexNetConfig */
+int    sfex_net_take_menu(void);               /* once: the menu opens by itself, on NETPLAY */
+int    sfex_net_status(char* out, size_t cap); /* "Ping 120 ms ...", while playing */
 
-int    sfex_net_on(void);                      /* conectando o jugando */
-int    psx_netplay_active(void);               /* jugando */
-void   sfex_net_tick(void);                    /* termino un cuadro (sfex_rollback.c) */
-/* Botones ya jugados de un lado (apretado = 1), de a un cuadro y en orden, para los paneles.
- * Los del rival salen unos cuadros despues, cuando ya no pueden cambiar. 0 = no hay mas. */
+int    sfex_net_on(void);                      /* connecting or playing */
+int    psx_netplay_active(void);               /* playing */
+void   sfex_net_tick(void);                    /* a frame ended (sfex_rollback.c) */
+/* Buttons already played by one side (pressed = 1), one frame at a time and in order, for the panels.
+ * The rival's come out some frames later, when they can no longer change. 0 = no more. */
 int    sfex_net_next_hands(int player, uint16_t* pressed);
-double sfex_net_pace(void);                    /* por cuanto alargar el cuadro, si se va adelante */
+double sfex_net_pace(void);                    /* how much to stretch the frame, if it is getting ahead */
 
-uint16_t sfex_host_local_pad(void);            /* sfex_host.cpp: los botones del jugador de este PC */
-void     sfex_host_net_wait(unsigned waited_ms);             /* esperando al rival: atender la ventana */
+uint16_t sfex_host_local_pad(void);            /* sfex_host.cpp: the buttons of this PC's player */
+void     sfex_host_net_wait(unsigned waited_ms);             /* waiting for the rival: attend to the window */
 int      sfex_host_at_mode_select(void);
 
 #ifdef __cplusplus

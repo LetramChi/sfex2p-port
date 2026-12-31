@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""make_portable.py - arma la carpeta portable para testers desde build-release.
+"""make_portable.py - builds the portable folder for testers from build-release.
 
-Uso:  python tools/make_portable.py [build-release] [--out-dir dist]
+Usage:  python tools/make_portable.py [build-release] [--out-dir dist]
 
-Copia junto al .exe solo lo que el juego necesita para correr y lo empaqueta en
-dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip (una carpeta SFEX2Plus/
-adentro) con su .sha256 al lado. Nunca incluye el disco, la BIOS retail, saves,
-ajustes personales ni logs: cada tester pone su propio disco.
+Copies next to the .exe only what the game needs to run and packs it in
+dist/SFEX2Plus-v<version>-<commit>-windows-x64.zip (an SFEX2Plus/ folder
+inside) with its .sha256 next to it. It never includes the disc, the retail BIOS, saves,
+personal settings or logs: each tester uses their own disc.
 
-Los saves quedan junto al .exe porque la carpeta trae licenses/psxrecomp-LICENSE:
-asi game_root (src/port/sfex_host.cpp) sabe que es el paquete y no una copia del
-repositorio, donde el .exe esta en build-release/ y los saves en la raiz.
+Saves go next to the .exe because the folder has licenses/psxrecomp-LICENSE:
+that is how game_root (src/port/sfex_host.cpp) knows it is the package and not a copy of
+the repository, where the .exe is in build-release/ and the saves in the root.
 
-Sigue la lista de psxrecomp/tools/package_title_release.py (stage_payload) en
-lo que aplica a un build de desarrollo; el empaquetado oficial (PGO, OpenBIOS
-solamente, canal public/playtest) queda para una version publica.
+It follows the list of psxrecomp/tools/package_title_release.py (stage_payload) in
+what applies to a development build; the official packaging (PGO, OpenBIOS
+only, public/playtest channel) is left for a public version.
 """
 import argparse
 import hashlib
@@ -30,7 +30,7 @@ FRAMEWORK = ROOT / 'psxrecomp'
 
 PRODUCT = 'SFEX2Plus'
 
-# Lo mismo que rechaza el empaquetador oficial, mas lo propio del port.
+# The same the official packager rejects, plus what belongs to the port.
 DISC_SUFFIXES = {'.cue', '.iso', '.img', '.chd', '.ccd', '.sub', '.mds', '.mdf',
                  '.pbp', '.ecm', '.mcd', '.mcr', '.mcs', '.pst', '.pack', '.srm', '.gme'}
 PERSONAL_NAMES = {'settings.toml', 'disc.cfg', 'bios.cfg', 'rom.cfg', 'state.toml',
@@ -40,7 +40,7 @@ PERSONAL_NAMES = {'settings.toml', 'disc.cfg', 'bios.cfg', 'rom.cfg', 'state.tom
                   'psx_freeze_heartbeat.json', 'sfex_profile.txt',
                   'sfex_crash.txt', 'sfex_freeze.txt'}
 PERSONAL_DIRS = {'saves', 'installed', 'disc', 'iso', 'generated', 'texture-packs'}
-# Bibliotecas de psxrecomp que este ejecutable no lleva (comprobado con nm).
+# psxrecomp libraries this executable does not have (checked with nm).
 NOT_LINKED = ('OpenXR', 'TinyCC', 'json11', 'libjuice', 'libwebp', 'toml11')
 NEVER_SUFFIXES = {'.log', '.map', '.c', '.o', '.obj', '.a', '.gcda', '.gcno'}
 
@@ -76,7 +76,7 @@ def find_exe(build):
     for cand in (build / (stem + '.exe'), build / stem):
         if cand.is_file():
             return cand
-    die('no encuentro el ejecutable %s en %s (compila primero)' % (stem, build))
+    die('cannot find the executable %s in %s (build first)' % (stem, build))
 
 
 def stage_payload(build, stage, version, commit):
@@ -84,25 +84,25 @@ def stage_payload(build, stage, version, commit):
     windows = exe.suffix.lower() == '.exe'
     copy(exe, stage / exe.name)
     if windows:
-        # Solo las que el .exe pide: en la carpeta puede quedar alguna de un build anterior.
+        # Only those the .exe asks for: one from an earlier build may be left in the folder.
         wanted = exe.read_bytes().lower()
         for dll in sorted(build.glob('*.dll')):
             if dll.name.lower().encode('ascii') + b'\0' in wanted:
                 copy(dll, stage / dll.name)
         for bat in ('netplay-host.bat', 'netplay-join.bat'):
             copy(ROOT / 'tools' / bat, stage / bat)
-    # La identidad de estados y repeticiones es la fija del port, no la que calcula
-    # psxrecomp en su .execution.json: ese archivo no va en el paquete.
+    # The identity of states and replays is the port's fixed one, not the one psxrecomp
+    # computes in its .execution.json: that file does not go in the package.
     header = (ROOT / 'src/port/sfex_execution.h').read_text(encoding='utf-8')
     identity = re.search(r'PSX_EXECUTION_ID "([0-9a-f]{64})"', header).group(1)
     if identity.encode('ascii') not in exe.read_bytes():
-        die('el ejecutable no lleva la identidad de src/port/sfex_execution.h (compila de nuevo)')
+        die('the executable does not have the identity of src/port/sfex_execution.h (build again)')
 
     lic = stage / 'licenses'
     for f in sorted((FRAMEWORK / 'runtime/licenses').iterdir()):
         if f.is_file() and not f.name.startswith(NOT_LINKED):
             copy(f, lic / f.name)
-    copy(FRAMEWORK / 'LICENSE', lic / 'psxrecomp-LICENSE')   # marca de raiz propia
+    copy(FRAMEWORK / 'LICENSE', lic / 'psxrecomp-LICENSE')   # mark of its own root
     copy(FRAMEWORK / 'PERMISSIONS.md', lic / 'psxrecomp-PERMISSIONS.md')
     if (FRAMEWORK / 'THIRD_PARTY_ATTRIBUTION.md').is_file():
         copy(FRAMEWORK / 'THIRD_PARTY_ATTRIBUTION.md', lic / 'psxrecomp-THIRD_PARTY_ATTRIBUTION.md')
@@ -110,13 +110,13 @@ def stage_payload(build, stage, version, commit):
     copy(ROOT / 'src/third_party/imgui/LICENSE.txt', lic / 'imgui-LICENSE')
     copy(ROOT / 'third_party/GekkoNet/LICENSE', lic / 'GekkoNet-LICENSE')
     copy(ROOT / 'src/net/monocypher/LICENCE.md', lic / 'Monocypher-LICENCE.md')
-    # El nucleo propio (src/port/sfex_kernel.c) se hizo mirando OpenBIOS (MIT).
+    # Our own core (src/port/sfex_kernel.c) was made by looking at OpenBIOS (MIT).
     copy(FRAMEWORK / 'bios/OpenBIOS.LICENSE', lic / 'OpenBIOS-LICENSE')
 
-    for doc in ('LEEME.txt', 'README.txt'):          # espanol e ingles
+    for doc in ('LEEME.txt', 'README.txt'):          # Spanish and English
         text = (ROOT / 'packaging' / doc).read_text(encoding='utf-8')
         if '@VERSION@' not in text:
-            die('packaging/%s debe tener @VERSION@' % doc)
+            die('packaging/%s must have @VERSION@' % doc)
         text = text.replace('@VERSION@', version).replace('@COMMIT@', commit)
         text = text.replace('@EXE@', exe.name)
         (stage / doc).write_text(text.replace('\n', '\r\n') if windows else text,
@@ -125,13 +125,13 @@ def stage_payload(build, stage, version, commit):
 
 
 def gate(stage):
-    """Nada personal ni del disco puede quedar en el paquete."""
+    """Nothing personal or from the disc can be in the package."""
     bad = []
     for p in stage.rglob('*'):
         rel = p.relative_to(stage).as_posix()
         low = p.name.lower()
         if p.is_dir():
-            if low in PERSONAL_DIRS or rel == 'data':      # data/: el juego, sacado del disco
+            if low in PERSONAL_DIRS or rel == 'data':      # data/: the game, taken from the disc
                 bad.append(rel + '/')
             continue
         suffix = p.suffix.lower()
@@ -142,7 +142,7 @@ def gate(stage):
         elif low.startswith('scph'):
             bad.append(rel)
     if bad:
-        die('el paquete tendria archivos personales o del disco: ' + ', '.join(sorted(bad)))
+        die('the package would have personal files or files from the disc: ' + ', '.join(sorted(bad)))
 
 
 def write_zip(stage, zip_path, top):
@@ -162,20 +162,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('build', nargs='?', default='build-release')
     ap.add_argument('--out-dir', default='dist')
-    ap.add_argument('--no-zip', action='store_true', help='solo la carpeta, sin .zip')
+    ap.add_argument('--no-zip', action='store_true', help='only the folder, no .zip')
     args = ap.parse_args()
 
     build = (ROOT / args.build).resolve()
     out = (ROOT / args.out_dir).resolve()
     version = (ROOT / 'VERSION').read_text().strip()
     commit = git('rev-parse', '--short=8', 'HEAD') or 'local'
-    # Solo cambios reales de contenido. El build corre bajo MSYS2, cuyo git no
-    # comparte la configuracion de Git for Windows (core.autocrlf, filemode):
-    # con 'git status' veia como modificados los archivos con saltos de linea
-    # CRLF del checkout de Windows y el zip salia '-cambios' con el arbol limpio.
+    # Only real changes in content. The build runs under MSYS2, whose git does not
+    # share the configuration of Git for Windows (core.autocrlf, filemode):
+    # with 'git status' it saw as modified the files with the CRLF line
+    # endings of the Windows checkout, and the zip came out '-cambios' with a clean tree.
     if git('-c', 'core.filemode=false', 'diff', 'HEAD', '--ignore-cr-at-eol',
            '--ignore-submodules=all', '--numstat'):
-        commit += '-cambios'
+        commit += '-modified'
 
     stage = out / PRODUCT
     if stage.exists():
@@ -186,13 +186,13 @@ def main():
 
     files = [p for p in stage.rglob('*') if p.is_file()]
     size = sum(p.stat().st_size for p in files)
-    print('   carpeta portable: %s (%d archivos, %.1f MB)' % (stage, len(files), size / 1e6))
+    print('   portable folder: %s (%d files, %.1f MB)' % (stage, len(files), size / 1e6))
     if args.no_zip:
         return 0
     plat = 'windows-x64' if windows else 'linux-x86_64'
     zip_path = out / ('%s-v%s-%s-%s.zip' % (PRODUCT, version, commit, plat))
     digest = write_zip(stage, zip_path, PRODUCT)
-    print('   zip para testers: %s (%.1f MB)' % (zip_path, zip_path.stat().st_size / 1e6))
+    print('   zip for testers: %s (%.1f MB)' % (zip_path, zip_path.stat().st_size / 1e6))
     print('   sha256: %s' % digest)
     return 0
 

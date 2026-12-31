@@ -1,4 +1,4 @@
-/* sfex2p-port: SDL3 con los nombres de SDL2 que usa el port. */
+/* sfex2p-port: SDL3 with the SDL2 names the port uses. */
 #ifndef SFEX_SDL_H
 #define SFEX_SDL_H
 #include <stdbool.h>
@@ -176,7 +176,7 @@ static inline void psx_sdl_joystick_get_guid_string(
 {
     SDL_GUIDToString(guid, buffer, buffer_size);
 }
-/* SDL_oldnames.h ya dio a estos nombres los de SDL3; aca van con el comportamiento de antes. */
+/* SDL_oldnames.h already gave these names SDL3's; here they go with the earlier behavior. */
 #undef SDL_RenderSetLogicalSize
 #undef SDL_RenderCopy
 #undef SDL_RenderSetVSync

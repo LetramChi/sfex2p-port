@@ -1,25 +1,25 @@
-/* sfex2p-port: los archivos y la musica, sin simular el lector de CD
- * (docs/NATIVE.md, etapa 3).
+/* sfex2p-port: the files and the music, without simulating the CD reader
+ * (docs/NATIVE.md, stage 3).
  *
- * Todo lo que el juego hace con el CD pasa por una rutina suya que corre una vez
- * por cuadro, 0x80144F98, con el estado en CD_STATE:
+ * Everything the game does with the CD goes through a routine of its own that runs once
+ * per frame, 0x80144F98, with the state in CD_STATE:
  *
- *   0       nada; si hay una pista pedida (MUSIC_REQ), empieza a tocarla
- *   1       archivo pedido (LoadFile, 0x80145A7C, duerme hasta que vuelva a 0)
- *   2..6    el lector ubicando y leyendo ese archivo
- *   9       musica por empezar      10  sonando
- *   11      bajando el volumen: al llegar a 0 repite la pista o se detiene
- *   12      en pausa (la pide MUSIC_HOLD), al soltarla sigue donde iba
+ *   0       nothing; if a track is requested (MUSIC_REQ), it starts playing it
+ *   1       file requested (LoadFile, 0x80145A7C, sleeps until it is 0 again)
+ *   2..6    the reader locating and reading that file
+ *   9       music about to start    10  playing
+ *   11      lowering the volume: on reaching 0 it repeats the track or stops
+ *   12      paused (MUSIC_HOLD asks for it), on release it goes on where it was
  *
- * Aqui esta esa rutina hecha de nuevo: el archivo se copia de una vez a la RAM y
- * la musica (XA) se decodifica en el port y entra al SPU por donde entraba. Los
- * tiempos que se notan (volumen, espera de 60 cuadros, revision del final cada
- * 128) son los del juego.
+ * Here is that routine made again: the file is copied to the RAM in one go and
+ * the music (XA) is decoded in the port and enters the SPU where it used to. The
+ * timing that is noticeable (volume, the 60-frame wait, checking the end every
+ * 128) is the game's.
  *
- * Nada se guarda fuera de la memoria del juego, para que savestates,
- * repeticiones y el retroceso de red den siempre lo mismo. La posicion usa la
- * variable del juego (MUSIC_POS); el resto va en MARK, 16 bytes con el nombre
- * del ultimo archivo buscado, que el juego nunca lee. */
+ * Nothing is kept outside the game's memory, so that savestates,
+ * replays and the network's going back always give the same. The position uses the
+ * game's variable (MUSIC_POS); the rest goes in MARK, 16 bytes with the name
+ * of the last file looked up, which the game never reads. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,41 +34,41 @@
 #define FN_CD_TASK   0x80144F98u
 #define CD_STATE     0x801D0E2Cu
 #define MUSIC_HOLD   0x801D0E30u
-#define MUSIC_REQ    0x801D0E34u   /* pista, + 0x100 si se repite; 0 = nada */
-#define MUSIC_TRACK  0x801D0E38u   /* la que suena; -1 = ninguna */
-#define XA_NAMES     0x801D0E40u   /* 5 punteros: "STR/M00.XA" ... */
-#define TRACKS       0x801D0E54u   /* 33 x { archivo, canal, largo en sectores (u16) } */
-#define FILE_TABLE   0x801DD7B8u   /* { nombre, min/seg/sector BCD, tamano } hasta nombre 0 */
+#define MUSIC_REQ    0x801D0E34u   /* track, + 0x100 if it repeats; 0 = nothing */
+#define MUSIC_TRACK  0x801D0E38u   /* the one playing; -1 = none */
+#define XA_NAMES     0x801D0E40u   /* 5 pointers: "STR/M00.XA" ... */
+#define TRACKS       0x801D0E54u   /* 33 x { file, channel, length in sectors (u16) } */
+#define FILE_TABLE   0x801DD7B8u   /* { name, min/sec/sector BCD, size } until name 0 */
 #define MUSIC_START  0x801E4D40u
 #define MUSIC_END    0x801E4D44u
 #define MUSIC_POS    0x801E4D48u
-#define CD_FILE      SFEX_CD_FILE  /* CdlFILE: min, seg, sector (BCD), pista; tamano; nombre */
+#define CD_FILE      SFEX_CD_FILE  /* CdlFILE: min, sec, sector (BCD), track; size; name */
 #define MARK         (CD_FILE + 8u)
-#define MARK_HIST    (MARK + 4u)   /* 4 x s16: las dos ultimas muestras de cada lado */
+#define MARK_HIST    (MARK + 4u)   /* 4 x s16: the last two samples of each side */
 #define CD_DEST      0x801E4D68u
 #define MUSIC_CHAN   0x801E4D6Cu
 #define MUSIC_LOOP   0x801E4D6Eu
 #define MUSIC_VOL    0x801E4D70u
 #define MUSIC_TICK   0x801E4D74u
 #define MUSIC_WAIT   0x801E4D76u
-#define MUSIC_MIX    0x801E4D78u   /* CdlATV: izq->izq, izq->der, der->der, der->izq */
-#define OPT_VOLUME   0x801E5DBCu   /* volumen de musica de OPTION */
+#define MUSIC_MIX    0x801E4D78u   /* CdlATV: left->left, left->right, right->right, right->left */
+#define OPT_VOLUME   0x801E5DBCu   /* music volume from OPTION */
 #define OPT_STEREO   0x801F51E2u
-#define FRAMES       0x801E64D8u   /* cuadros (u16) */
-#define NOTICE       0x801F4F18u   /* aviso de carga puesto: alguien espera un archivo */
+#define FRAMES       0x801E64D8u   /* frames (u16) */
+#define NOTICE       0x801F4F18u   /* loading mark set: someone is waiting for a file */
 
 #define MAGIC        0x31444358u   /* "XCD1" */
 #define SECTOR       2048u
 #define RAW          2352u
 #define MAX_FILE     0x100000u
-#define TAIL         0x18Bu        /* el juego corta la pista 395 sectores antes */
-#define FADE_EXTRA   18u           /* esperando un archivo: 6 cuadros en vez de 22 */
-#define QUEUE        3528u         /* audio en espera: sector y medio (80 ms) */
+#define TAIL         0x18Bu        /* the game cuts the track 395 sectors before */
+#define FADE_EXTRA   18u           /* waiting for a file: 6 frames instead of 22 */
+#define QUEUE        3528u         /* audio waiting: a sector and a half (80 ms) */
 
 int iso_mounted_read_raw(uint32_t lba, uint8_t* buffer);   /* patch 0022 */
-uint32_t spu_cd_snapshot_bytes(void);                      /* spu.c: 4 + 4 por cuadro */
+uint32_t spu_cd_snapshot_bytes(void);                      /* spu.c: 4 + 4 per frame */
 
-static uint32_t s_files, s_quiet;  /* para el registro */
+static uint32_t s_files, s_quiet;  /* for the log */
 
 static uint32_t rd(uint32_t a) { return psx_mod_read_word(a); }
 static void     wr(uint32_t a, uint32_t v) { psx_mod_write_word(a, v); }
@@ -84,7 +84,7 @@ void sfex_cd_mark(void)
     wr(MARK_HIST + 4u, 0);
 }
 
-/* Audio que el SPU aun no toca. Con 0 muestras solo se pone al dia. */
+/* Audio the SPU has not played yet. With 0 samples it only catches up. */
 static uint32_t queued(void)
 {
     static const int16_t none[2];
@@ -92,10 +92,10 @@ static uint32_t queued(void)
     return (spu_cd_snapshot_bytes() - 4u) / 4u;
 }
 
-/* --- musica ---------------------------------------------------------------- */
+/* --- music ----------------------------------------------------------------- */
 static int clamp16(int v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : v; }
 
-/* Un sector XA de 4 bits: 18 grupos de 128 bytes, 8 unidades de 28 muestras. */
+/* A 4-bit XA sector: 18 groups of 128 bytes, 8 units of 28 samples. */
 static int decode(const uint8_t* data, int stereo, int hist[4], int16_t* out)
 {
     static const int k0[4] = { 0, 60, 115, 98 }, k1[4] = { 0, 0, -52, -55 };
@@ -122,7 +122,7 @@ static int decode(const uint8_t* data, int stereo, int hist[4], int16_t* out)
     return frames;
 }
 
-/* De la frecuencia del XA a 44100, y el volumen que pide el juego. */
+/* From the XA's frequency to 44100, and the volume the game asks for. */
 static int resample(const int16_t* in, int n, int rate, int16_t* out)
 {
     const int m0 = psx_mod_read_byte(MUSIC_MIX), m1 = psx_mod_read_byte(MUSIC_MIX + 1u),
@@ -139,8 +139,8 @@ static int resample(const int16_t* in, int n, int rate, int16_t* out)
     return frames;
 }
 
-/* Mantiene la cola del SPU con entre 80 y 130 ms: aguanta que el juego se atrase
- * unos cuadros. */
+/* Keeps the SPU's queue between 80 and 130 ms: it can take the game falling
+ * a few frames behind. */
 static void feed(void)
 {
     static uint8_t raw[RAW];
@@ -153,7 +153,7 @@ static void feed(void)
     for (int looked = 0; looked < 256 && pos < end && queued() < QUEUE; looked++) {
         if (!iso_mounted_read_raw(pos, raw)) break;
         pos++;
-        /* archivo 1, el canal de la pista, sector de audio, 4 bits */
+        /* file 1, the track's channel, audio sector, 4 bits */
         if (raw[16] != 1 || raw[17] != channel || !(raw[18] & 4u) || (raw[19] & 0x30u)) continue;
         const int n = decode(raw + 24, raw[19] & 1, hist, pcm);
         spu_cd_audio_push(out, resample(pcm, n, raw[19] & 4u ? 18900 : 37800, out));
@@ -162,7 +162,7 @@ static void feed(void)
     for (int i = 0; i < 4; i++) wr16(MARK_HIST + 2u * (uint32_t)i, (uint32_t)hist[i]);
 }
 
-/* 0x80145750: volumen (0..0x80) por el de OPTION, estereo o mono. */
+/* 0x80145750: volume (0..0x80) times the OPTION one, stereo or mono. */
 static void set_volume(uint32_t v)
 {
     const uint32_t p = v * psx_mod_read_byte(OPT_VOLUME) >> 4;
@@ -178,14 +178,14 @@ static uint32_t fade_down(uint32_t extra)
     return rd(MUSIC_VOL);
 }
 
-/* 0x801456C4: desde el principio de la pista. */
+/* 0x801456C4: from the beginning of the track. */
 static void start(void)
 {
     wr(MUSIC_POS, rd(MUSIC_START));
     sfex_cd_mark();
 }
 
-/* 0x80145804: una pista de la tabla. */
+/* 0x80145804: a track from the table. */
 static void play(uint32_t track, uint32_t loop)
 {
     const uint32_t entry = TRACKS + track * 4u;
@@ -197,7 +197,7 @@ static void play(uint32_t track, uint32_t loop)
     uint32_t at = FILE_TABLE;
     for (int i = 0; i < 256 && rd(at) && rd(at) != name; i++) at += 12u;
     if (rd(at) != name) {
-        sfex_logf("sfex: musica: pista %u sin archivo\n", track);
+        sfex_logf("sfex: music: track %u has no file\n", track);
         return;
     }
     const uint32_t lba = msf_lba(rd(at + 4u)), length = rd16(entry + 2u);
@@ -220,7 +220,7 @@ static void playing(void)
     wr16(MUSIC_TICK, rd16(FRAMES));
 }
 
-/* --- archivos -------------------------------------------------------------- */
+/* --- files ----------------------------------------------------------------- */
 static int deliver(void)
 {
     const uint32_t lba = msf_lba(rd(CD_FILE)), size = rd(CD_FILE + 4u), dest = rd(CD_DEST);
@@ -239,14 +239,14 @@ static int deliver(void)
     return ok;
 }
 
-/* --- la rutina -------------------------------------------------------------- */
+/* --- the routine -------------------------------------------------------------- */
 static int cd_task(struct CPUState* cpu, uint32_t address)
 {
     (void)cpu; (void)address;
     const uint32_t state = rd(CD_STATE);
     if (rd(MARK) != MAGIC) {
-        /* Al arrancar, o un estado guardado antes de esto: la musica sigue
-         * donde la llevaba el lector. */
+        /* At start, or a state saved before this: the music goes on
+         * where the reader had it. */
         if (state >= 9u && state <= 12u) {
             const uint32_t from = rd(MUSIC_START), pos = rd(MUSIC_POS);
             if (pos < from || pos >= rd(MUSIC_END)) wr(MUSIC_POS, from);
@@ -255,7 +255,7 @@ static int cd_task(struct CPUState* cpu, uint32_t address)
     }
     sfex_loads_clean();
     if (s_files && ++s_quiet >= 30u) {
-        sfex_logf("sfex: carga: %u archivos\n", s_files);
+        sfex_logf("sfex: load: %u files\n", s_files);
         s_files = 0;
     }
     switch (state) {
@@ -271,7 +271,7 @@ static int cd_task(struct CPUState* cpu, uint32_t address)
         if (!deliver()) {
             static uint32_t s_told;
             if (s_told != rd(CD_FILE))
-                sfex_logf("sfex: carga: no se pudo leer el sector %u (%u bytes); se reintenta\n",
+                sfex_logf("sfex: load: could not read sector %u (%u bytes); trying again\n",
                           msf_lba(rd(CD_FILE)), rd(CD_FILE + 4u));
             s_told = rd(CD_FILE);
             return 1;
@@ -320,7 +320,7 @@ static int cd_task(struct CPUState* cpu, uint32_t address)
         }
         return 1;
     default:
-        return 1;                    /* no hay otros estados */
+        return 1;                    /* there are no other states */
     }
 }
 
@@ -328,5 +328,5 @@ void sfex_cd_activate(void)
 {
     s_files = s_quiet = 0;
     if (!psx_mod_set_function_replacement(FN_CD_TASK, cd_task))
-        sfex_logf("sfex: carga: no se pudo reemplazar la rutina del CD\n");
+        sfex_logf("sfex: load: the CD routine could not be replaced\n");
 }

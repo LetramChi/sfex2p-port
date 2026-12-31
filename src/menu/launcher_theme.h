@@ -1,4 +1,4 @@
-// Colores del menu simple (sin OpenGL). El de F1 tiene los suyos (psx_menu_panel.cpp).
+// Colors of the simple menu (without OpenGL). The F1 one has its own (psx_menu_panel.cpp).
 #ifndef SFEX_MENU_THEME_H
 #define SFEX_MENU_THEME_H
 

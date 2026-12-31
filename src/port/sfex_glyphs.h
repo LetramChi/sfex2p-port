@@ -1,17 +1,17 @@
-/* sfex_glyphs.h - glifos propios para los paneles laterales.
+/* sfex_glyphs.h - our own glyphs for the side panels.
  *
- *  - Flechas 8x8 de las 8 direcciones (se derivan de dos dibujos base).
- *  - Fuente mini 3x5 para rotulos de 2 letras en una celda de 8x8 ("L2", "LP").
+ *  - 8x8 arrows for the 8 directions (derived from two base drawings).
+ *  - Mini 3x5 font for 2-letter labels in an 8x8 cell ("L2", "LP").
  *
- * Dibujos originales del port, dominio publico.
+ * Original drawings of the port, public domain.
  */
 #ifndef SFEX_GLYPHS_H
 #define SFEX_GLYPHS_H
 
 #include <stdint.h>
 
-/* Flecha hacia arriba y diagonal arriba-derecha; las demas salen por espejo
- * o trasposicion. '#' = pixel encendido. */
+/* Arrow up and diagonal up-right; the others come out by mirroring
+ * or transposing. '#' = lit pixel. */
 static const char* const SFEX_ARROW_UP[8] = {
     "...##...",
     "..####..",
@@ -33,7 +33,7 @@ static const char* const SFEX_ARROW_UR[8] = {
     "........",
 };
 
-/* Fuente 3x5: cada caracter son 5 filas de 3 bits (bit 2 = columna izquierda). */
+/* 3x5 font: each character is 5 rows of 3 bits (bit 2 = left column). */
 typedef struct SfexMini { char c; uint8_t rows[5]; } SfexMini;
 static const SfexMini SFEX_MINI[] = {
     {'0', {7, 5, 5, 5, 7}}, {'1', {2, 6, 2, 2, 7}}, {'2', {7, 1, 7, 4, 7}},
