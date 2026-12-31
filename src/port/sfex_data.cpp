@@ -1,4 +1,4 @@
-/* sfex2p-port: el juego en archivos propios, sin el disco (docs/NATIVO.md, etapa 2).
+/* sfex2p-port: el juego en archivos propios, sin el disco (docs/NATIVE.md, etapa 2).
  *
  *   data/files/...   los archivos del juego, con los nombres que tienen en el disco
  *   data/disc.bin    lo que no es de ningun archivo (indice del disco, relleno)

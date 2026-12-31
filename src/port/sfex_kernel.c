@@ -1,4 +1,4 @@
-/* sfex2p-port: el nucleo del juego, sin BIOS (docs/NATIVO.md, etapa 4).
+/* sfex2p-port: el nucleo del juego, sin BIOS (docs/NATIVE.md, etapa 4).
  *
  * El juego pide a la BIOS unas 40 cosas: eventos, hilos, interrupciones, mandos
  * y tarjeta. Aqui estan esas, hechas en C para este juego; no hay ROM ni codigo

@@ -12,7 +12,7 @@
 # export: escribe cada commit como patches/<sub>/<nombre>.patch, mueve el
 #        submodulo del repo al commit nuevo y borra el worktree. Despues:
 #        python tools/apply_patches.py, compilar, probar y commitear.
-# Ver docs/MANTENIMIENTO.md.
+# Ver docs/MAINTENANCE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"

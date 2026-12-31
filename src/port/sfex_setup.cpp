@@ -1,4 +1,4 @@
-/* sfex2p-port: el arranque sin launcher (docs/NATIVO.md).
+/* sfex2p-port: el arranque sin launcher (docs/NATIVE.md).
  *
  * sfex_host.cpp llama a sfex_setup_run() antes de cada partida. Con los archivos en data/ contesta de inmediato y no se ve nada. Si no:
  *

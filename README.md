@@ -172,7 +172,7 @@ On Linux: `./build.sh "/path/to/Street Fighter EX2 Plus (USA).cue"`.
 
 Building needs the `.cue` with its `.bin` files; a `.chd` is only for playing. The executable goes to
 `build-release/` and the tester package to `dist/`. The first build takes several minutes.
-Steps, options and common problems: [docs/COMPILAR.md](docs/COMPILAR.md) (in Spanish).
+Steps, options and common problems: [docs/BUILDING.md](docs/BUILDING.md).
 
 ## How it is made
 
@@ -180,7 +180,7 @@ The starting point was [psxrecomp](https://github.com/mstan/psxrecomp), which tr
 Today it is used only for that: translating the game from your disc, once, when you build. Everything that runs
 belongs to the port: the core that replaces the BIOS, memory and timing, the 3D math, drawing, sound, disc
 reading, controls, saves, replays and options. Some parts began as psxrecomp code and keep its license. The
-whole path is in [docs/NATIVO.md](docs/NATIVO.md).
+whole path is in [docs/NATIVE.md](docs/NATIVE.md).
 
 | Folder | What is in it |
 |---|---|
@@ -199,18 +199,18 @@ whole path is in [docs/NATIVO.md](docs/NATIVO.md).
 `python tools/imagenes/extraer.py` takes every image out of your disc, sorted, and builds
 `imagenes/index.html` to see them in the browser.
 
-**Documents** (in Spanish)
+**Documents**
 
 | Document | What it is about |
 |---|---|
-| [NATIVO.md](docs/NATIVO.md) | The way to a game without psxrecomp: what was done, step by step |
+| [NATIVE.md](docs/NATIVE.md) | The way to a game without psxrecomp: what was done, step by step |
 | [ROADMAP.md](docs/ROADMAP.md) | What comes next |
-| [COMPILAR.md](docs/COMPILAR.md) | Building and making the package |
+| [BUILDING.md](docs/BUILDING.md) | Building and making the package |
 | [MENU.md](docs/MENU.md) | Menu, keys and options |
 | [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md) | Online play: how to use it, how it works and how it is tested |
 | [US_VS_JP.md](docs/US_VS_JP.md) | Differences between the American and Japanese versions |
 | [RAM_MAP.md](docs/RAM_MAP.md) | Map of the game's memory |
-| [MANTENIMIENTO.md](docs/MANTENIMIENTO.md) | Submodules and patches |
+| [MAINTENANCE.md](docs/MAINTENANCE.md) | Submodules and patches |
 
 ## If something goes wrong
 

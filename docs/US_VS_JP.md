@@ -1,218 +1,218 @@
 # US (SLUS-01105) vs JP (SLPS-02508)
 
-Comparacion de los discos con `tools/re/dump_disc.py` y de los ejecutables
-con `tools/re/exe_diff.py` (17 dic 2026).
+Comparison of the discs with `tools/re/dump_disc.py` and of the executables
+with `tools/re/exe_diff.py` (17 Dec 2026).
 
-## Archivos
+## Files
 
-- Mismo ejecutable en tamano y direccion (0x80130000, 0xB5000 bytes); el
-  codigo difiere en ~340 tramos (texto 1 byte/char en US vs 2 bytes en JP,
-  menus, tarjeta de memoria, etc.).
-- 254 archivos identicos. Solo en US: `MOG16/EGAME.PAL`, `EGEF_1.D`,
-  `EGEF_2.D` y `STR/M04.XA`.
-- `MOG16/GEF_*.D` / `EGEF_*.D` son hojas de textos del HUD (READY, KO,
-  PERFECT, HERE COMES A NEW CHALLENGER...), 256x256 8 bpp con
-  `GAME.PAL` (19 CLUT de 256 colores). No tienen sangre. US carga `GEF_*`
-  en la preparacion de la pelea (0x801BA600) y `EGEF_*` desde 0x801B93AC.
-- Overlays de personajes (`OVL/PLxx_1.OVL`, `OVL2/PLxx_2.OVL`): mismo
-  tamano salvo PL05, PL07, PL08, PL13, PL1E (y OVL3/PL1D, PL1F). El de
-  Garuda (PL0B, jefe PL14) solo cambia en direcciones (jal/lui/addiu) y 6
-  palabras sueltas: los datos de sus golpes son los mismos.
-- Efectos (`SPCT.D`, `FIRE.D`) identicos.
-- Finales: los dos discos traen `ENDP/ENDxxP.PAC` por personaje (US mas
-  chicos).
+- Same executable in size and address (0x80130000, 0xB5000 bytes); the
+  code differs in ~340 stretches (text at 1 byte/char in US vs 2 bytes in JP,
+  menus, memory card, etc.).
+- 254 identical files. Only in US: `MOG16/EGAME.PAL`, `EGEF_1.D`,
+  `EGEF_2.D` and `STR/M04.XA`.
+- `MOG16/GEF_*.D` / `EGEF_*.D` are sheets of HUD texts (READY, KO,
+  PERFECT, HERE COMES A NEW CHALLENGER...), 256x256 8 bpp with
+  `GAME.PAL` (19 CLUTs of 256 colors). They have no blood. US loads `GEF_*`
+  while preparing the fight (0x801BA600) and `EGEF_*` from 0x801B93AC.
+- Character overlays (`OVL/PLxx_1.OVL`, `OVL2/PLxx_2.OVL`): same
+  size except PL05, PL07, PL08, PL13, PL1E (and OVL3/PL1D, PL1F). Garuda's
+  (PL0B, boss PL14) only changes in addresses (jal/lui/addiu) and 6
+  single words: the data of his attacks is the same.
+- Effects (`SPCT.D`, `FIRE.D`) identical.
+- Endings: both discs have `ENDP/ENDxxP.PAC` per character (smaller in
+  US).
 
-## Sangre
+## Blood
 
-No esta en los datos (graficos de efectos y overlay de Garuda iguales): la
-quitaron en el codigo.
+It is not in the data (effect graphics and Garuda's overlay are the same): it was
+removed in the code.
 
-- Color: el manejador del efecto (US 0x801669BC / JP 0x8016719C) es igual en
-  las dos salvo el color: JP escribe rojo 0xA0 / verde 0 y US al reves (US
-  0x80166BB8/BC0, 0x801670CC/D0 y 0x801670DC/E0). Sin corregirlo la sangre
-  sale verde.
-- Dos funciones crean el efecto (objeto de tipo 7). US las dejo vacias:
-  - JP 0x801670A8 (dueno, variante, duracion) -> US 0x801669A4. La siguen
-    llamando los overlays de Blanka (PL10) y Vulcano Rosso (PL18).
-  - JP 0x80167108 (jugador, x, y, z, h) -> US 0x801669B4. En JP la llaman
-    la funcion de golpe y el overlay de Hayate (PL1E, 8 llamadas que US
-    quito: por eso su overlay cambia de tamano).
-- Funcion de golpe (JP 0x8019E618 / US 0x8019DE40, a0 = jugador que recibe,
-  a1 = datos del golpe):
-  - JP: `if (hit[7] == 3) sangre(...); else if (!(hit[0xC] & 8)) chispa();`
-  - US: `if (hit[7] == 3 || !(hit[0xC] & 8)) chispa();`
-- Asignador de objetos por tipo: JP 0x8014428C, US 0x801442C0
-  (obj+2 = tipo, obj+0xB8 = area de trabajo).
+- Color: the effect's handler (US 0x801669BC / JP 0x8016719C) is the same in
+  both except for the color: JP writes red 0xA0 / green 0 and US the other way round (US
+  0x80166BB8/BC0, 0x801670CC/D0 and 0x801670DC/E0). Without the correction the blood
+  comes out green.
+- Two functions create the effect (object of type 7). US left them empty:
+  - JP 0x801670A8 (owner, variant, duration) -> US 0x801669A4. The overlays of
+    Blanka (PL10) and Vulcano Rosso (PL18) still call it.
+  - JP 0x80167108 (player, x, y, z, h) -> US 0x801669B4. In JP it is called by
+    the hit function and Hayate's overlay (PL1E, 8 calls that US
+    removed: that is why its overlay changes size).
+- Hit function (JP 0x8019E618 / US 0x8019DE40, a0 = player being hit,
+  a1 = hit data):
+  - JP: `if (hit[7] == 3) blood(...); else if (!(hit[0xC] & 8)) spark();`
+  - US: `if (hit[7] == 3 || !(hit[0xC] & 8)) spark();`
+- Object allocator by type: JP 0x8014428C, US 0x801442C0
+  (obj+2 = type, obj+0xB8 = work area).
 
-El port (src/port/sfex_blood.c, opcion "Blood (Japanese version)") reemplaza
-la chispa cuando la llama la funcion de golpe con un golpe de tipo 3 y el
-cuerpo vacio de 0x801669A4, y corrige el color. Hayate sangra con sus golpes
-de tipo 3 (visto en el juego). Los golpes propios de Hayate y Shadowgeist
-(ver "Overlays de personajes") tambien: el port reemplaza las funciones de
-chispa que US agrego en sus overlays.
+The port (src/port/sfex_blood.c, option "Blood (Japanese version)") replaces
+the spark when the hit function calls it with a hit of type 3, and the
+empty body of 0x801669A4, and corrects the color. Hayate draws blood with his hits
+of type 3 (seen in the game). So do the own attacks of Hayate and Shadowgeist
+(see "Character overlays"): the port replaces the spark functions
+that US added in their overlays.
 
-La sangre gasta numeros al azar del juego (0x801C0D58, semilla 0x801F59F0):
-una repeticion grabada con sangre lleva una B en el nombre ("-95sB.psxrpl") y
-las que no la llevan se reproducen sin sangre, para que no se desincronicen.
+The blood uses up random numbers from the game (0x801C0D58, seed 0x801F59F0):
+a replay recorded with blood has a B in its name ("-95sB.psxrpl") and
+those without it are played back without blood, so they do not go out of sync.
 
-## Voz de Sagat ("Tiger Genocide!")
+## Sagat's voice ("Tiger Genocide!")
 
-PLSND/P16S.PAC y la tabla de sonidos son iguales. En el overlay de Sagat
-(PL16 y PL1C, archivo +0x3D8C) US pide el sonido 4 y JP el 7: es la unica
-instruccion distinta. El port cambia el argumento al entrar a 0x801B6488
-(src/port/sfex_jp_voice.c). En los overlays que miden lo mismo en las dos
-versiones no hay otro cambio de este tipo.
+PLSND/P16S.PAC and the sound table are the same. In Sagat's overlay
+(PL16 and PL1C, file +0x3D8C) US asks for sound 4 and JP for 7: it is the only
+instruction that differs. The port changes the argument on entering 0x801B6488
+(src/port/sfex_jp_voice.c). In the overlays that measure the same in both
+versions there is no other change of this kind.
 
-Nombre: JP escribe "Tiger Genocide" y US "Tiger Cyclone", en ARCADE.OVL
-(+0x12DC4, carga en 0x80100000), QUESDAT1/2.PAC (+0x3AFB y +0x3D24, cargan en
-0x8005C000 / 0x8009C000) y QUES_DAT.PAC (+0x550, carga en 0x80128000). El
-port lo cambia en RAM.
+Name: JP writes "Tiger Genocide" and US "Tiger Cyclone", in ARCADE.OVL
+(+0x12DC4, loaded at 0x80100000), QUESDAT1/2.PAC (+0x3AFB and +0x3D24, loaded at
+0x8005C000 / 0x8009C000) and QUES_DAT.PAC (+0x550, loaded at 0x80128000). The
+port changes it in RAM.
 
-## Auto save (21 dic 2026)
+## Auto save (21 Dec 2026)
 
-JP: con la opcion del menu de tarjeta (bit 0x20000 de las opciones, 0x801F4A88)
-y datos cambiados (0x801EE3B8), al entrar al menu o al titulo carga CARD.OVL y
-corre su guardado (0x80120004 con argumento 1). US quito la fila (el bucle llega
-a 0xF en vez de 0x10; el texto "AUTO SAVE" sigue en 0x80100A14), el cambio del bit
-y los estados 0x10 / 0x11 de MENU.OVL y DEMO.OVL. Conserva la marca de datos
-cambiados (0x801EEB10) y el modo automatico de CARD.OVL. La carga al arrancar
-(0x801B9544, estados 0x1E / 0x1F) sigue en el ejecutable pero no corre: en JP el
-estado 4 (0x801B95F0) pasa al 0x1E y en US (0x801B9534) salta al 5.
+JP: with the option in the card menu (bit 0x20000 of the options, 0x801F4A88)
+and changed data (0x801EE3B8), on entering the menu or the title it loads CARD.OVL and
+runs its save (0x80120004 with argument 1). US removed the row (the loop reaches
+0xF instead of 0x10; the text "AUTO SAVE" is still at 0x80100A14), the change of the bit
+and states 0x10 / 0x11 of MENU.OVL and DEMO.OVL. It keeps the changed-data
+mark (0x801EEB10) and the automatic mode of CARD.OVL. Loading at start
+(0x801B9544, states 0x1E / 0x1F) is still in the executable but does not run: in JP
+state 4 (0x801B95F0) goes to 0x1E and in US (0x801B9534) it jumps to 5.
 
-El port (src/port/sfex_autosave.c, opcion "Auto save and load" en GAME) no usa esa
-pantalla: arma el archivo leyendo la RAM y lo escribe medio segundo despues del
-ultimo cambio, en saves/progress.mcs (docs/NATIVO.md, etapa 1).
+The port (src/port/sfex_autosave.c, option "Auto save and load" in GAME) does not use that
+screen: it builds the file by reading the RAM and writes it half a second after the
+last change, to saves/progress.mcs (docs/NATIVE.md, stage 1).
 
-- Archivo BASLUS-01105SYSTEM, un bloque: cabecera 0x200 (titulo, paleta e icono
-  de CARD.OVL), nombre 0x200, datos 0x21A-0x85B (lista en 0x801251D4), XOR de
-  0x200-0x85D en 0x85E.
-- Carga al arrancar (22 dic 2026): cuando el juego pide PL2/BAS.PAC (una vez,
-  con los valores de partida nueva ya puestos) copia el archivo a la RAM. Sin
-  pantalla ni preguntas. Probado fuera del juego: la RAM queda igual, byte a
-  byte, que con la carga del juego (0x80125558). En red no carga.
-- Respaldo: al cargar bien copia el progreso a `progress.mcs.bak` (uno solo,
-  como estaba al abrir el juego). Si el archivo aparece danado lo recupera de
-  ahi; si tampoco sirve, avisa y no toca nada.
-- Al cerrar o reiniciar guarda lo que falte (psx_mod_set_closing_callback).
-- Solo escribe si RAM y archivo coincidieron antes en la sesion (la carga del
-  arranque o una a mano). Si no se pudo cargar, avisa y no pisa el archivo.
-- Al cargar un estado se vuelve a exigir lo mismo.
-- Con "Everything unlocked", lo que la opcion fuerza (0x801F4F08, 0x801EEB20 y el
-  bit 0 de cada entrada de MANIAC MODE, 0x801F53D0) no se
-  guarda: queda lo que tenia el archivo.
-- Durante netplay y repeticiones no guarda.
-- Probado fuera del juego: el archivo sale igual, byte a byte, al que arma el
-  codigo del juego, y la rutina de carga del juego lo lee.
+- File BASLUS-01105SYSTEM, one block: header 0x200 (title, palette and icon
+  from CARD.OVL), name 0x200, data 0x21A-0x85B (list at 0x801251D4), XOR of
+  0x200-0x85D at 0x85E.
+- Loading at start (22 Dec 2026): when the game asks for PL2/BAS.PAC (once,
+  with the new-game values already set) it copies the file to the RAM. No
+  screen and no questions. Tested outside the game: the RAM ends up the same, byte for
+  byte, as with the game's own load (0x80125558). Online it does not load.
+- Backup: after a good load it copies the progress to `progress.mcs.bak` (just one,
+  as it was when the game was opened). If the file turns out damaged it is recovered from
+  there; if that one is no good either, it says so and touches nothing.
+- On closing or restarting it saves whatever is missing (psx_mod_set_closing_callback).
+- It only writes if RAM and file matched earlier in the session (the load at
+  start or one by hand). If it could not load, it says so and does not overwrite the file.
+- After loading a state the same is required again.
+- With "Everything unlocked", what the option forces (0x801F4F08, 0x801EEB20 and
+  bit 0 of each MANIAC MODE entry, 0x801F53D0) is not
+  saved: what the file had stays.
+- During netplay and replays it does not save.
+- Tested outside the game: the file comes out the same, byte for byte, as the one built by the
+  game's code, and the game's load routine reads it.
 
-## Escenario que falta en US (19 en JP, 18 en US)
+## The stage missing in US (19 in JP, 18 in US)
 
-Los datos de los escenarios son identicos en los dos discos (STG2/SxxD.PAC,
-STTEX/STxx.PD, OVL3/STxx.OVL): el que falta esta en el disco americano.
-Lo quitaron en la seleccion de escenario de OVL3/RECORD.OVL (Director, Camera Edit):
+The stage data is identical on both discs (STG2/SxxD.PAC,
+STTEX/STxx.PD, OVL3/STxx.OVL): the missing one is on the American disc.
+It was removed from the stage select in OVL3/RECORD.OVL (Director, Camera Edit):
 
-- Carrusel de escenarios (cursor en +0xE11, 4 casillas en +0x942..):
-  - JP: 19 (avanza hasta 0x13 y vuelve; al retroceder desde 1 salta a 0x13;
-    las casillas vuelven a 0 al llegar a 0x13).
-  - US: 18 (0x13 -> 0x12 en esas tres comparaciones: US 0x8010E730,
+- Stage carousel (cursor at +0xE11, 4 slots at +0x942..):
+  - JP: 19 (goes up to 0x13 and wraps; going back from 1 jumps to 0x13;
+    the slots go back to 0 on reaching 0x13).
+  - US: 18 (0x13 -> 0x12 in those three comparisons: US 0x8010E730,
     0x8010E798, 0x8010E848).
-- Al empezar, US traduce el indice con una tabla en 0x80100488 (overlay):
-  `00..09, 0B..12, 16` -> el escenario 0x0A no se puede elegir. JP no
-  tiene tabla. El escenario va a gs+8 = 0x801E6678.
-- La tabla personaje -> escenario del ejecutable (US 0x801CF494 / JP
-  0x801CF638) es igual en las dos.
+- On starting, US translates the index with a table at 0x80100488 (overlay):
+  `00..09, 0B..12, 16` -> stage 0x0A cannot be chosen. JP has no
+  table. The stage goes to gs+8 = 0x801E6678.
+- The character -> stage table in the executable (US 0x801CF494 / JP
+  0x801CF638) is the same in both.
 
-- La miniatura tambien esta: US se salta la 10a (tabla de UV en 0x80100438
-  y `if (casilla >= 9) paleta++` en 0x8010EDEC y 0x8010F08C).
-- Ademas, al cargar cualquier pelea (0x801BA03C), US hace
-  `if (escenario == 0x0A) escenario = 1`; JP no. Por eso Shadowgeist
-  (0x13, al que se le asigna el 0x0A) pelea en el 1 en Arcade.
+- The thumbnail is there too: US skips the 10th (UV table at 0x80100438
+  and `if (slot >= 9) palette++` at 0x8010EDEC and 0x8010F08C).
+- Also, on loading any fight (0x801BA03C), US does
+  `if (stage == 0x0A) stage = 1`; JP does not. That is why Shadowgeist
+  (0x13, who is assigned 0x0A) fights on 1 in Arcade.
 
-El port (src/port/sfex_jp_stage.c) deja el 0x0A al cargar y repone el
-carrusel japones de Director. El boton de azar del carrusel sigue eligiendo
-entre los 17 primeros, como en US (JP: 19).
+The port (src/port/sfex_jp_stage.c) leaves 0x0A on loading and puts back
+Director's Japanese carousel. The carousel's random button still chooses
+among the first 17, as in US (JP: 19).
 
-Practice no tiene seleccion de escenario en ninguna de las dos versiones: al
-preparar la pelea, ARCADE.OVL pone el 0x18 (fondo negro) si el modo es 5
-(US 0x80102644, JP 0x801025E0). El 0x17 y el 0x18 cargan por un camino aparte,
-sin las texturas de STTEX (0x801BA4D4).
+Practice has no stage select in either version: when
+preparing the fight, ARCADE.OVL sets 0x18 (black background) if the mode is 5
+(US 0x80102644, JP 0x801025E0). 0x17 and 0x18 load by a separate path,
+without the STTEX textures (0x801BA4D4).
 
-El port agrega la opcion "Practice stage" (src/port/sfex_practice_stage.c).
-En Practice el juego carga QUES.OVL en 0x80118000, donde va el codigo animado
-del escenario (9 de los 19 lo tienen; tabla en 0x801D9468), y al dibujar se
-salta el decorado (0x801377D0) y ese codigo (0x80140CF8). El port pone el
-codigo en 0x800C8000, en un bloque de la memoria de efectos (abajo), con las
-direcciones corridas 0x50000 y llama a las dos partes. Probado fuera del juego
-con un interprete de MIPS: 3000 cuadros de los 9 dan las mismas escrituras en
-los dos lugares (GTE sin calcular), y usan como maximo 0x4E6C bytes.
+The port adds the option "Practice stage" (src/port/sfex_practice_stage.c).
+In Practice the game loads QUES.OVL at 0x80118000, where the stage's animated code
+goes (9 of the 19 have it; table at 0x801D9468), and when drawing it
+skips the scenery (0x801377D0) and that code (0x80140CF8). The port puts the
+code at 0x800C8000, in a block of the effects memory (below), with the
+addresses moved 0x50000, and calls both parts. Tested outside the game
+with a MIPS interpreter: 3000 frames of the 9 give the same writes in
+both places (GTE not computed), and they use at most 0x4E6C bytes.
 
-Visto en el juego (21 dic 2026): sangre roja, la de Shadowgeist, Tiger
-Genocide, el 0x0A en Arcade y los 19 escenarios de Camera Edit.
+Seen in the game (21 Dec 2026): red blood, Shadowgeist's own, Tiger
+Genocide, 0x0A in Arcade and the 19 stages of Camera Edit.
 
-## Overlays de personajes de distinto tamano (21 dic 2026)
+## Character overlays of different size (21 Dec 2026)
 
-En los demas personajes las unicas diferencias son direcciones y relleno
-(mas el sonido de Sagat). Los de distinto tamano (direcciones de P1, base
+In the other characters the only differences are addresses and padding
+(plus Sagat's sound). Those of different size (P1 addresses, base
 0x8002C000; P2 = +0x40000):
 
-- **PL1E Hayate**: JP llama 8 veces a la sangre (0x80167108), de a dos, en 4
-  puntos de sus golpes propios. US puso en cada punto una sola chispa: funcion
-  agregada 0x80031CA0 (jugador, parte del cuerpo; objeto 0x1B), llamada desde
-  0x80030F24, 0x80030F90, 0x800312CC y 0x800317E4. JP toma la posicion de
-  +0x260 + 0xD8*parte (partes 1, 3, 1, 1).
-- **PL07 / PL13 Shadowgeist**: en un golpe propio (US 0x80033178) JP crea el
-  objeto 0x6E con duracion y parte sacadas de los datos del golpe; US una
-  chispa a medio camino entre los jugadores (funcion agregada 0x800338E8). El
-  0x6E es un chorro de sangre propio (0x8003A1C0): misma textura que la
-  sangre comun, rojo 0xA0. Sigue en US y en rojo: al quitar la llamada no
-  cambiaron el color.
-- **PL05 Sharon**: el agarre. JP recuerda la animacion del rival y la repone
-  unos cuadros despues, al empezar el golpe; US la repone de inmediato y
-  trata aparte un caso (accion 0x1C, animacion 0x333). Parece una correccion
-  de US, no censura.
-- **PL08 Cracker Jack**: el contador que se dibuja abajo en su lado. JP dibuja
-  un cartel de 14-16 x 12 a la derecha del numero; US deja preparado el
-  poligono pero no lo dibuja. Seria la unidad en japones (sin confirmar).
+- **PL1E Hayate**: JP calls the blood 8 times (0x80167108), two at a time, at 4
+  points of his own attacks. US put a single spark at each point: added
+  function 0x80031CA0 (player, body part; object 0x1B), called from
+  0x80030F24, 0x80030F90, 0x800312CC and 0x800317E4. JP takes the position from
+  +0x260 + 0xD8*part (parts 1, 3, 1, 1).
+- **PL07 / PL13 Shadowgeist**: in one of his own attacks (US 0x80033178) JP creates
+  object 0x6E with duration and part taken from the hit data; US a
+  spark halfway between the players (added function 0x800338E8). 0x6E
+  is a blood jet of its own (0x8003A1C0): same texture as the
+  common blood, red 0xA0. It is still in US and in red: when they removed the call they did not
+  change the color.
+- **PL05 Sharon**: the throw. JP remembers the rival's animation and puts it back
+  some frames later, when the hit starts; US puts it back at once and
+  handles one case apart (action 0x1C, animation 0x333). It looks like a US
+  fix, not censorship.
+- **PL08 Cracker Jack**: the counter drawn at the bottom on his side. JP draws
+  a 14-16 x 12 sign to the right of the number; US leaves the polygon
+  ready but does not draw it. It would be the unit in Japanese (not confirmed).
 
-## Meteor Combo de Shadowgeist: clones del arcade (21 dic 2026)
+## Shadowgeist's Meteor Combo: the arcade clones (21 Dec 2026)
 
-Comparado con 4 estados de zn-fighters (sfex2p, RAM en el archivo desde
-0x27450) tomados durante el super. Overlay de P1 en 0x41000; jugadores en
-0x2B5100 y + 0x1804. La estructura del jugador es la de PS1 con 4 bytes menos
-desde +0x1D8 aprox.
+Compared with 4 states from zn-fighters (sfex2p, RAM in the file from
+0x27450) taken during the super. P1 overlay at 0x41000; players at
+0x2B5100 and + 0x1804. The player structure is the PS1 one with 4 bytes fewer
+from about +0x1D8.
 
-- Rutina: arcade 0x80047100, PS1 0x80031FA8 (P2 + 0x40000). Mismos pasos (+5),
-  fases (+7), cuentas y cuadros del super (PS1 +0x1654).
-- Al pasar al paso 2 el arcade crea dos objetos de tipo 0x25 (0x802C4230 + lado
-  * 0x41B0, + 0x20D8): cabecera de 0xD8 y una copia entera del jugador. Llevan
-  la misma posicion, animacion y cuadro; solo cambia el giro (+0x4A, +0x52).
-- Fase 2 (cuenta 75 -> 0): mientras quedan 0x1A o mas, acumulado += 0x1143C y
-  el giro cambia en acumulado >> 16, uno hacia cada lado: 1351 al final (de
-  0x1000 por vuelta). Coincide con los estados (55 a los 10 cuadros). Despues
-  giran con el original.
-- En el cuadro 0x163 pasan al estado 5 y desaparecen.
-- Su manejador (0x8004B794): pose, dibujo y nada mas. No golpean.
-- Al empezar la fase 3 salen 6 rayos (objeto 0x60; duraciones 0x82 y 0x6E por
-  personaje); PS1 crea los 2 del original (0x80031F38).
+- Routine: arcade 0x80047100, PS1 0x80031FA8 (P2 + 0x40000). Same steps (+5),
+  phases (+7), counts and frames of the super (PS1 +0x1654).
+- On going to step 2 the arcade creates two objects of type 0x25 (0x802C4230 + side
+  * 0x41B0, + 0x20D8): a 0xD8 header and a whole copy of the player. They have
+  the same position, animation and frame; only the turn changes (+0x4A, +0x52).
+- Phase 2 (count 75 -> 0): while 0x1A or more are left, accumulated += 0x1143C and
+  the turn changes by accumulated >> 16, one to each side: 1351 at the end (of
+  0x1000 per full turn). It matches the states (55 after 10 frames). After that they
+  turn with the original.
+- At frame 0x163 they go to state 5 and disappear.
+- Their handler (0x8004B794): pose, drawing and nothing else. They do not hit.
+- When phase 3 starts 6 bolts come out (object 0x60; durations 0x82 and 0x6E per
+  character); PS1 creates the original's 2 (0x80031F38).
 
-Memoria de efectos de PS1: 0x800AC000-0x800D0000. Lista de bloques (raiz
-0x801E4D38; anterior, siguiente, usado, bytes); vaciar 0x801446EC, pedir
-0x801449C0, soltar 0x801449F0. **No esta libre**: tambien se cargan archivos ahi
-y en un savestate parece sin uso. La primera version de los clones escribia
-directo en esa zona y el juego se colgaba al crear los rayos (EPC 0x800378F4).
-Lo que el port ponga va en bloques de la lista (src/port/sfex_heap.h).
+PS1 effects memory: 0x800AC000-0x800D0000. List of blocks (root
+0x801E4D38; previous, next, used, bytes); clear 0x801446EC, ask
+0x801449C0, free 0x801449F0. **It is not free**: files are also loaded there
+and in a savestate it looks unused. The first version of the clones wrote
+directly in that area and the game froze when creating the bolts (EPC 0x800378F4).
+Whatever the port adds goes in blocks of the list (src/port/sfex_heap.h).
 
-- Los clones ocupan 0x12110 y sus rayos 0x7C40; el super pide 0x4E50 mas. Si no
-  alcanza se pierden los rayos de los clones o los clones, nunca lo del juego.
-  En una pelea normal alcanza; en Practice con los escenarios 3, 8, 12 y 16 los
-  clones salen sin sus rayos.
-- El bloque no se suelta mientras quede un rayo de un clon (lee su copia).
-- Las manos cambian de malla durante el super (0x80140B34): se reserva la mayor.
-- Banco de prueba: tools/re/banco (meteor.py). Corre el super entero con el
-  codigo del port; la version que se colgaba falla en el mismo punto.
+- The clones take 0x12110 and their bolts 0x7C40; the super asks for 0x4E50 more. If there is
+  not enough, the clones' bolts or the clones are lost, never the game's own things.
+  In a normal fight there is enough; in Practice with stages 3, 8, 12 and 16 the
+  clones come out without their bolts.
+- The block is not freed while a clone's bolt is left (it reads its copy).
+- The hands change mesh during the super (0x80140B34): the largest one is reserved.
+- Test bench: tools/re/banco (meteor.py). It runs the whole super with the
+  port's code; the version that froze fails at the same point.
 
-PS1: pose 0x80133548 (jugador, +0x88, +0x204, +0x20C) y dibujo 0x80133E80
-(jugador, lado; si el lado es igual al buffer del cuadro calcula la luz). Cada
-malla trae sus poligonos armados: {lista, bytes de un juego, juego 0, juego 1}.
-El port (src/port/sfex_clones.c) copia estructura y mallas y llama a esas
-funciones. Probado fuera del juego con un savestate y un interprete de MIPS con
-GTE: los clones se dibujan bien y solo se escribe en sus copias.
+PS1: pose 0x80133548 (player, +0x88, +0x204, +0x20C) and drawing 0x80133E80
+(player, side; if the side is the same as the frame's buffer it computes the light). Each
+mesh has its polygons already built: {list, bytes of one set, set 0, set 1}.
+The port (src/port/sfex_clones.c) copies structure and meshes and calls those
+functions. Tested outside the game with a savestate and a MIPS interpreter with
+GTE: the clones are drawn well and only their copies are written.

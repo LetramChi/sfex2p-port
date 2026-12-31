@@ -49,6 +49,9 @@ Los dos necesitan esta misma version y el mismo disco.
    tiene que pasar una vez por MODE SELECT. Cuando los dos eligen READY empieza
    ahi, y el jugador 1 elige el modo.
 4. Leave the match los devuelve a la sala, para jugar otra.
+5. Para un set, el jugador 1 elige FT3, FT5 o FT10 en Match set, en la sala.
+   Cuentan las victorias de VERSUS (el jugador 2 entra con START en la seleccion
+   de personaje). Al terminar, los dos vuelven a la sala con el resultado.
 F3 muestra el ping. La conexion es directa, asi que el PC del otro jugador
 conoce tu IP, como en casi todos los juegos de pelea: juega con gente de
 confianza. Algunas redes (internet movil, oficinas) no lo permiten: el juego

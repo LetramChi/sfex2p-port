@@ -3,7 +3,7 @@
  *                      rectangulos, lineas, rellenos, copias y subidas
  *   sfex_gl_present.c  la imagen en la ventana: tamano, filtros, efectos,
  *                      paneles laterales, textos, capturas
- * Reemplazan a gpu_gl_renderer.c de psxrecomp; ver docs/NATIVO.md. */
+ * Reemplazan a gpu_gl_renderer.c de psxrecomp; ver docs/NATIVE.md. */
 #pragma once
 #include <stdint.h>
 

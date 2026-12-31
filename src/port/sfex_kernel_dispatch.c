@@ -3,7 +3,7 @@
  * Es el bucle que psxrecomp genera junto con cada BIOS recompilada
  * (<BIOS>_dispatch.c, psx_dispatch_impl), sin su tabla de funciones: en su lugar
  * pregunta a sfex_kernel_run. Si psxrecomp cambia ese bucle, hay que traer el
- * cambio (docs/MANTENIMIENTO.md). */
+ * cambio (docs/MAINTENANCE.md). */
 #include <stdint.h>
 #include <string.h>
 

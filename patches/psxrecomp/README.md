@@ -9,4 +9,4 @@ Los 28 anteriores eran para partes que ya no se usan. Salieron el 25 dic 2026; e
 
 ## 0001-patched-image.patch
 - `patched_image` en prepared_files.py: traducir un modulo como queda despues de que el port lo
-  cambia en memoria (docs/NATIVO.md, etapa 5).
+  cambia en memoria (docs/NATIVE.md, etapa 5).

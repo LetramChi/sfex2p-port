@@ -1,236 +1,236 @@
-# Netplay con GekkoNet
+# Netplay with GekkoNet
 
-> **Estado (28 dic 2026):** se juega por internet con un codigo de 6 letras, sin IP ni abrir puertos.
-> Probado aqui con dos casas simuladas; falta entre dos casas de verdad.
+> **Status (28 Dec 2026):** played over the internet with a 6-letter code, without IPs or opening ports.
+> Tested here with two simulated houses; still missing between two real ones.
 
-Codigo propio en `src/net/`; GekkoNet decide que cuadros volver y repetir. Del netplay de psxrecomp
-no se usa nada.
+Our own code, in `src/net/`; GekkoNet decides which frames to go back to and repeat. Nothing from psxrecomp's netplay
+is used.
 
-## Como se juega
+## How to play
 
-Los dos PC con la misma version y el mismo disco. Las opciones de F1 > GAME pueden ser distintas: en red valen igual para los dos (todo desbloqueado; sin retadores secretos; Practice con su escenario original).
+Both PCs need the same version and the same disc. The options in F1 > GAME can be different: online they count the same for both (everything unlocked; no secret challengers; Practice with its original stage).
 
-1. Uno abre **F1 > NETPLAY > Create a room**. Es P1. El codigo queda copiado: se lo manda al otro.
-2. El otro, **Join with a code**. Es P2. En la misma casa la sala aparece sola: basta aceptar.
-3. Los dos estan en la **sala**: se ve quien es el otro, el ping y si ya dijo READY. Cuando los dos lo dicen, se
-   cuentan 3 segundos (elegirlo otra vez la detiene) y empieza en MODE SELECT, que maneja P1. P1 tiene que haber
-   pasado una vez por MODE SELECT con la sala abierta: el menu se lo pide, y se vuelve a abrir solo al llegar.
-   El menu tambien se abre solo cuando llega el rival; si esta en plena pelea se le avisa y se abre al terminar.
-   Los avisos de NETPLAY se ven aunque Notifications este en None.
-4. **Match set** (lo elige P1 en la sala): No set, FT3, FT5 o FT10. Cuentan las victorias de VERSUS, que lleva el
-   propio juego (P2 entra con START en la seleccion; si no, lo maneja la CPU); entre peleas sigue su menu CONTINUE / CHARACTER CHANGE. Cada partida en red parte 0 a 0. Cuando
-   alguien completa el set se ve el resultado y los dos vuelven a la sala; READY empieza otro. Cambiar el set quita
-   el READY de los dos. Si alguien se va antes, el set no cuenta.
-5. **Leave the match** devuelve a los dos a la sala, con el mismo codigo: READY otra vez, y otra partida. Si se va el
-   invitado, la sala sigue abierta; si la cierra P1, se acaba para los dos.
+1. One player opens **F1 > NETPLAY > Create a room**. That is P1. The code is copied: send it to the other player.
+2. The other one, **Join with a code**. That is P2. In the same house the room shows up by itself: just accept.
+3. Both are in the **room**: it shows who the other one is, the ping and whether they said READY. When both say it,
+   3 seconds are counted (choosing it again stops the count) and it starts in MODE SELECT, controlled by P1. P1 must have
+   been in MODE SELECT once with the room open: the menu asks for it, and opens again by itself on getting there.
+   The menu also opens by itself when the rival arrives; in the middle of a fight it only tells you, and opens when it ends.
+   NETPLAY messages show even with Notifications on None.
+4. **Match set** (P1 chooses it in the room): No set, FT3, FT5 or FT10. VERSUS wins count, kept by the
+   game itself (P2 joins with START in the character select; if not, the CPU plays); between fights its CONTINUE / CHARACTER CHANGE menu goes on as usual. Each online match starts 0 to 0. When
+   someone completes the set the result is shown and both go back to the room; READY starts another. Changing the set clears
+   both players' READY. If someone leaves before that, the set does not count.
+5. **Leave the match** takes both back to the room, with the same code: READY again, and another match. If the
+   guest leaves, the room stays open; if P1 closes it, it is over for both.
 
-Por IP, sin servidor, siguen `netplay-host.bat` y `netplay-join.bat`, o:
+By IP, without a server, there are still `netplay-host.bat` and `netplay-join.bat`, or:
 
-| Opcion | |
+| Option | |
 |---|---|
-| `--net-host` | Espera al otro jugador; es P1 |
-| `--net-join IP[:puerto]` | Se conecta al anfitrion; es P2 |
-| `--net-room host`, `--net-room CODIGO` | Lo mismo que el menu: abrir una sala o entrar |
-| `--net-port N` | Puerto UDP (7845) |
-| `--net-delay N` | Cuadros de delay propio, 0 a 8 (cada uno son 17 ms). Sin esto lo elige el anfitrion segun el ping, para los dos |
-| `--net-rollback N` | Cuadros que se adivinan como maximo, 1 a 8 (6) |
+| `--net-host` | Waits for the other player; is P1 |
+| `--net-join IP[:port]` | Connects to the host; is P2 |
+| `--net-room host`, `--net-room CODE` | Same as the menu: open a room or join one |
+| `--net-port N` | UDP port (7845) |
+| `--net-delay N` | Frames of own delay, 0 to 8 (each is 17 ms). Without it the host chooses it from the ping, for both |
+| `--net-rollback N` | Frames guessed at most, 1 to 8 (6) |
 
-Las opciones se pueden agregar al final de los .bat. Con el juego en red no hay pausa, avance rapido
-ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y el juego sigue solo.
+The options can be added at the end of the .bat files. Online there is no pause, fast forward
+or save states. If the other side stops answering for 12 s, the match is cut and the game goes on alone.
 
-## Como funciona
+## How it works
 
-- `room/`: la sala. Son los archivos de KOF XI United (`docs/netplay.md` de kofxi-dev explica por que son
-  asi) y deberian seguir iguales en los dos; lo propio de este juego esta en `room/release.h`.
-  `meet.c` pregunta como se ve este PC desde afuera (STUN) y le da esas direcciones al servidor de codigos;
-  los dos llaman a la vez y cada router deja entrar la respuesta. El servidor es propio desde el 29 dic 2026,
-  `sfex2p.versusfcl.workers.dev` (`server/sfex2p-match`): solo presenta a los jugadores.
-- **Routers estrictos** (internet movil, algunas casas y empresas): usan otro puerto para cada direccion, y el
-  otro no sabe adonde llamar. Dos caminos, solos y sin preguntar nada (29 dic 2026, los de KOF XI United):
-  - `router.c` le pide al router que abra el puerto (NAT-PMP y UPnP a la vez). Basta con que lo haga uno de los
-    dos, aunque ambos sean estrictos. Se cierra al terminar; si el PC se apaga, el router lo cierra en 2 horas
-    (los que no saben de plazos lo dejan abierto). Se apaga con `open_port = false` en `[netplay]` de settings.toml.
-  - `hard()` en `room.c`: si a los 5 s no se oyen, el lado estricto abre 200 puertos y el otro prueba al azar.
-    Tarda 5 a 10 s mas y solo sirve si uno de los dos es ordinario.
-  - Los dos estrictos y ninguno abre el puerto: no hay como sin un relevo, y el juego lo dice a los 25 s.
-- **De vuelta a la sala** (30 dic 2026, `match_over` en sfex_net.c y `room_back` en room.c): la partida devuelve el
-  puerto y nadie tiene que buscarse de nuevo. Cada partida tiene su propia clave. El que sigue en la partida se entera
-  por GekkoNet o, si ese aviso se pierde, porque le llegan los paquetes firmados de la sala (`room_calls`). Tambien
-  vuelven ahi un desync, un cambio de opciones que no calza y un corte. Mientras se juega, el anfitrion le avisa al
-  servidor cada 45 s que la sala sigue: sin eso olvidaria el codigo a los 2 minutos.
-- `sfex_link.c`: sigue por el mismo puerto y con la clave que hizo la sala (todo cerrado; por IP, abierto).
-  Un saludo compara version, disco y opciones que escriben en la memoria del juego, y dice cual difiere.
-  Despues manda el estado inicial comprimido (~1 MB) a la velocidad que aguante la subida de esa casa.
-- `sfex_net.c`: el anfitrion guarda en MODE SELECT, manda sus ajustes, memory cards y estado, y los
-  dos lo cargan. Al terminar, cada uno recupera sus ajustes y sus memory cards.
-- En cada cuadro GekkoNet da una lista (volver a tal cuadro, avanzar con tales botones, guardar).
-  Avanzar es dejar correr el juego hasta el proximo fin de cuadro; guardar y volver se hacen en el
-  primer punto entre dos bloques de codigo.
-- El que va adelantado corre hasta 3 % mas lento, para que los dos adivinen parecido. Corrige desde
-  0,15 cuadros: con 0,75 los dos quedaban a mas de un cuadro y uno solo hacia todos los rollbacks.
-- **Delay automatico**: el anfitrion mide el ping medio segundo antes de empezar. Hasta 45 ms (medidos;
-  leer una vez por cuadro suma unos 16), delay 0; hasta 100, 1; hasta 160, 2; hasta 230, 3; hasta 280, 4; mas, 5.
-- **La foto de la pantalla de VS**: antes de cada pelea el juego lee la pantalla (512 x 240) a su memoria,
-  le prende el bit 15 y la vuelve a subir. Si eso caia en un cuadro rehecho sin dibujar, la foto era otra
-  y los dos PC quedaban distintos. En red el juego recibe una marca, igual en los dos, y al subirla cada
-  PC pone su foto (`shot_*` en sfex_gpu.c).
-- Los paneles muestran el nombre de cada jugador en lugar del personaje (que ya sale bajo la vida), y los botones que uso la partida: los propios al momento y los del rival
-  `rollback + 1` cuadros despues, cuando ya no pueden cambiar.
-- Los dos comparan la suma de la memoria; si difiere, la partida se corta y queda en `sfex_port.log`.
+- `room/`: the room. These are the files of KOF XI United (`docs/netplay.md` in kofxi-dev explains why they are
+  like this) and they should stay the same in both; what belongs to this game is in `room/release.h`.
+  `meet.c` asks how this PC looks from outside (STUN) and gives those addresses to the code server;
+  both call at the same time and each router lets the answer in. The server is our own since 29 Dec 2026,
+  `sfex2p.versusfcl.workers.dev` (`server/sfex2p-match`): it only introduces the players.
+- **Strict routers** (mobile internet, some houses and companies): they use a different port for each address, and the
+  other side does not know where to call. Two ways, automatic and without asking anything (29 Dec 2026, those of KOF XI United):
+  - `router.c` asks the router to open the port (NAT-PMP and UPnP at once). It is enough for one of the
+    two to do it, even if both are strict. It is closed at the end; if the PC is turned off, the router closes it in 2 hours
+    (those that know nothing about time limits leave it open). It is turned off with `open_port = false` in `[netplay]` of settings.toml.
+  - `hard()` in `room.c`: if they do not hear each other after 5 s, the strict side opens 200 ports and the other tries at random.
+    It takes 5 to 10 s more and only works if one of the two is ordinary.
+  - Both strict and neither opens the port: there is no way without a relay, and the game says so after 25 s.
+- **Back to the room** (30 Dec 2026, `match_over` in sfex_net.c and `room_back` in room.c): the match gives the
+  port back and nobody has to be found again. Each match has its own key. The one still in the match finds out
+  through GekkoNet or, if that message is lost, because the room's signed packets reach it (`room_calls`). A desync,
+  options that do not match and a cut also go back there. While playing, the host tells the
+  server every 45 s that the room is still alive: without that it would forget the code after 2 minutes.
+- `sfex_link.c`: goes on over the same port and with the key the room made (everything encrypted; by IP, open).
+  A greeting compares version, disc and the options that write to the game's memory, and says which one differs.
+  Then it sends the compressed starting state (~1 MB) as fast as that house's upload can take.
+- `sfex_net.c`: the host saves in MODE SELECT, sends its settings, memory cards and state, and
+  both load it. At the end, each one gets its own settings and memory cards back.
+- On every frame GekkoNet gives a list (go back to this frame, advance with these buttons, save).
+  Advancing is letting the game run to the next end of frame; saving and going back are done at the
+  first point between two blocks of code.
+- The one that is ahead runs up to 3% slower, so both guess about the same. It corrects from
+  0.15 frames on: with 0.75 both ended more than one frame apart and one alone did all the rollbacks.
+- **Automatic delay**: the host measures the ping for half a second before starting. Up to 45 ms (measured;
+  reading once per frame adds about 16), delay 0; up to 100, 1; up to 160, 2; up to 230, 3; up to 280, 4; more, 5.
+- **The photo in the VS screen**: before each fight the game reads the screen (512 x 240) into its memory,
+  sets bit 15 and uploads it again. If that fell on a frame redone without drawing, the photo was another one
+  and the two PCs ended up different. Online the game gets a mark, the same on both, and when uploading it each
+  PC puts in its own photo (`shot_*` in sfex_gpu.c).
+- The panels show each player's name instead of the character (which is already under the health bar), and the buttons the match used: your own at once and the rival's
+  `rollback + 1` frames later, when they can no longer change.
+- Both compare the sum of the memory; if it differs, the match is cut and it is written to `sfex_port.log`.
 
-## Pruebas de la red
+## Network tests
 
-- `--net-tape pelea.psxrpl`: cada lado juega las manos de su jugador en esa repeticion, y al final la
-  memoria y el reloj tienen que ser los de la repeticion.
-- `SFEX_NET_MASH=9000`: botones al azar por esos cuadros, desde MODE SELECT.
-- `SFEX_NET_AGAIN=2`, con lo anterior y una sala: dos partidas mas, volviendo a la sala entre una y otra. Con `SFEX_NET_MASH`
-  los dos dicen READY solos.
-- `SFEX_NET_FAST=1`, en los dos: cada round termina a los segundos y lo gana P1, para probar un set entero.
-- `SFEX_NET_LAG`, `SFEX_NET_JITTER` (ms) y `SFEX_NET_LOSS` (%): red mala simulada.
+- `--net-tape fight.psxrpl`: each side plays its player's hands from that replay, and at the end the
+  memory and the clock have to be those of the replay.
+- `SFEX_NET_MASH=9000`: random buttons for that many frames, from MODE SELECT.
+- `SFEX_NET_AGAIN=2`, with the previous one and a room: two more matches, going back to the room in between. With `SFEX_NET_MASH`
+  both say READY by themselves.
+- `SFEX_NET_FAST=1`, on both: each round ends within seconds and P1 wins it, to test a whole set.
+- `SFEX_NET_LAG`, `SFEX_NET_JITTER` (ms) and `SFEX_NET_LOSS` (%): simulated bad network.
 
-- `SFEX_NET_UPLOAD` (KB/s): subida de la casa, con la cola de un router.
-- `tools/nettest/up.sh cone cone`: dos casas con sus routers en un Linux; `strict`, un router estricto.
-  Despues, `tools/nettest/upnp.sh`: un router que abre puertos.
-  `SFEX_MATCH_SERVER` y `SFEX_STUN` apuntan a los servidores de prueba.
+- `SFEX_NET_UPLOAD` (KB/s): the house's upload, with a router's queue.
+- `tools/nettest/up.sh cone cone`: two houses with their routers inside one Linux; `strict`, a strict router.
+  Then, `tools/nettest/upnp.sh`: a router that opens ports.
+  `SFEX_MATCH_SERVER` and `SFEX_STUN` point to the test servers.
 
-Por internet (28 dic 2026, dos casas simuladas y el servidor de codigos de verdad corriendo ahi):
+Over the internet (28 Dec 2026, two simulated houses and the real code server running there):
 
-| Prueba | Resultado |
+| Test | Result |
 |---|---|
-| Codigo, 170 ms de ping, 2 % de perdida, subida de 600 KB/s, 4.000 cuadros | conecta; sin diferencias, 60 FPS |
-| 330 ms, 3 %, 250 KB/s, 3.000 cuadros | conecta; sin diferencias, 60 FPS de promedio con 1 cuadro de cada 5 sobre 20 ms |
-| Linux contra Windows (Wine) | conecta; sin diferencias |
-| Misma casa, sin internet | conecta |
-| Tres partidas seguidas en la misma sala, con un router estricto (30 dic) | sin diferencias |
-| P2 deja la partida, deja la sala y vuelve con el mismo codigo | entra |
-| El servidor de codigos responde 500 dos veces | reintenta y da el codigo |
-| Responde 500 siempre | lo dice; la sala queda para esta red, y el invitado recibe el aviso |
-| Codigo que no existe | lo dice |
-| Un router estricto, el del anfitrion o el del invitado (29 dic) | conecta con los 200 puertos; sin diferencias |
-| Los dos estrictos, y uno abre el puerto (UPnP o NAT-PMP, con miniupnpd) | conecta; sin diferencias; el puerto queda cerrado al terminar |
-| Los dos estrictos y ninguno lo abre | no conecta; lo dice a los 25 s |
+| Code, 170 ms ping, 2% loss, 600 KB/s upload, 4,000 frames | connects; no differences, 60 FPS |
+| 330 ms, 3%, 250 KB/s, 3,000 frames | connects; no differences, 60 FPS on average with 1 of every 5 frames over 20 ms |
+| Linux against Windows (Wine) | connects; no differences |
+| Same house, no internet | connects |
+| Three matches in a row in the same room, with one strict router (30 Dec) | no differences |
+| P2 leaves the match, leaves the room and comes back with the same code | gets in |
+| The code server answers 500 twice | tries again and gives the code |
+| It always answers 500 | says so; the room stays for this network, and the guest gets the message |
+| A code that does not exist | says so |
+| One strict router, the host's or the guest's (29 Dec) | connects with the 200 ports; no differences |
+| Both strict, and one opens the port (UPnP or NAT-PMP, with miniupnpd) | connects; no differences; the port is closed at the end |
+| Both strict and neither opens it | does not connect; says so after 25 s |
 
-Resultados (26 dic 2026, dos copias en un PC):
+Results (26 Dec 2026, two copies on one PC):
 
-| Prueba | Resultado |
+| Test | Result |
 |---|---|
-| Dos peleas grabadas, sin lag y con 40 ms de ida, 15 de variacion y 3 % de perdida | iguales a la repeticion |
-| Ejecutable de Windows (Wine) contra el de Linux | igual a la repeticion |
-| 9.000 cuadros al azar, menus, cargas y peleas, con 30 ms, 20 de variacion y 2 % | sin diferencias; 539 vueltas atras de hasta 7 cuadros |
-| 14.000 cuadros al azar, con 45 ms, 25 de variacion y 3 %, delay 1 | sin diferencias; unas 1.800 vueltas de 3,3 cuadros en cada lado |
-| OpenGL contra Software, entrando a una pelea | sin diferencias |
-| El otro se cierra de golpe | aviso en pantalla y el juego sigue |
-| Versiones distintas | rechazado con mensaje |
+| Two recorded fights, without lag and with 40 ms one way, 15 of jitter and 3% loss | same as the replay |
+| Windows executable (Wine) against the Linux one | same as the replay |
+| 9,000 random frames, menus, loading and fights, with 30 ms, 20 of jitter and 2% | no differences; 539 trips back of up to 7 frames |
+| 14,000 random frames, with 45 ms, 25 of jitter and 3%, delay 1 | no differences; about 1,800 trips of 3.3 frames on each side |
+| OpenGL against Software, going into a fight | no differences |
+| The other side closes suddenly | message on screen and the game goes on |
+| Different versions | rejected with a message |
 
-## Volver atras y jugar de nuevo (hecho, 26 dic 2026)
+## Going back and playing again (done, 26 Dec 2026)
 
-`src/port/sfex_rollback.c`, ya con el port nativo:
+`src/port/sfex_rollback.c`, already with the native port:
 
-- **Guardar** en el primer punto entre dos bloques de codigo de cada cuadro. La memoria del
-  juego, la de sonido y las texturas y paletas van en paginas de 4 KB y solo se copian las que
-  cambiaron (unas 50 por cuadro en pelea); procesador, relojes y chips son ~17 KB y van enteros.
-- **Volver** repone solo las paginas distintas y los botones de ese cuadro (el juego los lee
-  despues del punto de guardado).
-- **Jugar de nuevo**: sin imagen, sonido, paneles, avisos ni guardado automatico. Lo del port que
-  escribe en la memoria del juego (todo desbloqueado, retadores secretos, clones, escenarios y
-  voces japonesas) si se repite. Las dos pantallas de la memoria de video no se guardan: el juego
-  las dibuja enteras en cada cuadro.
-- **Paletas**: en plena pelea el juego las copia y las oscurece dibujando encima. Se sigue todo
-  eso aparte y al terminar se sube a la tarjeta lo que quedo distinto.
+- **Saving** at the first point between two blocks of code of each frame. The game's
+  memory, the sound memory and the textures and palettes go in 4 KB pages, and only those that
+  changed are copied (about 50 per frame in a fight); processor, clocks and chips are ~17 KB and go whole.
+- **Going back** puts back only the pages that differ and the buttons of that frame (the game reads them
+  after the save point).
+- **Playing again**: without picture, sound, panels, messages or automatic save. What the port
+  writes to the game's memory (everything unlocked, secret challengers, clones, stages and
+  Japanese voices) is repeated. The two screens in video memory are not saved: the game
+  draws them whole on every frame.
+- **Palettes**: in the middle of a fight the game copies them and darkens them by drawing on top. All
+  of that is followed separately, and at the end what is different is uploaded to the card.
 
-### La prueba
+### The test
 
 ```
-Street_Fighter_EX2_Plus --no-launcher --replay pelea.psxrpl --rollback-test 7
-Street_Fighter_EX2_Plus --no-launcher --replay pelea.psxrpl --rollback-stress 3
+Street_Fighter_EX2_Plus --no-launcher --replay fight.psxrpl --rollback-test 7
+Street_Fighter_EX2_Plus --no-launcher --replay fight.psxrpl --rollback-stress 3
 ```
 
-- `--rollback-test N`: cada tanto vuelve N cuadros, los juega con botones al azar, vuelve otra
-  vez y los juega con los de antes; compara cada cuadro byte por byte y dice que difiere.
-- `--rollback-stress N`: vuelve N cuadros en todos los cuadros, a velocidad normal.
+- `--rollback-test N`: every so often it goes back N frames, plays them with random buttons, goes back
+  again and plays them with the previous ones; it compares every frame byte by byte and says what differs.
+- `--rollback-stress N`: goes back N frames on every frame, at normal speed.
 
-Al terminar la repeticion se cierra y agrega el resultado a `rollback-result.txt`.
-`tools/rollback-test.bat`, copiado junto al ejecutable, corre las cinco pruebas.
+When the replay ends it closes and adds the result to `rollback-result.txt`.
+`tools/rollback-test.bat`, copied next to the executable, runs the five tests.
 
-### Resultados
+### Results
 
-PC de desarrollo (2 nucleos, sin tarjeta de video, dibujo por CPU), tres peleas:
+Development PC (2 cores, no graphics card, drawing on the CPU), three fights:
 
 | | |
 |---|---|
-| Diferencias al volver 7 cuadros | 0 (memoria, chips, sonido y repeticion) |
-| Imagen con y sin rollback 3 en todos los cuadros | igual en los 6 cuadros comparados, OpenGL y Software |
-| Guardar / volver | 0,17-0,20 ms / 0,31-0,36 ms |
-| Re-simular un cuadro, con su guardado | 1,3 ms |
-| Volver 7 cuadros completos | 9,2 ms |
+| Differences after going back 7 frames | 0 (memory, chips, sound and replay) |
+| Picture with and without rollback 3 on every frame | the same in the 6 frames compared, OpenGL and Software |
+| Saving / going back | 0.17-0.20 ms / 0.31-0.36 ms |
+| Re-simulating a frame, with its save | 1.3 ms |
+| Going back 7 whole frames | 9.2 ms |
 
-Antes (psxrecomp, dic 2026): guardar 3,3-3,5 ms y 6-9 ms por cuadro re-simulado.
+Before (psxrecomp, Dec 2026): saving 3.3-3.5 ms and 6-9 ms per re-simulated frame.
 
-PC de LetramChi, la misma pelea de Arcade (8.834 cuadros, OpenGL 4x). Trabajo por cuadro, de 16,7 ms:
+LetramChi's PCs, the same Arcade fight (8,834 frames, OpenGL 4x). Work per frame, out of 16.7 ms:
 
-| Rollback en todos los cuadros | Laptop A (Ryzen, RTX 3070 Ti) | Laptop B (Ryzen, RTX 3060) | Laptop B, desde pendrive |
+| Rollback on every frame | Laptop A (Ryzen, RTX 3070 Ti) | Laptop B (Ryzen, RTX 3060) | Laptop B, from a USB drive |
 |---|---|---|---|
-| 1 | 3,9 ms | 6,1 ms | 8,3 ms |
-| 3 | 5,8 ms | 6,9 ms | 9,6 ms |
-| 5 | 8,2 ms | 8,6 ms | 11,6 ms |
-| 7 | 10,6 ms | 11,1 ms | 13,9 ms |
+| 1 | 3.9 ms | 6.1 ms | 8.3 ms |
+| 3 | 5.8 ms | 6.9 ms | 9.6 ms |
+| 5 | 8.2 ms | 8.6 ms | 11.6 ms |
+| 7 | 10.6 ms | 11.1 ms | 13.9 ms |
 
-- 0 diferencias en las 15 corridas.
-- La corrida lenta fue con el juego en un pendrive USB (D:): quedo en ~52 fps aunque el trabajo
-  cabia, y el juego base costo el triple. En una de las dos corridas el equipo partio con bateria;
-  el informe ahora anota bateria, pausas y esperas al disco.
-- En Laptop B hubo pausas sueltas de 0,5 a 5,5 s. No son del rollback (volver y repetir no pasa
-  de 122 ms). La musica y los archivos se leian del disco durante la pelea: ahora se lee todo por adelantado.
-- Acer (Laptop C, i5-1135G7, Iris Xe, desde USB, con corriente): 6,8 / 10,2 / 13,4 / 16,4 ms
-  con rollback 1 / 3 / 5 / 7, y 0 diferencias. El disco ya no frena (max 6,8 ms). Con resolucion
-  interna 2x da lo mismo que con 4x: no es la tarjeta. El promedio de 18,7 ms engana: ~70 de 8.834
-  cuadros pasan de 20 ms, y ~55 pausas de unos 320 ms cada una lo suben.
-- **Pausas desde USB** (~330 ms cada ~144 cuadros, solo desde el pendrive). Las 30 capturas de "donde
-  estaba" caen en el mismo sitio: el registro de estado (`sfex_statelog.c`), que escribe
-  `sfex_state_log.bin` en cada cuadro de pelea y se encendia con un archivo `sfex_state_log.on` junto
-  al exe. Ahora solo se enciende con la variable SFEX_STATE_LOG=1. Confirmado: desde el pendrive,
-  16,69 ms por cuadro en todas las pruebas y sin esas pausas.
-- De paso, `sfex_port.log` lo escribe otro hilo en bloques (en Windows salia letra por letra) y el
-  .exe y el disco se leen enteros al abrir.
+- 0 differences in the 15 runs.
+- The slow run was with the game on a USB drive (D:): it stayed at ~52 fps although the work
+  fit, and the base game cost three times as much. In one of the two runs the machine started on battery;
+  the report now writes down battery, pauses and waits for the disk.
+- On Laptop B there were single pauses of 0.5 to 5.5 s. They do not come from the rollback (going back and repeating never takes
+  more than 122 ms). Music and files were read from the disk during the fight: now everything is read ahead of time.
+- Acer (Laptop C, i5-1135G7, Iris Xe, from USB, plugged in): 6.8 / 10.2 / 13.4 / 16.4 ms
+  with rollback 1 / 3 / 5 / 7, and 0 differences. The disk no longer slows it down (max 6.8 ms). With 2x internal
+  resolution it is the same as with 4x: it is not the card. The 18.7 ms average is misleading: ~70 of 8,834
+  frames go over 20 ms, and ~55 pauses of about 320 ms each raise it.
+- **Pauses from USB** (~330 ms every ~144 frames, only from the USB drive). The 30 captures of "where
+  it was" fall in the same place: the state log (`sfex_statelog.c`), which writes
+  `sfex_state_log.bin` on every frame of a fight and was turned on by a `sfex_state_log.on` file next
+  to the exe. Now it is only turned on with the SFEX_STATE_LOG=1 variable. Confirmed: from the USB drive,
+  16.69 ms per frame in all the tests and without those pauses.
+- Along the way, `sfex_port.log` is written by another thread in blocks (on Windows it went out letter by letter) and the
+  .exe and the disc are read whole on opening.
 
-### Escenarios
+### Stages
 
-`--rollback-stage N` (1 a 19, orden de Director), sin `--replay`: espera la demo del titulo
-(Dhalsim contra Blanka), pone ese escenario, mide 1.500 cuadros y cierra.
+`--rollback-stage N` (1 to 19, in Director's order), without `--replay`: it waits for the title demo
+(Dhalsim against Blanka), sets that stage, measures 1,500 frames and closes.
 
-- 0 diferencias en los 19.
-- Dibujos por cuadro: de 814 (9 y 19) a 874 (15). Le siguen 16 (864), 12 y 18 (855).
-- El tiempo de re-simular cambia mas entre dos corridas del mismo escenario (14: 1,21 y 1,65 ms)
-  que entre escenarios: pesan mas los personajes y los supers.
+- 0 differences in all 19.
+- Drawings per frame: from 814 (9 and 19) to 874 (15). Next come 16 (864), 12 and 18 (855).
+- The time to re-simulate changes more between two runs of the same stage (14: 1.21 and 1.65 ms)
+  than between stages: characters and supers weigh more.
 
-### En dos PC de verdad
+### On two real PCs
 
-26 dic 2026, Laptop A (anfitrion) y Acer (invitado), los dos por wifi, delay 2, 20.925 cuadros:
+26 Dec 2026, Laptop A (host) and Acer (guest), both on wifi, delay 2, 20,925 frames:
 
 | | Laptop A | Acer |
 |---|---|---|
-| Ping | 17 a 28 ms | 17 a 33 ms |
-| Esperas al rival | 0 | solo en los primeros 1.800 cuadros |
-| Vueltas atras | 0 (el invitado casi no apreto botones) | 4, de 2,5 cuadros (max 5) |
+| Ping | 17 to 28 ms | 17 to 33 ms |
+| Waits for the rival | 0 | only in the first 1,800 frames |
+| Trips back | 0 (the guest hardly pressed any buttons) | 4, of 2.5 frames (max 5) |
 
-Sin diferencias. Se sentia pesado: con esa red sobra margen, y el delay de fabrica bajo a 1.
+No differences. It felt heavy: with that network there is margin to spare, and the default delay went down to 1.
 
-Segunda partida, delay 1, 26.795 cuadros y 3 peleas: 60 FPS en los dos, 6 y 7 cuadros sobre 20 ms, 1 vuelta
-atras en Laptop A y 669 de un cuadro en el Acer. Seguia sintiendose mas pesado que sin red.
+Second match, delay 1, 26,795 frames and 3 fights: 60 FPS on both, 6 and 7 frames over 20 ms, 1 trip
+back on Laptop A and 669 of one frame on the Acer. It still felt heavier than offline.
 
-## Del control a la imagen
+## From the controller to the picture
 
-Cada cuadro se calculaba, se esperaba su turno y recien ahi se mostraba. Ahora se muestra apenas esta
-listo y se espera despues, con y sin red (SYSTEM > Low latency input; apagado, vuelve lo anterior). El
-log dice cuanto pasa entre leer el control y mostrar el cuadro que lo uso. En el PC de desarrollo, sin
-tarjeta de video: 49 ms antes y 31 despues; con resolucion 1x y en red, 11 a 12 ms.
+Each frame was computed, waited for its turn and only then was shown. Now it is shown as soon as it is
+ready and the wait comes after, online and offline (SYSTEM > Low latency input; off, the old way comes back). The
+log says how long passes between reading the controller and showing the frame that used it. On the development PC, without a
+graphics card: 49 ms before and 31 after; with 1x resolution and online, 11 to 12 ms.
 
-El juego tarda ademas lo suyo en reaccionar. Adelantarlo (run-ahead) queda para despues de medirlo.
+The game also takes its own time to react. Getting ahead of it (run-ahead) is left for after measuring it.
 
-## Lo que falta
+## What is missing
 
-- Dos routers estrictos que no abren el puerto: pide un relevo.
-- Cambiar el delay en plena partida. GekkoNet pierde botones al subirlo (visto en KOF XI; el arreglo
-  son 2 lineas en `GekkoLib/src/input.cpp`): hoy el delay queda fijo al empezar.
-- Grabar las peleas en red, y espectadores.
-- Que P2 no mueva MODE SELECT, si el juego se lo permite.
+- Two strict routers that do not open the port: it needs a relay.
+- Changing the delay in the middle of a match. GekkoNet loses buttons when raising it (seen in KOF XI; the fix
+  is 2 lines in `GekkoLib/src/input.cpp`): today the delay stays fixed from the start.
+- Recording online fights, and spectators.
+- Keeping P2 from moving MODE SELECT, if the game allows it.

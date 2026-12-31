@@ -1,4 +1,4 @@
-# Street Fighter EX2 Plus: port nativo. Como compilar: docs/COMPILAR.md.
+# Street Fighter EX2 Plus: port nativo. Como compilar: docs/BUILDING.md.
 cmake_minimum_required(VERSION 3.28)
 project(SFEX2Plus LANGUAGES C CXX)
 

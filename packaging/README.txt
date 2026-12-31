@@ -49,6 +49,9 @@ Both need this same version and the same disc.
    Player 1 has to pass once by MODE SELECT. When both choose READY it starts
    there, and player 1 chooses the mode.
 4. Leave the match takes both back to the room, for another one.
+5. For a set, player 1 chooses FT3, FT5 or FT10 in Match set, in the room.
+   VERSUS wins count (player 2 joins with START in the character select). When
+   it ends, both go back to the room with the result.
 F3 shows the ping. With a direct connection the other player's PC knows your
 IP address, as in most fighting games: play with people you trust.
 Some networks (mobile internet, offices) do not allow it: the game tells you.

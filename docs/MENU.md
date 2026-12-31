@@ -1,208 +1,208 @@
-# Menu del juego (F1)
+# The game menu (F1)
 
-Desde el 21 dic 2026 usa el **formato comun de los ports** (zn-fighters, KOF XI
-Atomiswave y KOF XI PS2; medidas en `docs/menu.md` del port PS2): panel al
-centro, acciones y categorias a la izquierda, opciones a la derecha. Antes era
-un panel lateral con pestanas (8 dic 2026).
+Since 21 Dec 2026 it uses the **format shared by the ports** (zn-fighters, KOF XI
+Atomiswave and KOF XI PS2; measurements in `docs/menu.md` of the PS2 port): a panel in the
+middle, actions and categories on the left, options on the right. Before that it was
+a side panel with tabs (8 Dec 2026).
 
-Codigo, en `src/menu/`: `psx_menu_panel.cpp`
-(dibujo y mouse), `psx_menu_font.h` (letra de 5 x 8 pixeles, propia de los
-ports), `psx_menu_provider.cpp` (opciones y navegacion), `psx_menu_controls.cpp`
-(controles).
+Code, in `src/menu/`: `psx_menu_panel.cpp`
+(drawing and mouse), `psx_menu_font.h` (5 x 8 pixel letters, made for the
+ports), `psx_menu_provider.cpp` (options and navigation), `psx_menu_controls.cpp`
+(controls).
 
-## Medidas
+## Measurements
 
-- Panel de 620 x 310 unidades (hasta 560 de ancho en ventanas angostas), a la
-  mayor escala entera que cabe en 88 % del alto y 90 % del ancho: 2 a 720p, 3 a
-  1080p, 4 a 1440p. Lineas de 16; columna izquierda de 115.
-- Alrededor, el juego oscurecido a la mitad.
+- Panel of 620 x 310 units (down to 560 wide in narrow windows), at the
+  largest whole scale that fits in 88% of the height and 90% of the width: 2 at 720p, 3 at
+  1080p, 4 at 1440p. Lines of 16; left column of 115.
+- Around it, the game darkened to half.
 
-## Colores (del poster del arcade; en `psx_menu_panel.h`)
+## Colors (from the arcade poster; in `psx_menu_panel.h`)
 
-| Uso | Color |
+| Use | Color |
 |---|---|
-| Fondo del panel | #120D1A |
-| Borde de arriba y marca de la opcion elegida | #E8452E |
-| Barra de la categoria: con el foco / sin el | #A82E20 / #5C1E18 |
-| Titulos, valor elegido y mensajes | #FFA046 |
-| Barra de la opcion elegida | #322442 |
-| Texto / secundario / apagado | #E2E5EC / #9A96AA / #564E68 |
+| Panel background | #120D1A |
+| Top border and mark of the chosen option | #E8452E |
+| Category bar: with focus / without it | #A82E20 / #5C1E18 |
+| Titles, chosen value and messages | #FFA046 |
+| Bar of the chosen option | #322442 |
+| Text / secondary / disabled | #E2E5EC / #9A96AA / #564E68 |
 | RESTART | #78C8FF |
 
-## Teclas
+## Keys
 
-| | Teclado | Control | Mouse |
+| | Keyboard | Controller | Mouse |
 |---|---|---|---|
-| Abrir / cerrar | F1 | PS / Guide, y el de Menu button; START cierra | |
-| Mover | Arriba / Abajo | cruz, palanca izquierda | puntero, rueda |
-| Abrir categoria, cambiar valor | Derecha, Enter | Derecha, ✕ | boton izquierdo |
-| Valor anterior; volver si la linea no tiene valor | Izquierda | Izquierda | |
-| Volver / cerrar | Esc, Retroceso | ○ | boton derecho |
-| Otra categoria | Q / E, Re Pag / Av Pag, Tab | L1 / R1, L2 / R2 | |
+| Open / close | F1 | PS / Guide, and the Menu button one; START closes | |
+| Move | Up / Down | d-pad, left stick | pointer, wheel |
+| Open category, change value | Right, Enter | Right, ✕ | left button |
+| Previous value; go back if the line has no value | Left | Left | |
+| Back / close | Esc, Backspace | ○ | right button |
+| Another category | Q / E, Page Up / Page Down, Tab | L1 / R1, L2 / R2 | |
 
-Vuelve a abrirse donde se cerro si el foco estaba en las opciones; si no, en
+It opens again where it was closed if the focus was on the options; if not, on
 RESUME.
 
-**Menu button** (CONTROLS): PS / Guide only, SELECT + START (por defecto) o Hold
-SELECT (1 segundo, como antes). PS / Guide abre siempre. Con SELECT + START, el
-juego recibe cada uno por separado con 80 ms de retraso y ninguno si van juntos
-(`chord_filter` en `sfex_port.c`); con otro boton apretado no se toca nada, asi
-que START + golpe y el reinicio L1+L2+R1+R2+START+SELECT siguen igual.
+**Menu button** (CONTROLS): PS / Guide only, SELECT + START (default) or Hold
+SELECT (1 second, as before). PS / Guide always opens it. With SELECT + START, the
+game gets each one separately with 80 ms of delay, and neither if they are pressed together
+(`chord_filter` in `sfex_port.c`); with another button pressed nothing is touched, so
+START + attack and the L1+L2+R1+R2+START+SELECT reset stay the same.
 
-## Teclas F en uso
+## F keys in use
 
-| Tecla | Que hace |
+| Key | What it does |
 |---|---|
 | F1 | Menu |
-| F2 / F4 | Practice: reproducir / grabar al dummy (R3 / L3). F4 graba tambien en el port de KOF XI Atomiswave |
-| F3 | Mostrar FPS; en red, tambien ping, delay y rollback |
-| F5 / Shift+F5 | Guardar / cargar estado rapido |
-| F6 | Screen filter: el ultimo elegido, o nada (se guarda) |
-| F7 | Estados |
-| F9 | Avance rapido |
-| F11 | Pantalla completa / ventana (tambien Alt+Enter) |
-| F8 | Tras TAKE OVER en una repeticion: volver a donde se tomo el control (L3) |
-| F10, F12 | Libres |
+| F2 / F4 | Practice: play back / record the dummy (R3 / L3). F4 also records in the KOF XI Atomiswave port |
+| F3 | Show FPS; online, also ping, delay and rollback |
+| F5 / Shift+F5 | Quick save / quick load a state |
+| F6 | Screen filter: the last one chosen, or none (it is saved) |
+| F7 | States |
+| F9 | Fast forward |
+| F11 | Full screen / window (also Alt+Enter) |
+| F8 | After a TAKE OVER in a replay: go back to where control was taken (L3) |
+| F10, F12 | Free |
 
-## Secciones (formato comun a los ports, 13 dic 2026)
+## Sections (format shared by the ports, 13 Dec 2026)
 
-Las mismas pestanas y el mismo orden que el menu del port de KOF XI PS2
-(transversal); lo exclusivo de este port va en su pestana o al final:
+The same tabs in the same order as the menu of the KOF XI PS2 port
+(shared); what only this port has goes in its own tab or at the end:
 
-| Pestana | Que tiene |
+| Tab | What it has |
 |---|---|
 | VIDEO | Picture preset; **PICTURE**: Internal resolution, Texture filter, 3D correction, Antialiasing, Screen filter, Distant textures, Glow, Dithering, Smooth scaling; **WINDOW**: Fullscreen, Shape (16:9 / 4:3), Window size, VSync |
 | ON-SCREEN INFO | Input history, Button style, Hits and damage, Notifications |
 | TRAINING | Frame meter, Practice: record dummy (+ Max recording), Practice stage |
 | GAME | Everything unlocked, Secret challengers |
-| CONTROLS | Player, Device, Quick remap, Test controller, Menu button, Controller 1 port; **BUTTONS**: una linea por boton y Reset this device |
-| SYSTEM | Volume, Audio buffer, Low latency input, Graphics card (solo Windows, sfex_card.h), Pause while this menu is open, Save log; **KEYBOARD SHORTCUTS** |
-| REPLAYS | Exclusiva de este port: Save replays, Stop replay (solo mientras una corre) y la lista, 10 por pagina |
-| NETPLAY | Create room, Join with a code, Your name, Input delay, Max rollback. Con una sala abierta: el codigo, Match set (No set, FT3, FT5, FT10; lo elige P1) y Close the room. Con rival: READY, Match set, el, Ping, Input delay y salir; abajo, los pasos que faltan y como termino el ultimo set; el menu se abre ahi solo al terminar una partida (`psx_menu_netplay.cpp`) |
+| CONTROLS | Player, Device, Quick remap, Test controller, Menu button, Controller 1 port; **BUTTONS**: one line per button and Reset this device |
+| SYSTEM | Volume, Audio buffer, Low latency input, Graphics card (Windows only, sfex_card.h), Pause while this menu is open, Save log; **KEYBOARD SHORTCUTS** |
+| REPLAYS | Only in this port: Save replays, Stop replay (only while one is running) and the list, 10 per page |
+| NETPLAY | Create room, Join with a code, Your name, Input delay, Max rollback. With a room open: the code, Match set (No set, FT3, FT5, FT10; P1 chooses it) and Close the room. With a rival: READY, Match set, the rival, Ping, Input delay and leave; below, the steps left and how the last set ended; the menu opens there by itself when a match ends (`psx_menu_netplay.cpp`) |
 
-Al conectar o sacar un control sale "P1 controller connected" o "P1 controller disconnected" (P2 igual),
-tambien con el menu abierto. Con Notifications en IMPORTANT ONLY queda solo el de desconexion.
+When a controller is plugged in or out, "P1 controller connected" or "P1 controller disconnected" shows (same for P2),
+also with the menu open. With Notifications on IMPORTANT ONLY just the disconnection one stays.
 
-RESUME, RESTART GAME y QUIT GAME van en la columna izquierda; las
-dos ultimas preguntan una vez ("REALLY QUIT?"). El reparto y el orden estan en una sola
-tabla, `kPlaces` en `psx_menu_provider.cpp`.
+RESUME, RESTART GAME and QUIT GAME are in the left column; the
+last two ask once ("REALLY QUIT?"). What goes where, and the order, is in a single
+table, `kPlaces` in `psx_menu_provider.cpp`.
 
-**Un solo nivel (29 dic 2026)**: ninguna opcion queda dentro de otra. Lo que eran carpetas (CRT filter,
-Image filtering, PGXP, Change buttons, Hotkeys, y la pestana ADVANCED) son lineas de su categoria bajo un
-titulo, como en KOF XI United. El titulo no se elige y sigue a la vista con la primera linea que encabeza.
+**A single level (29 Dec 2026)**: no option is inside another. What used to be folders (CRT filter,
+Image filtering, PGXP, Change buttons, Hotkeys, and the ADVANCED tab) are lines of their category under a
+title, as in KOF XI United. The title cannot be chosen, and stays visible with the first line it heads.
 
-## Que se aplica al momento (29 dic 2026)
+## What applies at once (29 Dec 2026)
 
-Todo VIDEO, tambien la forma de la ventana y los presets, mas Low latency input y Audio buffer. Se guarda en
-settings.toml y el hilo principal lo relee y lo aplica (`settings_now` en `sfex_host.cpp`). Con el juego en
-pausa la imagen se arma otra vez con Screen filter, Antialiasing, Glow y Smooth scaling; lo que cambia el
-dibujo (Texture filter, 3D correction, Distant textures, Dithering) se ve al seguir. Los ajustes de imagen se
-pueden cambiar tambien en red.
+All of VIDEO, including the window shape and the presets, plus Low latency input and Audio buffer. It is saved to
+settings.toml and the main thread reads it again and applies it (`settings_now` in `sfex_host.cpp`). With the game
+paused the picture is put together again with Screen filter, Antialiasing, Glow and Smooth scaling; what changes the
+drawing (Texture filter, 3D correction, Distant textures, Dithering) shows when the game goes on. Picture settings can
+also be changed online.
 
-Solo esperan:
+Only these wait:
 
-| Opcion | Que hace falta | Por que |
+| Option | What it needs | Why |
 |---|---|---|
-| Graphics card | cerrar y abrir el juego | Windows la elige al abrir el programa |
-| Save log | la proxima vez que se abre | el archivo se abre primero |
-| Everything unlocked, Secret challengers | RESTART GAME | cambian el juego desde el arranque |
+| Graphics card | close and open the game | Windows chooses it when the program opens |
+| Save log | the next time it is opened | the file is opened first |
+| Everything unlocked, Secret challengers | RESTART GAME | they change the game from the start |
 
-Ajustes que se juntaron (un settings.toml de antes se entiende igual):
+Settings that were joined (an older settings.toml is still understood):
 
-- Scanlines + Scanline strength + Screen model -> **Screen filter**. Screen model no hacia nada: solo se
-  anotaba en el log. CRT TV suma franjas de rojo, verde y azul (y no usa FXAA, que las borraria).
+- Scanlines + Scanline strength + Screen model -> **Screen filter**. Screen model did nothing: it was only
+  written to the log. CRT TV adds red, green and blue stripes (and does not use FXAA, which would erase them).
 - Texture mipmaps + Anisotropic -> **Distant textures** (Console / Standard = 4x / High = 16x).
 - PGXP vertex correction + Perspective-correct textures -> **3D correction**.
 
-## Ajustes de psxrecomp que no se muestran (22 dic 2026)
+## psxrecomp settings that are not shown (22 Dec 2026)
 
-No existen en este port: un valor guardado antes se ignora y vale el que trae el
-codigo (`src/port/sfex_settings.cpp` y `sfex_host.cpp`).
+They do not exist in this port: a value saved before is ignored, and the one in the
+code counts (`src/port/sfex_settings.cpp` and `sfex_host.cpp`).
 
-- No aplican: mouse de PS1, JogCon, anti-deadzone analogo, filtros de video
-  (el disco no tiene peliculas, solo musica y voces en STR/*.XA).
-- Cambian como corre el juego (replays, red): Projection scale, PGXP precise
-  culling, BIOS kernel HLE y Keep BIOS intro.
-- Sin utilidad para el jugador: Skip BIOS boot animation (siempre encendido),
-  carpeta de la memory card (siempre `saves`).
-- Demasiado tecnicos: los demas de PGXP (tolerance,
-  position fallback, projection, depth buffer y su umbral, color, seam, CPU),
-  Texture window batching, Accurate blending, Post shader, Supersample y los
-  limites de resolucion dinamica.
-- Enhanced audio: solo actuaba sin musica, asi que en las peleas no se notaba.
-- Renderer: solo con `--renderer software` o `renderer = "software"` en settings.toml
-  (los paneles y la imagen necesitan OpenGL).
-- SELECT + R3 / R1 / L1 parten sin
-  asignar (SELECT es del juego y del menu). Se pueden asignar en config.ini.
-- Los cambios de disco solo aparecen en juegos de varios discos.
+- Do not apply: PS1 mouse, JogCon, analog anti-deadzone, movie filters
+  (the disc has no movies, only music and voices in STR/*.XA).
+- Change how the game runs (replays, online): Projection scale, PGXP precise
+  culling, BIOS kernel HLE and Keep BIOS intro.
+- No use for the player: Skip BIOS boot animation (always on),
+  memory card folder (always `saves`).
+- Too technical: the other PGXP ones (tolerance,
+  position fallback, projection, depth buffer and its threshold, color, seam, CPU),
+  Texture window batching, Accurate blending, Post shader, Supersample and the
+  dynamic resolution limits.
+- Enhanced audio: it only worked without music, so it could not be noticed in fights.
+- Renderer: only with `--renderer software` or `renderer = "software"` in settings.toml
+  (the panels and the picture need OpenGL).
+- SELECT + R3 / R1 / L1 start
+  unassigned (SELECT belongs to the game and the menu). They can be assigned in config.ini.
+- Disc changes only show in games with several discs.
 
-## De fabrica (22 dic 2026)
+## Always on (22 Dec 2026)
 
-Decision de LetramChi: vienen siempre activas, sin opcion en el menu ni en el
-launcher. En `src/port/sfex_options.cpp`, `fixed` (la funcion entera) u opcion sin
-nombre (fija); lo que el jugador tuviera guardado se ignora.
+LetramChi's decision: they are always active, with no option in the menu or in the
+launcher. In `src/port/sfex_options.cpp`, `fixed` (the whole feature) or an option without
+a name (fixed); whatever the player had saved is ignored.
 
 - Skip loading screens, Auto save and load.
 - Full picture, Arcade proportions.
-- Sangre de la version japonesa, Tiger Genocide, escenario y clones de Shadowgeist.
+- Blood from the Japanese version, Tiger Genocide, Shadowgeist's stage and clones.
 - Loading note, Exit confirmation.
 
-Para que una vuelva a ser opcion, quitar su linea `built_in`; con
-`default_enabled = false` ademas queda apagada (buscar una falla). PGXP sigue
-siendo opcion, y tambien **Everything unlocked** (LetramChi, 22 dic 2026): parte
-activa y se puede apagar para desbloquear jugando (al reiniciar). El guardado
-automatico no escribe lo que ella fuerza; guardar a mano desde MEMORY CARD con
-la opcion puesta si lo deja en el archivo.
+To make one an option again, remove its `built_in` line; with
+`default_enabled = false` it is also off (to look for a bug). PGXP is still
+an option, and so is **Everything unlocked** (LetramChi, 22 Dec 2026): it starts
+on and can be turned off to unlock things by playing (after a restart). The automatic
+save does not write what it forces; saving by hand from MEMORY CARD with
+the option on does leave it in the file.
 
-Opciones que parten apagadas (LetramChi, 22 dic 2026): **Save replays** (REPLAYS) y
-**Practice: record dummy** (TRAINING: Off / Play once / Loop). Se aplican al
-momento, sin reiniciar. La lista de repeticiones funciona siempre: Save replays
-solo decide si se graba, desde la pelea siguiente.
+Options that start off (LetramChi, 22 Dec 2026): **Save replays** (REPLAYS) and
+**Practice: record dummy** (TRAINING: Off / Play once / Loop). They apply at
+once, without a restart. The replay list always works: Save replays
+only decides whether fights are recorded, from the next one on.
 
-## Controls 
+## Controls
 
-Mismo formato que los otros ports: una sola pagina para los dos jugadores.
+Same format as the other ports: a single page for both players.
 
-- **Player** (◀ ▶): de quien son las lineas de abajo.
-- **Device** (◀ ▶ o ✕): teclado, cada control conectado o ninguno; se guarda
-  como en el launcher.
-- **BUTTONS**: una fila por boton (□ ✕ ○ △ L1 L2 R1 R2, direcciones,
-  START, SELECT) con la accion del juego (BUTTON CONFIG) y el boton fisico, y al
-  final **Reset this device** (pide una segunda pulsacion).
-- **Quick remap** y **Test controller**, del jugador elegido.
-- Remapear una fila: ✕ y presionar el boton nuevo; 5 s sin nada = queda el
-  anterior. Si el boton ya estaba en otra fila, se intercambian.
-- Quick remap: panel arcade, los 6 golpes en orden (LP MP HP LK MK HK); verde
-  asignado, naranja el siguiente con su cuenta, gris pendiente. Esc para.
-- Test controller: panel arcade (palanca, 6 golpes, L1, L2, SELECT, START) que se
-  ilumina con lo que recibe el juego segun el mapeo; ultimo boton y direccion
-  en notacion numerica. Mantener ○ 1 s para volver.
-- Archivos: teclado en keybinds.ini, controles en input.ini [mapping.<guid>]; el
-  runtime los recarga al momento.
+- **Player** (◀ ▶): whose lines are below.
+- **Device** (◀ ▶ or ✕): keyboard, each connected controller, or none; saved
+  as in the launcher.
+- **BUTTONS**: one row per button (□ ✕ ○ △ L1 L2 R1 R2, directions,
+  START, SELECT) with the game's action (BUTTON CONFIG) and the physical button, and at the
+  end **Reset this device** (asks for a second press).
+- **Quick remap** and **Test controller**, for the chosen player.
+- Remapping a row: ✕ and press the new button; 5 s with nothing = the
+  previous one stays. If the button was already in another row, they swap.
+- Quick remap: arcade panel, the 6 attacks in order (LP MP HP LK MK HK); green
+  assigned, orange the next one with its countdown, gray pending. Esc to stop.
+- Test controller: arcade panel (stick, 6 attacks, L1, L2, SELECT, START) that
+  lights up with what the game receives after the mapping; last button and direction
+  in numeric notation. Hold ○ for 1 s to go back.
+- Files: keyboard in keybinds.ini, controllers in input.ini [mapping.<guid>]; the
+  runtime loads them again at once.
 
 ## Replays
 
-La mas nueva primero, 10 por pagina ("Page 1 / 3" junto al titulo). En una pelea
-◀ ▶ cambia de pagina (◀ en la primera vuelve a la columna izquierda) y ✕ la
-reproduce. La duracion va a la derecha, como el valor de una opcion.
+Newest first, 10 per page ("Page 1 / 3" next to the title). On a fight
+◀ ▶ changes the page (◀ on the first one goes back to the left column) and ✕
+plays it. The length goes on the right, like the value of an option.
 
-Mientras se ve una: START / Espacio / Enter pausa; derecha, un cuadro; izquierda, un cuadro atras, y mantenida
-rebobina a 2x (a los 2,5 s, a 4x); arriba / abajo, velocidad; R1 / N, round siguiente; L1 / L2 (1 / 2), TAKE OVER;
-triangulo / Retroceso, a la lista. Al soltar izquierda sigue corriendo o en pausa, como estaba.
+While watching one: START / Space / Enter pauses; right, one frame; left, one frame back, and held down it
+rewinds at 2x (after 2.5 s, at 4x); up / down, speed; R1 / N, next round; L1 / L2 (1 / 2), TAKE OVER;
+triangle / Backspace, to the list. When left is released it goes on running or paused, as it was.
 
-**Como rebobina** (`sfex_rollback.c`, "rebobinar una repeticion"): guarda un punto cada 15 cuadros con lo mismo que
-usa el juego en red; para ir a un cuadro carga el punto anterior y juega hasta ahi, sin mostrar, con los botones de
-la cinta. Paneles, medidor, golpes y victorias vuelven con el (`sfex_wide_look_*`). Gasta 1 a 1,5 MB por segundo de
-pelea, con tope de 192 MB: despues suelta uno de cada dos puntos viejos. Se libera al terminar. El log dice cuantos
-puntos guardo y cuanto tardo cada vuelta. Prueba: `--replay pelea.psxrpl --rewind-test`, que vuelve varias veces (una
-hasta el inicio) y tiene que terminar `in_sync`.
+**How it rewinds** (`sfex_rollback.c`, "rebobinar una repeticion"): it saves a point every 15 frames with the same thing the
+game uses online; to go to a frame it loads the point before it and plays up to there, without showing it, with the buttons from
+the tape. Panels, meter, hits and wins go back with it (`sfex_wide_look_*`). It uses 1 to 1.5 MB per second of
+fight, up to 192 MB: after that it drops one of every two old points. It is freed at the end. The log says how many
+points it saved and how long each trip took. Test: `--replay fight.psxrpl --rewind-test`, which goes back several times (once
+to the very start) and has to end `in_sync`.
 
-## Restart game en la misma ventana (24 dic 2026)
+## Restart game in the same window (24 Dec 2026)
 
-- Al arrancar se guarda en memoria el juego recien encendido (315 KB) y RESTART GAME
-  vuelve a ese momento: mismo proceso, misma ventana, sin espera (src/port/sfex_restart.c).
-  Antes guarda el progreso pendiente,
-  cierra la repeticion en curso, y despues vuelve a cargar el progreso.
-- Se relanza el programa (la ventana se cierra y se abre) solo si hay un cambio marcado
-  RESTART, al estar viendo una repeticion, o si el juego se abrio desde una repeticion o un
-  estado.
+- At start the freshly turned on game is kept in memory (315 KB) and RESTART GAME
+  goes back to that moment: same process, same window, no wait (src/port/sfex_restart.c).
+  Before that it saves pending progress and
+  closes the current replay, and afterwards it loads the progress again.
+- The program is launched again (the window closes and opens) only if there is a change marked
+  RESTART, while watching a replay, or if the game was opened from a replay or a
+  state.

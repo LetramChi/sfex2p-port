@@ -1,5 +1,5 @@
 /* sfex2p-port: los archivos y la musica, sin simular el lector de CD
- * (docs/NATIVO.md, etapa 3).
+ * (docs/NATIVE.md, etapa 3).
  *
  * Todo lo que el juego hace con el CD pasa por una rutina suya que corre una vez
  * por cuadro, 0x80144F98, con el estado en CD_STATE:
