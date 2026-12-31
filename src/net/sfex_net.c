@@ -82,6 +82,12 @@ static int s_again;                      /* prueba: SFEX_NET_AGAIN, cuantas part
 
 int sfex_net_on(void) { return s_phase != OFF; }
 int psx_netplay_active(void) { return s_phase == PLAYING; }
+const char* sfex_net_player(int side)
+{
+    if (s_phase != PLAYING) return NULL;
+    const char* name = !side == !!s_is_host ? s_name : s_rival;
+    return *name ? name : side ? "Player 2" : "Player 1";
+}
 
 static void say(const char* text, int ms) { host_osd_tell(text, ms); sfex_logf("red: %s\n", text); }
 

@@ -36,6 +36,8 @@ typedef struct SfexNetRoom {
     int  near_count;           /* salas de esta red */
     char near_code[4][8], near_name[4][32];
 } SfexNetRoom;
+/* El nombre de cada jugador durante la partida; NULL si no se juega en red. */
+const char* sfex_net_player(int side);
 void   sfex_net_room(SfexNetRoom* out);
 int    sfex_net_ready(int yes);                /* 0 = todavia no se puede: sfex_net_room().text dice por que */
 void   sfex_net_tune(int delay, int rollback); /* para la proxima partida; como en SfexNetConfig */

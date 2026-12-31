@@ -99,6 +99,8 @@ void sfex_panel_set_motion(int side, int frames);
 
 /* Nombre a mostrar sobre el panel de cada jugador (NULL = nada). */
 void sfex_panel_set_name(int side, const char* name);
+/* Jugando en red: el nombre del jugador, en lugar del personaje (NULL = sin red). Se guarda una copia. */
+void sfex_panel_set_player(int side, const char* name);
 
 /* Estilo de los botones en el historial. */
 enum { SFEX_STYLE_ARCADE = 0, SFEX_STYLE_CONSOLE = 1 };

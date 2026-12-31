@@ -148,7 +148,7 @@ static void draw_text(Canvas* c, int x, int y, int s, const char* t, Rgba col)
 
 #define NAME_CHARS 8
 typedef struct SmoothMask {
-    char text[24];
+    char text[32];
     float cw, ch;
     int w, h;
     uint8_t* a;          /* alfa por pixel */
@@ -457,6 +457,8 @@ static void draw_background(uint8_t* rgba, int w, int h, int side)
 
 static const char* s_name[2];
 void sfex_panel_set_name(int side, const char* name) { s_name[side ? 1 : 0] = name; }
+static char s_player[2][32];
+void sfex_panel_set_player(int side, const char* name) { snprintf(s_player[side ? 1 : 0], sizeof s_player[0], "%s", name ? name : ""); }
 static int s_wins[2] = { -1, -1 };
 void sfex_panel_set_wins(int side, int wins) { s_wins[side ? 1 : 0] = wins; }
 static int s_motion[2];
@@ -726,10 +728,16 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     /* nombre del personaje en el espacio sobre la tarjeta: letras del ancho
      * que llena 8 letras (el nombre mas largo) y 1.5 veces mas altas, iguales
      * para todos los personajes; tamano fraccionario, suavizado */
-    if (s_name[side] && s_name[side][0]) {
-        int n = (int)strlen(s_name[side]);
+    const int online = s_player[side][0] != 0;
+    const char* name = online ? s_player[side] : s_name[side];
+    if (name && name[0]) {
+        int n = (int)strlen(name);
         float cw = (float)(w - 2 * pad) / (float)(n > NAME_CHARS ? n : NAME_CHARS);
         float ch = cw * 1.5f;
+        if (online && n > NAME_CHARS) {      /* un nombre largo se angosta antes de achicarse */
+            const float full = ch * (float)n / NAME_CHARS, most = cw * 2.6f;
+            ch = full < most ? full : most;
+        }
         float maxh = (float)(top - 2 * s);
         if (ch > maxh) ch = maxh;
         if (ch < 8.0f) ch = 8.0f;
@@ -737,7 +745,7 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
         int nx = side ? w - pad - nw : pad;
         int ny = (int)(((float)top - ch) / 2.0f);
         if (ny < 0) ny = 0;
-        draw_text_smooth(&c, nx, ny, cw, ch, s_name[side], C_TEXT);
+        draw_text_smooth(&c, nx, ny, cw, ch, name, C_TEXT);
     }
     /* Tarjeta (encabezado, titulo y SFEX_HIST_MAX filas): se arma a una
      * escala entera si en un buffer aparte y se copia reducida a la escala

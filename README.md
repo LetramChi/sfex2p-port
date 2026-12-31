@@ -35,7 +35,7 @@ Dos personas en la misma casa o en países distintos, con rollback
 ![A la izquierda, la sala con su código; a la derecha, con el rival ya listo](docs/capturas/salas.jpg)
 
 - El retraso de los botones se ajusta solo según el ping, o se fija a mano.
-- Los paneles muestran los botones de los dos jugadores en los dos PC.
+- Los paneles muestran el nombre y los botones de los dos jugadores en los dos PC.
 - F3 muestra los FPS, el ping, el retraso y el rollback.
 - Los dos necesitan la misma versión del port. No hay que abrir puertos: con un router
   estricto el juego busca cómo pasar. Si los dos lo son y ninguno abre el puerto, no conecta, y lo avisa.

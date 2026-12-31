@@ -70,7 +70,7 @@ ni estados guardados. Si el otro deja de responder 12 s, la partida se corta y e
   le prende el bit 15 y la vuelve a subir. Si eso caia en un cuadro rehecho sin dibujar, la foto era otra
   y los dos PC quedaban distintos. En red el juego recibe una marca, igual en los dos, y al subirla cada
   PC pone su foto (`shot_*` en sfex_gpu.c).
-- Los paneles muestran los botones que uso la partida: los propios al momento y los del rival
+- Los paneles muestran el nombre de cada jugador en lugar del personaje (que ya sale bajo la vida), y los botones que uso la partida: los propios al momento y los del rival
   `rollback + 1` cuadros despues, cuando ya no pueden cambiar.
 - Los dos comparan la suma de la memoria; si difiere, la partida se corta y queda en `sfex_port.log`.
 

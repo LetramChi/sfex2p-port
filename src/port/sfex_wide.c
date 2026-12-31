@@ -347,6 +347,19 @@ static void update_characters(void)
     }
 }
 
+static void update_players(void)
+{
+    static char shown[2][32];
+    for (int p = 0; p < 2; p++) {
+        const char* name = sfex_net_player(p);
+        if (!name) name = "";
+        if (!strcmp(shown[p], name)) continue;
+        snprintf(shown[p], sizeof shown[p], "%s", name);
+        sfex_panel_set_player(p, name);
+        s_hist[p].version++;                                  /* redibujar */
+    }
+}
+
 /* --- peleas ganadas -------------------------------------------------------------
  * Modo y escena del juego (docs/RAM_MAP.md, savestates F1-F6):
  *   modo   0x801EEAB0: 0 arcade (tambien la demostracion), 1 versus,
@@ -1038,6 +1051,7 @@ void sfex_wide_vblank(void)
         if (s_steady >= STEADY_PRESENTS) widen_window();
     }
     update_characters();
+    update_players();
     update_config();
     const int replaying = sfex_replay_playing();
     if (replaying != s_wsnap_on) {      /* empieza o termina una repeticion */
