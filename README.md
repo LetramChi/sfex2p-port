@@ -1,228 +1,228 @@
-# Street Fighter EX2 Plus: port nativo para PC
+# Street Fighter EX2 Plus: native PC port
 
-**Street Fighter EX2 Plus** (PlayStation, USA, `SLUS-01105`) como juego de PC. No es un
-emulador: el código del disco se traduce a C y se compila, y el video, el sonido, los controles
-y los guardados son del port.
+**Street Fighter EX2 Plus** (PlayStation, USA, `SLUS-01105`) as a PC game. It is not an emulator:
+the code on the disc is translated to C and compiled, and the video, sound, controls and saves
+belong to the port.
 
-**Necesitas tu propio disco.** Este repo no trae archivos del juego, y no hace falta una BIOS de PlayStation.
+**You need your own disc.** This repo has no game files, and you do not need a PlayStation BIOS.
 
-![Pelea en la ventana 16:9, con el historial de botones a los lados](docs/capturas/pelea.jpg)
+![A fight in the 16:9 window, with each player's wins and input history at the sides](docs/capturas/pelea.jpg)
 
-| Sistema | Estado |
+| System | Status |
 |---|---|
-| Windows 10 / 11 (64 bits) | Es la versión que se juega y se entrega a los testers |
-| Linux | Compila y se usa para las pruebas de desarrollo; no hay paquete |
-| macOS | Sin probar |
+| Windows 10 / 11 (64-bit) | The version people play, and the one testers get |
+| Linux | Builds and is used for development tests; there is no package |
+| macOS | Not tested |
 
-**Lo principal:** [juego en red](#juego-en-red) con un código de 6 letras · [imagen completa y nítida](#imagen) ·
-[medidor de cuadros](#entrenamiento) · [repeticiones](#repeticiones) · [contenido japonés y del arcade](#contenido) ·
-sin pantallas de carga
+**Highlights:** [online play](#online-play) with a 6-letter code and FT3 / FT5 / FT10 sets ·
+[full, sharp picture](#picture) · [frame meter](#training) · [replays with rewind](#replays) ·
+[Japanese and arcade content](#content) · no loading screens
 
-## Qué trae
+## Features
 
-### Juego en red
+### Online play
 
-Dos personas en la misma casa o en países distintos, con rollback
-([GekkoNet](https://github.com/HeatXD/GekkoNet)). Sin cuenta y sin abrir puertos. **Está en pruebas.**
+Two people in the same house or in different countries, with rollback
+([GekkoNet](https://github.com/HeatXD/GekkoNet)). No account and no ports to open. **It is still being tested.**
 
-1. Uno abre **F1 > NETPLAY > Create a room**. El código de 6 letras queda copiado: se lo manda al otro.
-2. El otro elige **Join with a code** y lo escribe o lo pega.
-3. El menú va diciendo qué falta y **se abre solo cuando llega el rival** (en plena pelea avisa, y se abre al terminar).
-   P1 tiene que pasar una vez por MODE SELECT. Cuando los dos eligen **READY**, la partida empieza en MODE SELECT, con el juego
-   tal como lo tiene P1. P1 elige el modo.
-4. P1 puede elegir un set en **Match set**: FT3, FT5 o FT10. Cuentan las peleas de VERSUS, el panel muestra cuánto
-   falta y, al completarlo, los dos vuelven a la sala con el resultado.
-5. Al salir de la partida los dos vuelven a la sala, listos para otra, sin crear otro código.
+1. One player opens **F1 > NETPLAY > Create a room**. The 6-letter code is copied: send it to the other player.
+2. The other one chooses **Join with a code** and types or pastes it.
+3. The menu shows what is left to do, step by step, and **opens by itself when your rival arrives** (in the
+   middle of a fight it only tells you, and opens when the fight ends).
+4. When both choose **READY**, the match starts in MODE SELECT and P1 picks the mode.
+5. Leaving the match takes both back to the room, ready for another one with the same code.
 
-![A la izquierda, la sala con su código; a la derecha, con el rival ya listo](docs/capturas/salas.jpg)
+![Left, the room with its code and an FT3 set; right, with the rival already in](docs/capturas/salas.jpg)
 
-- El retraso de los botones se ajusta solo según el ping, o se fija a mano.
-- Los paneles muestran el nombre y los botones de los dos jugadores en los dos PC.
-- F3 muestra los FPS, el ping, el retraso y el rollback.
-- Los dos necesitan la misma versión del port. No hay que abrir puertos: con un router
-  estricto el juego busca cómo pasar. Si los dos lo son y ninguno abre el puerto, no conecta, y lo avisa.
+- **Sets:** P1 can choose FT3, FT5 or FT10 in *Match set*. VERSUS fights count, the side panels show how many
+  wins are left, and when the set ends both go back to the room with the result.
+- **Names:** the panels show each player's name, wins and inputs on both PCs.
+- **Input delay** adjusts itself to the ping, or you can set it by hand.
+- **F3** shows FPS, ping, delay and rollback.
+- Picture, sound and control settings can be different on each PC. Everything is unlocked online for both.
+- Both need the same version of the port. With a strict router the game looks for a way through; if both
+  routers are strict and neither opens the port, it cannot connect, and it tells you.
 
-![La misma pelea en red, vista por P1 y por P2](docs/capturas/enlinea.jpg)
+![The same online fight, seen by P1 and by P2](docs/capturas/enlinea.jpg)
 
-*La misma pelea en los dos lados.* Cómo funciona: [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md).
+*The same fight on both sides.* How it works: [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md).
 
-### Como juego de PC
+### As a PC game
 
-- Al abrir el `.exe` se entra directo al juego, sin pantallas de carga. La primera vez pide el
-  disco y copia los archivos; después la imagen ya no hace falta.
-- El progreso se guarda y se carga solo, con una copia de respaldo. Se puede traer desde la memory card de
-  un emulador (`.mcd`, `.mcr` o `.mcs`) y llevarlo de vuelta.
-- Portable: guardados, ajustes y controles quedan en la misma carpeta.
-- Reiniciar el juego es inmediato y no cierra la ventana.
-- Estados guardados, con guardado y carga rápidos.
+- The `.exe` goes straight into the game, with no loading screens. The first time it asks for your disc and
+  copies the files; after that the disc image is no longer needed.
+- Progress saves and loads by itself, with a backup copy. You can bring it from an emulator's memory card
+  (`.mcd`, `.mcr` or `.mcs`) and take it back.
+- Portable: saves, settings and controls stay in the game folder.
+- Restarting the game is instant and does not close the window.
+- Save states, with quick save and quick load.
 
-### Imagen
+### Picture
 
-- **Imagen completa, como en el arcade.** En PlayStation el juego no dibuja las 12 líneas de arriba y
-  deja una franja negra. El port las dibuja. Y muestra la imagen con sus proporciones, sin estirarla a 4:3
-  (quedaría un 5 % más alta). Viene siempre así.
+- **Full picture, as in the arcade.** On PlayStation the game does not draw the top 12 lines and leaves a
+  black band. The port draws them. It also keeps the picture's own proportions instead of stretching it to 4:3
+  (which makes it about 5% taller). It is always on.
 
-![El mismo cuadro como en PlayStation, con la franja negra, y en el port](docs/capturas/comparativo.jpg)
+![The same frame as on PlayStation, with the black band, and in the port](docs/capturas/comparativo.jpg)
 
-*El mismo cuadro. La imagen de PlayStation está hecha con el port, a la resolución de la consola y sin esas líneas.*
+*The same frame. The PlayStation picture was made with the port, at the console's resolution and without those lines.*
 
-- Ventana 16:9 con paneles laterales (historial de botones, personaje y victorias), o 4:3 clásica.
-- Tres estilos listos: *Faithful* (como la consola), *Best* (suave y detallado) y *Modern*, el de fábrica
-  (4x, 2D nítido y 3D estable).
-- O cada ajuste por separado: resolución interna, corrección del 3D (PGXP), suavizado,
-  scanlines y televisor CRT. Están en el menú F1 y se aplican al momento, sin reiniciar.
-- En notebooks con dos tarjetas de video se elige cuál usar (*Graphics card*: Auto, Integrated o Dedicated).
+- 16:9 window with side panels (character or player name, wins and input history), or classic 4:3.
+- Three ready-made styles: *Faithful* (like the console), *Best* (smooth and detailed) and *Modern*, the default
+  (4x, sharp 2D and stable 3D).
+- Or each setting on its own: internal resolution, 3D correction (PGXP), antialiasing, distant textures, glow,
+  scanlines and CRT TV. They are in the F1 menu and apply at once, without restarting.
+- On laptops with two graphics cards you choose which one to use (*Graphics card*: Auto, Integrated or Dedicated).
 
-![El mismo cuadro con Faithful, Best, Modern y el filtro CRT con scanlines](docs/capturas/estilos.jpg)
+![The same frame with Faithful, Best, Modern and the CRT filter with scanlines](docs/capturas/estilos.jpg)
 
-*El mismo cuadro en los tres estilos, y Modern con filtro CRT y scanlines.*
+*The same frame in the three styles, and Modern with the CRT filter and scanlines.*
 
-![Menú F1, página de video](docs/capturas/menu.jpg)
+![F1 menu, video page](docs/capturas/menu.jpg)
 
-### Controles
+### Controls
 
-- Baja latencia: los botones se leen justo antes de calcular cada cuadro y la imagen se muestra apenas está lista.
-  Medido en un notebook, 2,4 ms desde que se lee el control hasta que el port entrega la imagen (no incluye el
-  control, el propio juego ni la pantalla).
-- Cada jugador elige su dispositivo y sus botones. *Quick remap* asigna los seis golpes en orden y *Test
-  controller* muestra en un panel arcade lo que recibe el juego.
-- Se puede conectar y desconectar un control jugando; un aviso lo dice.
+- Low latency: the buttons are read right before each frame is computed, and the picture is shown as soon as it
+  is ready. On one laptop we measured 2.4 ms from reading the controller to the port handing over the picture (this does not
+  include the controller, the game itself or the screen).
+- Each player chooses a device and buttons. *Quick remap* assigns the six attacks in order, and *Test
+  controller* shows on an arcade panel what the game receives.
+- Controllers can be plugged in and out while you play, and a message tells you.
 
-![A la izquierda, Test controller; a la derecha, la lista de repeticiones](docs/capturas/menus.jpg)
+![Left, Test controller; right, the replay list](docs/capturas/menus.jpg)
 
-### Contenido
+### Content
 
-- Todos los personajes y modos disponibles desde el inicio. Se puede apagar para desbloquearlos jugando.
+- Every character and mode available from the start. You can turn it off to unlock them by playing.
 
-![Selección de personajes, con todos disponibles](docs/capturas/personajes.jpg)
+![Character select, with everyone available](docs/capturas/personajes.jpg)
 
-- De la versión japonesa: la sangre, la voz del Tiger Genocide de Sagat y el escenario de Shadowgeist
-  que la americana quitó.
-- Del arcade: los clones de Shadowgeist en su Meteor Combo.
-- Retadores secretos siempre, opcional: Shadowgeist, Kairi y Bison II aparecen sin cumplir sus condiciones.
-- Director: cada grabación queda en su propio archivo, 7 por ranura. Ya no se llena la memory card.
+- From the Japanese version: the blood, the voice in Sagat's Tiger Genocide and the Shadowgeist stage that the
+  American one removed.
+- From the arcade: Shadowgeist's clones in his Meteor Combo.
+- Secret challengers every time, optional: Shadowgeist, Kairi and Bison II appear without meeting their conditions.
+- Director: each recording goes to its own file, 7 per slot. The memory card no longer fills up.
 
-![Pelea contra Bison II](docs/capturas/bison2.jpg)
+![Fight against Bison II](docs/capturas/bison2.jpg)
 
-### Entrenamiento
+### Training
 
-- Medidor de cuadros (se enciende en el menú): arranque, cuadros activos, recuperación y total de cada golpe, los
-  de varios impactos por partes, como `3(4)2`, y la ventaja: celeste a favor, roja en contra. Sirve también al ver
-  una repetición cuadro a cuadro y con el rival grabado.
-- Golpes, daño y porcentaje del último combo de cada jugador.
-- Historial de botones con nombres de arcade (LP MP HP LK MK HK) o símbolos de PlayStation.
-- Grabar al rival en Practice, hasta 60 segundos, y reproducirlo una vez o en bucle.
-- Practice en cualquiera de los 19 escenarios.
+- Frame meter (turn it on in the menu): startup, active, recovery and total of each move, multi-hit moves in
+  parts, like `3(4)2`, and the advantage: light blue if it is yours, red if it is not. It also works while
+  stepping through a replay frame by frame and with a recorded opponent.
+- Hits, damage and percentage of each player's last combo.
+- Input history with arcade names (LP MP HP LK MK HK) or PlayStation symbols.
+- Record the opponent in Practice, up to 60 seconds, and play it back once or in a loop.
+- Practice on any of the 19 stages.
 
-![Medidor de cuadros en Practice](docs/capturas/medidor.jpg)
+![Frame meter](docs/capturas/medidor.jpg)
 
-### Repeticiones
+### Replays
 
-- Graba solas las peleas de Arcade, Versus, Practice, Director y VS Bison II, y conserva las últimas 50. Parte
-  apagado: menú F1 > REPLAYS > Save replays.
-- **Rebobinar**: mantén izquierda y la pelea retrocede, hasta el inicio si quieres. Un toque es un cuadro atrás.
-- Pausa, avance por cuadro, velocidad de 1/4x a 4x y salto de round.
-- **TAKE OVER**: tomar el control de un jugador en plena repetición. L3 o F8 vuelve a ese momento para intentarlo
-  de nuevo, las veces que quieras.
-- Se pueden compartir con otros jugadores que tengan la misma versión.
+- Records your Arcade, Versus, Practice, Director and VS Bison II fights by itself, and keeps the last 50. It is
+  off by default: F1 menu > REPLAYS > Save replays.
+- **Rewind**: hold left and the fight goes back, all the way to the start if you want. One tap is one frame back.
+- Pause, frame advance, speed from 1/4x to 4x and round skip.
+- **TAKE OVER**: take control of one player in the middle of a replay. L3 or F8 goes back to that moment to try
+  again, as many times as you want.
+- They can be shared with other players who have the same version.
 
-## Jugar
+## Play
 
-Con el paquete para testers (`SFEX2Plus-...-windows-x64.zip`):
+With the tester package (`SFEX2Plus-...-windows-x64.zip`):
 
-1. Descomprime la carpeta donde quieras.
-2. Abre `Street_Fighter_EX2_Plus.exe`.
-3. Elige tu disco: `.cue` con su `.bin`, o `.chd`. Se copian unos 420 MB una sola vez.
+1. Unzip the folder wherever you like.
+2. Open `Street_Fighter_EX2_Plus.exe`.
+3. Choose your disc: a `.cue` with its `.bin`, or a `.chd`. About 420 MB are copied, only once.
 
-El manual completo va dentro del paquete: [LEEME.txt](packaging/LEEME.txt) (español) y
-[README.txt](packaging/README.txt) (inglés).
+The full manual is inside the package: [README.txt](packaging/README.txt) (English) and
+[LEEME.txt](packaging/LEEME.txt) (Spanish).
 
-### Teclas
+### Keys
 
-| Tecla | Qué hace |
+| Key | What it does |
 |---|---|
-| F1, o SELECT + START en el control | Menú: opciones, controles, repeticiones, reiniciar y salir |
-| Esc | Salir (pregunta antes) |
-| F11 o Alt+Enter | Pantalla completa |
-| F5 / Shift+F5 / F7 | Guardar estado / cargarlo / ver los estados |
-| Tab / F9 | Avance rápido: mantener / dejar puesto |
-| F3 | FPS; en red, también ping, retraso y rollback |
-| F6 | Filtro de pantalla (scanlines o CRT) |
-| F8 (L3) | Tras un TAKE OVER: volver al momento en que tomaste el control |
-| F4 / F2 (L3 / R3) | En Practice: grabar al rival / reproducirlo |
+| F1, or SELECT + START on the controller | Menu: options, controls, replays, online play, restart and quit |
+| Esc | Quit (asks first) |
+| F11 or Alt+Enter | Full screen |
+| F5 / Shift+F5 / F7 | Save state / load it / see the states |
+| Tab / F9 | Fast forward: hold / toggle |
+| F3 | FPS; online, also ping, delay and rollback |
+| F6 | Screen filter (scanlines or CRT) |
+| F8 (L3) | After a TAKE OVER: go back to the moment you took control |
+| F4 / F2 (L3 / R3) | In Practice: record the opponent / play it back |
 
-La lista completa está en el menú, en SYSTEM > Keyboard shortcuts.
+The full list is in the menu, in SYSTEM > Keyboard shortcuts.
 
-Teclado de fábrica del jugador 1; se cambia en el menú, en CONTROLS:
+Default keyboard for player 1; you can change it in the menu, in CONTROLS:
 
-| Flechas | Z | A | W | X | S | R | Enter | Shift derecho |
+| Arrows | Z | A | W | X | S | R | Enter | Right Shift |
 |---|---|---|---|---|---|---|---|---|
-| Moverse | LP | MP | HP | LK | MK | HK | START | SELECT |
+| Move | LP | MP | HP | LK | MK | HK | START | SELECT |
 
-## Compilar
+## Build
 
-En Windows, con [MSYS2](https://www.msys2.org) instalado en `C:\msys64`, desde PowerShell en la
-carpeta del repo:
+On Windows, with [MSYS2](https://www.msys2.org) installed in `C:\msys64`, from PowerShell in the repo folder:
 
 ```powershell
 .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
 ```
 
-En Linux: `./build.sh "/ruta/Street Fighter EX2 Plus (USA).cue"`.
+On Linux: `./build.sh "/path/to/Street Fighter EX2 Plus (USA).cue"`.
 
-Para compilar hace falta el `.cue` con sus `.bin`; el `.chd` sirve solo para jugar. El ejecutable queda en
-`build-release/` y el paquete para testers en `dist/`. La primera vez tarda varios minutos.
-Pasos, opciones y problemas comunes: [docs/COMPILAR.md](docs/COMPILAR.md).
+Building needs the `.cue` with its `.bin` files; a `.chd` is only for playing. The executable goes to
+`build-release/` and the tester package to `dist/`. The first build takes several minutes.
+Steps, options and common problems: [docs/COMPILAR.md](docs/COMPILAR.md) (in Spanish).
 
-## Cómo está hecho
+## How it is made
 
-El punto de partida fue [psxrecomp](https://github.com/mstan/psxrecomp), que traduce juegos de PS1 a C.
-Hoy solo se usa para eso: traducir el juego desde tu disco, una vez, al compilar. Todo lo que corre es del
-port: el núcleo que reemplaza a la BIOS, la memoria y los tiempos, el cálculo 3D, el dibujo, el sonido, la
-lectura del disco, los controles, los guardados, las repeticiones y las opciones. Algunas partes empezaron
-como código de psxrecomp y conservan su licencia. El recorrido está en [docs/NATIVO.md](docs/NATIVO.md).
+The starting point was [psxrecomp](https://github.com/mstan/psxrecomp), which translates PS1 games to C.
+Today it is used only for that: translating the game from your disc, once, when you build. Everything that runs
+belongs to the port: the core that replaces the BIOS, memory and timing, the 3D math, drawing, sound, disc
+reading, controls, saves, replays and options. Some parts began as psxrecomp code and keep its license. The
+whole path is in [docs/NATIVO.md](docs/NATIVO.md).
 
-| Carpeta | Qué tiene |
+| Folder | What is in it |
 |---|---|
-| `src/port/` | El port |
-| `src/game/` | Lo que incluye el código traducido |
-| `src/menu/` | El menú F1 y los archivos de controles |
-| `src/net/` | El juego en red: salas por código, conexión cifrada y rollback |
-| `server/` | El servidor de códigos (Cloudflare) |
-| `aot/`, `seeds/`, `symbols.toml`, `game.toml` | Lo que necesita el traductor |
-| `assets/` | El ícono |
-| `patches/` | Un cambio propio al traductor |
-| `packaging/` | Textos del paquete para testers |
-| `tools/` | Paquete, imágenes, pruebas e investigación del juego |
-| `psxrecomp/`, `third_party/` | Submódulos: el traductor y GekkoNet |
+| `src/port/` | The port |
+| `src/game/` | What the translated code includes |
+| `src/menu/` | The F1 menu and the control files |
+| `src/net/` | Online play: rooms by code, encrypted connection and rollback |
+| `server/` | The code server (Cloudflare) |
+| `aot/`, `seeds/`, `symbols.toml`, `game.toml` | What the translator needs |
+| `assets/` | The icon |
+| `patches/` | Our own change to the translator |
+| `packaging/` | Texts for the tester package |
+| `tools/` | Packaging, images, tests and research on the game |
+| `psxrecomp/`, `third_party/` | Submodules: the translator and GekkoNet |
 
-`python tools/imagenes/extraer.py` saca todas las imágenes de tu disco, clasificadas, y arma
-`imagenes/index.html` para verlas en el navegador.
+`python tools/imagenes/extraer.py` takes every image out of your disc, sorted, and builds
+`imagenes/index.html` to see them in the browser.
 
-**Documentos**
+**Documents** (in Spanish)
 
-| Documento | De qué trata |
+| Document | What it is about |
 |---|---|
-| [NATIVO.md](docs/NATIVO.md) | El camino hacia un juego sin psxrecomp: qué se hizo, paso a paso |
-| [ROADMAP.md](docs/ROADMAP.md) | Qué sigue |
-| [COMPILAR.md](docs/COMPILAR.md) | Compilar y armar el paquete |
-| [MENU.md](docs/MENU.md) | Menú, teclas y opciones |
-| [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md) | Juego en red: cómo se usa, cómo funciona y cómo se prueba |
-| [US_VS_JP.md](docs/US_VS_JP.md) | Diferencias entre las versiones americana y japonesa |
-| [RAM_MAP.md](docs/RAM_MAP.md) | Mapa de la memoria del juego |
-| [MANTENIMIENTO.md](docs/MANTENIMIENTO.md) | Submódulos y parches |
+| [NATIVO.md](docs/NATIVO.md) | The way to a game without psxrecomp: what was done, step by step |
+| [ROADMAP.md](docs/ROADMAP.md) | What comes next |
+| [COMPILAR.md](docs/COMPILAR.md) | Building and making the package |
+| [MENU.md](docs/MENU.md) | Menu, keys and options |
+| [NETPLAY_GEKKONET.md](docs/NETPLAY_GEKKONET.md) | Online play: how to use it, how it works and how it is tested |
+| [US_VS_JP.md](docs/US_VS_JP.md) | Differences between the American and Japanese versions |
+| [RAM_MAP.md](docs/RAM_MAP.md) | Map of the game's memory |
+| [MANTENIMIENTO.md](docs/MANTENIMIENTO.md) | Submodules and patches |
 
-## Si algo falla
+## If something goes wrong
 
-Avisa contando qué estabas haciendo, y adjunta estos archivos de la
-carpeta del juego: `sfex_port.log` y `sfex_port.old.log`. Si el juego se cerró solo, también
-`sfex_crash.txt`; si se quedó pegado, `sfex_freeze.txt`.
+Tell us what you were doing and attach these files from the game folder: `sfex_port.log` and
+`sfex_port.old.log`. If the game closed by itself, also `sfex_crash.txt`; if it froze, `sfex_freeze.txt`.
+For online problems, send the logs from both PCs.
 
-## Licencias
+## Licenses
 
-- Street Fighter EX2 Plus es de Capcom y Arika. Este proyecto no tiene relación con ellos.
-- psxrecomp: PolyForm Noncommercial 1.0.0 con [permisos adicionales](https://github.com/mstan/psxrecomp/blob/master/PERMISSIONS.md).
-  **El port tiene que ser gratis.** `src/port/sfex_host.cpp` nació de su `main.cpp` y lleva la misma licencia.
-- `src/menu` (de recomp-ui) e imgui: MIT, con su licencia al lado.
-- `src/net/room` (salas por código): AGPL-3.0; viene de KOF XI United, de los mismos autores.
-- GekkoNet: BSD-2-Clause. Monocypher (cifrado del juego en red): BSD-2-Clause o CC0.
+- Street Fighter EX2 Plus belongs to Capcom and Arika. This project is not related to them.
+- psxrecomp: PolyForm Noncommercial 1.0.0 with [additional permissions](https://github.com/mstan/psxrecomp/blob/master/PERMISSIONS.md).
+  **The port has to be free.** `src/port/sfex_host.cpp` came from its `main.cpp` and has the same license.
+- `src/menu` (from recomp-ui) and imgui: MIT, with their license next to them.
+- `src/net/room` (rooms by code): AGPL-3.0; it comes from KOF XI United, by the same authors.
+- GekkoNet: BSD-2-Clause. Monocypher (encryption for online play): BSD-2-Clause or CC0.
