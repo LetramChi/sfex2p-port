@@ -547,21 +547,45 @@ static const GameShow GAME_ORDER[] = {
 #define ROW_CELLS 10
 
 /* encabezado de la tarjeta: P1 / P2 grande y las peleas ganadas al otro lado */
-static void draw_header(Canvas* c, int side, int card_x, int card_w, int pad, int s,
-                        int hs, int hx, int hy, Rgba acc)
+#define HEAD_H 32      /* alto del marcador, en unidades de la tarjeta */
+/* Numeros de 6x8 de trazo grueso: el 0 rayado de la letra comun, a este tamano, es una mancha. */
+static const uint8_t k_digit[10][8] = {
+    { 0x1E, 0x33, 0x33, 0x33, 0x33, 0x33, 0x33, 0x1E },
+    { 0x0C, 0x1C, 0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3F },
+    { 0x1E, 0x33, 0x03, 0x06, 0x0C, 0x18, 0x30, 0x3F },
+    { 0x1E, 0x33, 0x03, 0x0E, 0x03, 0x03, 0x33, 0x1E },
+    { 0x06, 0x0E, 0x1E, 0x36, 0x36, 0x3F, 0x06, 0x06 },
+    { 0x3F, 0x30, 0x3E, 0x03, 0x03, 0x03, 0x33, 0x1E },
+    { 0x1E, 0x30, 0x30, 0x3E, 0x33, 0x33, 0x33, 0x1E },
+    { 0x3F, 0x03, 0x06, 0x06, 0x0C, 0x0C, 0x18, 0x18 },
+    { 0x1E, 0x33, 0x33, 0x1E, 0x33, 0x33, 0x33, 0x1E },
+    { 0x1E, 0x33, 0x33, 0x33, 0x1F, 0x03, 0x03, 0x1E }
+};
+static void draw_number(Canvas* c, int x, int y, float w, int h, const char* num, Rgba col)
 {
-    draw_text(c, hx, hy, hs, side ? "P2" : "P1", acc);
+    const float px = w / ((float)strlen(num) * 7.0f - 1.0f);      /* 6 de numero y 1 de separacion */
+    for (int i = 0; num[i]; i++)
+        for (int row = 0; row < 8; row++)
+            for (int b = 0; b < 6; b++) {
+                if (!(k_digit[num[i] - '0'][row] >> (5 - b) & 1)) continue;
+                const int x0 = (int)((float)(i * 7 + b) * px + 0.5f), x1 = (int)((float)(i * 7 + b + 1) * px + 0.5f);
+                fill(c, x + x0, y + row * h / 8, x1 - x0, (row + 1) * h / 8 - row * h / 8, col);
+            }
+}
+/* El marcador: el numero grande hacia el centro de la pantalla; P1/P2 y WINS, chicos, hacia afuera. */
+static void draw_header(Canvas* c, int side, int x, int w, int y, int s, Rgba acc)
+{
+    const int out = side ? x + w : x;
+    draw_text(c, side ? out - 2 * 8 * s : out, y + 5 * s, s, side ? "P2" : "P1", acc);
     if (s_wins[side] < 0) return;
-    char wt[16];
-    snprintf(wt, sizeof(wt), "%d WIN%s", s_wins[side], s_wins[side] == 1 ? "" : "S");
-    int n = (int)strlen(wt);
-    int room = card_w - pad - 2 * 8 * hs - s * 2;          /* lo que deja "P1" */
-    float cw = (float)room / (float)n;                     /* tamano fraccionario */
-    if (cw > 8.0f * (float)s) cw = 8.0f * (float)s;
-    int ww = (int)(cw * (float)n + 0.5f);
-    int wx = side ? card_x + pad / 2 : card_x + card_w - pad / 2 - ww;
-    int wy = hy + (int)((8.0f * (float)hs - cw) / 2.0f);
-    draw_text_smooth(c, wx, wy, cw, cw, wt, C_TEXT);
+    const char* label = s_wins[side] == 1 ? "WIN" : "WINS";
+    draw_text(c, side ? out - (int)strlen(label) * 8 * s : out, y + 17 * s, s, label, C_DIM);
+    char num[12];
+    snprintf(num, sizeof num, "%d", s_wins[side]);
+    const int n = (int)strlen(num);
+    const float full = (float)((n * 7 - 1) * HEAD_H * s) / 8.0f, room = (float)(w - 38 * s);  /* lo que deja "WINS" */
+    const float nw = full < room ? full : room;
+    draw_number(c, side ? x : x + w - (int)(nw + 0.5f), y, nw, HEAD_H * s, num, C_TEXT);
 }
 
 /* una fila del historial en (cx, y) a escala entera s */
@@ -754,7 +778,7 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
      * resolucion. Si f es entera no hay reduccion y queda nitida. */
     int card_y = top;
     float f = (float)(card_w - pad) / (float)(ROW_CELLS * 8);
-    const int units_h = 2 + 4 + 16 + 4 + 8 + 3 + 1 + 3 + SFEX_HIST_MAX * 10 + 4;
+    const int units_h = 2 + 4 + HEAD_H + 7 + 8 + 3 + 1 + 3 + SFEX_HIST_MAX * 10 + 4;
     float fh = (float)(h - 2 * top) / (float)units_h;
     if (fh < f) f = fh;
     if (f < 1.0f) f = 1.0f;
@@ -795,11 +819,9 @@ int sfex_panel_render(uint8_t* rgba, int w, int h, int side, int style,
     }
     int content_w = ROW_CELLS * 8 * si;
     int cx = (bw - content_w) / 2;
-    int hs = 2 * si;
-    int hx = side ? cx + content_w - 2 * 8 * hs : cx;
     int hy = 6 * si;
-    draw_header(&lc, side, cx, content_w, 0, si, hs, hx, hy, acc);
-    int ly = hy + 8 * hs + 4 * si;
+    draw_header(&lc, side, cx, content_w, hy, si, acc);
+    int ly = hy + (HEAD_H + 7) * si;
     draw_text(&lc, cx, ly, si, "INPUTS", C_DIM);
     if (s_motion[side] > 0) {          /* ultimo super / Meteor, a la derecha */
         char t[16];

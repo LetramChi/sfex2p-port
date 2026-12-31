@@ -59,6 +59,12 @@ int main(int argc, char** argv)
     }
     sfex_panel_set_player(0, "TAG | Letram Chi de Chile"); sfex_panel_set_player(1, "Tortita");
     assert(sfex_panel_render(a, W, H, 0, SFEX_STYLE_ARCADE, &h) && sfex_panel_render(b, W, H, 1, SFEX_STYLE_ARCADE, &h));
+    static const int wins[] = { -1, 0, 1, 12, 999 };
+    for (unsigned i = 0; i < sizeof wins / sizeof *wins; i++)
+        for (int side = 0; side < 2; side++) {
+            sfex_panel_set_wins(side, wins[i]);
+            assert(sfex_panel_render(a, W, H, side, SFEX_STYLE_ARCADE, &h));
+        }
     puts("panel_test OK");
     return 0;
 }
