@@ -19,10 +19,10 @@ Video is done in software: it is good for seeing that things work, not for measu
 Each part that was replaced has its own comparison: it runs the same thing, at random, through the original code (in the
 submodule) and through the port's. `gte/` (3D math), `exacto/` (exact positions, PGXP), `dibujo.c` (drawing on the
 CPU), `memoria/`, `dma/`, `sonido/`, `cd_*`. The one for drawing with OpenGL compared inside the game and left with
-gpu_render.c; it is in the git history (tools/prueba/video, up to 903d106).
+gpu_render.c; it is in the git history (tools/prueba/video, up to a6df21f).
 
 Since 25 Dec 2026 the port has its own headers, and these comparisons mix both: run them at
-c234895 (memoria, dma and sonido, at the commit that added them).
+5554ce4 (memoria, dma and sonido, at the commit that added them).
 
 ## Execution identity
 

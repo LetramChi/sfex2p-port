@@ -202,7 +202,7 @@ health and action 1C), blocking and rounds won.
   inside the fight. It has to be confirmed in the game whether stages have
   corners; until then the corner reset is not done.
 - The game's Practice already resets the position with SELECT ("SELECT BUTTON :
-  POSITION RESET"). The port had a reset of its own (commit 63db8b7) and it was
+  POSITION RESET"). The port had a reset of its own (commit 1f98ed4) and it was
   removed as a duplicate. Careful: outside Practice the game does not use SELECT, but in
   Practice it does; holding SELECT to open the menu (Hold SELECT option) also resets the
   position there.
