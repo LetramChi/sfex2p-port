@@ -57,7 +57,6 @@ Both need this same version and the same disc.
 F3 shows the ping. With a direct connection the other player's PC knows your
 IP address, as in most fighting games: play with people you trust.
 Some networks (mobile internet, offices) do not allow it: the game tells you.
-Without the code server, by IP: netplay-host.bat and netplay-join.bat.
 If something goes wrong, send sfex_port.log from both PCs.
 
 

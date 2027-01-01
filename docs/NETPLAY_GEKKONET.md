@@ -24,7 +24,8 @@ Both PCs need the same version and the same disc. The options in F1 > GAME can b
 5. **Leave the match** takes both back to the room, with the same code: READY again, and another match. If the
    guest leaves, the room stays open; if P1 closes it, it is over for both.
 
-By IP, without a server, there are still `netplay-host.bat` and `netplay-join.bat`, or:
+By IP, without a server (the same house, or if it is down), there are these options. `tools/netplay-host.bat` and
+`tools/netplay-join.bat`, copied next to the executable, use them; the package does not have them:
 
 | Option | |
 |---|---|

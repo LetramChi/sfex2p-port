@@ -89,8 +89,6 @@ def stage_payload(build, stage, version, commit):
         for dll in sorted(build.glob('*.dll')):
             if dll.name.lower().encode('ascii') + b'\0' in wanted:
                 copy(dll, stage / dll.name)
-        for bat in ('netplay-host.bat', 'netplay-join.bat'):
-            copy(ROOT / 'tools' / bat, stage / bat)
     # The identity of states and replays is the port's fixed one, not the one psxrecomp
     # computes in its .execution.json: that file does not go in the package.
     header = (ROOT / 'src/port/sfex_execution.h').read_text(encoding='utf-8')

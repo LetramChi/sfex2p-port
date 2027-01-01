@@ -57,8 +57,7 @@ Los dos necesitan esta misma version y el mismo disco.
 F3 muestra el ping. La conexion es directa, asi que el PC del otro jugador
 conoce tu IP, como en casi todos los juegos de pelea: juega con gente de
 confianza. Algunas redes (internet movil, oficinas) no lo permiten: el juego
-lo avisa. Sin el servidor de codigos, por IP: netplay-host.bat y
-netplay-join.bat. Si algo falla, envia sfex_port.log de los dos PC.
+lo avisa. Si algo falla, envia sfex_port.log de los dos PC.
 
 
 CONTROLES
