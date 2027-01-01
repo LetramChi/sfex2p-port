@@ -1,8 +1,8 @@
-Street Fighter EX2 Plus - port nativo (version de prueba)
+Street Fighter EX2 Plus - port nativo (version inicial)
 Version @VERSION@ (@COMMIT@)
 ==========================================================
 
-Gracias por probar. Esta es una version para testers: puede tener errores.
+Gracias por probarlo. Esta es una version inicial: puede tener errores.
 (English version: README.txt)
 
 
@@ -14,7 +14,8 @@ QUE NECESITAS
   desde esa copia.
 
 No necesitas una BIOS de PlayStation.
-El paquete NO trae el juego.
+El paquete no trae imagenes, musica ni voces del juego: se copian de tu disco.
+Sin el disco no arranca.
 
 
 PRIMER ARRANQUE
@@ -145,4 +146,7 @@ Envia:
 
 
 ----------------------------------------------------------
-Licencias de terceros en la carpeta licenses\.
+Street Fighter EX2 Plus es de Capcom y Arika. Este proyecto no tiene relacion
+con ellos. Es gratis: si pagaste por el, pide que te devuelvan el dinero.
+Codigo fuente: https://github.com/LetramChi/sfex2p-port
+Licencias en la carpeta licenses\.

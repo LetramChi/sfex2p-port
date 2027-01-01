@@ -1,8 +1,8 @@
-Street Fighter EX2 Plus - native port (test build)
+Street Fighter EX2 Plus - native port (early version)
 Version @VERSION@ (@COMMIT@)
 ==========================================================
 
-Thanks for testing. This is a build for testers: it may have bugs.
+Thanks for trying it. This is an early version: it may have bugs.
 (Version en espanol: LEEME.txt)
 
 
@@ -14,7 +14,8 @@ WHAT YOU NEED
   from that copy.
 
 You do not need a PlayStation BIOS.
-The package does NOT include the game.
+The package has no images, music or voices of the game: they are copied from
+your disc. Without the disc it does not start.
 
 
 FIRST START
@@ -145,4 +146,7 @@ Send:
 
 
 ----------------------------------------------------------
-Third-party licenses in the licenses\ folder.
+Street Fighter EX2 Plus belongs to Capcom and Arika. This project is not
+related to them. It is free: if you paid for it, ask for your money back.
+Source code: https://github.com/LetramChi/sfex2p-port
+Licenses in the licenses\ folder.

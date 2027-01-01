@@ -110,6 +110,8 @@ def stage_payload(build, stage, version, commit):
     copy(ROOT / 'src/third_party/imgui/LICENSE.txt', lic / 'imgui-LICENSE')
     copy(ROOT / 'third_party/GekkoNet/LICENSE', lic / 'GekkoNet-LICENSE')
     copy(ROOT / 'src/net/monocypher/LICENCE.md', lic / 'Monocypher-LICENCE.md')
+    copy(ROOT / 'src/net/room/LICENSE', lic / 'rooms-AGPL-3.0-LICENSE')
+    copy(ROOT / 'src/net/room/NOTICE.md', lic / 'rooms-NOTICE.md')
     # Our own core (src/port/sfex_kernel.c) was made by looking at OpenBIOS (MIT).
     copy(FRAMEWORK / 'bios/OpenBIOS.LICENSE', lic / 'OpenBIOS-LICENSE')
 
@@ -172,7 +174,7 @@ def main():
     # Only real changes in content. The build runs under MSYS2, whose git does not
     # share the configuration of Git for Windows (core.autocrlf, filemode):
     # with 'git status' it saw as modified the files with the CRLF line
-    # endings of the Windows checkout, and the zip came out '-cambios' with a clean tree.
+    # endings of the Windows checkout, and the zip came out '-modified' with a clean tree.
     if git('-c', 'core.filemode=false', 'diff', 'HEAD', '--ignore-cr-at-eol',
            '--ignore-submodules=all', '--numstat'):
         commit += '-modified'

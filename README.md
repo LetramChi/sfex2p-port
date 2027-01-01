@@ -261,9 +261,11 @@ For online problems, send the logs from both PCs.
 
 ## Licenses
 
-- Street Fighter EX2 Plus belongs to Capcom and Arika. This project is not related to them.
+- Street Fighter EX2 Plus belongs to Capcom and Arika. This project is not related to them, and none of these licenses
+  gives rights over the original game.
 - psxrecomp: PolyForm Noncommercial 1.0.0 with [additional permissions](https://github.com/mstan/psxrecomp/blob/master/PERMISSIONS.md).
   **The port has to be free.** `src/port/sfex_host.cpp` came from its `main.cpp` and has the same license.
 - `src/menu` (from recomp-ui) and imgui: MIT, with their license next to them.
-- `src/net/room` (rooms by code): AGPL-3.0; it comes from KOF XI United, by the same authors.
+- `src/net/room` and `server/sfex2p-match` (rooms by code): AGPL-3.0, with [permission](src/net/room/NOTICE.md) to be part of
+  this port. Based on KOF XI United by LetramChi and contributors, https://github.com/LetramChi/kofxi-united.
 - GekkoNet: BSD-2-Clause. Monocypher (encryption for online play): BSD-2-Clause or CC0.
