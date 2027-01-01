@@ -166,7 +166,7 @@ Development PC (2 cores, no graphics card, drawing on the CPU), three fights:
 
 Before (psxrecomp, Dec 2026): saving 3.3-3.5 ms and 6-9 ms per re-simulated frame.
 
-LetramChi's PCs, the same Arcade fight (8,834 frames, OpenGL 4x). Work per frame, out of 16.7 ms:
+Two real PCs, the same Arcade fight (8,834 frames, OpenGL 4x). Work per frame, out of 16.7 ms:
 
 | Rollback on every frame | Laptop A (Ryzen, RTX 3070 Ti) | Laptop B (Ryzen, RTX 3060) | Laptop B, from a USB drive |
 |---|---|---|---|
@@ -181,7 +181,7 @@ LetramChi's PCs, the same Arcade fight (8,834 frames, OpenGL 4x). Work per frame
   the report now writes down battery, pauses and waits for the disk.
 - On Laptop B there were single pauses of 0.5 to 5.5 s. They do not come from the rollback (going back and repeating never takes
   more than 122 ms). Music and files were read from the disk during the fight: now everything is read ahead of time.
-- Acer (Laptop C, i5-1135G7, Iris Xe, from USB, plugged in): 6.8 / 10.2 / 13.4 / 16.4 ms
+- Laptop C (i5-1135G7, Iris Xe, from USB, plugged in): 6.8 / 10.2 / 13.4 / 16.4 ms
   with rollback 1 / 3 / 5 / 7, and 0 differences. The disk no longer slows it down (max 6.8 ms). With 2x internal
   resolution it is the same as with 4x: it is not the card. The 18.7 ms average is misleading: ~70 of 8,834
   frames go over 20 ms, and ~55 pauses of about 320 ms each raise it.
@@ -205,9 +205,9 @@ LetramChi's PCs, the same Arcade fight (8,834 frames, OpenGL 4x). Work per frame
 
 ### On two real PCs
 
-26 Dec 2026, Laptop A (host) and Acer (guest), both on wifi, delay 2, 20,925 frames:
+26 Dec 2026, Laptop A (host) and Laptop C (guest), both on wifi, delay 2, 20,925 frames:
 
-| | Laptop A | Acer |
+| | Laptop A | Laptop C |
 |---|---|---|
 | Ping | 17 to 28 ms | 17 to 33 ms |
 | Waits for the rival | 0 | only in the first 1,800 frames |
@@ -216,7 +216,7 @@ LetramChi's PCs, the same Arcade fight (8,834 frames, OpenGL 4x). Work per frame
 No differences. It felt heavy: with that network there is margin to spare, and the default delay went down to 1.
 
 Second match, delay 1, 26,795 frames and 3 fights: 60 FPS on both, 6 and 7 frames over 20 ms, 1 trip
-back on Laptop A and 669 of one frame on the Acer. It still felt heavier than offline.
+back on Laptop A and 669 of one frame on Laptop C. It still felt heavier than offline.
 
 ## From the controller to the picture
 

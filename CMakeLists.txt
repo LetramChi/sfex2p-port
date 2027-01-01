@@ -24,6 +24,9 @@ if(CCACHE_PROGRAM)
     set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
 endif()
 
+# The .exe does not keep the folder it was built in, which has the name of whoever built it.
+add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}=." "-ffile-prefix-map=${CMAKE_BINARY_DIR}=build")
+
 # --- Libraries -------------------------------------------------------------------------
 include(FetchContent)
 

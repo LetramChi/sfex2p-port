@@ -27,10 +27,10 @@ As of 25 Dec 2026. The detail of what was done is in [NATIVE.md](NATIVE.md); the
         of each frame have to be written down again when it is redone.
      4. Watching a fight (`hall.c`, through the code server) and chat. It needs the previous one.
      5. FT3 / FT5 / FT10 score: **done** on 31 Dec (in VERSUS).
-   - **NETPLAY in MODE SELECT**, in the place of DIRECTOR (LetramChi's idea, 30 Dec; he has not decided yet). The menu writes its
+   - **NETPLAY in MODE SELECT**, in the place of DIRECTOR (idea of 30 Dec; not decided yet). The menu writes its
      lines with the game's own letters: " DIRECTOR " is 10 letters at MENU.OVL + 0x1D8A4, and next to it is the table of what
      each one opens. It has to be decided how to get into Director, and what that line does inside an online match.
-   - The router permission lasts 2 hours and is not renewed (`LONG` in router.c): pending, LetramChi left it for later.
+   - The router permission lasts 2 hours and is not renewed (`LONG` in router.c): left for later.
    - When changing the delay in the middle of a match is brought in: GekkoNet's `SetDelay` loses buttons when raising it; the fix is in the
      copy in kofxi-dev (`src/input.cpp`). Today the delay is fixed and this does not matter.
 2. **Replays with visible controls**: a time bar and jumping to a point. Today it is keys and a message with the

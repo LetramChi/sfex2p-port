@@ -1,21 +1,21 @@
 # Towards a PC game without psxrecomp
 
-LetramChi's goal (22 Dec 2026): as close as possible to a PC game, or all the way there, without
+Goal (22 Dec 2026): as close as possible to a PC game, or all the way there, without
 psxrecomp. One stage at a time, with the game working at the end of each one.
 
 | Stage | What changes | Status |
 |---|---|---|
-| 1. Own saves | Progress in files, without a memory card | Tested by LetramChi: imports the card, one file for each Director |
-| 2. Extracted data | The first start takes the files out of the disc to data/ | Done; tested in the game on Linux (with and without the image); and by LetramChi: music, voices, replays and starting without the disc |
+| 1. Own saves | Progress in files, without a memory card | Tested on Windows: imports the card, one file for each Director |
+| 2. Extracted data | The first start takes the files out of the disc to data/ | Done; tested in the game on Linux (with and without the image); and on Windows: music, voices, replays and starting without the disc |
 | 3. Direct loading | Reading those files without simulating the CD reader | Done: files and music |
-| 4. No BIOS | The BIOS functions the game uses, rewritten in C | Done; LetramChi on Windows: start, sound and Director saves fine |
-| 5. Compiled code | The whole game in C from the start, overlays included | Done; LetramChi on Windows: Director, clones and memory card fine |
-| 6. Own controls, sound and video | Replacing the imitated console; video is the hardest part | Done (25 Dec 2026): the executable uses nothing from psxrecomp. LetramChi still has to test the last three deliveries on Windows |
+| 4. No BIOS | The BIOS functions the game uses, rewritten in C | Done; tested on Windows: start, sound and Director saves fine |
+| 5. Compiled code | The whole game in C from the start, overlays included | Done; tested on Windows: Director, clones and memory card fine |
+| 6. Own controls, sound and video | Replacing the imitated console; video is the hardest part | Done (25 Dec 2026): the executable uses nothing from psxrecomp. The last three deliveries are still to be tested on Windows |
 | 7. Decompilation | Readable, matching C; 999 known functions in the executable | |
 
 Since stage 6 there is no psxrecomp in the game (there is in generating the code,
 until stage 7). Netplay: psxrecomp's depends on its console; GekkoNet fits
-this goal better. LetramChi (23 Dec 2026): first the game without
+this goal better. Order (23 Dec 2026): first the game without
 psxrecomp; netplay is looked at when that is ready. License: PolyForm Noncommercial while any of its code remains.
 
 ## Stage 1: own saves (src/port/sfex_saves.cpp)
@@ -50,8 +50,8 @@ psxrecomp; netplay is looked at when that is ready. License: PolyForm Noncommerc
 - Saving progress from the game (MEMORY CARD): the game writes 64 sectors
   or more; the file is written once, when it finishes (memcard_service, 20
   quiet frames), and meanwhile it runs at Fast loading speed (x8).
-  The log says how long it took ("saved from the game in N ms"). Tested by
-  LetramChi before this change: more than 6 seconds.
+  The log says how long it took ("saved from the game in N ms"). Measured on
+  Windows before this change: more than 6 seconds.
 - Invalid file: it goes to saves/backup/ and the .bak is used.
 
 ## Stage 2: extracted data (src/port/sfex_data.cpp, patch 0021)
@@ -60,7 +60,7 @@ psxrecomp; netplay is looked at when that is ready. License: PolyForm Noncommerc
   `disc.bin` (sectors that belong to no file) and `disc.map` (the index, in
   text). About 420 MB, almost all of it music and voices (STR/*.XA).
 - The copy starts in the background as soon as the launcher accepts the disc, without
-  waiting for Play (LetramChi's idea); without a launcher, on the first-time screen. If it
+  waiting for Play (on purpose); without a launcher, on the first-time screen. If it
   finishes before Play it is already used; if not, that time the game is played from the image and
   it goes on copying more slowly. Choosing another disc cuts the copy and starts another. At the end everything is read again and compared with the image (SHA-256);
   `disc.map` is written only if it is identical.
@@ -78,7 +78,7 @@ psxrecomp; netplay is looked at when that is ready. License: PolyForm Noncommerc
 - Bench (22 Dec 2026): a disc built with the 379 US files in place and made-up
   XA; the same on Linux and on Windows (wine).
 
-### Without a launcher (LetramChi's request; 23 Dec 2026)
+### Without a launcher (23 Dec 2026)
 
 The .exe goes straight into the game (src/port/sfex_setup.cpp, patch 0024). If the
 `data/` files are missing, a screen of our own comes first, which:
@@ -122,7 +122,7 @@ server and histories, overlay compiler, virtual reality, PS1 video
 - Another 26 files out (6,300 lines): overlay capture, remaining development
   traces, commands by file, mouse, JogCon wheel, 8 MB of RAM and leftovers of virtual reality.
   Their replacements go in sfex_slim.c.
-- Enhanced audio (second mixer): LetramChi removed it the same day.
+- Enhanced audio (second mixer): removed the same day.
 - Vulkan (5,400 lines) with PSX_ENABLE_VULKAN=OFF. OpenGL and software stay; a
   saved configuration with Vulkan opens in OpenGL.
 - Rewinding during the game (F8), with PSX_REWIND=OFF and patch 0023, which leaves it
@@ -204,7 +204,7 @@ server and histories, overlay compiler, virtual reality, PS1 video
   replays can be watched, and in the one tested the RAM ends the same, but they say "out of
   sync": the check includes internal data (cycles, cache, interpreted code).
 - They are not generated from a .chd (the tool reads .cue): build.sh does not accept it. For playing it does work.
-- 24 Dec 2026: a report from LetramChi showed 1.7 million interpreted instructions at
+- 24 Dec 2026: a test report showed 1.7 million interpreted instructions at
   14 points. They were `switch` cases also reached straight on from the previous
   case: the translator misses them. tools/prueba/entradas_modulos.py looks for them in
   the tables of the 87 modules: 199, plus 5 small functions at the end (formatting the card)

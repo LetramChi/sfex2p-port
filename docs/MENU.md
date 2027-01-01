@@ -138,7 +138,7 @@ code counts (`src/port/sfex_settings.cpp` and `sfex_host.cpp`).
 
 ## Always on (22 Dec 2026)
 
-LetramChi's decision: they are always active, with no option in the menu or in the
+By design they are always active, with no option in the menu or in the
 launcher. In `src/port/sfex_options.cpp`, `fixed` (the whole feature) or an option without
 a name (fixed); whatever the player had saved is ignored.
 
@@ -149,12 +149,12 @@ a name (fixed); whatever the player had saved is ignored.
 
 To make one an option again, remove its `built_in` line; with
 `default_enabled = false` it is also off (to look for a bug). PGXP is still
-an option, and so is **Everything unlocked** (LetramChi, 22 Dec 2026): it starts
+an option, and so is **Everything unlocked** (22 Dec 2026): it starts
 on and can be turned off to unlock things by playing (after a restart). The automatic
 save does not write what it forces; saving by hand from MEMORY CARD with
 the option on does leave it in the file.
 
-Options that start off (LetramChi, 22 Dec 2026): **Save replays** (REPLAYS) and
+Options that start off (22 Dec 2026): **Save replays** (REPLAYS) and
 **Practice: record dummy** (TRAINING: Off / Play once / Loop). They apply at
 once, without a restart. The replay list always works: Save replays
 only decides whether fights are recorded, from the next one on.

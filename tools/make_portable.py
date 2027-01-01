@@ -143,6 +143,13 @@ def gate(stage):
             bad.append(rel)
         elif low.startswith('scph'):
             bad.append(rel)
+        if suffix in ('.exe', '.dll', '') and p.is_file():
+            body = p.read_bytes().replace(b'\\', b'/').lower()
+            for folder in {ROOT.as_posix(), Path.home().as_posix()}:
+                # Without the drive: MSYS2 writes C:/Users as /c/Users.
+                folder = re.sub(r'^([A-Za-z]:|/[A-Za-z](?=/))', '', folder).lower()
+                if len(folder) > 1 and folder.encode('utf-8') in body:
+                    bad.append('%s (it has the path %s: delete the build folder and build again)' % (rel, folder))
     if bad:
         die('the package would have personal files or files from the disc: ' + ', '.join(sorted(bad)))
 

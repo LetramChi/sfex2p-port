@@ -13,6 +13,7 @@
 # psxrecomp_cli.py work areas (overlay toolchain download, static overlay
 # shard evidence -- the latter holds bytes read from the disc).
 /.cache/
+/toolchain/
 
 # Release packaging
 /release-stage/

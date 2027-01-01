@@ -134,11 +134,21 @@ Two people in the same house or in different countries, with rollback
 The easy way is the ready-made package, with nothing to build:
 
 1. Look for `SFEX2Plus-...-windows-x64.zip` in [Releases](https://github.com/LetramChi/sfex2p-port/releases).
-   If there is none yet, [build it yourself](#build).
 2. Unzip the folder wherever you like.
 3. Open `Street_Fighter_EX2_Plus.exe`. If Windows shows "Windows protected your PC", press *More info* and
    then *Run anyway*: the `.exe` is not signed.
 4. Choose your disc: a `.cue` with its `.bin`, or a `.chd`. About 420 MB are copied, only once.
+
+Some antivirus programs may block it by mistake, as they do with new programs that few people have. Do not turn your
+antivirus off for it: first check that your zip is the one published here. The release page shows its `sha256`, and in
+PowerShell this says what yours is:
+
+```
+Get-FileHash SFEX2Plus-v0.1.0-windows-x64.zip
+```
+
+If they are not the same, delete it. If they are, and it is still blocked, [tell us](https://github.com/LetramChi/sfex2p-port/issues)
+the name of the detection, or [build it](#build) yourself.
 
 The full manual is inside the package: [README.txt](packaging/README.txt) (English) and
 [LEEME.txt](packaging/LEEME.txt) (Spanish).
