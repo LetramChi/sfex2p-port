@@ -18,6 +18,8 @@ belong to the port.
 [full, sharp picture](#picture) · [frame meter](#training) · [replays with rewind](#replays) ·
 [Japanese and arcade content](#content) · no loading screens
 
+**Want to play?** [Get the package](#play) or, if there is none yet, [build it yourself](#build) step by step.
+
 ## Features
 
 ### Online play
@@ -129,11 +131,14 @@ Two people in the same house or in different countries, with rollback
 
 ## Play
 
-With the tester package (`SFEX2Plus-...-windows-x64.zip`):
+The easy way is the ready-made package, with nothing to build:
 
-1. Unzip the folder wherever you like.
-2. Open `Street_Fighter_EX2_Plus.exe`.
-3. Choose your disc: a `.cue` with its `.bin`, or a `.chd`. About 420 MB are copied, only once.
+1. Look for `SFEX2Plus-...-windows-x64.zip` in [Releases](https://github.com/LetramChi/sfex2p-port/releases).
+   If there is none yet, [build it yourself](#build).
+2. Unzip the folder wherever you like.
+3. Open `Street_Fighter_EX2_Plus.exe`. If Windows shows "Windows protected your PC", press *More info* and
+   then *Run anyway*: the `.exe` is not signed.
+4. Choose your disc: a `.cue` with its `.bin`, or a `.chd`. About 420 MB are copied, only once.
 
 The full manual is inside the package: [README.txt](packaging/README.txt) (English) and
 [LEEME.txt](packaging/LEEME.txt) (Spanish).
@@ -162,17 +167,53 @@ Default keyboard for player 1; you can change it in the menu, in CONTROLS:
 
 ## Build
 
-On Windows, with [MSYS2](https://www.msys2.org) installed in `C:\msys64`, from PowerShell in the repo folder:
+### Windows, step by step
 
-```powershell
-.\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
+> **Do not use *Code > Download ZIP*.** That file leaves out parts the build needs. Follow step 2 instead.
+
+You need your own copy of **Street Fighter EX2 Plus (USA)**, as a `.cue` with its `.bin` files next to it (a `.chd` is
+only for playing), a few GB of free space and an internet connection.
+
+1. **Install [MSYS2](https://www.msys2.org)** in its default folder, `C:\msys64`. Close the window it opens at the
+   end: you do not have to type anything there.
+2. **Get the project.** Install [GitHub Desktop](https://desktop.github.com). Then, on this page, choose
+   *Code > Open with GitHub Desktop* and press *Clone*.
+3. **Open PowerShell in the project folder.** In GitHub Desktop, *Repository > Show in Explorer*. Click the
+   address bar of that window, type `powershell` and press Enter.
+4. **Build.** Paste this, with the path to your `.cue` between the quotes:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
+   ```
+
+   To get that path, Shift + right-click your `.cue` and choose *Copy as path*: it comes with the quotes. The first
+   time it downloads the tools and can take a good while. It is ready when it says `Done`.
+5. **Play.** Open `build-release\Street_Fighter_EX2_Plus.exe`.
+
+The same package as in Releases is left in `dist\`, to take it to another PC.
+
+**To update:** close the game, press *Fetch origin* and *Pull origin* in GitHub Desktop, and repeat steps 3 and 4.
+
+| If you see | What to do |
+|---|---|
+| `command not found` | You are in the MSYS2 window. Use PowerShell (step 3) |
+| `running scripts is disabled on this system` | Use the whole command of step 4, with `-ExecutionPolicy Bypass` |
+| `not a git repository` | The folder came from *Download ZIP*. Delete it and do step 2 |
+| `MSYS2 not found` | Install it in `C:\msys64`, or add `-Msys` with its folder |
+| `The disc does not exist` | Check the path of the `.cue`, and that it is between quotes |
+| `the disc is ..., expected ...` | It is another version of the game: it has to be the American one, `SLUS-01105` |
+
+Anything else: send a screenshot of the last lines in PowerShell.
+
+### Linux
+
+```bash
+git clone https://github.com/LetramChi/sfex2p-port.git
+cd sfex2p-port
+./build.sh "/path/to/Street Fighter EX2 Plus (USA).cue"
 ```
 
-On Linux: `./build.sh "/path/to/Street Fighter EX2 Plus (USA).cue"`.
-
-Building needs the `.cue` with its `.bin` files; a `.chd` is only for playing. The executable goes to
-`build-release/` and the tester package to `dist/`. The first build takes several minutes.
-Steps, options and common problems: [docs/BUILDING.md](docs/BUILDING.md).
+What to install first, options and more problems: [docs/BUILDING.md](docs/BUILDING.md).
 
 ## How it is made
 

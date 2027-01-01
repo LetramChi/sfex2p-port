@@ -12,6 +12,9 @@
 
 ## Build
 
+Step by step for Windows, from zero: [README](../README.md#windows-step-by-step). The repo has to be cloned with Git:
+*Download ZIP* leaves out the submodules. In PowerShell, not in the MSYS2 window:
+
 ```powershell
 .\build.ps1 -Disc "D:\PS1\Street Fighter EX2 Plus (USA).cue"
 ```
@@ -66,5 +69,6 @@ python tools/make_portable.py build-release
 | Message | What to do |
 |---|---|
 | `The game is still open` | Close the game and try again |
+| `not a git repository` | The folder came from *Download ZIP*: clone the repo instead |
 | `MSYS2 not found` | Install it in `C:\msys64` or use `-Msys` |
 | `building needs the .cue with its .bin files` | Build from the `.cue`, not from the `.chd` |
