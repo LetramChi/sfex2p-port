@@ -739,8 +739,16 @@ static int leaves(void)
     else sfex_net_stop(NULL);
     return 1;
 }
+/* A long session: the router was asked again to keep the port open (router.c). */
+static void note_router(void)
+{
+    static int noted;
+    const int n = router_renewed();
+    if (n != noted) { noted = n; sfex_logf("net: the router keeps the port open (%d)\n", n); }
+}
 void sfex_net_tick(void)
 {
+    note_router();
     if (leaves()) return;
     if (s_phase == PLAYING) playing();
     else connecting();

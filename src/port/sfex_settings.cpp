@@ -72,6 +72,12 @@ const Setting kSettings[] = {
      "Shorter is less delay in the sound. If it crackles, a longer one."},
     {"runtime.port_log", "true", Flag, 0, 0, "", "System", "Save log", "",
      "What happens in the game is written in sfex_port.log, to send it if something fails. It changes the next time the game opens."},   /* sfex_log.c reads it */
+#ifdef _WIN32
+    {"updates.check", "true", Flag, 0, 0, "", "System", "Tell about new versions", "",
+     "When the game opens, it asks GitHub if there is a newer version. It only tells: nothing is downloaded."},     /* sfex_update.c */
+#else
+    {"updates.check", "true", Flag},
+#endif
     {"hotkeys.save_state_menu_pad", "0", Integer, 0, 1e9},
     {"hotkeys.fast_forward_speed", "4", Number, 1, 5},
     {"hotkeys.fast_forward_mode", "hold", Choice, 0, 0, "hold,toggle"},

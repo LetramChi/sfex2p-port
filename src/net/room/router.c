@@ -27,21 +27,26 @@ typedef int SOCK;
 #include "release.h"
 #include "router.h"
 
-#define LONG 7200                       /* how long it is asked for, in seconds */
+#ifndef LONG                            /* the tests say a short one */
+#define LONG 7200                       /* how long it is asked for, in seconds. At half of it, it is asked for again: a session of many hours does not lose it */
+#endif
 #define PAGE 65536
 int router_may = 1;
 
-enum { WORKS, DONE, LEFT };             /* LEFT: nobody waits for it: it shuts what it has opened */
+enum { WORKS, DONE, LEFT };             /* LEFT: the game does not want it any more */
 enum { NONE, BY_PMP, BY_UPNP };
 typedef struct {
+    int users;                          /* the game and the thread: the last one frees it */
     int state, port, by, outer, known;  /* outer: the port outside; known: its address is */
     int refused;                        /* it answered, and did not want to */
+    int lease;                          /* for how long it opened it, in seconds; 0: for ever */
     unsigned char gate[4], ip[4];       /* the router, and its address outside */
     unsigned char mine[4];
     char host[40], path[300], service[100];
     int http;
 } DOOR;
 static DOOR *door;
+static int renewed;
 
 static double clock_s(void)
 {
@@ -131,11 +136,12 @@ static void find_gate(DOOR *d)          /* where what is not of this network goe
 }
 
 /* ---- NAT-PMP ---- */
-static void pmp_asks(DOOR *d, SOCK s, int seconds)
+static void pmp_asks(DOOR *d, SOCK s, int seconds)         /* if it is open, for the same port outside */
 {
     struct sockaddr_in to = at(d->gate, 5351);
     unsigned char p[12] = { 0, 1, 0, 0, d->port >> 8, d->port, 0, 0, seconds >> 24, seconds >> 16, seconds >> 8, seconds };
-    if (seconds) p[6] = p[4], p[7] = p[5];
+    int out = d->outer ? d->outer : d->port;
+    if (seconds) p[6] = out >> 8, p[7] = out;
     sendto(s, (char *)p, 12, 0, (struct sockaddr *)&to, sizeof to);
     p[1] = 0;
     if (seconds) sendto(s, (char *)p, 2, 0, (struct sockaddr *)&to, sizeof to);         /* and its address */
@@ -149,7 +155,8 @@ static void pmp_hears(DOOR *d, SOCK s)
     if (n < 12 || memcmp(&from.sin_addr, d->gate, 4) || p[0]) return;
     if (p[2] | p[3]) { d->refused = 1; return; }
     if (p[1] == 128) memcpy(d->ip, p + 8, 4), d->known = 1;
-    if (p[1] == 129 && n >= 16 && (p[8] << 8 | p[9]) == d->port && (p[10] | p[11])) d->by = BY_PMP, d->outer = p[10] << 8 | p[11];
+    if (p[1] == 129 && n >= 16 && (p[8] << 8 | p[9]) == d->port && (p[10] | p[11]))
+        d->by = BY_PMP, d->outer = p[10] << 8 | p[11], d->lease = p[12] & 0x80 ? LONG : p[12] << 24 | p[13] << 16 | p[14] << 8 | p[15];
 }
 
 /* ---- UPnP ---- */
@@ -264,6 +271,14 @@ static int letter(DOOR *d, const char *action, const char *with, char *page)    
     is = asks_page(d, post, d->path, action, page);
     return is == 200 ? 200 : value(page, "errorCode", s, sizeof s) ? atoi(s) : is;
 }
+static int maps(DOOR *d, int outer, int lease, char *page)
+{
+    char s[600];
+    snprintf(s, sizeof s, "<NewRemoteHost></NewRemoteHost><NewExternalPort>%d</NewExternalPort><NewProtocol>UDP</NewProtocol><NewInternalPort>%d</NewInternalPort>"
+             "<NewInternalClient>%d.%d.%d.%d</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>" ROOM_ROUTER "</NewPortMappingDescription><NewLeaseDuration>%d</NewLeaseDuration>",
+             outer, d->port, d->mine[0], d->mine[1], d->mine[2], d->mine[3], lease);
+    return letter(d, "AddPortMapping", s, page);
+}
 static void upnp(DOOR *d, const char *where, char *page)
 {
     static const char *const kinds[] = { "urn:schemas-upnp-org:service:WANIPConnection:", "urn:schemas-upnp-org:service:WANPPPConnection:" };
@@ -286,12 +301,9 @@ static void upnp(DOOR *d, const char *where, char *page)
         snprintf(d->path, sizeof d->path, "%s%.290s", *url == '/' ? "" : "/", url);
     }
     for (i = 0; i < 4 && is != 200; i++) {              /* the same port outside; if somebody else has it, one of the next */
-        snprintf(s, sizeof s, "<NewRemoteHost></NewRemoteHost><NewExternalPort>%d</NewExternalPort><NewProtocol>UDP</NewProtocol><NewInternalPort>%d</NewInternalPort>"
-                 "<NewInternalClient>%d.%d.%d.%d</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>" ROOM_ROUTER "</NewPortMappingDescription><NewLeaseDuration>%d</NewLeaseDuration>",
-                 d->port + i, d->port, d->mine[0], d->mine[1], d->mine[2], d->mine[3], lease);
-        is = letter(d, "AddPortMapping", s, page);
+        is = maps(d, d->port + i, lease, page);
         if (is == 725 && lease) lease = 0, i--;         /* this router only knows for ever */
-        else if (is == 200) d->by = BY_UPNP, d->outer = d->port + i;
+        else if (is == 200) d->by = BY_UPNP, d->outer = d->port + i, d->lease = lease;
         else if (is != 718) break;
     }
     if (!d->by) { d->refused = 1; return; }
@@ -299,6 +311,7 @@ static void upnp(DOOR *d, const char *where, char *page)
 }
 
 /* ---- the threads ---- */
+static void lets(DOOR *d) { if (!__atomic_sub_fetch(&d->users, 1, __ATOMIC_ACQ_REL)) free(d); }
 static void shuts(DOOR *d)
 {
     if (d->by == BY_PMP) {
@@ -310,7 +323,6 @@ static void shuts(DOOR *d)
         if (page) letter(d, "DeletePortMapping", s, page);
         free(page);
     }
-    d->by = NONE;
 }
 static void opens(DOOR *d)
 {
@@ -339,12 +351,58 @@ static void opens(DOOR *d)
     if (!d->by && found) d->refused = 0, upnp(d, where, page);
     free(page);
 }
+/* Asked for again. The others read the door meanwhile, so it is done in a copy. 0: the router did not say yes */
+static int again(const DOOR *d)
+{
+    DOOR c = *d;
+    int is = 0;
+
+    if (d->by == BY_UPNP) {
+        char *page = malloc(PAGE);
+        is = page && maps(&c, c.outer, LONG, page) == 200;
+        free(page);
+    } else {
+        SOCK s = a_socket(SOCK_DGRAM);
+        if (bad(s)) return 0;
+        c.by = NONE;
+        for (int i = 0; i < 3 && !c.by; i++) {
+            double until = clock_s() + 0.5;
+            pmp_asks(&c, s, LONG);
+            while (!c.by && waits(s, 0, until)) pmp_hears(&c, s);
+        }
+        closesocket(s);
+        is = c.by && c.outer == d->outer;       /* another port would be of no use: the other player has this one */
+    }
+    return is;
+}
+static void rests(void)
+{
+#ifdef _WIN32
+    Sleep(200);
+#else
+    struct timespec t = { 0, 200000000 };
+    nanosleep(&t, 0);
+#endif
+}
+static int left(const DOOR *d) { return __atomic_load_n(&d->state, __ATOMIC_ACQUIRE) == LEFT; }
+/* Until it is shut, this thread asks for it again at half of its time; if the router does not answer, once a minute */
 static void works(DOOR *d)
 {
+    double next;
+
     opens(d);
-    if (__atomic_exchange_n(&d->state, DONE, __ATOMIC_ACQ_REL) == LEFT) shuts(d), free(d);
+    next = clock_s() + d->lease / 2.0;
+    if (__atomic_exchange_n(&d->state, DONE, __ATOMIC_ACQ_REL) == LEFT) shuts(d);      /* nobody waited for it */
+    else if (d->by && d->lease) while (rests(), !left(d)) if (clock_s() >= next) {
+        int is = again(d);
+        double wait = d->lease / 2.0;
+        if (left(d)) { shuts(d); break; }       /* it was shut meanwhile, and this has opened it */
+        if (is) __atomic_add_fetch(&renewed, 1, __ATOMIC_RELAXED);
+        next = clock_s() + (is || wait < 60 ? wait : 60);
+    }
+    lets(d);
 }
-static void ends(DOOR *d) { shuts(d), free(d); }
+static void ends(DOOR *d) { shuts(d), lets(d); }
 
 #ifdef _WIN32
 static DWORD WINAPI to_open(void *d) { works(d); return 0; }
@@ -369,15 +427,15 @@ static int thread(void *(*what)(void *), DOOR *d)
 
 static void at_exit(void)               /* the program ends with it open: the threads would not have time */
 {
-    if (door && __atomic_load_n(&door->state, __ATOMIC_ACQUIRE) == DONE) shuts(door);
+    if (door && __atomic_exchange_n(&door->state, LEFT, __ATOMIC_ACQ_REL) == DONE) shuts(door);
 }
 
 void router_close(void)
 {
     DOOR *d = door;
     door = 0;
-    if (!d || __atomic_exchange_n(&d->state, LEFT, __ATOMIC_ACQ_REL) != DONE) return;   /* it is being opened: that thread shuts it */
-    if (!d->by || !thread(to_shut, d)) free(d);
+    if (!d) return;
+    if (__atomic_exchange_n(&d->state, LEFT, __ATOMIC_ACQ_REL) != DONE || !d->by || !thread(to_shut, d)) lets(d);       /* if it is being opened, that thread shuts it */
 }
 
 void router_open(int port)
@@ -387,7 +445,7 @@ void router_open(int port)
     router_close();
     if (!router_may || port <= 0 || !(door = calloc(1, sizeof *door))) return;
     if (!ready) ready = 1, atexit(at_exit);
-    door->port = port;
+    door->port = port, door->users = 2;
     if (!thread(to_open, door)) free(door), door = 0;
 }
 
@@ -403,6 +461,8 @@ int router_there(NETPLACE *to)
     }
     return 1;
 }
+
+int router_renewed(void) { return __atomic_load_n(&renewed, __ATOMIC_RELAXED); }
 
 const char *router_says(void)
 {

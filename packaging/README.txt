@@ -130,6 +130,11 @@ Everything is saved inside this same folder:
 - keybinds.ini      keyboard keys
 - sfex_port.log     log of the last session (and sfex_port.old.log)
 
+When there is a new version, the game tells you as it opens, and F1 shows NEW
+above RESTART GAME: it opens the download page. The game only asks GitHub for
+the number of the last version; to turn it off: F1 > SYSTEM > Tell about new
+versions.
+
 To move to a new version: copy saves\, data\, settings.toml, input.ini,
 keybinds.ini and disc.cfg to the new folder. Your progress always carries over;
 states and replays may not open in another version.

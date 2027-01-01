@@ -30,7 +30,7 @@ As of 25 Dec 2026. The detail of what was done is in [NATIVE.md](NATIVE.md); the
    - **NETPLAY in MODE SELECT**, in the place of DIRECTOR (idea of 30 Dec; not decided yet). The menu writes its
      lines with the game's own letters: " DIRECTOR " is 10 letters at MENU.OVL + 0x1D8A4, and next to it is the table of what
      each one opens. It has to be decided how to get into Director, and what that line does inside an online match.
-   - The router permission lasts 2 hours and is not renewed (`LONG` in router.c): left for later.
+   - Renewing the router permission, which lasts 2 hours: **done** on 1 Jan 2027 (`router.c`).
    - When changing the delay in the middle of a match is brought in: GekkoNet's `SetDelay` loses buttons when raising it; the fix is in the
      copy in kofxi-dev (`src/input.cpp`). Today the delay is fixed and this does not matter.
 2. **Replays with visible controls**: a time bar and jumping to a point. Today it is keys and a message with the

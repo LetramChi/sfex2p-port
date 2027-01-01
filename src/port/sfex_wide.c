@@ -25,6 +25,7 @@ void sfex_pads_vblank(void);   /* sfex_pads.h brings SDL3 in its own way */
 #include "sfex_combo.h"
 #include "sfex_frames.h"
 #include "sfex_statelog.h"
+#include "sfex_update.h"
 #include "sfex_prof.h"
 #include "sfex_record.h"
 
@@ -1046,6 +1047,7 @@ void sfex_wide_vblank(void)
     note_stall();
     sfex_pads_vblank();
     sfex_select_hold_vblank();   /* SELECT held: F1 menu (sfex_port.c) */
+    sfex_update_frame();         /* a new version is out: it is said once */
     sfex_wide_note_vblank();
     sfex_restart_vblank();
     sfex_prof_frame(in_fight_now(psx_mod_read_byte(RAM_SCENE_ID)), 0);

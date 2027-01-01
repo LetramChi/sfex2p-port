@@ -35,6 +35,7 @@
 #include "sfex_sdl.h"
 #include "sfex_settings.h"
 #include "sfex_setup.h"
+#include "sfex_update.h"
 #include "sfex_state.h"
 #include "sfex_training.h"
 #include "sfex_wide.h"
@@ -3554,6 +3555,7 @@ int main(int argc, char** argv) {
     const SfexSettings us = SfexSettings::load(settings_path);
     /* The video card is chosen when the program opens: if it was only written now (settings
      * copied from another PC), it opens again and this process just waits. */
+    if (us.flag("updates.check") && !g_headless) sfex_update_begin();
     if (!us.is("video.gpu", "auto") && sfex_card_set(us.text("video.gpu").c_str())) {
         const int code = sfex_card_reopen();
         if (code >= 0) return code;

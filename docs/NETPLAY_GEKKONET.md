@@ -49,6 +49,8 @@ or save states. If the other side stops answering for 12 s, the match is cut and
   other side does not know where to call. Two ways, automatic and without asking anything (29 Dec 2026, those of KOF XI United):
   - `router.c` asks the router to open the port (NAT-PMP and UPnP at once). It is enough for one of the
     two to do it, even if both are strict. It is closed at the end; if the PC is turned off, the router closes it in 2 hours
+    or less. While the room or the match goes on, it is asked for again every hour, for sessions of many hours (1 Jan 2027;
+    test: `tests/net`)
     (those that know nothing about time limits leave it open). It is turned off with `open_port = false` in `[netplay]` of settings.toml.
   - `hard()` in `room.c`: if they do not hear each other after 5 s, the strict side opens 200 ports and the other tries at random.
     It takes 5 to 10 s more and only works if one of the two is ordinary.

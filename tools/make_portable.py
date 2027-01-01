@@ -98,6 +98,11 @@ def stage_payload(build, stage, version, commit):
     if identity.encode('ascii') not in exe.read_bytes():
         die('the executable does not have the identity of src/port/sfex_execution.h (build again)')
 
+    # The rooms compare this commit in both PCs: one from another place could not play with anybody.
+    rev = git('rev-parse', '--short=10', 'HEAD')
+    if rev and rev.encode('ascii') not in exe.read_bytes():
+        die('the executable is not of this commit, %s (build again)' % rev)
+
     lic = stage / 'licenses'
     for f in sorted((FRAMEWORK / 'runtime/licenses').iterdir()):
         if f.is_file() and not f.name.startswith(NOT_LINKED):

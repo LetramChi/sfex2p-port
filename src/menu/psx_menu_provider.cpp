@@ -9,6 +9,7 @@
 #include "psx_menu_provider_internal.h"
 #include "psx_menu_panel.h"
 #include "recomp_runtime_ui_internal.h"
+#include "sfex_update.h"
 
 extern "C" const char *sfex_setting_text(const char *id);
 
@@ -52,6 +53,7 @@ RecompRuntimeUiItem g_extra[] = {
      RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kRenderers, 2, kRendererValues},
     {"graphics.vsync", "Graphics", "VSync", "Waits for the monitor, against cuts in the picture. Off answers sooner; VRR is for G-Sync and FreeSync monitors.",
      RECOMP_RUNTIME_UI_CHOICE, 0, 3, 1, kVsync, 4, kVsyncValues},
+    {"system.new_version", "System", "New version", "", RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr},
 };
 
 // Session rows: only when the runtime offers them (PsxMenuHost session_*).
@@ -137,7 +139,7 @@ bool flat_port_feature(const MenuFeature &f) {
     return f.enabled && std::strcmp(f.id, "unlock-all") && std::strcmp(f.id, "secret-challengers");
 }
 // Read once when the program opens; every other setting applies at once.
-bool only_at_start(const std::string &id) { return id == "video.gpu" || id == "runtime.port_log"; }
+bool only_at_start(const std::string &id) { return id == "video.gpu" || id == "runtime.port_log" || id == "updates.check"; }
 std::string trimmed(const char *text, size_t max) {
     std::string s = text ? text : "";
     if (s.size() > max) s = s.substr(0, max - 3) + "...";
@@ -226,7 +228,7 @@ void dyn_build(const MenuPages *mods) {
 // mods/state.toml; '*' ends a family of keys.
 struct Place { const char *id, *section; };
 const Place kPlaces[] = {
-    {RECOMP_RUNTIME_UI_KEY_RESUME, "MAIN"}, {"system.restart_game", "MAIN"}, {RECOMP_RUNTIME_UI_KEY_QUIT, "MAIN"},
+    {RECOMP_RUNTIME_UI_KEY_RESUME, "MAIN"}, {"system.new_version", "MAIN"}, {"system.restart_game", "MAIN"}, {RECOMP_RUNTIME_UI_KEY_QUIT, "MAIN"},
 
     {"display.picture_preset", "VIDEO"},
     {"title.picture", "VIDEO"},
@@ -253,6 +255,7 @@ const Place kPlaces[] = {
     {RECOMP_RUNTIME_UI_KEY_VOLUME, "SYSTEM"}, {"audio.buffer_ms", "SYSTEM"},
     {"video.low_latency_input", "SYSTEM"}, {"video.gpu", "SYSTEM"},
     {RECOMP_RUNTIME_UI_KEY_PAUSE_IN_MENU, "SYSTEM"}, {"runtime.port_log", "SYSTEM"},
+    {"updates.check", "SYSTEM"},
     {"title.keys", "SYSTEM"}, {"hotkey.*", "SYSTEM"},
 
     {"save", "REPLAYS"}, {"replay.stop", "REPLAYS"}, {"replay.row.*", "REPLAYS"},
@@ -729,6 +732,10 @@ int cb_action(void *, const RecompRuntimeUiItem *item) {
         status("Hotkeys are changed in config.ini, next to the game ([KeyMap]).");
         return 0;
     }
+    if (is(item, "system.new_version")) {
+        status(sfex_update_open() ? "Opened in your browser." : "It did not open: github.com/LetramChi/sfex2p-port/releases");
+        return 0;
+    }
     if (is(item, RECOMP_RUNTIME_UI_KEY_RESUME)) {
         close_menu();
     } else if (is(item, RECOMP_RUNTIME_UI_KEY_QUIT)) {
@@ -995,6 +1002,8 @@ const Action kActions[] = {
      "Again: the game restarts and the fight in course is lost. Anything else: no."},
     {RECOMP_RUNTIME_UI_KEY_QUIT, "QUIT GAME", "REALLY QUIT?", "",
      "Closes the game.", "Again: the game closes. Anything else: no."},
+    {"system.new_version", "NEW VERSION", nullptr, "",       // only if there is one (sfex_update.c)
+     "Opens its page in the browser, to download it. To move to it, copy your saves and data folders, as README.txt says.", ""},
 };
 const struct { const char *section, *help; } kCategoryHelp[] = {
     {"VIDEO", "How the game looks, and its window. Everything here applies at once."},
@@ -1023,7 +1032,9 @@ std::vector<Line> left_lines() {
     for (size_t i = 0; g_ui && i < g_ui->section_count; ++i)
         if (std::strcmp(g_ui->sections[i], "MAIN")) { Line x; x.section = i; l.push_back(x); }
     gap();
-    for (int a = 1; a < (int)(sizeof kActions / sizeof *kActions); ++a) act(a);
+    if (sfex_update_version()) act(3);
+    act(1);
+    act(2);
     return l;
 }
 size_t g_row_of[16];      // where each section's cursor was
@@ -1078,6 +1089,11 @@ int menu_left(LeftLine *out) {
             const Action &a = kActions[x.action];
             const bool asked = g_armed == n;
             o.name = asked ? a.ask : a.name;
+            if (x.action == 3) {
+                static char name[32];
+                std::snprintf(name, sizeof name, "NEW: V%s", sfex_update_version());
+                o.name = name;
+            }
             o.key = a.shortcut;
             o.help = asked ? a.help_ask : a.help;
             o.warn = asked;

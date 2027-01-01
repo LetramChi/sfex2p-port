@@ -81,7 +81,7 @@ set(SFEX_PORT
     sfex_overlay.c sfex_pads.cpp sfex_panel.c sfex_port.c sfex_practice_stage.c sfex_prof.c
     sfex_record.c sfex_replay.c sfex_card.cpp sfex_restart.c sfex_rollback.c sfex_saves.cpp sfex_settings.cpp
     sfex_setup.cpp sfex_slim.c sfex_soft.c sfex_sound.c sfex_state.c sfex_statelog.c
-    sfex_threads.c sfex_time.c sfex_timers.c sfex_training.c sfex_wide.c)
+    sfex_threads.c sfex_time.c sfex_timers.c sfex_training.c sfex_update.c sfex_wide.c)
 list(TRANSFORM SFEX_PORT PREPEND "src/port/")
 
 # The F1 menu and its controls (from recomp-ui; src/menu/LICENSE) and the library that draws it.
@@ -122,6 +122,10 @@ if(NOT _build)
     set(_build "unknown")
 endif()
 set_property(SOURCE src/port/sfex_crash.c APPEND PROPERTY COMPILE_DEFINITIONS "SFEX_BUILD=\"${_build}\"")
+# The number of the release, to know if there is a newer one (sfex_update.c).
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+file(STRINGS VERSION SFEX_VERSION LIMIT_COUNT 1)
+set_property(SOURCE src/port/sfex_update.c APPEND PROPERTY COMPILE_DEFINITIONS "SFEX_VERSION=\"${SFEX_VERSION}\"")
 
 # --- Windows ---------------------------------------------------------------------------
 if(MINGW)

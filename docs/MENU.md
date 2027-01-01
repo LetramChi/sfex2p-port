@@ -69,6 +69,9 @@ START + attack and the L1+L2+R1+R2+START+SELECT reset stay the same.
 The same tabs in the same order as the menu of the KOF XI PS2 port
 (shared); what only this port has goes in its own tab or at the end:
 
+On the left, above RESTART GAME, **NEW: V0.2.0** appears only when there is a newer release (`sfex_update.c`): it opens
+its page in the browser.
+
 | Tab | What it has |
 |---|---|
 | VIDEO | Picture preset; **PICTURE**: Internal resolution, Texture filter, 3D correction, Antialiasing, Screen filter, Distant textures, Glow, Dithering, Smooth scaling; **WINDOW**: Fullscreen, Shape (16:9 / 4:3), Window size, VSync |
@@ -76,7 +79,7 @@ The same tabs in the same order as the menu of the KOF XI PS2 port
 | TRAINING | Frame meter, Practice: record dummy (+ Max recording), Practice stage |
 | GAME | Everything unlocked, Secret challengers |
 | CONTROLS | Player, Device, Quick remap, Test controller, Menu button, Controller 1 port; **BUTTONS**: one line per button and Reset this device |
-| SYSTEM | Volume, Audio buffer, Low latency input, Graphics card (Windows only, sfex_card.h), Pause while this menu is open, Save log; **KEYBOARD SHORTCUTS** |
+| SYSTEM | Volume, Audio buffer, Low latency input, Graphics card (Windows only, sfex_card.h), Pause while this menu is open, Save log, Tell about new versions (Windows only); **KEYBOARD SHORTCUTS** |
 | REPLAYS | Only in this port: Save replays, Stop replay (only while one is running) and the list, 10 per page |
 | NETPLAY | Create room, Join with a code, Your name, Input delay, Max rollback. With a room open: the code, Match set (No set, FT3, FT5, FT10; P1 chooses it) and Close the room. With a rival: READY, Match set, the rival, Ping, Input delay and leave; below, the steps left and how the last set ended; the menu opens there by itself when a match ends (`psx_menu_netplay.cpp`) |
 

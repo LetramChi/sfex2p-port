@@ -130,6 +130,11 @@ Todo se guarda dentro de esta misma carpeta:
 - keybinds.ini      teclas del teclado
 - sfex_port.log     registro de la ultima partida (y sfex_port.old.log)
 
+Cuando hay una version nueva, el juego avisa al abrir, y en F1 aparece NEW
+arriba de RESTART GAME: abre la pagina para bajarla. El juego solo le pregunta
+a GitHub el numero de la ultima version; para apagarlo: F1 > SYSTEM > Tell about
+new versions.
+
 Para pasar a una version nueva: copia saves\, data\, settings.toml, input.ini,
 keybinds.ini y disc.cfg a la carpeta nueva. El progreso siempre pasa; los estados
 y las repeticiones pueden no abrir en otra version.
