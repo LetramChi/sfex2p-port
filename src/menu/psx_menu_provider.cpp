@@ -243,7 +243,7 @@ const Place kPlaces[] = {
     {"input-history", "ON-SCREEN INFO"}, {"buttons", "ON-SCREEN INFO"},
     {"bottom-band", "ON-SCREEN INFO"}, {"show", "ON-SCREEN INFO"}, {"notifications", "ON-SCREEN INFO"},
 
-    {"frame-meter", "TRAINING"}, {"mode", "TRAINING"}, {"length", "TRAINING"}, {"stage", "TRAINING"},
+    {"frame-meter", "TRAINING"}, {"hit-boxes", "TRAINING"}, {"mode", "TRAINING"}, {"length", "TRAINING"}, {"stage", "TRAINING"},
     {"practice-stage", "TRAINING"},
 
     {"unlock-all", "GAME"}, {"secret-challengers", "GAME"},
@@ -1003,7 +1003,7 @@ const Action kActions[] = {
     {RECOMP_RUNTIME_UI_KEY_QUIT, "QUIT GAME", "REALLY QUIT?", "",
      "Closes the game.", "Again: the game closes. Anything else: no."},
     {"system.new_version", "NEW VERSION", nullptr, "",       // only if there is one (sfex_update.c)
-     "Opens its page in the browser, to download it. To move to it, copy your saves and data folders, as README.txt says.", ""},
+     "Opens its page in the browser, to download it. To move to it, close the game and unzip it over this folder.", ""},
 };
 const struct { const char *section, *help; } kCategoryHelp[] = {
     {"VIDEO", "How the game looks, and its window. Everything here applies at once."},

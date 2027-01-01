@@ -15,7 +15,7 @@ belong to the port.
 | macOS | Not tested |
 
 **Highlights:** [online play](#online-play) with a 6-letter code and FT3 / FT5 / FT10 sets ·
-[full, sharp picture](#picture) · [frame meter](#training) · [replays with rewind](#replays) ·
+[full, sharp picture](#picture) · [frame meter and hit boxes](#training) · [replays with rewind](#replays) ·
 [Japanese and arcade content](#content) · no loading screens
 
 **Want to play?** [Get the package](#play) or, if there is none yet, [build it yourself](#build) step by step.
@@ -112,12 +112,16 @@ Two people in the same house or in different countries, with rollback
 - Frame meter (turn it on in the menu): startup, active, recovery and total of each move, multi-hit moves in
   parts, like `3(4)2`, and the advantage: light blue if it is yours, red if it is not. It also works while
   stepping through a replay frame by frame and with a recorded opponent.
+- Hit boxes (turn them on in the menu), read where the game reads them: blue, where a fighter can be hit; red, an
+  attack; orange, a projectile.
 - Hits, damage and percentage of each player's last combo.
 - Input history with arcade names (LP MP HP LK MK HK) or PlayStation symbols.
 - Record the opponent in Practice, up to 60 seconds, and play it back once or in a loop.
 - Practice on any of the 19 stages.
 
 ![Frame meter](docs/capturas/medidor.jpg)
+
+![Hit boxes](docs/capturas/cajas.jpg)
 
 ### Replays
 

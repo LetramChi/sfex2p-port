@@ -462,3 +462,32 @@ Other types (measured, not shown):
 Director (modes 10 and 11): 0x801E6671 is 4 while recording (also
 paused) and 15 from when it ends: "WATCH THE REPLAY?", "SAVE?" and the save list.
 The scene does not change (5); this is used to hide the meter and the HIT / DMG line there.
+
+## Hit test (1 Jan 2027)
+
+Once per frame, `0x80142D1C`. Everything is spheres (place and radius), and two touch if their distance is less than both radii
+together. The port draws them in `sfex_boxes.c`.
+
+Per player, in its structure (P1 0x801E7FD0, P2 0x801E984C):
+
+| Offset | Content |
+|---|---|
+| +0x24C + 216 x bone | the bone in the world: nine s16 (4096 = 1), and at +20 its place, three s32. 26 bones |
+| +0x58 | pointer to the move: byte 0 its number, 3..8 its attack spheres, 9..12 its own body spheres |
+| +0x5C, +0x60, +0x64 | lists of this frame: attack, own body spheres, body groups that are off. 3 bytes each: first frame, how many more, which ones (one bit each); FF ends |
+| +0x70 | bit 0: which of the two sets of lists; 0x08000000: it has an attack out |
+| +0x1E0 | s16: frame of the move |
+| +0x17B2 | not 0: it cannot be hit |
+| +0x17B7 | not 0: the attack has already hit |
+
+| Address | Content |
+|---|---|
+| 0x801E4D20, D28, D30 | two pointers each: spheres of the body, of the attacks and the moves' own. 8 bytes: bone, radius, x y z (s16) |
+| 0x801D096C | how many spheres each group of the body has: 1 2 2 2 2 3 3 (head, trunk, trunk, arm, arm, leg, leg) |
+| 0xFC73FFFF (in the code) | actions, a bit each, in which the arms (groups 3 and 4) do not count |
+| 0x801E5F24 | the camera, like a bone. The picture: 800 / distance, middle at 256, 128; the height is 0.625 |
+| 0x801EECA8 + 0x10D8 x 0..3 | projectiles: +0 in use, +0x12 +0x16 +0x1A place, +0x68 whose, +0xC2 radius, +0xC4 bit 1 it can hit, +0xC6..+0xCC second sphere, +0xCE..+0xD4 the one against other projectiles |
+
+An attack is also tested at up to four places between the last frame and this one. Throws go by distance.
+That both EX games keep it like this was known from the arcade version in
+[MARE](https://github.com/tmcleroy/mare); the addresses here are from this game's own code.

@@ -119,6 +119,9 @@ std::vector<Feature>& features()
           {"frame-meter", "off", "Frame meter",
            "What each player does, a cell a frame: green startup, red active, blue recovery, yellow hit, orange guard. Each player's last move in numbers, 3(4)2 when it hits in parts, and at the right the advantage. Hit stop is not counted.",
            {{"off", "Off"}, {"on", "On"}}},
+          {"hit-boxes", "off", "Hit boxes",
+           "What the game itself compares: blue, where each fighter can be hit; red, what an attack hits; orange, a projectile. No blue: it cannot be hit. Throws have none. Not in netplay.",
+           {{"off", "Off"}, {"on", "On"}}},
           /* The id and the values are from when there was a black band at the bottom: they respect what was saved. */
           {"bottom-band", "info", "Hits and damage",
            "Hits, damage and percentage of each player's last combo, at the bottom of the picture.",

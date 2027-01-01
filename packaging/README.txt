@@ -21,7 +21,8 @@ your disc. Without the disc it does not start.
 FIRST START
 -----------
 1. Unzip the SFEX2Plus folder wherever you like (Desktop, Documents, a USB
-   drive). Do not move the .exe out of the folder.
+   drive), but not in Program Files: Windows does not let it save there. Do not
+   move the .exe out of the folder.
 2. Open @EXE@.
 3. Choose your disc (.cue or .chd), or drop the file on the window. The game
    files are copied once (you see the progress) and the game starts.
@@ -90,6 +91,9 @@ CONTROLS
 - Fast forward: Tab (hold) or F9 (toggle). All the keys are in the menu,
   SYSTEM > Keyboard shortcuts.
 - In Practice, SELECT resets the position (that is the game's own).
+- Hit boxes (off by default): menu > TRAINING > Hit boxes. Blue: where a
+  fighter can be hit. Red: an attack. Orange: a projectile. Throws have none.
+  They are not shown in netplay.
 - Record the opponent in Practice (off by default): in the menu, set
   TRAINING > Practice: record dummy to Play once or Loop (Max recording:
   15, 30 or 60 seconds). Then, in TRAINING OPTION, set PARTNER ACTION to
@@ -135,9 +139,10 @@ above RESTART GAME: it opens the download page. The game only asks GitHub for
 the number of the last version; to turn it off: F1 > SYSTEM > Tell about new
 versions.
 
-To move to a new version: copy saves\, data\, settings.toml, input.ini,
-keybinds.ini and disc.cfg to the new folder. Your progress always carries over;
-states and replays may not open in another version.
+To move to a new version: close the game and unzip the new one where you
+unzipped this one, over the same SFEX2Plus folder, replacing its files. Your
+progress, settings and game files stay. States and replays may not open in
+another version.
 
 
 IF SOMETHING GOES WRONG

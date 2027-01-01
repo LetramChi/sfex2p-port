@@ -21,7 +21,8 @@ Sin el disco no arranca.
 PRIMER ARRANQUE
 ---------------
 1. Descomprime la carpeta SFEX2Plus donde quieras (Escritorio, Documentos,
-   un pendrive). No saques el .exe de la carpeta.
+   un pendrive), pero no en Archivos de programa: Windows no lo deja guardar ahi.
+   No saques el .exe de la carpeta.
 2. Abre @EXE@.
 3. Elige tu disco (.cue o .chd), o suelta el archivo en la ventana. Los archivos
    del juego se copian una sola vez (se ve el avance) y el juego empieza.
@@ -90,6 +91,9 @@ CONTROLES
 - Avance rapido: Tab (mantener) o F9 (dejar puesto). Todas las teclas estan en
   el menu, en SYSTEM > Keyboard shortcuts.
 - En Practice, SELECT reinicia la posicion (es del juego).
+- Cajas de golpe (parten apagadas): menu > TRAINING > Hit boxes. Azul: donde se
+  puede golpear al personaje. Rojo: un golpe. Naranja: un proyectil. Los agarres
+  no tienen. No se muestran en red.
 - Grabar al rival en Practice (parte apagado): en el menu, TRAINING >
   Practice: record dummy en Play once o Loop (Max recording: 15, 30 o 60
   segundos). Luego, en TRAINING OPTION, pon PARTNER ACTION en HUMAN. L3 (o
@@ -135,9 +139,10 @@ arriba de RESTART GAME: abre la pagina para bajarla. El juego solo le pregunta
 a GitHub el numero de la ultima version; para apagarlo: F1 > SYSTEM > Tell about
 new versions.
 
-Para pasar a una version nueva: copia saves\, data\, settings.toml, input.ini,
-keybinds.ini y disc.cfg a la carpeta nueva. El progreso siempre pasa; los estados
-y las repeticiones pueden no abrir en otra version.
+Para pasar a una version nueva: cierra el juego y descomprime la nueva donde
+descomprimiste esta, sobre la misma carpeta SFEX2Plus, reemplazando sus archivos.
+El progreso, los ajustes y los archivos del juego quedan. Los estados y las
+repeticiones pueden no abrir en otra version.
 
 
 SI ALGO FALLA

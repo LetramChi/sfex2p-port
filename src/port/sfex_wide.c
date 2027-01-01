@@ -24,6 +24,7 @@ void sfex_pads_vblank(void);   /* sfex_pads.h brings SDL3 in its own way */
 #include "sfex_console.h"
 #include "sfex_combo.h"
 #include "sfex_frames.h"
+#include "sfex_boxes.h"
 #include "sfex_statelog.h"
 #include "sfex_update.h"
 #include "sfex_prof.h"
@@ -60,6 +61,7 @@ static int s_history_on = 1;
 static int s_style = SFEX_STYLE_ARCADE;
 static int s_band = SFEX_BAND_INFO;
 static int s_meter_on;      /* frame meter (box over the picture) */
+static int s_boxes_on;      /* hit boxes over the picture */
 static int s_resized;           /* the window was already widened in this session */
 /* It is widened only once the game presents frames steadily: if done at
  * start (screen off, no presents) Windows paints the new part of the
@@ -870,6 +872,25 @@ static void update_meter(void)
     s_meter_shown = 1;
 }
 
+/* Hit boxes: the picture on screen is from some frames before the memory (BOXES_LATE), so they wait for it.
+ * Not online: only one of the two would see them. */
+#define BOXES_LATE 2
+static void update_boxes(void)
+{
+    static struct { SfexBox b[SFEX_BOXES_MOST]; int n; } late[BOXES_LATE + 1];
+    static int at, shown;
+    if (!s_boxes_on || !fight_on_screen() || !hud_visible() || psx_netplay_active()) {
+        if (shown) sfex_hud_boxes_publish(NULL, 0, 0);
+        for (int i = 0; i <= BOXES_LATE; i++) late[i].n = 0;
+        shown = 0;
+        return;
+    }
+    late[at].n = sfex_boxes_read(late[at].b, SFEX_BOXES_MOST);
+    at = (at + 1) % (BOXES_LATE + 1);
+    sfex_hud_boxes_publish(late[at].b, late[at].n, sfex_image_full() ? 228 : 240);
+    shown = 1;
+}
+
 /* Director's save screen: it can still be in the fight scene. */
 void sfex_wide_clear_combo(void) { reset_combos(); }
 
@@ -1090,6 +1111,7 @@ void sfex_wide_vblank(void)
     if (!s_classic) update_panels();
     update_band();
     update_meter();
+    update_boxes();
     sfex_statelog_frame(chars_valid(),
                         (uint16_t)s_pressed[0], (uint16_t)s_pressed[1]);
 }
@@ -1105,6 +1127,8 @@ int sfex_wide_option_changed(const char* option_id, const char* value)
     else if (!strcmp(option_id, "frame-meter")) {
         s_meter_on = strcmp(value, "on") == 0;
         s_meter_w = s_meter_h = 0;
+    } else if (!strcmp(option_id, "hit-boxes")) {
+        s_boxes_on = strcmp(value, "on") == 0;
     } else if (!strcmp(option_id, "bottom-band")) {
         /* "meter" was the strip with the meter: now info strip + meter */
         if (!strcmp(value, "meter")) s_meter_on = 1;
@@ -1144,6 +1168,7 @@ void sfex_wide_activate(void)
         s_style = SFEX_STYLE_CONSOLE;
     s_band = SFEX_BAND_INFO;
     s_meter_on = 0;
+    s_boxes_on = psx_mod_current_option_value("hit-boxes", v, sizeof(v)) && strcmp(v, "on") == 0;
     if (psx_mod_current_option_value("bottom-band", v, sizeof(v))) {
         if (strcmp(v, "meter") == 0) s_meter_on = 1;   /* old value */
         if (strcmp(v, "empty") == 0) s_band = SFEX_BAND_EMPTY;

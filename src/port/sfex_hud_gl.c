@@ -5,6 +5,7 @@
  * SDL_GL_GetProcAddress so as not to depend on an external loader.
  */
 #include "sfex_hud_gl.h"
+#include "sfex_boxes.h"
 #include "sfex_exit_dialog.h"
 #include "sfex_panel.h"
 
@@ -28,6 +29,7 @@ typedef struct HudLayer {
 } HudLayer;
 
 static atomic_int s_lock;
+static struct { SfexBox b[SFEX_BOXES_MOST]; int n, rows; } s_boxes;
 static HudLayer s_pub[SFEX_HUD_LAYERS];
 static atomic_int s_draw_w, s_draw_h;
 static void* _Atomic s_window;
@@ -62,6 +64,16 @@ void sfex_hud_layer_publish(int layer, int visible, const uint8_t* rgba, int w, 
         }
     }
     L->x = x; L->y = y; L->dw = dw; L->dh = dh;
+    unlock();
+}
+
+void sfex_hud_boxes_publish(const SfexBox* boxes, int n, int rows)
+{
+    if (n > SFEX_BOXES_MOST) n = SFEX_BOXES_MOST;
+    lock();
+    if (n > 0) memcpy(s_boxes.b, boxes, (size_t)n * sizeof *boxes);
+    s_boxes.n = n;
+    s_boxes.rows = rows;
     unlock();
 }
 
@@ -100,8 +112,8 @@ GLF(PFNGLACTIVETEXTUREPROC, glActiveTexture);
 GLF(PFNGLGETPROGRAMIVPROC, glGetProgramiv);
 
 static int s_gl_ready, s_gl_failed;
-static GLuint s_prog, s_vao, s_tex[SFEX_HUD_LAYERS];
-static GLint s_u_rect, s_u_tex;
+static GLuint s_prog, s_round, s_vao, s_tex[SFEX_HUD_LAYERS];
+static GLint s_u_rect, s_u_tex, s_r_rect, s_r_color, s_r_edge;
 static uint32_t s_tex_version[SFEX_HUD_LAYERS];
 static int s_tex_w[SFEX_HUD_LAYERS], s_tex_h[SFEX_HUD_LAYERS];
 
@@ -119,6 +131,18 @@ static const char* FS =
     "uniform sampler2D u_tex;\n"
     "in vec2 v_uv; out vec4 o;\n"
     "void main(){ o = texture(u_tex, v_uv); }\n";
+
+/* An ellipse that fills its rect: a soft inside and a clear edge. */
+static const char* ROUND =
+    "#version 330 core\n"
+    "uniform vec4 u_color; uniform vec4 u_edge;\n"    /* edge: its width, in parts of the radius */
+    "in vec2 v_uv; out vec4 o;\n"
+    "void main(){\n"
+    "  float d = length(v_uv * 2.0 - 1.0), s = fwidth(d);\n"
+    "  float in_ = 1.0 - smoothstep(1.0 - s, 1.0, d);\n"
+    "  float line = smoothstep(1.0 - u_edge.x - s, 1.0 - u_edge.x, d);\n"
+    "  o = vec4(u_color.rgb, in_ * mix(u_color.a, 0.9, line));\n"
+    "}\n";
 
 static int load_gl(void)
 {
@@ -139,19 +163,27 @@ static GLuint compile(GLenum type, const char* src)
     return s;
 }
 
+static GLuint program(const char* inside)
+{
+    GLuint vs = compile(GL_VERTEX_SHADER, VS), fs = compile(GL_FRAGMENT_SHADER, inside);
+    GLuint prog = p_glCreateProgram();
+    GLint ok = 0;
+    p_glAttachShader(prog, vs);
+    p_glAttachShader(prog, fs);
+    p_glLinkProgram(prog);
+    p_glDeleteShader(vs);
+    p_glDeleteShader(fs);
+    p_glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    return ok ? prog : 0;
+}
+
 static int init_gl(void)
 {
     if (!load_gl()) return 0;
-    GLuint vs = compile(GL_VERTEX_SHADER, VS), fs = compile(GL_FRAGMENT_SHADER, FS);
-    s_prog = p_glCreateProgram();
-    p_glAttachShader(s_prog, vs);
-    p_glAttachShader(s_prog, fs);
-    p_glLinkProgram(s_prog);
-    p_glDeleteShader(vs);
-    p_glDeleteShader(fs);
-    GLint ok = 0;
-    p_glGetProgramiv(s_prog, GL_LINK_STATUS, &ok);
-    if (!ok) return 0;
+    if (!(s_prog = program(FS)) || !(s_round = program(ROUND))) return 0;
+    s_r_rect = p_glGetUniformLocation(s_round, "u_rect");
+    s_r_color = p_glGetUniformLocation(s_round, "u_color");
+    s_r_edge = p_glGetUniformLocation(s_round, "u_edge");
     s_u_rect = p_glGetUniformLocation(s_prog, "u_rect");
     s_u_tex = p_glGetUniformLocation(s_prog, "u_tex");
     p_glGenVertexArrays(1, &s_vao);
@@ -184,6 +216,29 @@ static void layer_rect(const HudLayer* L, int width, int height, int* x, int* y,
     *x = (width - *w) / 2; *y = (height - *h) / 2;
 }
 
+static void draw_boxes(const SfexBox* b, int n, int rows, int width, int height)
+{
+    static const float kColor[3][4] = { { .35f, .6f, 1.f, .16f }, { 1.f, .15f, .15f, .38f }, { 1.f, .6f, .1f, .38f } };
+    int gw = sfex_game_width(height);
+    if (gw > width) gw = width;
+    const float sx = (float)gw / 512.f, sy = (float)height / (float)rows, left = (float)(width - gw) / 2.f;
+    glEnable(GL_SCISSOR_TEST);                  /* not over the side panels */
+    glScissor((width - gw) / 2, 0, gw, height);
+    p_glUseProgram(s_round);
+    for (int kind = 0; kind < 3; kind++)        /* the attacks over the bodies */
+        for (int i = 0; i < n; i++) {
+            if (b[i].kind != kind) continue;
+            const float x0 = left + (b[i].x - b[i].rx) * sx, x1 = left + (b[i].x + b[i].rx) * sx;
+            const float y0 = (b[i].y - b[i].ry) * sy, y1 = (b[i].y + b[i].ry) * sy;
+            const float r = (x1 - x0) / 2.f, wide = (float)height / (kind ? 400.f : 720.f);
+            p_glUniform4f(s_r_rect, x0 / width * 2.f - 1.f, 1.f - y1 / height * 2.f, x1 / width * 2.f - 1.f, 1.f - y0 / height * 2.f);
+            p_glUniform4f(s_r_color, kColor[kind][0], kColor[kind][1], kColor[kind][2], kColor[kind][3]);
+            p_glUniform4f(s_r_edge, r > wide ? wide / r : 1.f, 0.f, 0.f, 0.f);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+    glDisable(GL_SCISSOR_TEST);
+}
+
 void sfex_hud_draw(int width, int height, void* ctx)
 {
     (void)ctx;
@@ -205,8 +260,11 @@ void sfex_hud_draw(int width, int height, void* ctx)
 
     /* Local copy of what was published (only pixels of layers that changed). */
     static HudLayer local[SFEX_HUD_LAYERS];
+    static SfexBox boxes[SFEX_BOXES_MOST];
     int any = 0, changed[SFEX_HUD_LAYERS] = {0};
     lock();
+    const int n_boxes = s_boxes.n, rows = s_boxes.rows;
+    if (n_boxes > 0) { memcpy(boxes, s_boxes.b, (size_t)n_boxes * sizeof *boxes); any = 1; }
     for (int i = 0; i < SFEX_HUD_LAYERS; i++) {
         HudLayer* P = &s_pub[i];
         HudLayer* L = &local[i];
@@ -236,7 +294,8 @@ void sfex_hud_draw(int width, int height, void* ctx)
     GLint prev_prog, prev_vao, prev_tex, prev_active, prev_vp[4], prev_unpack;
     GLboolean prev_blend = glIsEnabled(GL_BLEND), prev_depth = glIsEnabled(GL_DEPTH_TEST);
     GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST), prev_cull = glIsEnabled(GL_CULL_FACE);
-    GLint prev_src_rgb, prev_dst_rgb, prev_src_a, prev_dst_a;
+    GLint prev_src_rgb, prev_dst_rgb, prev_src_a, prev_dst_a, prev_sc[4];
+    glGetIntegerv(GL_SCISSOR_BOX, prev_sc);
     glGetIntegerv(GL_CURRENT_PROGRAM, &prev_prog);
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prev_vao);
     glGetIntegerv(GL_ACTIVE_TEXTURE, &prev_active);
@@ -256,9 +315,10 @@ void sfex_hud_draw(int width, int height, void* ctx)
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    p_glBindVertexArray(s_vao);
+    if (n_boxes > 0 && rows > 0) draw_boxes(boxes, n_boxes, rows, width, height);
     p_glUseProgram(s_prog);
     p_glUniform1i(s_u_tex, 0);
-    p_glBindVertexArray(s_vao);
 
     for (int i = 0; i < SFEX_HUD_LAYERS; i++) {
         HudLayer* L = &local[i];
@@ -289,6 +349,7 @@ void sfex_hud_draw(int width, int height, void* ctx)
     glBindTexture(GL_TEXTURE_2D, (GLuint)prev_tex);
     p_glActiveTexture((GLenum)prev_active);
     glViewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
+    glScissor(prev_sc[0], prev_sc[1], prev_sc[2], prev_sc[3]);
     glPixelStorei(GL_UNPACK_ALIGNMENT, prev_unpack);
     {
         typedef void (APIENTRYP BFS)(GLenum, GLenum, GLenum, GLenum);

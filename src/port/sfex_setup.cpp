@@ -104,7 +104,7 @@ void SDLCALL on_picked(void*, const char* const* files, int) {
 }
 
 enum class Page { Ask, Copy, Failed };
-enum class Act { Choose, Retry, Image, Cancel, Quit };
+enum class Act { Choose, Retry, Image, Ask, Keep, Cancel, Quit };
 struct Button { Act act; const char* label; SDL_FRect box; };
 
 class Setup {
@@ -169,6 +169,8 @@ private:
         }
         case Act::Retry: copy(); break;
         case Act::Image: finish(image_); break;
+        case Act::Ask: asked_ = true; focus_ = 0; break;
+        case Act::Keep: asked_ = false; focus_ = 0; break;
         case Act::Cancel: sfex_data_cancel(); finish({}); break;
         case Act::Quit: finish({}); break;
         }
@@ -241,7 +243,9 @@ private:
     std::vector<Button> buttons() const {
         switch (page_) {
         case Page::Ask: return {{Act::Choose, "CHOOSE DISC IMAGE", {}}, {Act::Quit, "QUIT", {}}};
-        case Page::Copy: return {{Act::Cancel, "CANCEL AND QUIT", {}}};
+        case Page::Copy:             /* one key too many must not stop it */
+            if (asked_) return {{Act::Keep, "KEEP COPYING", {}}, {Act::Cancel, "STOP AND QUIT", {}}};
+            return {{Act::Ask, "CANCEL", {}}};
         default: return {{Act::Retry, "TRY AGAIN", {}}, {Act::Image, "PLAY FROM THE DISC IMAGE", {}},
                          {Act::Choose, "CHOOSE ANOTHER", {}}, {Act::Quit, "QUIT", {}}};
         }
@@ -271,7 +275,10 @@ private:
             case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE:
                 if (!(e.key.mod & SDL_KMOD_ALT)) press();
                 break;
-            case SDLK_ESCAPE: leave(); break;
+            case SDLK_ESCAPE:
+                if (page_ == Page::Copy) act(asked_ ? Act::Keep : Act::Ask);
+                else leave();
+                break;
             default: break;
             }
             break;
@@ -373,7 +380,16 @@ private:
     std::string shown_path() const {          /* whole: it may come remembered */
         fs::path p = image_;
         const auto u = p.make_preferred().u8string();
-        return "From: " + std::string(u.begin(), u.end());
+        /* The letters here have no accents: each one goes without it. */
+        static const char kPlain[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYPsaaaaaaaceeeeiiiidnooooo/ouuuuypy";
+        std::string t = "From: ";
+        for (size_t i = 0; i < u.size(); ++i) {
+            const unsigned char c = (unsigned char)u[i], next = i + 1 < u.size() ? (unsigned char)u[i + 1] : 0;
+            if (c == 0xC3 && next >= 0x80) { t += kPlain[next - 0x80]; ++i; }
+            else if (c < 0x80) t += (char)c;
+            else if (c >= 0xC0) t += '?';         /* another letter: one mark for all its bytes */
+        }
+        return t;
     }
 
     const SfexFirstRun& ask_;
@@ -381,7 +397,7 @@ private:
     Page page_ = Page::Ask;
     std::string error_;
     int focus_ = 0, permille_ = 0;
-    bool over_ = false;
+    bool over_ = false, asked_ = false;
     std::vector<Button> shown_;
     std::vector<SDL_Gamepad*> pads_;
     SDL_Window* window_ = nullptr;

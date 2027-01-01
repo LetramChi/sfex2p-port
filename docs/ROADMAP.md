@@ -40,8 +40,8 @@ As of 25 Dec 2026. The detail of what was done is in [NATIVE.md](NATIVE.md); the
    - In Arcade and Versus: if the fight is being recorded, the tape is cut at that frame.
    - Here there is no tape to take the buttons from: they have to be written down while playing.
 3. **Disc patch**: an executable to choose which improvements to apply to the original .bin.
-4. **Box viewer** (hitbox / hurtbox). The memory map of the fighting engine is missing. The same is missing for two things
-   from KOF XI United's meter: the white line (frames in which you cannot be hit) and the projectile mark.
+4. **Box viewer** (hit boxes): **done** on 1 Jan 2027 (`sfex_boxes.c`, [RAM_MAP.md](RAM_MAP.md)). With the same data, two things
+   from KOF XI United's meter can come next: the white line (frames in which you cannot be hit) and the projectile mark.
 
 ## Later on
 

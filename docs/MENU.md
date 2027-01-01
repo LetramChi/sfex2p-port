@@ -76,7 +76,7 @@ its page in the browser.
 |---|---|
 | VIDEO | Picture preset; **PICTURE**: Internal resolution, Texture filter, 3D correction, Antialiasing, Screen filter, Distant textures, Glow, Dithering, Smooth scaling; **WINDOW**: Fullscreen, Shape (16:9 / 4:3), Window size, VSync |
 | ON-SCREEN INFO | Input history, Button style, Hits and damage, Notifications |
-| TRAINING | Frame meter, Practice: record dummy (+ Max recording), Practice stage |
+| TRAINING | Frame meter, Hit boxes, Practice: record dummy (+ Max recording), Practice stage |
 | GAME | Everything unlocked, Secret challengers |
 | CONTROLS | Player, Device, Quick remap, Test controller, Menu button, Controller 1 port; **BUTTONS**: one line per button and Reset this device |
 | SYSTEM | Volume, Audio buffer, Low latency input, Graphics card (Windows only, sfex_card.h), Pause while this menu is open, Save log, Tell about new versions (Windows only); **KEYBOARD SHORTCUTS** |

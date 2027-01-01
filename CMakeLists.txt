@@ -73,7 +73,7 @@ find_package(Threads REQUIRED)
 set(SFEX_PORT
     sfex_audio.c sfex_autosave.c sfex_blood.c sfex_cd.c sfex_clock.c sfex_clones.c
     sfex_code.c sfex_combo.c sfex_crash.c sfex_data.cpp sfex_director.c sfex_disc.c
-    sfex_dma.c sfex_exact.c sfex_exit_dialog.c sfex_file.c sfex_frames.c sfex_gl.c
+    sfex_boxes.c sfex_dma.c sfex_exact.c sfex_exit_dialog.c sfex_file.c sfex_frames.c sfex_gl.c
     sfex_gl_present.c sfex_gpu.c sfex_gte.c sfex_hash.c sfex_host.cpp
     sfex_hotkeys.c sfex_image.cpp sfex_hud_gl.c sfex_icon.cpp sfex_input.c sfex_irq.c sfex_jp_stage.c
     sfex_jp_voice.c sfex_kernel.c sfex_kernel_dispatch.c sfex_keybinds.c sfex_loads.c
@@ -159,10 +159,16 @@ target_link_libraries(sfex2plus PRIVATE GekkoNet)
 if(WIN32)
     target_link_libraries(sfex2plus PRIVATE ws2_32)
 endif()
-# Both PCs have to run the same version of the port.
-execute_process(COMMAND git rev-parse --short=10 HEAD WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    OUTPUT_VARIABLE SFEX_REV OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT SFEX_REV)
+# Both PCs have to run the same code of the port: what identifies it is the content of these folders in the commit, not the
+# commit itself, so that a change in the documents does not keep anybody apart. tools/make_portable.py works it out too.
+execute_process(COMMAND git ls-tree HEAD CMakeLists.txt psxrecomp src third_party
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE _code OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(_code)
+    string(REPLACE "\r" "" _code "${_code}")
+    string(SHA256 SFEX_REV "${_code}")
+    string(SUBSTRING "${SFEX_REV}" 0 10 SFEX_REV)
+else()
     set(SFEX_REV "dev")
 endif()
 set_source_files_properties(src/net/sfex_net.c src/net/room/room.c PROPERTIES COMPILE_DEFINITIONS "SFEX_NET_BUILD=\"${SFEX_REV}\"")

@@ -25,6 +25,11 @@ enum {
 void sfex_hud_layer_publish(int layer, int visible, const uint8_t* rgba, int w, int h,
                             uint32_t version, int x, int y, int dw, int dh);
 
+/* Spheres of the hit test over the picture, under the layers (sfex_boxes.h); rows: how many of the game's
+ * 240 the picture shows, from the first one. n = 0: none. */
+struct SfexBox;
+void sfex_hud_boxes_publish(const struct SfexBox* boxes, int n, int rows);
+
 /* Shortcut for the exit dialog. */
 void sfex_hud_publish(int visible);
 
