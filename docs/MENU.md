@@ -12,10 +12,11 @@ ports), `psx_menu_provider.cpp` (options and navigation), `psx_menu_controls.cpp
 
 ## Measurements
 
-- Panel of 620 x 310 units (down to 560 wide in narrow windows), at the
-  largest whole scale that fits in 88% of the height and 90% of the width: 2 at 720p, 3 at
-  1080p, 4 at 1440p. Lines of 16; left column of 115.
-- Around it, the game darkened to half.
+- Always inside the game's picture: it never covers the side panels (1 Jan 2027).
+- Panel of 620 x 310 units (down to 490 wide, so that the letters stay large), at the
+  largest whole scale that fits in 88% of the height and in the width of the picture: 2 at 720p, 3 at
+  1080p, 4 at 1440p. Lines of 16; left column of 115. At 490 a line of an option has room for 52 letters.
+- Around it, the game darkened to half; the side panels stay as they are.
 
 ## Colors (from the arcade poster; in `psx_menu_panel.h`)
 

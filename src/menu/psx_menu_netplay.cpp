@@ -351,7 +351,7 @@ void net_page_draw(const PixelPen &pen, float x, float y, float w) {
     switch (g_room.state) {
     case SFEX_ROOM_NONE: case SFEX_ROOM_LOOKS:
         head("HOW TO PLAY ONLINE", kColDim);
-        step(NOW, "One of you creates a room and sends its code to the other.", nullptr);
+        step(NOW, "One of you creates a room and sends its code.", nullptr);
         step(NOW, "The other one joins with that code.", nullptr);
         step(NOW, "You both choose READY, and the match starts.", nullptr);
         break;
@@ -366,18 +366,30 @@ void net_page_draw(const PixelPen &pen, float x, float y, float w) {
             one[0] = g_room.code[i];
             pen.text(bx + 5, y + 5, one, kColText, 3);
         }
-        pen.text(x + ROOM_CODE * (box + gap) + 8, y + 5, "YOUR ROOM CODE", kColTitle);
-        pen.text(x + ROOM_CODE * (box + gap) + 8, y + 18, g_room.text, kColDim);
+        const float beside = x + ROOM_CODE * (box + gap) + 8;
+        pen.text(beside, y, "YOUR ROOM CODE", kColTitle);
+        // What it is doing, in the room that is left: it may need some lines.
+        const size_t cols = (size_t)((x + w - beside) / 6);
+        float ty = y + 12;
+        for (std::string rest = g_room.text; !rest.empty(); ty += 10) {
+            size_t cut = rest.size();
+            if (cut > cols) {
+                cut = rest.rfind(' ', cols);
+                if (cut == std::string::npos || !cut) cut = cols;
+            }
+            pen.text(beside, ty, rest.substr(0, cut).c_str(), kColDim);
+            rest.erase(0, cut < rest.size() && rest[cut] == ' ' ? cut + 1 : cut);
+        }
         y += 45;
         step(NOW, "Send the code to your rival. It is already copied.", nullptr);
         step(g_room.at_menu ? DONE : NOW, "Go to MODE SELECT: the match starts from there.", "Close this menu and press START until you see it.");
-        step(g_room.at_menu ? NOW : TODO, "Wait or keep playing: this menu opens by itself when your rival comes.", nullptr);
+        step(g_room.at_menu ? NOW : TODO, "Keep playing: this menu opens when your rival comes.", nullptr);
         break;
     }
     case SFEX_ROOM_MET:
         head(g_room.text, kColTitle);
         if (g_room.last_set[0]) { pen.text(x, y, g_room.last_set, kColGreen); y += 16; }
-        if (g_room.host) step(g_room.at_menu ? DONE : NOW, "Go to MODE SELECT: the match starts from there.", "Close this menu and press START until you see it. It opens again there.");
+        if (g_room.host) step(g_room.at_menu ? DONE : NOW, "Go to MODE SELECT: the match starts from there.", "Close this menu and press START until you see it.");
         step(!g_room.at_menu ? TODO : g_room.ready ? DONE : NOW, "Choose READY.", nullptr);
         std::snprintf(t, sizeof t, "%s chooses READY.", g_room.rival);
         step(g_room.he_is ? DONE : g_room.ready ? NOW : TODO, t, nullptr);

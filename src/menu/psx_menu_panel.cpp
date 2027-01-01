@@ -5,6 +5,8 @@
 #include "psx_menu_provider_internal.h"
 #include "recomp_runtime_ui_internal.h"
 
+extern "C" int sfex_game_width(int height);      // sfex_panel.c
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -120,17 +122,20 @@ void panel_mouse(float x, float y, int how) {
 void panel_draw(RecompRuntimeUi *ui, int w, int h) {
     g_w = w; g_h = h;
     g_hits.clear();
-    // The common format's sizes: 62 x 31 lines of 10 units, narrower down to
-    // 560 in a narrow window, at the largest whole scale that fits.
+    // Always inside the game's picture, not over the side panels. The common
+    // format's sizes: 62 x 31 lines of 10 units, narrower down to 490 to keep
+    // the letters large, at the largest whole scale that fits.
+    const int gw = std::min(w, sfex_game_width(h)), room_w = gw - gw / 64;
     constexpr float H = 310, pad = 9, line = 16, col_w = 115, bar_h = 14.5f;
-    const int k = std::max(1, std::min((int)(h * 0.88f) / 310, (int)(w * 0.9f) / 560));
-    const float W = std::min(620.0f, (float)(int)(w * 0.9f / k));
+    const int k = std::max(1, std::min((int)(h * 0.88f) / 310, room_w / 490));
+    const float W = std::min(620.0f, (float)(room_w / k));
     PixelPen p;
     p.d = ImGui::GetBackgroundDrawList();
     p.scale = k;
     p.ox = (float)(int)((w - W * k) * 0.5f);
     p.oy = (float)(int)((h - H * k) * 0.5f);
-    p.d->AddRectFilled(ImVec2(0, 0), ImVec2((float)w, (float)h), kColShade);
+    const float side = (float)((w - gw) / 2);
+    p.d->AddRectFilled(ImVec2(side, 0), ImVec2(side + gw, (float)h), kColShade);
     p.fill(0, 0, W, H, kColPanel);
     p.frame(0, 0, W, H, kColFrame);
     p.fill(0, 0, W, 2, kColEdge);

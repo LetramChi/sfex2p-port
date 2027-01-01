@@ -1008,7 +1008,7 @@ const Action kActions[] = {
 const struct { const char *section, *help; } kCategoryHelp[] = {
     {"VIDEO", "How the game looks, and its window. Everything here applies at once."},
     {"ON-SCREEN INFO", "What the port shows besides the game: input history, hits and damage, messages."},
-    {"TRAINING", "Frame meter, recording the dummy and the stage of Practice."},
+    {"TRAINING", "Frame meter, hit boxes, recording the dummy and the stage of Practice."},
     {"GAME", "What the port changes in the game."},
     {"CONTROLS", "Device and buttons of each player, a test screen, and the button that opens this menu."},
     {"SYSTEM", "Sound, latency, graphics card, and the keyboard shortcuts."},
